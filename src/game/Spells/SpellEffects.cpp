@@ -307,6 +307,13 @@ void Spell::EffectSchoolDMG(SpellEffectIndex effect_idx)
 {
     if (unitTarget && unitTarget->IsAlive())
     {
+        if (m_spellScript)
+        {
+            float scriptDamage = damage;
+            m_spellScript->OnEffectDamageCalculate(this, effect_idx, scriptDamage);
+            damage = int32(scriptDamage);
+        }
+
         if (damage >= 0)
             m_damage += damage;
     }
@@ -1807,6 +1814,15 @@ void Spell::EffectHeal(SpellEffectIndex effIdx)
             return;
 
         float addhealth = damage;
+
+        if (m_spellScript)
+        {
+            int32 scriptHeal = int32(addhealth);
+            if (!m_spellScript->OnEffectHealCalculate(this, effIdx, scriptHeal))
+                return;
+            addhealth = scriptHeal;
+        }
+
         addhealth = caster->SpellHealingBonusDone(unitTarget, m_spellInfo, effIdx, addhealth, HEAL, 1, this);
         addhealth = unitTarget->SpellHealingBonusTaken(caster, m_spellInfo, effIdx, addhealth, HEAL, 1, this);
 
@@ -2041,6 +2057,9 @@ void Spell::SendLoot(ObjectGuid guid, LootType loottype, LockType lockType)
 
     if (gameObjTarget)
     {
+        if (m_spellScript && m_spellScript->OnSendLoot(this, gameObjTarget, loottype, lockType))
+            return;
+
         switch (gameObjTarget->GetGoType())
         {
             case GAMEOBJECT_TYPE_DOOR:
@@ -2568,8 +2587,18 @@ void Spell::EffectDispel(SpellEffectIndex effIdx)
             for (const auto& j : successList)
             {
                 SpellAuraHolder* dispelledHolder = j.first;
-                packet->dispelledSpellIds.push_back(dispelledHolder->GetId());
-                unitTarget->RemoveAuraHolderDueToSpellByDispel(dispelledHolder->GetId(), j.second, dispelledHolder->GetCasterGuid());
+                uint32 const removedAura = dispelledHolder->GetId();
+                ObjectGuid const removedAuraCasterGuid = dispelledHolder->GetCasterGuid();
+                uint32 const dispelCount = j.second;
+                packet->dispelledSpellIds.push_back(removedAura);
+
+                if (dispelledHolder->GetAuraScript())
+                    dispelledHolder->GetAuraScript()->OnDispel(dispelledHolder, unitTarget, this, dispelCount);
+
+                unitTarget->RemoveAuraHolderDueToSpellByDispel(removedAura, dispelCount, removedAuraCasterGuid);
+
+                if (m_spellScript)
+                    m_spellScript->OnSuccessfulSpecificDispel(this, effIdx, removedAura, removedAuraCasterGuid, dispelCount);
             }
             m_caster->SendMessageToSet(std::move(packet), true);
 
@@ -2900,6 +2929,9 @@ void Spell::EffectSummonGuardian(SpellEffectIndex effIdx)
         spawnCreature->InitializeDefaultName();
         spawnCreature->AIM_Initialize();
         spawnCreature->LoadCreatureAddon();
+
+        if (m_spellScript)
+            m_spellScript->OnSummonBeforeAdd(this, spawnCreature, count);
 
         map->Add((Creature*)spawnCreature);
         m_casterUnit->AddGuardian(spawnCreature);
@@ -3498,6 +3530,9 @@ void Spell::EffectWeaponDmg(SpellEffectIndex effIdx)
         bonus = m_casterUnit->SpellDamageBonusDone(unitTarget, m_spellInfo, effIdx, bonus, SPELL_DIRECT_DAMAGE);
         bonus = unitTarget->SpellDamageBonusTaken(m_casterUnit, m_spellInfo, effIdx, bonus, SPELL_DIRECT_DAMAGE);
     }
+
+    if (m_spellScript)
+        m_spellScript->OnEffectDamageCalculate(this, effIdx, bonus);
 
     // prevent negative damage
     m_damage += bonus > 0.f ? bonus : 0.f;
@@ -5590,8 +5625,15 @@ void Spell::EffectDestroyAllTotems(SpellEffectIndex /*effIdx*/)
         return;
 
     for (int slot = 0;  slot < MAX_TOTEM_SLOT; ++slot)
+    {
         if (Totem* totem = m_casterUnit->GetTotem(TotemSlot(slot)))
+        {
+            if (m_spellScript)
+                m_spellScript->OnDestroyTotem(this, totem);
+
             totem->UnSummon();
+        }
+    }
 }
 
 void Spell::EffectDurabilityDamage(SpellEffectIndex effIdx)
