@@ -7695,6 +7695,9 @@ void Player::CastItemCombatSpell(Unit* Target, WeaponAttackType attType, float c
         else if (chance > 100.0f)
             chance = GetPPMProcChance(WeaponSpeed, 1.0f);   // default to 1 PPM for unknown proc rates
 
+        // TortoiseWoW: modifier of the proc chance of items' combat spells
+        chance *= (100.0f + GetTotalAuraModifier(SPELL_AURA_MOD_ITEM_PROC_CHANCE)) / 100.0f;
+
         if (roll_chance_f(chance * chanceMultiplier))
             CastSpell(Target, spellInfo->Id, true, item);
         else if (chanceMultiplier > 1.0f)
