@@ -22,6 +22,7 @@ set (game_SRCS
     Camera.cpp
     Conditions.cpp
     CreatureGroups.cpp
+    DailyQuestHandler.cpp
     GameEventMgr.cpp
     GuardMgr.cpp
     GMTicketMgr.cpp
@@ -256,6 +257,7 @@ set (game_SRCS
     AutoBroadCastMgr.h
     Camera.h
     ClientDefines.h
+    DailyQuestHandler.h
     Conditions.h
     CreatureGroups.h
     Formulas.h
