@@ -278,7 +278,7 @@ pAuraHandler AuraHandler[TOTAL_AURAS] =
     &Aura::HandleNoImmediateEffect,                         //209 SPELL_AURA_MOD_MECHANIC_DURATION implemented in the SpellAuraHolder constructor
     &Aura::HandleNoImmediateEffect,                         //210 SPELL_AURA_MOD_SELF_RESURRECTION_RECOVERY
     &Aura::HandleNoImmediateEffect,                         //211 SPELL_AURA_MOD_PET_SPELL_CRIT_PERCENT_OF_OWNER
-    &Aura::HandleNoImmediateEffect,                         //212 SPELL_AURA_MOD_IGNORE_TARGET_ARMOR
+    &Aura::HandleNoImmediateEffect,                         //212 SPELL_AURA_MOD_IGNORE_TARGET_ARMOR implemented in SpellCaster::CalcArmorReducedDamage
     &Aura::HandleNoImmediateEffect,                         //213 SPELL_AURA_MOD_SPELL_DAMAGE_OF_INTELLECT_PERCENT
     &Aura::HandleNoImmediateEffect,                         //214 SPELL_AURA_MOD_MANA_GAIN_PERCENT
     &Aura::HandleNoImmediateEffect,                         //215 SPELL_AURA_MOD_PET_SPELL_HIT_PERCENT_OF_OWNER
