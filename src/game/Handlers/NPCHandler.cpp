@@ -46,6 +46,12 @@ enum StableResultCode
     STABLE_SUCCESS_BUY_SLOT = 0x0A,                         // buy slot success
 };
 
+enum StablePetListSlotFlag
+{
+    STABLE_PET_LIST_SLOT_CURRENT = 0x01,
+    STABLE_PET_LIST_SLOT_STABLE  = 0x02,
+};
+
 void WorldSession::HandleTabardVendorActivateOpcode(WorldPackets::Npc::TabardVendorActivate const& packet)
 {
     Creature* unit = GetPlayer()->GetNPCIfCanInteractWith(packet.guid, UNIT_NPC_FLAG_TABARDDESIGNER);
@@ -526,7 +532,7 @@ void WorldSession::SendStablePet(ObjectGuid guid)
         stabledPet.level = pet->GetLevel();
         stabledPet.name = pet->GetName();
         stabledPet.loyaltyLevel = pet->GetLoyaltyLevel();
-        stabledPet.slot = 0x01;                             // client slot 1 == current pet (0)
+        stabledPet.slot = STABLE_PET_LIST_SLOT_CURRENT;
         packet->pets.push_back(std::move(stabledPet));
     }
     // Send current pet from DB if dismissed or dead
@@ -538,7 +544,7 @@ void WorldSession::SendStablePet(ObjectGuid guid)
         stabledPet.level = currentPetData->level;
         stabledPet.name = currentPetData->name;
         stabledPet.loyaltyLevel = currentPetData->loyalty;
-        stabledPet.slot = 0x01;                             // client slot 1 == current pet (0)
+        stabledPet.slot = STABLE_PET_LIST_SLOT_CURRENT;
         packet->pets.push_back(std::move(stabledPet));
     }
     CharPetMap const& pets = sCharacterDatabaseCache.GetCharPetsMap();
@@ -553,7 +559,7 @@ void WorldSession::SendStablePet(ObjectGuid guid)
                 stabledPet.level = it->level;
                 stabledPet.name = it->name;
                 stabledPet.loyaltyLevel = it->loyalty;
-                stabledPet.slot = it->slot + 1;
+                stabledPet.slot = STABLE_PET_LIST_SLOT_STABLE;
                 packet->pets.push_back(std::move(stabledPet));
             }
 
@@ -807,20 +813,29 @@ void WorldSession::HandleBuyStableSlot(WorldPackets::Npc::BuyStableSlot const& p
     GetPlayer()->InterruptSpellsWithChannelFlags(AURA_INTERRUPT_INTERACTING_CANCELS);
     GetPlayer()->RemoveAurasWithInterruptFlags(AURA_INTERRUPT_INTERACTING_CANCELS);
 
-    if (GetPlayer()->m_stableSlots < MAX_PET_STABLES)
+    // TortoiseWoW: three slots can be bought, the fourth comes from Glyph of the Beastkeeper
+    uint32 nextSlot = GetPlayer()->m_stableSlots + 1;
+    if (nextSlot >= MAX_PET_STABLES)
     {
-        StableSlotPricesEntry const* SlotPrice = sStableSlotPricesStore.LookupEntry(GetPlayer()->m_stableSlots + 1);
-        if (_player->GetMoney() >= SlotPrice->Price)
-        {
-            ++GetPlayer()->m_stableSlots;
-            _player->ModifyMoney(-int32(SlotPrice->Price));
-            SendStableResult(STABLE_SUCCESS_BUY_SLOT);
-        }
-        else
-            SendStableResult(STABLE_ERR_MONEY);
+        SendStableResult(STABLE_ERR_STABLE);
+        return;
+    }
+
+    StableSlotPricesEntry const* slotPrice = sStableSlotPricesStore.LookupEntry(nextSlot);
+    if (!slotPrice)
+    {
+        SendStableResult(STABLE_ERR_STABLE);
+        return;
+    }
+
+    if (_player->GetMoney() >= slotPrice->Price)
+    {
+        ++GetPlayer()->m_stableSlots;
+        _player->ModifyMoney(-int32(slotPrice->Price));
+        SendStableResult(STABLE_SUCCESS_BUY_SLOT);
     }
     else
-        SendStableResult(STABLE_ERR_STABLE);
+        SendStableResult(STABLE_ERR_MONEY);
 }
 
 void WorldSession::HandleStableRevivePet(NullClientPacket const& /*packet*/)
