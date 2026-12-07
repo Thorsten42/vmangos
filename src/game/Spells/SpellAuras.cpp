@@ -4770,6 +4770,24 @@ void Aura::HandleAuraModResistance(bool apply, bool /*Real*/)
 
     Unit* target = GetTarget();
 
+    // TortoiseWoW: a player's own resistance auras that need a weapon need a
+    // fitting one in the main hand (a debuff such as Sunder Armor names the
+    // caster's weapon, not the victim's). Only the apply asks: a removal is
+    // called for an applied aura only (Aura::ApplyModifier) and takes the
+    // bonus back whatever the hand holds by then.
+    SpellEntry const* spellProto = GetSpellProto();
+    if (apply && spellProto->EquippedItemClass == ITEM_CLASS_WEAPON && target->GetTypeId() == TYPEID_PLAYER &&
+        GetCasterGuid() == target->GetObjectGuid())
+    {
+        Item* item = static_cast<Player*>(target)->GetWeaponForAttack(BASE_ATTACK, true, true);
+        if (!item || !item->IsFitToSpellRequirements(spellProto))
+        {
+            // Revert m_applied assigned in Aura::ApplyModifier
+            m_applied = false;
+            return;
+        }
+    }
+
     for (uint32 i = SPELL_SCHOOL_NORMAL; i < MAX_SPELL_SCHOOL; ++i)
     {
         if (m_modifier.m_miscvalue & (1 << i))
