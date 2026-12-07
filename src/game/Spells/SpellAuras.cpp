@@ -268,21 +268,21 @@ pAuraHandler AuraHandler[TOTAL_AURAS] =
     &Aura::HandleModHealingFromArmor,                       //199 SPELL_AURA_MOD_SPELL_HEALING_OF_ARMOR_PERCENT implemented in SpellCaster::SpellBaseHealingBonusDone
     &Aura::HandleNoImmediateEffect,                         //200 SPELL_AURA_TRANSFER_TOTEM_THREAT
     &Aura::HandleNoImmediateEffect,                         //201 SPELL_AURA_TRIGGER_AURA_ON_TOTEMS
-    &Aura::HandleNoImmediateEffect,                         //202 SPELL_AURA_MOD_PET_STAT_PERCENT_OF_OWNER
-    &Aura::HandleNoImmediateEffect,                         //203 SPELL_AURA_MOD_PET_ARMOR_PERCENT_OF_OWNER
-    &Aura::HandleNoImmediateEffect,                         //204 SPELL_AURA_MOD_PET_RESISTANCE_PERCENT_OF_OWNER
-    &Aura::HandleNoImmediateEffect,                         //205 SPELL_AURA_MOD_PET_ATTACK_POWER_PERCENT_OF_OWNER
-    &Aura::HandleNoImmediateEffect,                         //206 SPELL_AURA_MOD_PET_SPELL_DAMAGE_PERCENT_OF_OWNER
+    &Aura::HandleAuraModPetStatsFromOwner,                  //202 SPELL_AURA_MOD_PET_STAT_PERCENT_OF_OWNER implemented in Pet::UpdateStats
+    &Aura::HandleAuraModPetStatsFromOwner,                  //203 SPELL_AURA_MOD_PET_ARMOR_PERCENT_OF_OWNER implemented in Pet::UpdateArmor
+    &Aura::HandleAuraModPetStatsFromOwner,                  //204 SPELL_AURA_MOD_PET_RESISTANCE_PERCENT_OF_OWNER implemented in Pet::UpdateResistances
+    &Aura::HandleAuraModPetStatsFromOwner,                  //205 SPELL_AURA_MOD_PET_ATTACK_POWER_PERCENT_OF_OWNER implemented in Pet::UpdateAttackPowerAndDamage
+    &Aura::HandleAuraModPetStatsFromOwner,                  //206 SPELL_AURA_MOD_PET_SPELL_DAMAGE_PERCENT_OF_OWNER implemented in SpellCaster::SpellBaseDamageBonusDone and SpellBaseHealingBonusDone
     &Aura::HandleNoImmediateEffect,                         //207 SPELL_AURA_MOD_ATTACK_AND_SPELL_RANGE
     &Aura::HandleNoImmediateEffect,                         //208 SPELL_AURA_MOD_REAGENT_CONSUMPTION_CHANCE implemented in Spell::TakeReagents
     &Aura::HandleNoImmediateEffect,                         //209 SPELL_AURA_MOD_MECHANIC_DURATION implemented in the SpellAuraHolder constructor
     &Aura::HandleNoImmediateEffect,                         //210 SPELL_AURA_MOD_SELF_RESURRECTION_RECOVERY implemented in Spell::EffectSelfResurrect
-    &Aura::HandleNoImmediateEffect,                         //211 SPELL_AURA_MOD_PET_SPELL_CRIT_PERCENT_OF_OWNER
+    &Aura::HandleAuraModPetStatsFromOwner,                  //211 SPELL_AURA_MOD_PET_SPELL_CRIT_PERCENT_OF_OWNER implemented in Unit::GetSpellCritChance
     &Aura::HandleNoImmediateEffect,                         //212 SPELL_AURA_MOD_IGNORE_TARGET_ARMOR implemented in SpellCaster::CalcArmorReducedDamage
     &Aura::HandleNoImmediateEffect,                         //213 SPELL_AURA_MOD_SPELL_DAMAGE_OF_INTELLECT_PERCENT implemented in SpellCaster::SpellBaseDamageBonusDone
     &Aura::HandleModManaGainPercent,                        //214 SPELL_AURA_MOD_MANA_GAIN_PERCENT implemented in Unit::ModifyPower and Player::UpdateManaRegen
-    &Aura::HandleNoImmediateEffect,                         //215 SPELL_AURA_MOD_PET_SPELL_HIT_PERCENT_OF_OWNER
-    &Aura::HandleNoImmediateEffect,                         //216 SPELL_AURA_MOD_PET_MELEE_HIT_PERCENT_OF_OWNER
+    &Aura::HandleAuraModPetStatsFromOwner,                  //215 SPELL_AURA_MOD_PET_SPELL_HIT_PERCENT_OF_OWNER implemented in SpellCaster::MagicSpellHitChance
+    &Aura::HandleAuraModPetStatsFromOwner,                  //216 SPELL_AURA_MOD_PET_MELEE_HIT_PERCENT_OF_OWNER implemented in SpellCaster::GetMeleeMissChance
     &Aura::HandleNoImmediateEffect,                         //217 SPELL_AURA_MOD_ENERGY_REGEN_TIME implemented in Player::RegenerateAll
     &Aura::HandleNoImmediateEffect,                         //218 SPELL_AURA_PERIODIC_TRIGGER_SPELL2
     &Aura::HandleNoImmediateEffect,                         //219 SPELL_AURA_219
@@ -4243,6 +4243,22 @@ void Aura::HandleModManaGainPercent(bool /*apply*/, bool /*Real*/)
     // Mana regeneration is calculated in advance; recalculate it with the new modifier.
     if (Player* pPlayer = GetTarget()->ToPlayer())
         pPlayer->UpdateManaRegen();
+}
+
+// TortoiseWoW: pets gaining a percentage of their owner's stats; the values are
+// read in the stat and combat functions, this only refreshes the pet's stats
+void Aura::HandleAuraModPetStatsFromOwner(bool /*apply*/, bool /*Real*/)
+{
+    Unit* target = GetTarget();
+    Pet* pet = nullptr;
+
+    if (target->IsPlayer())
+        pet = static_cast<Player*>(target)->GetPet();
+    else if (target->IsPet())
+        pet = static_cast<Pet*>(target);
+
+    if (pet)
+        pet->UpdateAllStats();
 }
 
 void Aura::HandleModHealingFromArmor(bool /*apply*/, bool /*Real*/)
