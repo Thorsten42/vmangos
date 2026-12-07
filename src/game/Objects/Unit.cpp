@@ -4342,9 +4342,16 @@ void Unit::DelaySpellAuraHolder(uint32 spellId, int32 delaytime, ObjectGuid cast
             continue;
 
         if (holder->GetAuraDuration() < delaytime)
+        {
+            holder->AddSkippedTime(holder->GetAuraDuration());
             holder->SetAuraDuration(0);
+        }
         else
+        {
+            if (delaytime > 0)
+                holder->AddSkippedTime(delaytime);
             holder->SetAuraDuration(holder->GetAuraDuration() - delaytime);
+        }
 
         // push down the tick timer with the delay, otherwise we can still get max ticks even with pushback
         holder->RefreshAuraPeriodicTimers();
