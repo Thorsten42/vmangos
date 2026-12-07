@@ -176,12 +176,12 @@ enum ItemSubclassContainer
     ITEM_SUBCLASS_SOUL_CONTAINER                = 1,
     ITEM_SUBCLASS_HERB_CONTAINER                = 2,
     ITEM_SUBCLASS_ENCHANTING_CONTAINER          = 3,
-/*  [-ZERO] not used in pre-bc
     ITEM_SUBCLASS_ENGINEERING_CONTAINER         = 4,
     ITEM_SUBCLASS_GEM_CONTAINER                 = 5,
     ITEM_SUBCLASS_MINING_CONTAINER              = 6,
-    ITEM_SUBCLASS_LEATHERWORKING_CONTAINER      = 7
-*/
+    ITEM_SUBCLASS_LEATHERWORKING_CONTAINER      = 7,
+    ITEM_SUBCLASS_RATIONS_CONTAINER             = 8,  // Turtle: rations bags
+    ITEM_SUBCLASS_FISHING_CONTAINER             = 9   // Turtle: fishing bags
 };
 
 #define MAX_ITEM_SUBCLASS_CONTAINER               10     // Turtle: 0..9 (upstream 4)
@@ -269,7 +269,6 @@ enum ItemSubclassTradeGoods
     ITEM_SUBCLASS_PARTS                         = 1,
     ITEM_SUBCLASS_EXPLOSIVES                    = 2,
     ITEM_SUBCLASS_DEVICES                       = 3,
-/*  [-ZERO] not used in pre-bc
     ITEM_SUBCLASS_JEWELCRAFTING                 = 4,
     ITEM_SUBCLASS_CLOTH                         = 5,
     ITEM_SUBCLASS_LEATHER                       = 6,
@@ -279,7 +278,6 @@ enum ItemSubclassTradeGoods
     ITEM_SUBCLASS_ELEMENTAL                     = 10,
     ITEM_SUBCLASS_TRADE_GOODS_OTHER             = 11,
     ITEM_SUBCLASS_ENCHANTING                    = 12
-*/
 };
 
 #define MAX_ITEM_SUBCLASS_TRADE_GOODS             14     // Turtle: 0..13 (upstream 4)
@@ -303,6 +301,7 @@ enum ItemSubclassRecipe
     ITEM_SUBCLASS_FIRST_AID_MANUAL              = 7,
     ITEM_SUBCLASS_ENCHANTING_FORMULA            = 8,
     ITEM_SUBCLASS_FISHING_MANUAL                = 9,
+    ITEM_SUBCLASS_JEWELCRAFT_PLANS              = 10, // Turtle: jewelcrafting
 };
 
 #define MAX_ITEM_SUBCLASS_RECIPE                  11     // Turtle: 0..10 (upstream 10)
@@ -349,13 +348,11 @@ enum ItemSubclassPermanent
 enum ItemSubclassJunk
 {
     ITEM_SUBCLASS_JUNK                          = 0,
-/*  [-ZERO] not used in pre-bc
     ITEM_SUBCLASS_JUNK_REAGENT                  = 1,
     ITEM_SUBCLASS_JUNK_PET                      = 2,
     ITEM_SUBCLASS_JUNK_HOLIDAY                  = 3,
     ITEM_SUBCLASS_JUNK_OTHER                    = 4,
     ITEM_SUBCLASS_JUNK_MOUNT                    = 5
-*/
 };
 
 #define MAX_ITEM_SUBCLASS_JUNK                    6      // Turtle: 0..5 (upstream 1)
