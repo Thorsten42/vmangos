@@ -7183,6 +7183,11 @@ void Player::DuelComplete(DuelCompleteType type)
         script->OnDuelEnd(m_duel->opponent, this, type);
     });
 
+    // TortoiseWoW: no damage for 2 seconds after the duel (dots, pets, mobs)
+    uint32 const immuneUntil = WorldTimer::getMSTime() + 2 * IN_MILLISECONDS;
+    m_duelEndDamageImmuneUntil = immuneUntil;
+    m_duel->opponent->m_duelEndDamageImmuneUntil = immuneUntil;
+
     if (m_duel->opponent->m_duel)
         m_duel->opponent->m_duel->finished = true;
     m_duel->finished = true;

@@ -698,6 +698,11 @@ uint32 Unit::DealDamage(Unit* pVictim, uint32 damage, CleanDamage const* cleanDa
         });
     }
 
+    // TortoiseWoW: duelists take no damage for 2 seconds after a duel
+    if (Player const* pPlayerVictim = pVictim ? pVictim->ToPlayer() : nullptr)
+        if (pPlayerVictim->IsImmuneAfterDuel())
+            return 0;
+
     // World of Warcraft Client Patch 1.7.0 (2005-09-13)
     // - Fixed bug where self-inflicted damage, like Poisonous Blood, wouldn't
     //   break stealth.
