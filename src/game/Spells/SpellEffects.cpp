@@ -1887,6 +1887,10 @@ void Spell::EffectHeal(SpellEffectIndex effIdx)
             addhealth = float(scriptHeal);
         }
 
+        // TortoiseWoW: Alchemists' Stone
+        if (m_spellInfo->Category == SPELLCATEGORY_ITEM_COMBAT_CONSUMABLE_POTION && unitTarget->HasAura(17619))
+            addhealth *= 1.33f;
+
         addhealth = caster->SpellHealingBonusDone(unitTarget, m_spellInfo, effIdx, addhealth, HEAL, 1, this);
         addhealth = unitTarget->SpellHealingBonusTaken(caster, m_spellInfo, effIdx, addhealth, HEAL, 1, this);
 
@@ -2104,6 +2108,14 @@ void Spell::EffectEnergize(SpellEffectIndex effIdx)
 
     if (unitTarget->GetMaxPower(power) == 0)
         return;
+
+    // TortoiseWoW: Alchemists' Stone
+    if (m_spellInfo->Category == SPELLCATEGORY_ITEM_COMBAT_CONSUMABLE_POTION && unitTarget->HasAura(17619))
+        damage *= 1.33f;
+
+    // TortoiseWoW: talents that increase power gains (Improved Bloodrage)
+    if (Player* modOwner = m_casterUnit ? m_casterUnit->GetSpellModOwner() : nullptr)
+        modOwner->ApplySpellMod(m_spellInfo->Id, SPELLMOD_POWER_GAIN, damage, this);
 
 #if SUPPORTED_CLIENT_BUILD <= CLIENT_BUILD_1_9_4
     ExecuteLogInfo info(unitTarget->GetObjectGuid());
