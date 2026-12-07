@@ -5440,9 +5440,6 @@ void Spell::EffectAddExtraAttacks(SpellEffectIndex effIdx)
     if (!unitTarget->IsAlive() || unitTarget->IsExtraAttacksLocked())
         return;
 
-    if (unitTarget->GetExtraAttacks())
-        return;
-
     // World of Warcraft Client Patch 1.3.0 (2005-03-22)
     // - Fixed a bug where abilities that give extra attacks, like the paladin
     //   Reckoning talent, could cause the following swing to take longer than
@@ -5451,8 +5448,9 @@ void Spell::EffectAddExtraAttacks(SpellEffectIndex effIdx)
     unitTarget->ResetAttackTimer();
 #endif
 
+    // TortoiseWoW: extra attacks add up, to at most 5
     unitTarget->AddExtraAttackOnUpdate();
-    unitTarget->SetExtraAttaks(damage);
+    unitTarget->SetExtraAttaks(std::min(5u, uint32(damage) + unitTarget->GetExtraAttacks()));
 
     ExecuteLogInfo info(unitTarget->GetObjectGuid());
     info.extraAttacks.count = damage;
