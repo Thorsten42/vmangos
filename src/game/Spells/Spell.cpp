@@ -1599,6 +1599,35 @@ void Spell::DoAllEffectOnTarget(TargetInfo *target)
         hookArgs.spell_info = m_spellInfo;
         ScriptRegistry<WorldScript>::ForEach([&](WorldScript* script) { script->OnMcmHook(hookArgs.id, &hookArgs); });
     }
+    else if (Player* pTargetPlayer = unit->ToPlayer())
+    {
+        // Turtle: quest objectives for casting a spell on a player (quest_cast_objective)
+        if (Player* pCasterPlayer = m_caster->ToPlayer())
+        {
+            if (std::vector<QuestSpellCastObjective> const* pObjectives = sObjectMgr.GetQuestCastObjectivesForSpell(m_spellInfo->Id))
+            {
+                for (auto const& itr : *pObjectives)
+                {
+                    if (pCasterPlayer->GetQuestStatus(itr.questId) != QUEST_STATUS_INCOMPLETE)
+                        continue;
+                    if (itr.playerClass && pTargetPlayer->GetClass() != itr.playerClass)
+                        continue;
+
+                    uint32 dummyCreditId = 0;
+                    if (itr.playerGuid <= 0)
+                    {
+                        if ((itr.playerGuid < 0) == pTargetPlayer->IsGameMaster())
+                            dummyCreditId = itr.questId + itr.idx * 10;
+                    }
+                    else if (uint32(itr.playerGuid) == pTargetPlayer->GetGUIDLow())
+                        dummyCreditId = itr.playerGuid;
+
+                    if (dummyCreditId)
+                        pCasterPlayer->KilledMonsterCredit(dummyCreditId);
+                }
+            }
+        }
+    }
 
 
     // World of Warcraft Client Patch 1.8.0 (2005-10-11)
