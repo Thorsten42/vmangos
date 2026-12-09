@@ -1139,6 +1139,13 @@ void Unit::Kill(Unit* pVictim, SpellEntry const* spellProto, bool durabilityLoss
         else if (pPlayerTap)
             pPlayerTap->RewardSinglePlayerAtKill(pVictim);
     }
+    // TortoiseWoW: a hardcore character's death is announced and logged.
+    if (pPlayerVictim && pPlayerVictim->IsHardcore() && !(spellProto && spellProto->Id == 27965))
+    {
+        pPlayerVictim->AnnounceHardcoreDeath(this);
+        pPlayerVictim->LogHardcoreDeath();
+    }
+
     if (pPlayerVictim)
         pPlayerVictim->RewardHonorOnDeath();
 
