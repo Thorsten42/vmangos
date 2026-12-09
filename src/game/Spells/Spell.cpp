@@ -5590,6 +5590,10 @@ SpellCastResult Spell::CheckCast(bool strict)
             }
             else if (IsExplicitlySelectedUnitTarget(j) && !m_spellInfo->CanTargetAliveState(target->IsAlive()))
                 return SPELL_FAILED_BAD_TARGETS;
+            // TortoiseWoW: an unflagged hardcore character cannot target flagged players
+            else if (m_caster->IsPlayer() && static_cast<Player const*>(m_caster)->IsHardcore() && !static_cast<Player const*>(m_caster)->IsPvP() &&
+                     IsExplicitlySelectedUnitTarget(j) && target->IsPvP() && target->IsCharmerOrOwnerPlayerOrPlayerItself())
+                return SPELL_FAILED_BAD_TARGETS;
         }
 
         // check creature type

@@ -997,6 +997,12 @@ uint32 Unit::DealDamage(Unit* pVictim, uint32 damage, CleanDamage const* cleanDa
 #undef SKIP_STEALTH
 }
 
+bool Unit::HasHCImmunity() const
+{
+    Player const* pPlayer = ToPlayer();
+    return pPlayer && pPlayer->HasHCImmunity();
+}
+
 void Unit::Kill(Unit* pVictim, SpellEntry const* spellProto, bool durabilityLoss)
 {
     // find player: owner of controlled `this` or `this` itself maybe
@@ -1119,6 +1125,13 @@ void Unit::Kill(Unit* pVictim, SpellEntry const* spellProto, bool durabilityLoss
         else if (pPlayerTap)
             pPlayerTap->RewardSinglePlayerAtKill(pVictim);
     }
+    // TortoiseWoW: a hardcore character's death is announced and logged.
+    if (pPlayerVictim && pPlayerVictim->IsHardcore() && !(spellProto && spellProto->Id == 27965))
+    {
+        pPlayerVictim->AnnounceHardcoreDeath(this);
+        pPlayerVictim->LogHardcoreDeath();
+    }
+
     if (pPlayerVictim)
         pPlayerVictim->RewardHonorOnDeath();
 
