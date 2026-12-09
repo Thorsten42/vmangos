@@ -3009,7 +3009,7 @@ void Player::GiveXP(uint32 xp, Unit const* victim)
     if (GetPersonalXpRate() >= 0.0f)
         xp *= GetPersonalXpRate();
 
-    if (xp < 1)
+    if (xp < 1 || !HasXPGainEnabled())
         return;
 
     if (!IsAlive())
@@ -4469,6 +4469,7 @@ void Player::DeleteFromDB(ObjectGuid playerGuid, uint32 accountId, bool updateRe
             CharacterDatabase.PExecute("DELETE FROM `character_reputation` WHERE `guid` = '%u'", lowGuid);
             CharacterDatabase.PExecute("DELETE FROM `character_skills` WHERE `guid` = '%u'", lowGuid);
             CharacterDatabase.PExecute("DELETE FROM `character_forgotten_skills` WHERE `guid` = '%u'", lowGuid);
+            CharacterDatabase.PExecute("DELETE FROM `character_variables` WHERE `guid` = '%u'", lowGuid);
             CharacterDatabase.PExecute("DELETE FROM `character_spell` WHERE `guid` = '%u'", lowGuid);
             CharacterDatabase.PExecute("DELETE FROM `character_spell_cooldown` WHERE `guid` = '%u'", lowGuid);
             CharacterDatabase.PExecute("DELETE FROM `character_stats` WHERE `guid` = '%u'", lowGuid);
@@ -6196,7 +6197,7 @@ void Player::CheckAreaExploreAndOutdoor()
             GetCheatData()->OnExplore(p);
             uint32 area = p->Id;
             uint32 xp = 0;
-            if (p->AreaLevel > 0 && GetLevel() < sWorld.getConfig(CONFIG_UINT32_MAX_PLAYER_LEVEL))
+            if (p->AreaLevel > 0 && GetLevel() < sWorld.getConfig(CONFIG_UINT32_MAX_PLAYER_LEVEL) && HasXPGainEnabled())
             {
                 float const explorationRate = sWorld.getConfig(CONFIG_FLOAT_RATE_XP_EXPLORE);
                 int32 const diff = int32(GetLevel()) - p->AreaLevel;
@@ -14839,6 +14840,8 @@ bool Player::LoadFromDB(ObjectGuid guid, SqlQueryHolder* holder)
     // Phasing
     SetWorldMask(fields[55].GetUInt32());
 
+    m_xpGain = fields[58].GetBool();
+
     // overwrite some data fields
     SetByteValue(UNIT_FIELD_BYTES_0, UNIT_BYTES_0_OFFSET_RACE, fields[3].GetUInt8()); // race
     SetByteValue(UNIT_FIELD_BYTES_0, UNIT_BYTES_0_OFFSET_CLASS, fields[4].GetUInt8()); // class
@@ -15171,6 +15174,8 @@ bool Player::LoadFromDB(ObjectGuid guid, SqlQueryHolder* holder)
 #if SUPPORTED_CLIENT_BUILD > CLIENT_BUILD_1_10_2
     _LoadForgottenSkills(holder->TakeResult(PLAYER_LOGIN_QUERY_FORGOTTEN_SKILLS));
 #endif
+
+    _LoadVariables(holder->TakeResult(PLAYER_LOGIN_QUERY_VARIABLES));
 
     // apply original stats mods before spell loading or item equipment that call before equip _RemoveStatsMods()
 
@@ -16589,7 +16594,7 @@ void Player::SaveToDB(bool online, bool force)
                               "`extra_flags`, `stable_slots`, `zone`, `death_expire_time`,"
                               "`honor_rank_points`, `honor_highest_rank`, `honor_standing`, `honor_last_week_hk`, `honor_last_week_cp`, `honor_stored_hk`, `honor_stored_dk`, "
                               "`watched_faction`, `drunk`, `health`, `power1`, `power2`, `power3`, `power4`, `power5`, "
-                              "`explored_zones`, `equipment_cache`, `ammo_id`, `action_bars`, `world_phase_mask`, `create_time`) "
+                              "`explored_zones`, `equipment_cache`, `ammo_id`, `action_bars`, `world_phase_mask`, `create_time`, `xp_gain`) "
                               "VALUES ( ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, "
                               "?, ?, ?, ?, ?, ?, "
                                "?, ?, ?, ?, ?, "
@@ -16598,7 +16603,7 @@ void Player::SaveToDB(bool online, bool force)
                               "?, ?, ?, ?, ?, "
                               "?, ?, ?, ?, ?, ?, ?, "
                               "?, ?, ?, ?, ?, ?, ?, ?, "
-                              "?, ?, ?, ?)");
+                              "?, ?, ?, ?, ?)");
 
     uberInsert.addUInt32(GetGUIDLow());
     uberInsert.addUInt32(GetSession()->GetAccountId());
@@ -16717,6 +16722,7 @@ void Player::SaveToDB(bool online, bool force)
     uberInsert.addUInt32(uint32(GetByteValue(PLAYER_FIELD_BYTES, PLAYER_FIELD_BYTES_OFFSET_ACTION_BARS)));
     uberInsert.addUInt32(GetWorldMask());
     uberInsert.addUInt64(uint64(m_createTime));
+    uberInsert.addUInt8(m_xpGain ? 1 : 0);
     uberInsert.Execute();
 
     _SaveBGData();
@@ -16726,6 +16732,7 @@ void Player::SaveToDB(bool online, bool force)
     _SaveSpellCooldowns();
     _SaveAuras();
     _SaveSkills();
+    _SaveVariables();
     m_reputationMgr.SaveToDB();
     m_honorMgr.Save();
 
@@ -20932,6 +20939,36 @@ void Player::_LoadForgottenSkills(std::unique_ptr<QueryResult> result)
     }
 }
 #endif
+
+void Player::_LoadVariables(std::unique_ptr<QueryResult> result)
+{
+    //                                                      0           1
+    // SetPQuery(PLAYER_LOGIN_QUERY_VARIABLES, "SELECT `variable`, `value` FROM `character_variables` WHERE `guid` = '%u'", GUID_LOPART(m_guid));
+
+    if (!result)
+        return;
+
+    do
+    {
+        Field* fields = result->Fetch();
+        m_variables[static_cast<PlayerVariables>(fields[0].GetUInt32())] = fields[1].GetCppString();
+    }
+    while (result->NextRow());
+}
+
+void Player::_SaveVariables()
+{
+    static SqlStatementID saveVariable;
+
+    for (auto const& itr : m_variables)
+    {
+        SqlStatement stmt = CharacterDatabase.CreateStatement(saveVariable, "REPLACE INTO `character_variables` (`guid`, `variable`, `value`) VALUES (?, ?, ?)");
+        stmt.addUInt32(GetGUIDLow());
+        stmt.addUInt32(static_cast<uint32>(itr.first));
+        stmt.addString(itr.second);
+        stmt.Execute();
+    }
+}
 
 void Player::LoadSkillsFromFields()
 {
