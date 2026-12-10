@@ -184,6 +184,7 @@ set (SCRIPTS_SRCS
     eastern_kingdoms/westfall/deadmines/instance_deadmines.cpp
     eastern_kingdoms/wetlands/wetlands.cpp
     kalimdor/ashenvale/ashenvale.cpp
+    kalimdor/ashenvale/blackfathom_deeps/boss_velthelaxx_the_defiler.cpp
     kalimdor/ashenvale/blackfathom_deeps/instance_blackfathom_deeps.cpp
     kalimdor/azshara/azshara.cpp
     kalimdor/darkshore/darkshore.cpp
