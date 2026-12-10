@@ -393,6 +393,7 @@ class WorldSession
 
         // NPC
         void SendListInventory(ObjectGuid guid, uint8 menu_type = VENDOR_MENU_ALL);
+        void SendRestoreItemList(ObjectGuid vendorguid);
         bool CheckBanker(ObjectGuid guid);
         void SendShowBank(ObjectGuid guid);
         void SendTabardVendorActivate(ObjectGuid guid);
