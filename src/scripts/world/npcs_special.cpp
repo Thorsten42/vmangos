@@ -26,13 +26,15 @@ EndScriptData
 #include "../kalimdor/moonglade/boss_omen.h"
 #include "CritterAI.h"
 #include <array>
-#include "Utilities/EventMap.h"
+#include <ctime>
 
 /* ContentData
 npc_chicken_cluck       100%    support for quest 3861 (Cluck!)
+npc_guardian            100%    guardianAI used to prevent players from accessing off-limits areas. Not in use by SD2
 npc_injured_patient     100%    patients for triage-quests (6622 and 6624)
 npc_doctor              100%    Gustaf Vanhowzen and Gregory Victor, quest 6622 and 6624 (Triage)
 npc_mount_vendor        100%    Regular mount vendors all over the world. Display gossip if player doesn't meet the requirements to buy
+npc_sayge               100%    Darkmoon event fortune teller, buff player based on answers given
 npc_event_fireworks     100%    Shoots fireworks every hour. Used for New Year's Eve event.
 EndContentData */
 
@@ -125,6 +127,31 @@ struct npc_chicken_cluckAI : public CritterAI
 CreatureAI* GetAI_npc_chicken_cluck(Creature* pCreature)
 {
     return new npc_chicken_cluckAI(pCreature);
+}
+
+bool QuestAccept_npc_chicken_cluck(Player* pPlayer, Creature* pCreature, Quest const* pQuest)
+{
+    if (pQuest->GetQuestId() == QUEST_CLUCK)
+    {
+        pCreature->PMonsterEmote("Chicken looks up at you expectantly");
+        if (npc_chicken_cluckAI* pChickenAI = dynamic_cast<npc_chicken_cluckAI*>(pCreature->AI()))
+            pChickenAI->Reset();
+    }
+
+    return true;
+}
+
+bool QuestRewarded_npc_chicken_cluck(Player* pPlayer, Creature* pCreature, const Quest* pQuest)
+{
+    if (pQuest->GetQuestId() == QUEST_CLUCK)
+    {
+        pCreature->CastSpell(pCreature, 13563, false);
+        pCreature->PMonsterEmote("Chicken looks up at you quizzically. Maybe you should inspect it?");
+        if (npc_chicken_cluckAI* pChickenAI = dynamic_cast<npc_chicken_cluckAI*>(pCreature->AI()))
+            pChickenAI->Reset();
+    }
+
+    return true;
 }
 
 /*######
@@ -845,6 +872,45 @@ CreatureAI* GetAI_npc_arcanite_dragonling(Creature* pCreature)
 }
 
 /*######
+## mithril dragonling
+######*/
+
+struct npc_mithril_dragonlingAI : ScriptedPetAI
+{
+	explicit npc_mithril_dragonlingAI(Creature* pCreature) : ScriptedPetAI(pCreature)
+	{
+		m_creature->SetCanModifyStats(true);
+		m_creature->GetCharmInfo()->SetReactState(REACT_AGGRESSIVE);
+		npc_mithril_dragonlingAI::Reset();
+	}
+
+	uint32 m_flamebreathTimer;
+
+	void Reset() override
+	{
+		m_flamebreathTimer = urand(10000, 60000);
+	}
+
+	void UpdatePetAI(const uint32 uiDiff) override
+	{
+		if (m_flamebreathTimer < uiDiff)
+		{
+			if (DoCastSpellIfCan(m_creature->GetVictim(), SPELL_FLAME_BREATH) == CAST_OK)
+				m_flamebreathTimer = urand(10000, 60000);
+		}
+		else
+			m_flamebreathTimer -= uiDiff;
+
+		ScriptedPetAI::UpdatePetAI(uiDiff);
+	}
+};
+
+CreatureAI* GetAI_npc_mithril_dragonling(Creature* pCreature)
+{
+	return new npc_mithril_dragonlingAI(pCreature);
+}
+
+/*######
 ## Emerald Dragon Whelp
 ######*/
 
@@ -973,13 +1039,26 @@ struct npc_the_cleanerAI : public ScriptedAI
         if (m_uiDespawnTimer < uiDiff)
         {
             if (m_creature->GetThreatManager().getThreatList().empty())
+            {
                 m_creature->ForcedDespawn();
+                return;
+            }
         }
         else
             m_uiDespawnTimer -= uiDiff;
 
         if (!m_creature->SelectHostileTarget() || !m_creature->GetVictim())
             return;
+
+        if (Player* pPlayer = m_creature->GetVictim()->ToPlayer())
+        {
+            if (pPlayer->IsHardcore())
+            {
+                m_creature->GetThreatManager().modifyThreatPercent(pPlayer, -101);
+                pPlayer->TeleportToHomebind();
+                return;
+            }
+        }
 
         DoMeleeAttackIfReady();
     }
@@ -1239,6 +1318,11 @@ struct npc_summon_possessedAI : ScriptedAI
         }
 
         ScriptedAI::JustDied(pKiller);
+    }
+
+    void AttackStart(Unit* pTarget) override
+    {
+
     }
 };
 
@@ -1818,10 +1902,12 @@ CreatureAI* GetAI_npc_sickly_critter(Creature* pCreature)
 
 enum
 {
-    SPELL_EXPLOSION         = 13259,
-    SPELL_PET_BOMB_PASSIVE  = 13260,
-    SPELL_MALFUNCTION_EXPL  = 13261,
-    SPELL_QUIET_SUICIDE     = 3617
+    SPELL_EXPLOSION_STRONG        = 13259,
+    SPELL_EXPLOSION_WEAK          = 51243,
+    SPELL_PET_BOMB_PASSIVE_STRONG = 13260,
+    SPELL_PET_BOMB_PASSIVE_WEAK   = 51263,
+    SPELL_MALFUNCTION_EXPLOSION   = 13261,
+    SPELL_QUIET_SUICIDE           = 3617
 };
 
 struct npc_goblin_bomb_dispenserAI : ScriptedPetAI
@@ -1849,8 +1935,6 @@ struct npc_goblin_bomb_dispenserAI : ScriptedPetAI
     {
         m_bExploded = false;
         m_uiAliveTimer = MINUTE * IN_MILLISECONDS;
-
-        m_creature->CastSpell(m_creature, SPELL_PET_BOMB_PASSIVE, true);
     }
 
     void JustDied(Unit* /*pKiller*/) override
@@ -1859,13 +1943,25 @@ struct npc_goblin_bomb_dispenserAI : ScriptedPetAI
             pPet->DelayedUnsummon(5000, PET_SAVE_AS_DELETED);
     }
 
-    void UpdateAI(uint32 const uiDiff) override
+    uint32 GetExplosionSpell() const
+    {
+        switch (m_creature->GetEntry())
+        {
+            case 8937:
+                return SPELL_EXPLOSION_STRONG;
+            case 59962:
+                return SPELL_EXPLOSION_WEAK;
+        }
+        return SPELL_QUIET_SUICIDE;
+    }
+
+    void UpdateAI(const uint32 uiDiff) override
     {
         if (!m_bExploded)
         {
             if (m_uiAliveTimer <= uiDiff)
             {
-                m_creature->CastSpell(m_creature, SPELL_EXPLOSION, true);
+                m_creature->CastSpell(m_creature, GetExplosionSpell(), true);
                 m_bExploded = true;
             }
             else
@@ -1997,7 +2093,9 @@ struct npc_kwee_peddlefeetAI : public ScriptedAI
         if (!sGameEventMgr.IsActiveEvent(EVENT_LOVE_IS_IN_THE_AIR))
         {
             SetVariables();
-            m_creature->RemoveFlag(UNIT_NPC_FLAGS, UNIT_NPC_FLAG_QUESTGIVER);
+
+            // Turtle: allow turning in the quests
+            // m_creature->RemoveFlag(UNIT_NPC_FLAGS, UNIT_NPC_FLAG_QUESTGIVER);
         }
         Reset();
     }
@@ -2133,6 +2231,10 @@ bool GossipHello_npc_kwee_peddlefeet(Player* pPlayer, Creature* pCreature)
     {
         if (npc_kwee_peddlefeetAI* kweeAI = dynamic_cast<npc_kwee_peddlefeetAI*>(pCreature->AI()))
         {
+            // Turtle: allow turning in the quests
+            if (pCreature->IsQuestGiver())
+                pPlayer->PrepareQuestMenu(pCreature->GetGUID());
+
             uint32 faction = kweeAI->winningFaction;
             uint32 textId = faction == VAR_KWEE_HORDE ? TEXT_ID_VICTORY_H : faction == VAR_KWEE_ALLIANCE ? TEXT_ID_VICTORY_A : TEXT_ID_TIE;
             pPlayer->PlayerTalkClass->SendGossipMenu(textId, pCreature->GetObjectGuid());
@@ -2195,7 +2297,7 @@ struct npc_oozeling_jubjubAI : public ScriptedPetAI
         m_uiReturnTimer = 0;
     }
 
-    void SpellHit(SpellCaster*, SpellEntry const* pSpell) override
+    void SpellHit(SpellCaster* pUnit, const SpellEntry* pSpell) override
     {
         if (pSpell->Id == SPELL_DARK_IRON_MUG)
             m_uiReturnTimer = 10000;
@@ -2269,11 +2371,13 @@ bool GossipSelect_npc_res_fixer(Player* pPlayer, Creature* pCreature, uint32 uiS
 
 void AddSC_npcs_special()
 {
-    Script* newscript;
+    Script *newscript;
 
     newscript = new Script;
     newscript->Name = "npc_chicken_cluck";
     newscript->GetAI = &GetAI_npc_chicken_cluck;
+    newscript->pQuestAcceptNPC = &QuestAccept_npc_chicken_cluck;
+    newscript->pQuestRewardedNPC = &QuestRewarded_npc_chicken_cluck;
     newscript->RegisterSelf();
 
     newscript = new Script;
@@ -2313,9 +2417,19 @@ void AddSC_npcs_special()
     newscript->RegisterSelf();
 
     newscript = new Script;
+    newscript->Name = "npc_pats_firework_guy";
+    newscript->GetAI = &GetAI_npc_pats_firework_guy;
+    newscript->RegisterSelf();
+
+    newscript = new Script;
     newscript->Name = "npc_arcanite_dragonling";
     newscript->GetAI = &GetAI_npc_arcanite_dragonling;
     newscript->RegisterSelf();
+
+	newscript = new Script;
+	newscript->Name = "npc_mithril_dragonling";
+	newscript->GetAI = &GetAI_npc_mithril_dragonling;
+	newscript->RegisterSelf();
 
     newscript = new Script;
     newscript->Name = "npc_emerald_dragon_whelp";
@@ -2331,17 +2445,6 @@ void AddSC_npcs_special()
     newscript->Name = "npc_the_cleaner";
     newscript->GetAI = &GetAI_npc_the_cleaner;
     newscript->RegisterSelf();
-
-    newscript = new Script;
-    newscript->Name = "npc_pats_firework_guy";
-    newscript->GetAI = &GetAI_npc_pats_firework_guy;
-    newscript->RegisterSelf();
-    /*
-    newscript = new Script;
-    newscript->Name = "npc_firestarter_regular";
-    newscript->GetAI = &GetAI_npc_firestarter_regular;
-    newscript->RegisterSelf();
-    */
 
     newscript = new Script;
     newscript->Name = "npc_summon_possessed";
