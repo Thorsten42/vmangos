@@ -637,7 +637,7 @@ void WorldSession::HandleGuildDelRankOpcode(NullClientPacket const& /*packet*/)
         return;
     }
 
-    guild->DelRank();
+    guild->DelRank(GetPlayer());
 
     guild->SendQueryResponse(this);
     guild->SendGuildRoster();                                        // broadcast for tab rights update
