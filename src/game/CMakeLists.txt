@@ -23,6 +23,7 @@ set (game_SRCS
     Conditions.cpp
     CollectionMgr.cpp
     CustomMerchantMgr.cpp
+    ShopMgr.cpp
     CreatureGroups.cpp
     DailyQuestHandler.cpp
     GameEventMgr.cpp
@@ -291,6 +292,7 @@ set (game_SRCS
     SocialMgr.h
     CollectionMgr.h
     CustomMerchantMgr.h
+    ShopMgr.h
     TransmogMgr.h
     UnitEvents.h
     Weather.h
