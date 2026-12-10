@@ -95,8 +95,8 @@ struct mob_anubisath_guardianAI : public ScriptedAI
 
     void JustDied(Unit* pKiller) override
     {
-        if (GameObject *pObsidian = m_creature->SummonGameObject(OBJ_SMALL_OBSIDIAN_CHUNK, m_creature->GetPositionX(), m_creature->GetPositionY(), m_creature->GetPositionZ(), 0, 0, 0, 0, 0, -1, false))
-            pObsidian->SetRespawnTime(345600);
+        m_creature->SummonGameObject(OBJ_SMALL_OBSIDIAN_CHUNK, m_creature->GetPositionX(), m_creature->GetPositionY(), m_creature->GetPositionZ(), 0, 0, 0, 0, 0, -1, false);
+        m_creature->ForcedDespawn(8000); // 8 Seconds until despawn
     }
 
     void Aggro(Unit* pWho) override
@@ -176,7 +176,7 @@ struct mob_anubisath_guardianAI : public ScriptedAI
 
         if (m_uiSummon_Timer < uiDiff)
         {
-            if (m_uiSummonCount < 4)
+            if (m_uiSummonCount < 4 && m_creature->IsAlive())
             {
                 m_creature->SummonCreature(m_uiNPCSummon,
                                            m_creature->GetPositionX(),
@@ -888,7 +888,7 @@ struct SwarmguardNeedlerAI : public ScriptedAI
     {
         m_uiUpdateTarget_Timer = 2000;
         m_uiTuubidGuid = 0;
-        m_uiCleave_Timer = urand(6000, 12000);
+        m_uiCleave_Timer = urand(4000, 16000);;
         m_bisTuubidAlive = true;
     }
 
@@ -931,7 +931,7 @@ struct SwarmguardNeedlerAI : public ScriptedAI
         if (m_uiCleave_Timer < uiDiff)
         {
             if (DoCastSpellIfCan(m_creature->GetVictim(), SPELL_CLEAVE) == CAST_OK)
-                m_uiCleave_Timer = 8000;
+                m_uiCleave_Timer = urand(4000, 16000);
         }
         else
             m_uiCleave_Timer -= uiDiff;
