@@ -1,4 +1,5 @@
 #include "scriptPCH.h"
+#include "ScriptObjects.h"
 
 enum NorthwindJousting
 {
@@ -52,7 +53,8 @@ enum NorthwindJousting
 
 enum NorthwindDarkerThanIron
 {
-    QUEST_DARKER_THAN_IRON             = 41677,
+    QUEST_DARKER_THAN_IRON             = 41677, // Alliance
+    QUEST_VILE_DWARVEN_PIGS            = 41682, // Horde
     GO_DARK_IRON_GUNPOWDER_KEG         = 2020173,
     GO_DARK_IRON_KEG_FLAME             = 2000838,
     NPC_IDOL_OVEN_FIRE_TARGET          = 8662,
@@ -447,6 +449,12 @@ struct go_dark_iron_gunpowder_kegAI : public GameObjectAI
     uint32 m_explosionTimer;
     bool m_pendingExplosion;
 
+    static bool HasKegQuest(Player const* pPlayer)
+    {
+        return pPlayer->GetQuestStatus(QUEST_DARKER_THAN_IRON) == QUEST_STATUS_INCOMPLETE ||
+            pPlayer->GetQuestStatus(QUEST_VILE_DWARVEN_PIGS) == QUEST_STATUS_INCOMPLETE;
+    }
+
     bool OnUse(Unit* pUser) override
     {
         Player* pPlayer = pUser ? pUser->ToPlayer() : nullptr;
@@ -456,7 +464,7 @@ struct go_dark_iron_gunpowder_kegAI : public GameObjectAI
         if (m_pendingExplosion)
             return true;
 
-        if (pPlayer->GetQuestStatus(QUEST_DARKER_THAN_IRON) != QUEST_STATUS_INCOMPLETE)
+        if (!HasKegQuest(pPlayer))
             return true;
 
         SendKegNpcText(pPlayer);
@@ -501,7 +509,7 @@ struct go_dark_iron_gunpowder_kegAI : public GameObjectAI
 
     void StartExplosion(Player* pPlayer)
     {
-        if (!pPlayer || m_pendingExplosion || pPlayer->GetQuestStatus(QUEST_DARKER_THAN_IRON) != QUEST_STATUS_INCOMPLETE)
+        if (!pPlayer || m_pendingExplosion || !HasKegQuest(pPlayer))
             return;
 
         me->SetActiveObjectState(true);
@@ -585,10 +593,33 @@ struct go_dark_iron_gunpowder_kegAI : public GameObjectAI
     }
 };
 
-// VMaNGOS port: Tortoise attaches go_dark_iron_gunpowder_kegAI to the keg by
-// entry through an AllGameObjectScript (ScriptObjects.h, part of its Eluna
-// integration), which this core does not have yet; the keg has no script name
-// in Turtle's world, so it stays inactive here.
+// The keg has no script name in Turtle's world: the AI is attached by entry.
+class northwind_gameobject_script : public AllGameObjectScript
+{
+public:
+    northwind_gameobject_script() : AllGameObjectScript("northwind_gameobject_script") {}
+
+    GameObjectAI* GetGameObjectAI(GameObject* pGo) const override
+    {
+        if (pGo->GetEntry() == GO_DARK_IRON_GUNPOWDER_KEG)
+            return new go_dark_iron_gunpowder_kegAI(pGo);
+
+        return nullptr;
+    }
+
+    bool CanGameObjectGossipSelect(Player* pPlayer, GameObject* pGo, uint32 uiSender, uint32 uiAction, char const* /*code*/) override
+    {
+        if (!pGo || pGo->GetEntry() != GO_DARK_IRON_GUNPOWDER_KEG || uiSender != GOSSIP_SENDER_MAIN || uiAction != GOSSIP_DARK_IRON_KEG_OPTION)
+            return false;
+
+        go_dark_iron_gunpowder_kegAI* pAI = dynamic_cast<go_dark_iron_gunpowder_kegAI*>(pGo->AI());
+        if (!pAI)
+            return false;
+
+        pAI->StartExplosion(pPlayer);
+        return true;
+    }
+};
 
 /*
  * Debug GM gossip for manually testing Northwind jousting variations.
@@ -649,6 +680,8 @@ bool GossipSelect_npc_duke_sherwood(Player* pPlayer, Creature* pCreature, uint32
 
 void AddSC_northwind()
 {
+    new northwind_gameobject_script();
+
     Script* pNewScript = new Script;
     pNewScript->Name = "npc_duke_sherwood";
     pNewScript->GetAI = &GetAI_npc_duke_sherwood;
