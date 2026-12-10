@@ -118,6 +118,7 @@ set (game_SRCS
     Handlers/BattleGroundHandler.cpp
     Handlers/ChannelHandler.cpp
     Handlers/CharacterHandler.cpp
+    Handlers/PlayerLoginQueryHolder.cpp
     Handlers/ChatHandler.cpp
     Handlers/CombatHandler.cpp
     Handlers/DuelHandler.cpp
@@ -238,6 +239,7 @@ set (game_SRCS
     Server/Packets/TaxiPackets.cpp
     Server/Packets/TradePackets.cpp
     Server/Packets/WardenPackets.cpp
+    Server/HeadlessSessionMgr.cpp
     Server/WorldSession.cpp
     Server/WorldSocket.cpp
     Server/WorldSocketMgr.cpp
@@ -383,6 +385,7 @@ set (game_SRCS
     LFT/LFTMgr.h
     Handlers/AddonHandler.h
     Handlers/NPCHandler.h
+    Handlers/PlayerLoginQueryHolder.h
     LFG/LFGDefines.h
     LFG/LFGMgr.h
     LFG/LFGQueue.h
@@ -507,6 +510,8 @@ set (game_SRCS
     Server/Packets/TradePackets.h
     Server/Packets/WardenPackets.h
     Server/WorldPacket.h
+    Server/HeadlessSessionMgr.h
+    Server/SessionTransport.h
     Server/WorldSession.h
     Server/WorldSocket.h
     Server/WorldSocketMgr.h
