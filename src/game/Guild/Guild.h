@@ -24,8 +24,10 @@
 
 #include "Common.h"
 #include "ObjectAccessor.h"
+#include <memory>
 
 class Petition;
+class GuildBank;
 
 #define GUILD_EVENTLOG_MAX_RECORDS  100
 #define GUILD_RANKS_MIN_COUNT   5
@@ -254,6 +256,10 @@ class Guild
         void CreateDefaultGuildRanks(int locale_idx);
         void Disband();
 
+        // TortoiseWoW's guild bank, loaded on first use; Inferno (HC60)
+        // characters have their own.
+        GuildBank* GetBank(bool inferno);
+
         typedef std::unordered_map<uint32, MemberSlot> MemberList;
         typedef std::vector<RankInfo> RankList;
 
@@ -315,7 +321,7 @@ class Guild
         }
 
         void CreateRank(std::string name,uint32 rights);
-        void DelRank();
+        void DelRank(Player* player = nullptr);
         std::string GetRankName(uint32 rankId) const;
         uint32 GetRankRights(uint32 rankId) const;
         uint32 GetRanksSize() const { return m_Ranks.size(); }
@@ -386,6 +392,8 @@ class Guild
         uint32 m_GuildEventLogNextGuid;
 
     private:
+        std::unique_ptr<GuildBank> m_banks[2];
+
         void UpdateAccountsNumber() { m_accountsNumber = 0;}// mark for lazy calculation at request in GetAccountsNumber
 };
 #endif
