@@ -134,6 +134,7 @@ set (SCRIPTS_SRCS
     eastern_kingdoms/elwynn_forest/elwynn_forest.cpp
     eastern_kingdoms/hillsbrad_foothills/hillsbrad_foothills.cpp
     eastern_kingdoms/hinterlands/hinterlands.cpp
+    eastern_kingdoms/ironforge/ironforge.cpp
     eastern_kingdoms/loch_modan/loch_modan.cpp
     eastern_kingdoms/searing_gorge/searing_gorge.cpp
     eastern_kingdoms/silverpine_forest/silverpine_forest.cpp
@@ -244,6 +245,7 @@ set (SCRIPTS_SRCS
     kalimdor/the_barrens/razorfen_kraul/razorfen_kraul.cpp
     kalimdor/the_barrens/wailing_caverns/instance_wailing_caverns.cpp
     kalimdor/thousand_needles/thousand_needles.cpp
+    kalimdor/thunder_bluff/thunder_bluff.cpp
     kalimdor/ungoro_crater/ungoro_crater.cpp
     kalimdor/winterspring/winterspring.cpp
     spells/spell_druid.cpp
@@ -327,10 +329,13 @@ set (SCRIPTS_SRCS
     eastern_kingdoms/eastern_plaguelands/scarlet_citadel/trashbosses_scarlet_citadel.hpp
     eastern_kingdoms/eastern_plaguelands/scarlet_citadel/trashmobs_scarlet_citadel.cpp
     eastern_kingdoms/eastern_plaguelands/scarlet_citadel/trashmobs_scarlet_citadel.hpp
+    eastern_kingdoms/alahthalas/alahthalas.cpp
     eastern_kingdoms/gilneas/gilneas_city/boss_celia.cpp
     eastern_kingdoms/gilneas/gilneas_city/boss_lord_mortimer.cpp
     eastern_kingdoms/gilneas/gilneas_city/instance_gilneas_city.cpp
     eastern_kingdoms/gilneas/gilneas_city/instance_gilneas_city.h
+    eastern_kingdoms/grim_reaches/grim_reaches.cpp
+    eastern_kingdoms/northwind/northwind.cpp
     eastern_kingdoms/stormwind_city/stormwind_vaults/boss_arctiras.cpp
     eastern_kingdoms/stormwind_city/stormwind_vaults/boss_aszosh_grimflame.cpp
     eastern_kingdoms/stormwind_city/stormwind_vaults/boss_black_bride.cpp
@@ -350,6 +355,7 @@ set (SCRIPTS_SRCS
     kalimdor/hyjal/emerald_sanctum/boss_solnius.cpp
     kalimdor/hyjal/emerald_sanctum/emerald_sanctum.h
     kalimdor/hyjal/emerald_sanctum/instance_emerald_sanctum.cpp
+    kalimdor/moonwhisper_coast/moonwhisper_coast.cpp
     kalimdor/tanaris/black_morass/black_morass.h
     kalimdor/tanaris/black_morass/black_morass_trash.cpp
     kalimdor/tanaris/black_morass/black_morass_trash.hpp
