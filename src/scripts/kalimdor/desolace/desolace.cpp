@@ -301,7 +301,6 @@ bool QuestAccept_npc_dalinda_malem(Player* pPlayer, Creature* pCreature, Quest c
     }
     return true;
 }
-
 enum
 {
     NPC_MAGRAMI_SPECTRE                 = 11560,
