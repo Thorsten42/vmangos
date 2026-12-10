@@ -172,6 +172,7 @@ void AddSC_eastern_plaguelands();
 void AddSC_elwynn_forest();
 void AddSC_hillsbrad_foothills();
 void AddSC_hinterlands();
+void AddSC_ironforge();
 void AddSC_loch_modan();
 //void AddSC_redridge_mountains();
 void AddSC_searing_gorge();
@@ -236,6 +237,7 @@ void AddSC_stonetalon_mountains();
 void AddSC_tanaris();
 void AddSC_the_barrens();
 void AddSC_thousand_needles();
+void AddSC_thunder_bluff();
 void AddSC_ungoro_crater();
 void AddSC_winterspring();
 void AddSC_war_effort();
@@ -322,6 +324,10 @@ void AddSC_boss_bonespeaker_narlgom();   // windhorn_canyon
 void AddSC_windhorn_canyon();   // windhorn_canyon
 void AddSC_boss_hailar_the_frigid();   // frostmane_hollow
 void AddSC_instance_crescent_grove();   // crescent_grove
+void AddSC_alahthalas();
+void AddSC_grim_reaches();
+void AddSC_northwind();
+void AddSC_moonwhisper_coast();
 
 void AddScripts()
 {
@@ -491,6 +497,7 @@ void AddScripts()
     AddSC_elwynn_forest();
     AddSC_hillsbrad_foothills();
     AddSC_hinterlands();
+    AddSC_ironforge();
     AddSC_loch_modan();
     //AddSC_redridge_mountains();
     AddSC_searing_gorge();
@@ -556,6 +563,7 @@ void AddScripts()
     AddSC_tanaris();
     AddSC_the_barrens();
     AddSC_thousand_needles();
+    AddSC_thunder_bluff();
     AddSC_ungoro_crater();
     AddSC_winterspring();
 
@@ -640,4 +648,8 @@ void AddScripts()
     AddSC_windhorn_canyon();
     AddSC_boss_hailar_the_frigid();
     AddSC_instance_crescent_grove();
+    AddSC_alahthalas();
+    AddSC_grim_reaches();
+    AddSC_northwind();
+    AddSC_moonwhisper_coast();
 }
