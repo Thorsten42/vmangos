@@ -327,6 +327,7 @@ void AddSC_instance_crescent_grove();   // crescent_grove
 void AddSC_alahthalas();
 void AddSC_grim_reaches();
 void AddSC_northwind();
+void AddSC_balor();
 void AddSC_moonwhisper_coast();
 void AddSC_boss_lord_kazzak();   // events
 void AddSC_boss_dark_reaver();   // events
@@ -666,6 +667,7 @@ void AddScripts()
     AddSC_alahthalas();
     AddSC_grim_reaches();
     AddSC_northwind();
+    AddSC_balor();
     AddSC_moonwhisper_coast();
     AddSC_boss_lord_kazzak();
     AddSC_boss_dark_reaver();
