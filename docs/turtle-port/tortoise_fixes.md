@@ -54,6 +54,7 @@ How to read it:
 | `PMonsterEmote` calls `va_start` after a `bool` parameter (undefined); `isFacing` wraps the angle wrongly | TortoiseWoW script API for the Tortoise instances (part 2) |
 | The MoveSpline clamp's once-a-minute log throttle is shared by all map threads without being atomic | MoveSpline: clamp a negative segment instead of asserting |
 | `GiveNegativeXP` divides by `100 / percent`: division by zero above 100% and wrong for percentages that do not divide 100 | TortoiseWoW's leveling challenges |
+| `AddSC_hinterlands` registers npc_rinji's `Script` object a second time as `go_lards_picnic_basket` (no `new Script` between them): `~ScriptMgr` frees it twice, and mangosd aborts with a double free at shutdown | Merge Tortoise's changes to the zone scripts |
 
 ## Rules that do not do what they mean
 
