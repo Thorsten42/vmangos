@@ -662,22 +662,19 @@ struct HauntingPhantomsScript : public AuraScript
     void OnBeforeApply(Aura* aura, bool apply) final
     {
         if (apply && aura->GetEffIndex() == EFFECT_INDEX_0)
-            aura->SetPeriodicTimer(5 * IN_MILLISECONDS);
+            aura->SetPeriodicTimer(urand(30, 90) * IN_MILLISECONDS); // Turtle: one phantom every 30-90 s
     }
 
     void OnPeriodicDummy(Aura* aura) final
     {
-        if (roll_chance_i(5)) // 5% chance every tick
-        {
-            if (urand(0, 1))
-            {
-                aura->GetTarget()->CastSpell(aura->GetTarget(), 16334, true); // Summon Spiteful Phantom
-            }
-            else
-            {
-                aura->GetTarget()->CastSpell(aura->GetTarget(), 16335, true); // Summon Wrath Phantom
-            }
-        }
+        Unit* target = aura->GetTarget();
+        if (!target->GetMap()->IsDungeon()) // Turtle: only inside Stratholme
+            return;
+
+        if (urand(0, 1))
+            target->CastSpell(target, 16334, true); // Summon Spiteful Phantom
+        else
+            target->CastSpell(target, 16335, true); // Summon Wrath Phantom
     }
 };
 

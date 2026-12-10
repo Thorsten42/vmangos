@@ -338,6 +338,30 @@ struct instance_stratholme : public ScriptedInstance
                         DoScriptText(RIVENDARE_YELL_READY, pBaron);
                 }
                 break;
+            case NPC_BARON:
+            {
+                // Turtle: the Scarlet Citadel attunement. A player on To Wake the Ashbringer
+                // who has done Seek Help Elsewhere gets a chest for it (15 minutes), unless
+                // the Baron run failed.
+                if (m_auiEncounter[TYPE_BARON_RUN] == FAIL)
+                    break;
+                uint32 const QUEST_SEEK_HELP_ELSEWHERE = 20001;
+                uint32 const QUEST_TO_WAKE_THE_ASHBRINGER = 20002;
+                uint32 const GO_CHEST_TO_WAKE_THE_ASHBRINGER = 5000050;
+                for (auto const& itr : instance->GetPlayers())
+                {
+                    Player* pPlayer = itr.getSource();
+                    if (pPlayer && pPlayer->GetQuestStatus(QUEST_TO_WAKE_THE_ASHBRINGER) == QUEST_STATUS_INCOMPLETE &&
+                        pPlayer->GetQuestStatus(QUEST_SEEK_HELP_ELSEWHERE) == QUEST_STATUS_COMPLETE)
+                    {
+                        if (GameObject* pChest = who->SummonGameObject(GO_CHEST_TO_WAKE_THE_ASHBRINGER,
+                            4032.98f, -3350.54f, 115.061f, 4.72157f, 0.0f, 0.0f, 0.703852f, -0.710346f, 900000))
+                            pChest->SetOwnerGuid(pPlayer->GetObjectGuid());
+                        break;
+                    }
+                }
+                break;
+            }
         }
     }
 
