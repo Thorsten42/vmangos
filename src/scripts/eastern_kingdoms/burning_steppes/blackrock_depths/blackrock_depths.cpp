@@ -168,8 +168,9 @@ struct npc_grimstoneAI : public npc_escortAI
         if (Creature* tmp = m_creature->SummonCreature(RingMob[MobSpawnId], 608.960f, -235.322f, -53.907f, 1.857f, TEMPSUMMON_DEAD_DESPAWN, 0))
         {
             RingMobGUID[MobCount] = tmp->GetGUID();
-            tmp->GetMotionMaster()->MovePoint(1, 596.285156f, -188.698944f, -54.132176f);
             tmp->SetHomePosition(596.285156f, -188.698944f, -54.132176f, 0);
+            tmp->AttackStop(); // Turtle
+            tmp->GetMotionMaster()->MovePoint(1, 596.285156f, -188.698944f, -54.132176f);
             tmp->SetInCombatWithZone();
 
             ++MobCount;
@@ -210,20 +211,12 @@ struct npc_grimstoneAI : public npc_escortAI
             // The last three are DPS. Can both be ranged, both melee or one from each.
             // https://web.archive.org/web/20060523124717/http://wow.allakhazam.com:80/db/quest.html?wquest=9015&mid=114423967727961
 
-            uint32 HealerEntries[2];
-            uint32 DPSEntries[6];
+            uint32 const HealerEntries[2] = { 16053, 16055 };
+            // Turtle: each DPS at most once
+            std::vector<uint32> DPSEntries = { 16058, 16051, 16052, 16049, 16050, 16054 };
 
-            HealerEntries[0] = 16053;
-            HealerEntries[1] = 16055;
-
-            DPSEntries[0] = 16058;
-            DPSEntries[1] = 16051;
-            DPSEntries[2] = 16052;
-            DPSEntries[3] = 16049;
-            DPSEntries[4] = 16050;
-            DPSEntries[5] = 16054;
             // Offset spawns slightly so the NPCs aren't stacked
-            if (Creature *healer = m_creature->SummonCreature(HealerEntries[rand() % 2], spawnX+3, spawnY-1, spawnZ-1, spawnO, TEMPSUMMON_DEAD_DESPAWN, 0))
+            if (Creature *healer = m_creature->SummonCreature(HealerEntries[urand(0, 1)], spawnX+3, spawnY-1, spawnZ-1, spawnO, TEMPSUMMON_DEAD_DESPAWN, 0))
             {
                 healer->GetMotionMaster()->MovePoint(1, spawnX, spawnY, spawnZ);
                 healer->SetHomePosition(homeX, homeY, homeZ, homeO);
@@ -240,7 +233,11 @@ struct npc_grimstoneAI : public npc_escortAI
                 y = spawnY - 3 + 3 * i;
                 z = spawnZ;
 
-                if (Creature *dps = m_creature->SummonCreature(DPSEntries[rand() % 6], x, y, z, spawnO, TEMPSUMMON_DEAD_DESPAWN, 0))
+                uint32 const dpsIndex = urand(0, DPSEntries.size() - 1);
+                uint32 const dpsEntry = DPSEntries[dpsIndex];
+                DPSEntries.erase(DPSEntries.begin() + dpsIndex);
+
+                if (Creature *dps = m_creature->SummonCreature(dpsEntry, x, y, z, spawnO, TEMPSUMMON_DEAD_DESPAWN, 0))
                 {
                     dps->GetMotionMaster()->MovePoint(1, spawnX, spawnY, spawnZ);
                     dps->SetHomePosition(homeX, homeY, homeZ, homeO);
@@ -2130,7 +2127,10 @@ struct npc_marshal_windsorAI : npc_escortAI
                     {
                         pTemp->SetFactionTemplateId(11);
                         m_pInstance->SetData(TYPE_JAIL_SUPPLY_ROOM, DONE);
-                        pEscortAI->Start(false, GetPlayerForEscort()->GetObjectGuid());
+                        if (Player* pPlayer = GetPlayerForEscort()) // Turtle: the player may be gone
+                            pEscortAI->Start(false, pPlayer->GetObjectGuid());
+                        else
+                            sLog.Out(LOG_SCRIPTS, LOG_LVL_ERROR, "npc_marshal_windsor: escort player not found at waypoint 19.");
                     }                    
                 }                    
                 break;
