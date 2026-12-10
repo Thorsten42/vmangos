@@ -51,65 +51,7 @@ bool GOHello_go_keystone_chamber(Player* pPlayer, GameObject* pGo)
     return false;
 }
 
-struct mob_stone_keeperAI : public ScriptedAI
-{
-    mob_stone_keeperAI(Creature* pCreature) : ScriptedAI(pCreature)
-    {
-        instance = (ScriptedInstance*)pCreature->GetInstanceData();
-        Reset();
-    }
-    
-    ScriptedInstance* instance;
-    
-    uint32 m_uiTrample_Timer;
-
-    void Reset() override
-    {
-        m_uiTrample_Timer = urand(4000, 9000);
-    }
-
-    void EnterEvadeMode() override
-    {
-        if (Unit* target = me->SelectNearestHostileUnitInAggroRange(true))
-        {
-            AttackStart(target);
-            return;
-        }
-        Reset();
-        if (instance)
-            instance->SetData(ULDAMAN_ENCOUNTER_STONE_KEEPERS, FAIL);
-    }
-
-    void JustDied(Unit* pWho) override
-    {
-        if (instance)
-            instance->SetData(ULDAMAN_ENCOUNTER_STONE_KEEPERS, IN_PROGRESS);
-    }
-
-    void UpdateAI(uint32 const diff) override
-    {
-        if (!m_creature->SelectHostileTarget() || !m_creature->GetVictim())
-        {
-            return;
-        }
-        if (m_uiTrample_Timer < diff)
-        {
-            if (DoCastSpellIfCan(m_creature->GetVictim(), SPELL_TRAMPLE) == CAST_OK)
-            {
-                m_uiTrample_Timer = urand(4000, 10000);
-            }
-        }
-        else m_uiTrample_Timer -= diff;
-
-        DoMeleeAttackIfReady();
-    }
-};
-
-CreatureAI* GetAI_mob_stone_keeper(Creature* pCreature)
-{
-    return new mob_stone_keeperAI(pCreature);
-}
-
+// Stone Keepers: Turtle drives them by EventAI (mob_stone_keeper is not used).
 
 /*######
 ## mob_jadespine_basilisk
@@ -253,12 +195,6 @@ void AddSC_uldaman()
     newscript = new Script;
     newscript->Name = "mob_jadespine_basilisk";
     newscript->GetAI = &GetAI_mob_jadespine_basilisk;
-    newscript->RegisterSelf();
-
-
-    newscript = new Script;
-    newscript->Name = "mob_stone_keeper";
-    newscript->GetAI = &GetAI_mob_stone_keeper;
     newscript->RegisterSelf();
 
     newscript = new Script;
