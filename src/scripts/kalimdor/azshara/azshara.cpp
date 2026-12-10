@@ -23,7 +23,6 @@ EndScriptData */
 
 /* ContentData
 go_southfury_moonstone
-mobs_spitelashes
 EndContentData */
 
 #include "scriptPCH.h"
