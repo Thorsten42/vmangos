@@ -296,6 +296,7 @@ set (game_SRCS
     ReputationMgr.h
     ScriptedGossip.h
     ScriptMgr.h
+    ScriptObjects.h
     SharedDefines.h
     SniffFile.h
     SocialMgr.h
