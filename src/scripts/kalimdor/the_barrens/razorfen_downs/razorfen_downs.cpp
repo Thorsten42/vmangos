@@ -90,9 +90,11 @@ struct npc_belnistraszAI : public npc_escortAI
     bool m_bAggro;
     uint32 m_uiFireballTimer;
     uint32 m_uiFrostNovaTimer;
+    uint32 m_uiRegenTimer;
 
     void Reset() override
     {
+        m_uiRegenTimer = 5000;
         m_uiFireballTimer = 1000;
         m_uiFrostNovaTimer = 6000;
     }
@@ -155,7 +157,12 @@ struct npc_belnistraszAI : public npc_escortAI
                     uiEntry = NPC_DEATHS_HEAD_GEOMANCER;
                     break;
             }
-            pSummoner->SummonCreature(uiEntry, fX, fY, fZ, 0.0f, TEMPSUMMON_TIMED_OR_DEAD_DESPAWN, 60000);
+            if (Creature* pCreature = pSummoner->SummonCreature(uiEntry, fX, fY, fZ, 0.0f, TEMPSUMMON_TIMED_OR_DEAD_DESPAWN, 60000))
+            {
+                // Turtle: waves attack the nearest player right away.
+                if (Player* pPlayer = pCreature->FindNearestHostilePlayer(15.0f))
+                    pCreature->AddThreat(pPlayer, 100.0f);
+            }
         }
     }
 
@@ -181,6 +188,16 @@ struct npc_belnistraszAI : public npc_escortAI
 
     void UpdateEscortAI(uint32 const uiDiff) override
     {
+        // Turtle: slow out-of-ritual regeneration.
+        if (m_uiRegenTimer < uiDiff)
+        {
+            if (m_creature->GetHealth() < m_creature->GetMaxHealth())
+                m_creature->SetHealth(m_creature->GetHealth() + std::min(m_creature->GetMaxHealth() - m_creature->GetHealth(), 100u));
+            m_uiRegenTimer = 5000;
+        }
+        else
+            m_uiRegenTimer -= uiDiff;
+
         if (HasEscortState(STATE_ESCORT_PAUSED))
         {
             if (m_uiRitualTimer < uiDiff)
@@ -328,4 +345,5 @@ void AddSC_razorfen_downs()
     newscript->Name = "go_gong";
     newscript->pGOHello = &GOHello_go_gong;
     newscript->RegisterSelf();
+
 }
