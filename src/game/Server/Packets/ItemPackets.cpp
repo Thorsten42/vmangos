@@ -492,7 +492,8 @@ void WorldPackets::Item::ItemQuerySingleResponse::AppendBodyTo(ByteBuffer& buffe
     int const locIdx = sessionDbLocaleIndex;
     if (locIdx >= 0)
     {
-        if (ItemLocale const* itemLocale = sObjectMgr.GetItemLocale(itemPrototype->ItemId))
+        // A transmog replica reads the locale of the item it stands for.
+        if (ItemLocale const* itemLocale = sObjectMgr.GetItemLocale(itemPrototype->DestItemId ? itemPrototype->DestItemId : itemPrototype->ItemId))
         {
             if (itemLocale->Name.size() > static_cast<size_t>(locIdx) && !itemLocale->Name[locIdx].empty())
                 name = itemLocale->Name[locIdx].c_str();
