@@ -17,7 +17,7 @@
 /* ScriptData
 SDName: Stormwind_City
 SD%Complete: 100
-SDComment: Quest support: 1640, 1447
+SDComment: Quest support: 1640, 1447, 4185, 11223 (DB support required for spell 42711)
 SDCategory: Stormwind City
 EndScriptData */
 
@@ -436,6 +436,7 @@ bool QuestAccept_npc_dashel_stonefist(Player* pPlayer, Creature* pCreature, Ques
             // Dashel says: Now you're gonna get it good, "PlayerName".
             DoScriptText(SAY_PROGRESS_1_DAS, pCreature, pPlayer);
 
+            pCreature->SetPvP(false);
             pCreature->SetFactionTemplateId(FACTION_NEUTRAL);
             pCreature->RemoveFlag(UNIT_NPC_FLAGS, UNIT_NPC_FLAG_QUESTGIVER);
 
@@ -490,4 +491,6 @@ void AddSC_stormwind_city()
     newscript->GetAI = &GetAI_npc_dashel_stonefist;
     newscript->pQuestAcceptNPC = &QuestAccept_npc_dashel_stonefist;
     newscript->RegisterSelf();
+
+    // The Attack quest
 }
