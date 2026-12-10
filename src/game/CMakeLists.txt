@@ -106,6 +106,9 @@ set (game_SRCS
     Guild/Guild.cpp
     Guild/GuildMgr.cpp
     Guild/GuildBank.cpp
+    LFT/LFTMgr.cpp
+    LFT/LFTQueue.cpp
+    LFT/LFTUserGroups.cpp
     Handlers/AddonHandler.cpp
     Handlers/AuctionHouseHandler.cpp
     Handlers/BattleGroundHandler.cpp
@@ -369,6 +372,7 @@ set (game_SRCS
     Guild/Guild.h
     Guild/GuildMgr.h
     Guild/GuildBank.h
+    LFT/LFTMgr.h
     Handlers/AddonHandler.h
     Handlers/NPCHandler.h
     LFG/LFGDefines.h
@@ -568,6 +572,7 @@ include_directories(
   ${CMAKE_CURRENT_SOURCE_DIR}/Database
   ${CMAKE_CURRENT_SOURCE_DIR}/Group
   ${CMAKE_CURRENT_SOURCE_DIR}/Guild
+  ${CMAKE_CURRENT_SOURCE_DIR}/LFT
   ${CMAKE_CURRENT_SOURCE_DIR}/Handlers
   ${CMAKE_CURRENT_SOURCE_DIR}/LFG
   ${CMAKE_CURRENT_SOURCE_DIR}/Mail
