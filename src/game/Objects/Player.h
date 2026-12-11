@@ -1224,6 +1224,7 @@ class Player final: public Unit
         bool IsHC60() const { return m_hardcoreStatus == HARDCORE_MODE_STATUS_HC60; }
         bool SetupHardcoreMode();
         void HandleHardcoreLevelUp(uint32 level);
+        void SpawnHardcoreGravestone();
         void HandleHardcoreDeath();
         void AnnounceHardcoreDeath(Unit const* pKiller);
         void LogHardcoreDeath() const;
