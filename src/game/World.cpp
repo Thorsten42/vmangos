@@ -622,6 +622,10 @@ void World::LoadConfigSettings(bool reload)
 
     m_timeZoneOffset = sConfig.GetIntDefault("TimeZoneOffset", 0) * HOUR;
 
+    // TortoiseWoW's hardcore mode
+    m_hardcoreDiffProtection = sConfig.GetIntDefault("Hardcore.DiffProtection", 1100);
+    m_hardcoreDisableDuel = sConfig.GetBoolDefault("Hardcore.Disable.Duel", false);
+
     setConfig(CONFIG_BOOL_ALLOW_TWO_SIDE_ACCOUNTS,            "AllowTwoSide.Accounts", false);
     setConfig(CONFIG_BOOL_ALLOW_TWO_SIDE_INTERACTION_CHAT,    "AllowTwoSide.Interaction.Chat", false);
     setConfig(CONFIG_BOOL_ALLOW_TWO_SIDE_INTERACTION_CHANNEL, "AllowTwoSide.Interaction.Channel", false);
@@ -2046,6 +2050,12 @@ void World::Update(uint32 diff)
     m_currentMSTime = WorldTimer::getMSTime();
     m_currentTime = std::chrono::time_point_cast<std::chrono::milliseconds>(Clock::now());
     m_currentDiff = diff;
+
+    // TortoiseWoW: a slow update counts for the next few; hardcore characters do not die meanwhile.
+    if (diff > m_hardcoreDiffProtection && m_diffThresholdHits < 20)
+        m_diffThresholdHits += 5;
+    if (m_diffThresholdHits > 0)
+        --m_diffThresholdHits;
 
     // Update the different timers
     for (auto& timer : m_timers)

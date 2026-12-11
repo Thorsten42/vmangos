@@ -27,6 +27,8 @@
 #include "UpdateData.h"
 #include "Player.h"
 #include "ScriptObjects.h"
+#include "Chat.h"
+#include "World.h"
 
 void WorldSession::HandleDuelAcceptedOpcode(WorldPackets::Duel::DuelAccepted const& /*packet*/)
 {
@@ -38,6 +40,13 @@ void WorldSession::HandleDuelAcceptedOpcode(WorldPackets::Duel::DuelAccepted con
 
     if (pl == pl->m_duel->initiator || !plTarget || !plTarget->m_duel || pl == plTarget || pl->m_duel->startTime != 0 || plTarget->m_duel->startTime != 0)
         return;
+
+    // TortoiseWoW
+    if (sWorld.IsHardcoreDuelDisabled() && (pl->IsHardcore() || plTarget->IsHardcore()))
+    {
+        ChatHandler(pl->IsHardcore() ? pl : plTarget).SendSysMessage("Hardcore players are not allowed to duel.");
+        return;
+    }
 
     time_t now = time(nullptr);
     pl->m_duel->startTimer = now;
