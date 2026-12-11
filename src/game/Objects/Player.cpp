@@ -6087,6 +6087,16 @@ void Player::UpdateSkillTrainedSpells(uint16 id, uint16 currVal)
 
 void Player::UpdateSpellTrainedSkills(uint32 spellId, bool apply, bool hardReset)
 {
+    // TortoiseWoW: the paladin's Two-Handed Weapon Specialization also raises
+    // the two-handed weapon skills by its rank, which its spell data cannot do
+    if (spellId >= 20111 && spellId <= 20113)
+    {
+        int16 amount = int16(spellId - 20110);
+        for (uint16 skill : { SKILL_2H_SWORDS, SKILL_2H_MACES, SKILL_2H_AXES })
+            if (HasSkill(skill))
+                ModifySkillBonus(skill, apply ? amount : -amount, true);
+    }
+
     if (SpellLearnSkillNode const* skillLearnInfo = sSpellMgr.GetSpellLearnSkill(spellId))
     {
         if (apply)
