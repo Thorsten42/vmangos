@@ -595,7 +595,9 @@ bool ConvertADT(char* filename, char* filename2, int cell_y, int cell_x)
                     for (int x = 0; x < ADT_CELL_SIZE; x++)
                     {
                         int cx = j * ADT_CELL_SIZE + x;
-                        if (liquid->flags[y][x] == ADT_LIQUID_HIDDEN)
+                        // The client takes a sub cell as dry when its low
+                        // four bits are all set, whatever the upper bits hold.
+                        if ((liquid->flags[y][x] & ADT_LIQUID_HIDDEN) == ADT_LIQUID_HIDDEN)
                             continue;
 
                         liquid_show[cy][cx] = true;
