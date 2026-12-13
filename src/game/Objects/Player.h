@@ -1221,7 +1221,7 @@ class Player final: public Unit
         bool IsMirrorTimerActive(MirrorTimer::Type timer) const { return m_mirrorTimers[timer].IsActive(); }
 
         void SendQuestCompleteEvent(uint32 questId) const;
-        void SendQuestReward(Quest const* pQuest, uint32 XP) const;
+        void SendQuestReward(Quest const* pQuest, uint32 XP, bool atMaxLevel) const;
         void SendQuestFailed(uint32 questId) const;
         void SendQuestFailedAtTaker(uint32 questId, uint32 reason = INVALIDREASON_DONT_HAVE_REQ) const;
         void SendQuestTimerFailed(uint32 questId) const;
@@ -1503,7 +1503,8 @@ class Player final: public Unit
     public:
         void SetPersonalXpRate(float rate) { if (rate >= 0) m_personalXpRate = rate; }
         float GetPersonalXpRate() const { return m_personalXpRate; }
-        void GiveXP(uint32 xp, Unit const* victim);
+        // Returns the experience that counted, with the rest bonus.
+        uint32 GiveXP(uint32 xp, Unit const* victim);
         void GiveLevel(uint32 level);
         void InitStatsForLevel(bool reapplyMods = false);
 
