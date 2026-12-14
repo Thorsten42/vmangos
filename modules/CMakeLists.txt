@@ -140,7 +140,7 @@ function(ConfigureModuleLoader loader_name loader_out is_dynamic)
       foreach(MODULE_CAP ${MODULE_CAP_LINES})
         string(STRIP "${MODULE_CAP}" MODULE_CAP)
         if(NOT MODULE_CAP STREQUAL "" AND NOT MODULE_CAP MATCHES "^#")
-          set(MCM_MODULE_REQUIRED_CAPS "${MCM_MODULE_REQUIRED_CAPS}    \"${MODULE_CAP}\",
+          set(MCM_MODULE_REQUIRED_CAPS "${MCM_MODULE_REQUIRED_CAPS}    \"${MODULE_CAP}\\n\"
 ")
         endif()
       endforeach()

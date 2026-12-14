@@ -3201,8 +3201,6 @@ EXPORTS
     ?MarkUpdateFieldsWithFlagForUpdate@Object@@QEBAXAEAVUpdateMask@@G_N@Z
     ?MasterLoot@Group@@QEAAXPEAVCreature@@PEAULoot@@PEAVPlayer@@@Z
     ?McmAbiLayout@@YAPEBDXZ
-    ?McmAbiLoose@@YA_KXZ
-    ?McmAbiStrict@@YA_KXZ
     ?McmApiVersion@@YAIXZ
     ?McmConditionKnown@@YA_NH@Z
     ?McmConditionMeets@@YA_NAEBVConditionEntry@@PEBVWorldObject@@PEBVMap@@1@Z

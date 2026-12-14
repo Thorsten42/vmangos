@@ -3,6 +3,7 @@
 #include "Log.h"
 #include "ModulesScriptLoader.h"
 #include "McmModuleInfo.h"
+#include "McmGate.h"
 #include "abi_layout.h"
 #include "McmAbi.h"
 #include "revision.h"
@@ -15,6 +16,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <cstdint>
 #include <cstdlib>
 #include <fstream>
 #include <iterator>
@@ -144,85 +146,51 @@ namespace
         return symbol;
     }
 
+    McmCoreIdentity CoreIdentity()
+    {
+        return {MCM_CORE_FAMILY, McmToolchainTag(), MCM_API_MAJOR, MCM_API_MINOR, McmAbiStrict(), McmHasCapability};
+    }
+
+    // The verdict as a sentence for the log.
+    std::string DescribeVerdict(McmGateVerdict const& v, McmModuleInfo const* info)
+    {
+        std::string const d = v.detail;
+        switch (v.code)
+        {
+            case MCM_GATE_NO_INFO: return "no MCM identity section: not an MCM module, or built before the gate; rebuild it";
+            case MCM_GATE_BAD_MAGIC: return "the identity section is not an MCM identity; rebuild the module";
+            case MCM_GATE_BAD_FORMAT: return "identity format " + std::to_string(info->format_version) + ", this core reads " + std::to_string(MCM_INFO_FORMAT) + ": rebuild the module or update the core";
+            case MCM_GATE_BAD_SIZE: return "identity section has the wrong size; rebuild the module";
+            case MCM_GATE_MALFORMED: return "identity is malformed (unterminated text or required minor above built minor); rebuild the module";
+            case MCM_GATE_NAME: return "identity names the module " + d;
+            case MCM_GATE_FAMILY: return "built for core family " + d + ", this core is " MCM_CORE_FAMILY;
+            case MCM_GATE_TOOLCHAIN: return "built with toolchain " + d + ", this core is " + McmToolchainTag();
+            case MCM_GATE_API_MAJOR: return "built for MCM API " + std::to_string(info->api_major) + ".x, this core is " + std::to_string(MCM_API_MAJOR) + "." + std::to_string(MCM_API_MINOR) + ": rebuild the module";
+            case MCM_GATE_STRICT: return "layout fingerprint differs although the API major is equal: the core or the module was built from changed headers";
+            case MCM_GATE_NEED_NEWER_CORE: return "needs MCM API " + std::to_string(info->api_major) + "." + std::to_string(info->api_minor_required) + ", this core has " + std::to_string(MCM_API_MAJOR) + "." + std::to_string(MCM_API_MINOR) + ": update the core";
+            case MCM_GATE_FLAGS: return "has a must-understand flag this core does not know; update the core";
+            case MCM_GATE_CAPABILITY: return "needs the capability " + d + ", this core does not have it";
+            default: return "ok";
+        }
+    }
+
+    // bytes = what the file's identity section held. Returns false with the reason in why.
+    bool GateFromFile(std::string const& moduleName, McmModuleInfo const* info, std::size_t bytes, std::string& why)
+    {
+        McmGateVerdict const v = McmGateDecide(info, bytes, moduleName.c_str(), CoreIdentity());
+        if (v.code == MCM_GATE_OK)
+        {
+            if (std::strlen(info->module_version))
+                sLog.Out(LOG_BASIC, LOG_LVL_MINIMAL, "MCM module %s: version %s, API %u.%u.", moduleName.c_str(), info->module_version, (unsigned)info->api_major, (unsigned)info->api_minor_built);
+            return true;
+        }
+        why = std::string(McmGateCodeName(v.code)) + ": " + DescribeVerdict(v, info);
+        return false;
+    }
+
     bool ValidateModule(std::string const& moduleName, std::string const& modulePath, ModuleHandle handle,
                         ModuleScriptLoaderFunction& addScripts)
     {
-        char const* const who = moduleName.c_str();
-
-        // 2: no identity at all
-        McmModuleInfoFn const getInfo = reinterpret_cast<McmModuleInfoFn>(FindSymbol(handle, "mcm_module_info"));
-        if (!getInfo)
-        {
-            sLog.Out(LOG_BASIC, LOG_LVL_ERROR, "MCM module %s: no module info (built before MCM API 1.0), rebuild it. (%s)", who, modulePath.c_str());
-            return false;
-        }
-        McmModuleInfo const* const info = getInfo();
-        if (!info)
-        {
-            sLog.Out(LOG_BASIC, LOG_LVL_ERROR, "MCM module %s: mcm_module_info returned nothing, rebuild it.", who);
-            return false;
-        }
-
-        // 3: the struct and the name. The first 8 bytes (struct_size .. flags) are in every version.
-        std::size_t const kMinInfoSize = offsetof(McmModuleInfo, module_version) + sizeof(char const*);
-        if (info->struct_size < kMinInfoSize || !info->name || moduleName != info->name)
-        {
-            sLog.Out(LOG_BASIC, LOG_LVL_ERROR, "MCM module %s: module info has size %u (this core reads at least %u) and name %s, expected %s: rebuild it.",
-                          who, info->struct_size, (unsigned)kMinInfoSize, info->name ? info->name : "<null>", who);
-            return false;
-        }
-
-        // 4: core family
-        if (!info->core_family || std::strcmp(info->core_family, MCM_CORE_FAMILY) != 0)
-        {
-            sLog.Out(LOG_BASIC, LOG_LVL_ERROR, "MCM module %s: built for core family %s, this core is %s.", who, info->core_family ? info->core_family : "<null>", MCM_CORE_FAMILY);
-            return false;
-        }
-
-        // 5: toolchain
-        if (!info->toolchain || std::strcmp(info->toolchain, McmToolchainTag()) != 0)
-        {
-            sLog.Out(LOG_BASIC, LOG_LVL_ERROR, "MCM module %s: built with toolchain %s, this core is %s.", who, info->toolchain ? info->toolchain : "<null>", McmToolchainTag());
-            return false;
-        }
-
-        // 6: API major
-        if (info->api_major != MCM_API_MAJOR)
-        {
-            sLog.Out(LOG_BASIC, LOG_LVL_ERROR, "MCM module %s: built for MCM API %u.x, this core is %u.%u: rebuild the module.", who, (unsigned)info->api_major, (unsigned)MCM_API_MAJOR, (unsigned)MCM_API_MINOR);
-            return false;
-        }
-
-        // 7: layout of the strict classes
-        if (info->abi_strict != McmAbiStrict())
-        {
-            sLog.Out(LOG_BASIC, LOG_LVL_ERROR, "MCM module %s: layout fingerprint differs (module %016llx, core %016llx) although the API major is equal: the core or the module was built from changed headers.",
-                          who, (unsigned long long)info->abi_strict, (unsigned long long)McmAbiStrict());
-            return false;
-        }
-
-        // 8: the lowest minor the module runs on
-        if (info->api_minor_required > MCM_API_MINOR)
-        {
-            sLog.Out(LOG_BASIC, LOG_LVL_ERROR, "MCM module %s: needs MCM API %u.%u, this core has %u.%u: update the core.", who, (unsigned)info->api_major,
-                          (unsigned)info->api_minor_required, (unsigned)MCM_API_MAJOR, (unsigned)MCM_API_MINOR);
-            return false;
-        }
-
-        // 9: capabilities (read only when the struct is big enough to hold the field)
-        if (info->struct_size >= offsetof(McmModuleInfo, required_caps) + sizeof(char const* const*) && info->required_caps)
-            for (char const* const* cap = info->required_caps; *cap; ++cap)
-                if (!McmHasCapability(*cap))
-                {
-                    sLog.Out(LOG_BASIC, LOG_LVL_ERROR, "MCM module %s: needs the capability %s, this core does not have it.", who, *cap);
-                    return false;
-                }
-
-        // 10: map-local state (inactive until the multi-threaded core exists: this core runs one thread per map group)
-        // 11: the tail layout is allowed to differ across minors
-        if (info->abi_loose != McmAbiLoose())
-            sLog.Out(LOG_BASIC, LOG_LVL_MINIMAL, "MCM module %s: tail layout differs (expected across minors).", who);
-
         ModuleStringFunction getScriptModule = reinterpret_cast<ModuleStringFunction>(ResolveRequiredSymbol(handle, "GetScriptModule", modulePath));
         addScripts = reinterpret_cast<ModuleScriptLoaderFunction>(ResolveRequiredSymbol(handle, "AddModulesScripts", modulePath));
         ModuleStringFunction getBuildDirective = reinterpret_cast<ModuleStringFunction>(ResolveRequiredSymbol(handle, "GetModulesBuildDirective", modulePath));
@@ -250,11 +218,11 @@ namespace
     }
 
 #ifdef _WIN32
-    // The gate (ValidateModule) runs after the system loader has bound the module's imports and run its static initializers and
-    // DllMain: module code has executed before the gate can say no. This reads the file as a PE image (nothing is loaded, no code
-    // runs) and refuses, naming the symbols, when the module imports something mangosd.exe does not export, or has no mcm_module_info.
-    // The system loader stays the final judge; this only moves the commonest refusal in front of any module code.
-    bool PreLoadCheck(std::string const& path, std::string& why)
+    // The gate runs on the identity section of the FILE, before the library is loaded: the system loader would run the module's
+    // static initializers and DllMain first. This reads the file as a PE image (nothing is loaded, no code runs), applies the
+    // gate to the identity section, and refuses, naming the symbols, when the module imports something mangosd.exe does not export.
+    // The system loader stays the final judge of the imports; this only moves the commonest refusal in front of any module code.
+    bool PreLoadCheck(std::string const& moduleName, std::string const& path, std::string& why)
     {
         std::ifstream in(path, std::ios::binary);
         if (!in)
@@ -293,20 +261,24 @@ namespace
         };
         auto const cstr = [&](DWORD r) -> char const* { return rva(r); };
 
-        // the exports: mcm_module_info must be there
-        bool hasInfo = false;
-        IMAGE_DATA_DIRECTORY const& exp = nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_EXPORT];
-        if (exp.VirtualAddress)
-            if (auto const* ed = reinterpret_cast<IMAGE_EXPORT_DIRECTORY const*>(rva(exp.VirtualAddress)))
-                if (auto const* names = reinterpret_cast<DWORD const*>(rva(ed->AddressOfNames)))
-                    for (DWORD i = 0; i < ed->NumberOfNames && at(size_t(reinterpret_cast<char const*>(names + i) - file.data()), 4); ++i)
-                        if (char const* n = cstr(names[i]))
-                            if (std::strcmp(n, "mcm_module_info") == 0)
-                                hasInfo = true;
-        if (!hasInfo)
+        // the identity section: read from the file, decided before anything of the module can run
         {
-            why = "no mcm_module_info export (not an MCM module, or built before the gate)";
-            return false;
+            McmModuleInfo info;
+            std::memset(&info, 0, sizeof(info));
+            std::size_t bytes = 0;
+            for (unsigned i = 0; i < sectionCount; ++i)
+                if (std::strncmp(reinterpret_cast<char const*>(sections[i].Name), MCM_INFO_SECTION_PE, 8) == 0)
+                {
+                    std::size_t const avail = std::min<std::size_t>(sections[i].SizeOfRawData, sections[i].Misc.VirtualSize ? sections[i].Misc.VirtualSize : sections[i].SizeOfRawData);
+                    if (at(sections[i].PointerToRawData, avail))
+                    {
+                        bytes = std::min<std::size_t>(avail, sizeof(info));
+                        std::memcpy(&info, file.data() + sections[i].PointerToRawData, bytes);
+                    }
+                    break;
+                }
+            if (!GateFromFile(moduleName, &info, bytes, why))
+                return false;
         }
 
         // the imports from the host executable
@@ -351,24 +323,63 @@ namespace
         }
         return true;
     }
+#else
+    // The same for an ELF library: the identity section "mcminfo" is read from the file; nothing is loaded.
+    bool PreLoadCheck(std::string const& moduleName, std::string const& path, std::string& why)
+    {
+        std::ifstream in(path, std::ios::binary);
+        if (!in)
+            return true;
+        std::vector<char> file((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+        auto const at = [&](std::uint64_t off, std::uint64_t len) { return off <= file.size() && len <= file.size() - off; };
+        if (!at(0, 64) || std::memcmp(file.data(), "" "ELF", 6) != 0)
+        {
+            why = "not a 64-bit little-endian ELF image";
+            return false;
+        }
+        auto const rd = [&](std::uint64_t off, int n) { std::uint64_t v = 0; std::memcpy(&v, file.data() + off, n); return v; };
+        std::uint64_t const shoff = rd(0x28, 8), shentsize = rd(0x3A, 2), shnum = rd(0x3C, 2), shstrndx = rd(0x3E, 2);
+        McmModuleInfo info;
+        std::memset(&info, 0, sizeof(info));
+        std::size_t bytes = 0;
+        if (shentsize >= 0x40 && shstrndx < shnum && at(shoff, shnum * shentsize))
+        {
+            std::uint64_t const strOff = rd(shoff + shstrndx * shentsize + 0x18, 8), strSize = rd(shoff + shstrndx * shentsize + 0x20, 8);
+            if (at(strOff, strSize))
+                for (std::uint64_t i = 0; i < shnum; ++i)
+                {
+                    std::uint64_t const base = shoff + i * shentsize, nameOff = rd(base, 4), off = rd(base + 0x18, 8), size = rd(base + 0x20, 8);
+                    if (nameOff < strSize && std::strncmp(file.data() + strOff + nameOff, MCM_INFO_SECTION_ELF, strSize - nameOff) == 0 && at(off, size))
+                    {
+                        bytes = static_cast<std::size_t>(std::min<std::uint64_t>(size, sizeof(info)));
+                        std::memcpy(&info, file.data() + off, bytes);
+                        break;
+                    }
+                }
+        }
+        return GateFromFile(moduleName, &info, bytes, why);
+    }
 #endif
 
     bool LoadDynamicModule(std::string const& moduleName)
     {
         for (std::string const& modulePath : GetModuleCandidatePaths(moduleName))
         {
-#ifdef _WIN32
             {
+                std::string why;
+#ifdef _WIN32
                 if (GetFileAttributesA(modulePath.c_str()) == INVALID_FILE_ATTRIBUTES)
                     continue;
-                std::string why;
-                if (!PreLoadCheck(modulePath, why))
+#else
+                if (!std::ifstream(modulePath, std::ios::binary))
+                    continue;
+#endif
+                if (!PreLoadCheck(moduleName, modulePath, why))
                 {
                     sLog.Out(LOG_BASIC, LOG_LVL_ERROR, "MCM module %s: refused before loading (nothing of it ran): %s", moduleName.c_str(), why.c_str());
                     return false;
                 }
             }
-#endif
             ModuleHandle handle = OpenLibrary(modulePath.c_str());
             if (!handle)
                 continue;

@@ -56,34 +56,32 @@ MCM_MODULES_API char const* GetScriptModule()
 #  define MCM_MODULE_CORE_BUILD ""
 #endif
 
-namespace
-{
-    char const* const g_mcmRequiredCaps[] =
-    {
-@MCM_MODULE_REQUIRED_CAPS@        nullptr
-    };
-}
+// The identity is data in a named section, not code: the core reads it from the file before it loads the library.
+#  if defined(_MSC_VER)
+#    pragma section(MCM_INFO_SECTION_PE, read)
+#    define MCM_INFO_PLACE __declspec(allocate(MCM_INFO_SECTION_PE))
+#  else
+#    define MCM_INFO_PLACE __attribute__((section(MCM_INFO_SECTION_ELF), used))
+#  endif
 
-MCM_MODULES_API McmModuleInfo const* mcm_module_info()
+static_assert(McmAbiStrict() != 0, "the fingerprint must be a constant: it is stored in the file");
+extern "C" MCM_INFO_PLACE McmModuleInfo const MCM_INFO_SYMBOL =
 {
-    static McmModuleInfo const info =
-    {
-        sizeof(McmModuleInfo),
-        MCM_API_MAJOR,
-        MCM_API_MINOR,
-        MCM_API_MINOR,                  // api_minor_required: what this build used; a module may state less in its own build
-        0,                              // flags: MCM_MODULE_MAP_LOCAL_STATE is set only when the build-time scan passes
-        McmAbiStrict(),
-        McmAbiLoose(),
-        MCM_CORE_FAMILY,
-        McmToolchainTag(),
-        "@MCM_CURRENT_MODULE_PROJECT@",
-        "@MCM_MODULE_VERSION@",
-        g_mcmRequiredCaps,
-        MCM_MODULE_CORE_BUILD
-    };
-    return &info;
-}
+    MCM_INFO_MAGIC,
+    MCM_INFO_FORMAT,
+    sizeof(McmModuleInfo),
+    MCM_API_MAJOR,
+    MCM_API_MINOR,
+    MCM_API_MINOR,                  // api_minor_required: what this build used
+    0,                              // flags
+    McmAbiStrict(),
+    MCM_CORE_FAMILY,
+    MCM_TOOLCHAIN_TAG,
+    "@MCM_CURRENT_MODULE_PROJECT@",
+    "@MCM_MODULE_VERSION@",
+    MCM_MODULE_CORE_BUILD,
+    @MCM_MODULE_REQUIRED_CAPS@""
+};
 #endif
 
 MCM_MODULES_API void AddModulesScripts()

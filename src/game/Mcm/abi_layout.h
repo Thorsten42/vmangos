@@ -59,7 +59,7 @@ MCM_ASSERT_RESERVED_LAST(Map);
 
 namespace mcm_abi_detail
 {
-    inline void Mix(std::uint64_t& h, std::uint64_t v)
+    constexpr void Mix(std::uint64_t& h, std::uint64_t v)
     {
         for (int i = 0; i < 8; ++i)
         {
@@ -77,7 +77,7 @@ namespace mcm_abi_detail
 #define MCM_ABI_LOOSE_LIST(X) \
     X(Map) X(Creature) X(Player) X(GameObject) X(Spell) X(Aura) X(SpellAuraHolder) X(ScriptMgr)
 
-inline std::uint64_t McmAbiStrict()
+constexpr std::uint64_t McmAbiStrict()
 {
     std::uint64_t h = 14695981039346656037ull;
 #define MCM_ABI_MIX(T) mcm_abi_detail::Mix(h, sizeof(T));
@@ -90,7 +90,7 @@ inline std::uint64_t McmAbiStrict()
     return h;
 }
 
-inline std::uint64_t McmAbiLoose()
+constexpr std::uint64_t McmAbiLoose()
 {
     std::uint64_t h = 14695981039346656037ull;
 #define MCM_ABI_MIX(T) mcm_abi_detail::Mix(h, sizeof(T));
@@ -161,9 +161,11 @@ inline std::uint64_t McmAbiLoose()
 #  define MCM_TC_CONFIG "-dbg"
 #endif
 
+#define MCM_TOOLCHAIN_TAG MCM_TC_COMPILER MCM_TC_PTR MCM_TC_CRT MCM_TC_IDL MCM_TC_ELUNA MCM_TC_CONFIG
+
 inline char const* McmToolchainTag()
 {
-    return MCM_TC_COMPILER MCM_TC_PTR MCM_TC_CRT MCM_TC_IDL MCM_TC_ELUNA MCM_TC_CONFIG;
+    return MCM_TOOLCHAIN_TAG;
 }
 
 #endif
