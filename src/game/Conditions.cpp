@@ -27,6 +27,7 @@
 #include "World.h"
 #include "CreatureGroups.h"
 #include "ScriptObjects.h"
+#include "Mcm/McmExtensions.h"
 
 char const* conditionSourceToStr[] =
 {
@@ -671,13 +672,15 @@ bool inline ConditionEntry::Evaluate(WorldObject const* target, Map const* map, 
             return (currFields & val) != 0;
         }
     }
+    if (m_condition >= MCM_CONDITION_BASE)
+        return McmConditionMeets(*this, target, map, source);
     return false;
 }
 
 // Which params must be provided to a Condition
 bool ConditionEntry::CheckParamRequirements(WorldObject const* target, Map const* map, WorldObject const* source) const
 {
-    switch (ConditionTargets[m_condition])
+    switch (m_condition >= MCM_CONDITION_BASE ? McmConditionTargetRequirement(m_condition) : ConditionTargets[m_condition])
     {
         case CONDITION_REQ_NONE:
             return true;
@@ -1354,6 +1357,8 @@ bool ConditionEntry::IsValid()
         case CONDITION_CREATURE_GROUP_DEAD:
             break;
         default:
+            if (m_condition >= MCM_CONDITION_BASE && McmConditionKnown(m_condition))
+                return McmConditionValid(*this);
             sLog.Out(LOG_DBERROR, LOG_LVL_MINIMAL, "Condition entry %u has bad type of %i, skipped ", m_entry, m_condition);
             return false;
     }
@@ -1375,7 +1380,7 @@ bool ConditionEntry::CanBeUsedWithoutPlayer(uint32 entry)
         case CONDITION_OR:
             return CanBeUsedWithoutPlayer(condition->m_value1) && CanBeUsedWithoutPlayer(condition->m_value2);
         default:
-            if (ConditionTargets[condition->m_condition] != CONDITION_REQ_TARGET_PLAYER)
+            if ((condition->m_condition >= MCM_CONDITION_BASE ? McmConditionTargetRequirement(condition->m_condition) : ConditionTargets[condition->m_condition]) != CONDITION_REQ_TARGET_PLAYER)
                 return true;
     }
     return false;

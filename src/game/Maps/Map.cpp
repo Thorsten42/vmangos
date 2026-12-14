@@ -57,6 +57,7 @@
 #include "CreatureGroups.h"
 #include "Geometry.h"
 #include "ScriptObjects.h"
+#include "Mcm/McmExtensions.h"
 
 Map::~Map()
 {
@@ -2566,7 +2567,8 @@ bool Map::ScriptCommandStartDirect(ScriptInfo const& script, WorldObject* source
     if ((script.command != SCRIPT_COMMAND_DISABLED) &&
         FindScriptFinalTargets(source, target, script) &&
         (!script.condition || IsConditionSatisfied(script.condition, target, this, source, CONDITION_FROM_DBSCRIPTS)))
-        return (this->*(m_ScriptCommands[script.command]))(script, source, target);
+        return script.command < SCRIPT_COMMAND_MAX ? (this->*(m_ScriptCommands[script.command]))(script, source, target)
+                                                   : McmRunScriptCommand(this, script, source, target);
 
     return (script.raw.data[4] & SF_GENERAL_ABORT_ON_FAILURE) != 0;
 }
@@ -2663,7 +2665,8 @@ void Map::ScriptsProcess()
                               (!step.script->condition || IsConditionSatisfied(step.script->condition, target, this, source, CONDITION_FROM_DBSCRIPTS));
 
         if (scriptResultOk)
-            scriptResultOk = (this->*(m_ScriptCommands[step.script->command]))(*step.script, source, target);
+            scriptResultOk = step.script->command < SCRIPT_COMMAND_MAX ? (this->*(m_ScriptCommands[step.script->command]))(*step.script, source, target)
+                                                                        : McmRunScriptCommand(this, *step.script, source, target);
         else
             scriptResultOk = (step.script->raw.data[4] & SF_GENERAL_ABORT_ON_FAILURE) != 0;
 

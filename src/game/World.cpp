@@ -88,6 +88,7 @@
 
 #include <chrono>
 #include "ScriptObjects.h"
+#include "Mcm/McmExtensions.h"
 
 INSTANTIATE_SINGLETON_1(World);
 
@@ -1769,6 +1770,7 @@ void World::SetInitialWorldSettings()
     sScriptMgr.LoadGameObjectScripts();                     // must be after load Creature/Gameobject(Template/Data)
     sScriptMgr.LoadEventScripts();                          // must be after load Creature/Gameobject(Template/Data)
     sScriptMgr.LoadGenericScripts();
+    McmRunScriptLoaders();                                  // MCM: loaders registered by the extension layer, after the core tables
     sScriptMgr.LoadCreatureEventAIScripts();
     sScriptMgr.LoadAreaTriggerScripts();
     sLog.Out(LOG_BASIC, LOG_LVL_MINIMAL, ">>> Scripts loaded");

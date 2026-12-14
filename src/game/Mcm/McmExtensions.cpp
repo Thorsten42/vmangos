@@ -1,0 +1,91 @@
+#include "McmExtensions.h"
+#include "Conditions.h"
+#include "Log.h"
+#include <map>
+#include <vector>
+
+namespace
+{
+    struct CommandEntry { McmScriptCommandFn run; McmScriptCommandCheckFn check; };
+    struct ConditionEntryReg { uint8 target; McmConditionMeetsFn meets; McmConditionValidFn valid; };
+
+    std::map<uint32, CommandEntry>& Commands() { static std::map<uint32, CommandEntry> m; return m; }
+    std::map<int32, ConditionEntryReg>& Conditions() { static std::map<int32, ConditionEntryReg> m; return m; }
+    std::vector<McmScriptLoaderFn>& Loaders() { static std::vector<McmScriptLoaderFn> v; return v; }
+}
+
+void McmRegisterScriptCommand(uint32 id, McmScriptCommandFn run, McmScriptCommandCheckFn check)
+{
+    if (id < MCM_SCRIPT_COMMAND_BASE || !run)
+    {
+        sLog.Out(LOG_BASIC, LOG_LVL_ERROR, "MCM: script command %u refused: ids below %u belong to the core.", id, (unsigned)MCM_SCRIPT_COMMAND_BASE);
+        return;
+    }
+    Commands()[id] = { run, check };
+}
+
+bool McmScriptCommandKnown(uint32 id)
+{
+    return Commands().find(id) != Commands().end();
+}
+
+bool McmScriptCommandCheck(ScriptInfo const& script, char const* table)
+{
+    auto const it = Commands().find(script.command);
+    if (it == Commands().end())
+        return false;
+    return !it->second.check || it->second.check(script, table);
+}
+
+bool McmRunScriptCommand(Map* map, ScriptInfo const& script, WorldObject* source, WorldObject* target)
+{
+    auto const it = Commands().find(script.command);
+    return it != Commands().end() && it->second.run(map, script, source, target);
+}
+
+void McmRegisterCondition(int32 type, uint8 targetRequirement, McmConditionMeetsFn meets, McmConditionValidFn valid)
+{
+    if (type < MCM_CONDITION_BASE || !meets)
+    {
+        sLog.Out(LOG_BASIC, LOG_LVL_ERROR, "MCM: condition type %i refused: types below %i belong to the core.", type, (int)MCM_CONDITION_BASE);
+        return;
+    }
+    Conditions()[type] = { targetRequirement, meets, valid };
+}
+
+bool McmConditionKnown(int32 type)
+{
+    return Conditions().find(type) != Conditions().end();
+}
+
+uint8 McmConditionTargetRequirement(int32 type)
+{
+    auto const it = Conditions().find(type);
+    return it == Conditions().end() ? 0 : it->second.target;
+}
+
+bool McmConditionMeets(ConditionEntry const& cond, WorldObject const* target, Map const* map, WorldObject const* source)
+{
+    auto const it = Conditions().find(cond.McmType());
+    return it != Conditions().end() && it->second.meets(cond, target, map, source);
+}
+
+bool McmConditionValid(ConditionEntry const& cond)
+{
+    auto const it = Conditions().find(cond.McmType());
+    if (it == Conditions().end())
+        return false;
+    return !it->second.valid || it->second.valid(cond);
+}
+
+void McmRegisterScriptLoader(McmScriptLoaderFn loader)
+{
+    if (loader)
+        Loaders().push_back(loader);
+}
+
+void McmRunScriptLoaders()
+{
+    for (McmScriptLoaderFn loader : Loaders())
+        loader();
+}

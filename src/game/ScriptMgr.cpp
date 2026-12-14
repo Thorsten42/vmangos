@@ -24,6 +24,7 @@
 #include "ProgressBar.h"
 #include "ObjectMgr.h"
 #include "ScriptObjects.h"
+#include "Mcm/McmExtensions.h"
 #include "WaypointManager.h"
 #include "World.h"
 #include "GossipDef.h"
@@ -196,6 +197,17 @@ void ScriptMgr::LoadScripts(ScriptMapMap& scripts, char const* tablename)
         {
             sLog.Out(LOG_DBERROR, LOG_LVL_MINIMAL, "Table `%s` has nonsensical flag and target combination (data_flags = %u) (target_type = %u) for script id %u", tablename, tmp.raw.data[4], tmp.target_type, tmp.id);
             continue;
+        }
+
+        // MCM commands (ids >= MCM_SCRIPT_COMMAND_BASE) are checked by their own function; any other id the core does not know is refused here,
+        // because Map would index its command table with it
+        if (tmp.command >= SCRIPT_COMMAND_MAX)
+        {
+            if (!McmScriptCommandKnown(tmp.command) || !McmScriptCommandCheck(tmp, tablename))
+            {
+                sLog.Out(LOG_DBERROR, LOG_LVL_MINIMAL, "Table `%s` has unknown or refused command %u for script id %u", tablename, tmp.command, tmp.id);
+                continue;
+            }
         }
 
         // generic command args check
