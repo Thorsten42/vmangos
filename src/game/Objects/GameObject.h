@@ -22,6 +22,7 @@
 #ifndef MANGOSSERVER_GAMEOBJECT_H
 #define MANGOSSERVER_GAMEOBJECT_H
 
+#include "../Mcm/McmReserved.h"
 #include "Common.h"
 #include "SharedDefines.h"
 #include "GameObjectDefines.h"
@@ -293,6 +294,8 @@ class GameObject : public SpellCaster
         void SwitchDoorOrButton(bool activate, bool alternative = false);
 
         GridReference<GameObject> m_gridRef;
+        // MCM: one-time layout reserve, the last member (Mcm/McmReserved.h)
+        MCM_RESERVED_BLOCK;
 };
 
 inline GameObject* Object::ToGameObject()

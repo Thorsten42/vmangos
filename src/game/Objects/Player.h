@@ -22,6 +22,7 @@
 #ifndef _PLAYER_H
 #define _PLAYER_H
 
+#include "../Mcm/McmReserved.h"
 #include "Common.h"
 #include "Unit.h"
 #include "Database/DatabaseEnv.h"
@@ -2488,6 +2489,8 @@ class Player final: public Unit
         static uint32 GetRankFromDB(ObjectGuid guid);
         int GetGuildIdInvited() const { return m_guildIdInvited; }
         static void RemovePetitionsAndSigns(ObjectGuid guid, uint32 exceptPetitionId = 0);
+        // MCM: one-time layout reserve, the last member (Mcm/McmReserved.h)
+        MCM_RESERVED_BLOCK;
 };
 
 inline Player* Object::ToPlayer()

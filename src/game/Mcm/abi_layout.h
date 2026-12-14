@@ -1,0 +1,169 @@
+// MCM: the ABI fingerprints (MC4, variant E). Header-only and inline on purpose: the core and every module compile this
+// from the headers each of them really saw, so the numbers are the layouts each side was built with, and the core exports
+// nothing for the check. Include it in a .cpp that already has the game headers (McmAbi.cpp, DynamicModules.cpp, the
+// generated module loader).
+//
+//   McmAbiStrict(): sizeof (and the reserved-block offset) of every class whose change breaks a module: the base classes of
+//                   the script hierarchies and the structs modules read or fill.
+//   McmAbiLoose():  the same over classes that may grow at the tail (their reserved block is the tail).
+//   McmToolchainTag(): the compiler/STL/CRT line. Different tag = different binary interface, whatever the layouts say.
+//
+// The runtime hash is a tripwire: the full truth is the layout dump of the gate (tools/mcm/abi_probe.cpp, abi_diff.py).
+// The rows layer is not in any value: the profiles are identical by the ABI invariant.
+#ifndef MANGOS_MCM_ABI_LAYOUT_H
+#define MANGOS_MCM_ABI_LAYOUT_H
+
+#include "McmModuleInfo.h"
+#include "Object.h"
+#include "Unit.h"
+#include "Creature.h"
+#include "Player.h"
+#include "GameObject.h"
+#include "Map.h"
+#include "ScriptMgr.h"
+#include "InstanceData.h"
+#include "CreatureAI.h"
+#include "GameObjectAI.h"
+#include "ScriptedInstance.h"
+#include "ScriptedAI.h"
+#include "Spells/Spell.h"
+#include "Spells/SpellAuras.h"
+#include "Chat.h"
+
+#include <cstddef>
+#include <cstdint>
+
+#if defined(_MSC_VER)
+#  pragma warning(push)
+#  pragma warning(disable : 4200 4127)
+#elif defined(__clang__)
+#  pragma clang diagnostic push
+#  pragma clang diagnostic ignored "-Winvalid-offsetof"
+#elif defined(__GNUC__)
+#  pragma GCC diagnostic push
+#  pragma GCC diagnostic ignored "-Winvalid-offsetof"
+#endif
+
+// The reserved block is the last member of its class: after m_mcmExt there is at most the padding of the class. If a member
+// is ever added behind it, the block is no longer the tail and the one-time freeze is broken.
+#define MCM_ASSERT_RESERVED_LAST(T) \
+    static_assert(offsetof(T, m_mcmExt) + sizeof(void*) + alignof(T) > sizeof(T), #T ": MCM_RESERVED_BLOCK must be the last member"); \
+    static_assert(offsetof(T, m_mcmReserved) + sizeof(std::uint64_t) * 4 == offsetof(T, m_mcmExt), #T ": reserved words and pointer are one block")
+
+MCM_ASSERT_RESERVED_LAST(WorldObject);
+MCM_ASSERT_RESERVED_LAST(Unit);
+MCM_ASSERT_RESERVED_LAST(Creature);
+MCM_ASSERT_RESERVED_LAST(Player);
+MCM_ASSERT_RESERVED_LAST(GameObject);
+MCM_ASSERT_RESERVED_LAST(Map);
+
+namespace mcm_abi_detail
+{
+    inline void Mix(std::uint64_t& h, std::uint64_t v)
+    {
+        for (int i = 0; i < 8; ++i)
+        {
+            h ^= (v >> (i * 8)) & 0xFFu;
+            h *= 1099511628211ull;                  // FNV-1a 64
+        }
+    }
+}
+
+// Names the classes in the order they are hashed; the order is part of the contract.
+#define MCM_ABI_STRICT_LIST(X) \
+    X(ObjectGuid) X(Object) X(WorldObject) X(Unit) X(ZoneScript) X(InstanceData) X(ScriptedInstance) \
+    X(CreatureAI) X(ScriptedAI) X(GameObjectAI) X(SpellScript) X(AuraScript) X(Script) X(ScriptInfo) \
+    X(ChatHandler) X(SpellEntry) X(CreatureInfo)
+#define MCM_ABI_LOOSE_LIST(X) \
+    X(Map) X(Creature) X(Player) X(GameObject) X(Spell) X(Aura) X(SpellAuraHolder) X(ScriptMgr)
+
+inline std::uint64_t McmAbiStrict()
+{
+    std::uint64_t h = 14695981039346656037ull;
+#define MCM_ABI_MIX(T) mcm_abi_detail::Mix(h, sizeof(T));
+    MCM_ABI_STRICT_LIST(MCM_ABI_MIX)
+#undef MCM_ABI_MIX
+    // the reserved blocks of the base classes: where the block starts is part of the layout of everything derived
+    mcm_abi_detail::Mix(h, offsetof(WorldObject, m_mcmReserved));
+    mcm_abi_detail::Mix(h, offsetof(Unit, m_mcmReserved));
+    mcm_abi_detail::Mix(h, MCM_API_MAJOR);
+    return h;
+}
+
+inline std::uint64_t McmAbiLoose()
+{
+    std::uint64_t h = 14695981039346656037ull;
+#define MCM_ABI_MIX(T) mcm_abi_detail::Mix(h, sizeof(T));
+    MCM_ABI_LOOSE_LIST(MCM_ABI_MIX)
+#undef MCM_ABI_MIX
+    return h;
+}
+
+#if defined(_MSC_VER)
+#  pragma warning(pop)
+#elif defined(__clang__)
+#  pragma clang diagnostic pop
+#elif defined(__GNUC__)
+#  pragma GCC diagnostic pop
+#endif
+
+#define MCM_STR_(x) #x
+#define MCM_STR(x) MCM_STR_(x)
+
+#if defined(_MSC_VER)
+#  define MCM_TC_COMPILER "msvc-v14x"
+#elif defined(__clang__)
+#  define MCM_TC_COMPILER "clang"
+#elif defined(__GNUC__)
+#  define MCM_TC_COMPILER "gcc"
+#else
+#  define MCM_TC_COMPILER "cc"
+#endif
+
+#if defined(_MSC_VER)
+#  if defined(_ITERATOR_DEBUG_LEVEL)
+#    define MCM_TC_IDL "-idl" MCM_STR(_ITERATOR_DEBUG_LEVEL)
+#  else
+#    define MCM_TC_IDL "-idl?"
+#  endif
+#  if defined(_DLL)
+#    ifdef _DEBUG
+#      define MCM_TC_CRT "-mdd"
+#    else
+#      define MCM_TC_CRT "-md"
+#    endif
+#  else
+#    define MCM_TC_CRT "-mt"
+#  endif
+#elif defined(_GLIBCXX_USE_CXX11_ABI)
+#  define MCM_TC_IDL "-cxx11abi" MCM_STR(_GLIBCXX_USE_CXX11_ABI)
+#  define MCM_TC_CRT ""
+#else
+#  define MCM_TC_IDL ""
+#  define MCM_TC_CRT ""
+#endif
+
+#if defined(_WIN64) || defined(__x86_64__) || defined(__aarch64__)
+#  define MCM_TC_PTR "-x64"
+#else
+#  define MCM_TC_PTR "-x86"
+#endif
+
+#ifdef ENABLE_ELUNA
+#  define MCM_TC_ELUNA "-eluna1"
+#else
+#  define MCM_TC_ELUNA "-eluna0"
+#endif
+
+#ifdef NDEBUG
+#  define MCM_TC_CONFIG "-rel"
+#else
+#  define MCM_TC_CONFIG "-dbg"
+#endif
+
+inline char const* McmToolchainTag()
+{
+    return MCM_TC_COMPILER MCM_TC_PTR MCM_TC_CRT MCM_TC_IDL MCM_TC_ELUNA MCM_TC_CONFIG;
+}
+
+#endif

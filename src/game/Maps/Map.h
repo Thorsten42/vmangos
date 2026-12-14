@@ -22,6 +22,7 @@
 #ifndef MANGOS_MAP_H
 #define MANGOS_MAP_H
 
+#include "../Mcm/McmReserved.h"
 #include "Common.h"
 #include "Policies/ThreadingModel.h"
 #include "SharedDefines.h"
@@ -969,6 +970,8 @@ class Map : public GridRefManager<NGridType>
 
     public:
         uint32 GetLastPlayerLeftTime() const { return m_lastPlayerLeftTime; }
+        // MCM: one-time layout reserve, the last member (Mcm/McmReserved.h)
+        MCM_RESERVED_BLOCK;
 };
 
 class WorldMap : public Map

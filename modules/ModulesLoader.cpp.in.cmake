@@ -40,6 +40,50 @@ MCM_MODULES_API char const* GetScriptModule()
 {
     return "@MCM_CURRENT_MODULE_PROJECT@";
 }
+
+// MCM: the identity the loader checks before it takes anything else from this library (MC4; MCM-ADAPTER.md, "ABI contract").
+// The fingerprints are computed here, from the headers this module was built with.
+#  include "McmModuleInfo.h"
+#  include "abi_layout.h"
+
+#if defined(__has_include)
+#  if __has_include("revision.h")
+#    include "revision.h"
+#    define MCM_MODULE_CORE_BUILD REVISION_HASH
+#  endif
+#endif
+#ifndef MCM_MODULE_CORE_BUILD
+#  define MCM_MODULE_CORE_BUILD ""
+#endif
+
+namespace
+{
+    char const* const g_mcmRequiredCaps[] =
+    {
+@MCM_MODULE_REQUIRED_CAPS@        nullptr
+    };
+}
+
+MCM_MODULES_API McmModuleInfo const* mcm_module_info()
+{
+    static McmModuleInfo const info =
+    {
+        sizeof(McmModuleInfo),
+        MCM_API_MAJOR,
+        MCM_API_MINOR,
+        MCM_API_MINOR,                  // api_minor_required: what this build used; a module may state less in its own build
+        0,                              // flags: MCM_MODULE_MAP_LOCAL_STATE is set only when the build-time scan passes
+        McmAbiStrict(),
+        McmAbiLoose(),
+        MCM_CORE_FAMILY,
+        McmToolchainTag(),
+        "@MCM_CURRENT_MODULE_PROJECT@",
+        "@MCM_MODULE_VERSION@",
+        g_mcmRequiredCaps,
+        MCM_MODULE_CORE_BUILD
+    };
+    return &info;
+}
 #endif
 
 MCM_MODULES_API void AddModulesScripts()

@@ -76,6 +76,7 @@ set (game_SRCS
     Chat/Channel.cpp
     Chat/ChannelMgr.cpp
     Chat/Chat.cpp
+    Mcm/McmAbi.cpp
     Chat/AsyncCommandHandlers.cpp
     Chat/AbstractPlayer.cpp
     Chat/MasterPlayer.cpp
@@ -558,6 +559,7 @@ include_directories(
   ${CMAKE_CURRENT_SOURCE_DIR}/LFG
   ${CMAKE_CURRENT_SOURCE_DIR}/Mail
   ${CMAKE_CURRENT_SOURCE_DIR}/Maps
+  ${CMAKE_CURRENT_SOURCE_DIR}/Mcm
   ${CMAKE_CURRENT_SOURCE_DIR}/Maps/Pool
   ${CMAKE_CURRENT_SOURCE_DIR}/Movement
   ${CMAKE_CURRENT_SOURCE_DIR}/Movement/spline

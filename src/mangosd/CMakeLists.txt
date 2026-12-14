@@ -54,6 +54,7 @@ include_directories(
   ${CMAKE_SOURCE_DIR}/src/game/LFG
   ${CMAKE_SOURCE_DIR}/src/game/Mail
   ${CMAKE_SOURCE_DIR}/src/game/Maps
+  ${CMAKE_SOURCE_DIR}/src/game/Mcm
   ${CMAKE_SOURCE_DIR}/src/game/Maps/Pool
   ${CMAKE_SOURCE_DIR}/src/game/Movement
   ${CMAKE_SOURCE_DIR}/src/game/Movement/spline

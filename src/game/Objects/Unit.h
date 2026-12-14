@@ -22,6 +22,7 @@
 #ifndef __UNIT_H
 #define __UNIT_H
 
+#include "../Mcm/McmReserved.h"
 #include "Common.h"
 #include "SharedDefines.h"
 #include "ItemPrototype.h"
@@ -1430,6 +1431,8 @@ class Unit : public SpellCaster
 
     protected:
         explicit Unit ();
+        // MCM: one-time layout reserve, the last member (Mcm/McmReserved.h)
+        MCM_RESERVED_BLOCK;
 };
 
 typedef SpellAuraProcResult(Unit::*pAuraProcHandler)(Unit* pVictim, uint32 amount, uint32 originalAmount, Aura* triggeredByAura, SpellEntry const* procSpell, uint32 procFlag, uint32 procEx, uint32 cooldown);

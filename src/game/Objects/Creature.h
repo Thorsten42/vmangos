@@ -22,6 +22,7 @@
 #ifndef MANGOSSERVER_CREATURE_H
 #define MANGOSSERVER_CREATURE_H
 
+#include "../Mcm/McmReserved.h"
 #include "Common.h"
 #include "SharedDefines.h"
 #include "CreatureDefines.h"
@@ -686,6 +687,8 @@ class Creature : public Unit
         CreatureInfo const* m_creatureInfo;
         CreatureData const* m_creatureData;
         CreatureDataAddon const* m_creatureDataAddon;
+        // MCM: one-time layout reserve, the last member (Mcm/McmReserved.h)
+        MCM_RESERVED_BLOCK;
 };
 
 inline Creature* Object::ToCreature()

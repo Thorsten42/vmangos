@@ -22,6 +22,7 @@
 #ifndef _OBJECT_H
 #define _OBJECT_H
 
+#include "../Mcm/McmReserved.h"
 #include "Common.h"
 #include "Log.h"
 #include "Errors.h"
@@ -827,6 +828,8 @@ class WorldObject : public Object
         ViewPoint m_viewPoint;
         WorldUpdateCounter m_updateTracker;
         uint32 m_summonLimitAlert;                          // Timer to alert GMs if a creature is at the summon limit
+        // MCM: one-time layout reserve, the last member (Mcm/McmReserved.h)
+        MCM_RESERVED_BLOCK;
 };
 
 inline WorldObject* Object::ToWorldObject()

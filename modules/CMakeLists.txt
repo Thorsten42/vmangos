@@ -31,6 +31,7 @@ set(MODULES_COMMON_INCLUDES
   ${CMAKE_SOURCE_DIR}/src/shared
   ${CMAKE_SOURCE_DIR}/src/framework
   ${CMAKE_SOURCE_DIR}/src/game
+  ${CMAKE_SOURCE_DIR}/src/game/Mcm
   ${CMAKE_SOURCE_DIR}/src/game/AI
   ${CMAKE_SOURCE_DIR}/src/game/Anticheat
   ${CMAKE_SOURCE_DIR}/src/game/Anticheat/MovementAnticheat
@@ -60,6 +61,7 @@ set(MODULES_COMMON_INCLUDES
   ${CMAKE_SOURCE_DIR}/src/game/Transports
   ${CMAKE_SOURCE_DIR}/src/game/vmap
   ${CMAKE_SOURCE_DIR}/dep/include
+  ${CMAKE_SOURCE_DIR}/dep/g3dlite/include
   ${CMAKE_SOURCE_DIR}/dep/recastnavigation
   ${CMAKE_SOURCE_DIR}/dep/recastnavigation/Detour
   ${CMAKE_SOURCE_DIR}/dep/recastnavigation/Detour/Include
@@ -122,6 +124,30 @@ function(ConfigureModuleLoader loader_name loader_out is_dynamic)
   endforeach()
 
   set(GENERATED_LOADER "${CMAKE_CURRENT_BINARY_DIR}/generated/${loader_name}/ModulesLoader.cpp")
+  # MCM module identity (mcm_module_info): the version text and the capabilities the module requires, both optional files in
+  # the module folder (VERSION: first line; mcm_caps.txt: one capability name per line, # comments).
+  set(MCM_MODULE_VERSION "")
+  set(MCM_MODULE_REQUIRED_CAPS "")
+  foreach(MODULE_NAME ${ARGN})
+    set(MODULE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/${MODULE_NAME}")
+    if(EXISTS "${MODULE_DIR}/VERSION")
+      file(STRINGS "${MODULE_DIR}/VERSION" MODULE_VERSION_LINES LIMIT_COUNT 1)
+      list(GET MODULE_VERSION_LINES 0 MCM_MODULE_VERSION)
+      set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${MODULE_DIR}/VERSION")
+    endif()
+    if(EXISTS "${MODULE_DIR}/mcm_caps.txt")
+      file(STRINGS "${MODULE_DIR}/mcm_caps.txt" MODULE_CAP_LINES)
+      foreach(MODULE_CAP ${MODULE_CAP_LINES})
+        string(STRIP "${MODULE_CAP}" MODULE_CAP)
+        if(NOT MODULE_CAP STREQUAL "" AND NOT MODULE_CAP MATCHES "^#")
+          set(MCM_MODULE_REQUIRED_CAPS "${MCM_MODULE_REQUIRED_CAPS}    \"${MODULE_CAP}\",
+")
+        endif()
+      endforeach()
+      set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${MODULE_DIR}/mcm_caps.txt")
+    endif()
+  endforeach()
+
   configure_file("${CMAKE_CURRENT_SOURCE_DIR}/ModulesLoader.cpp.in.cmake" "${GENERATED_LOADER}")
   set(${loader_out} "${GENERATED_LOADER}" PARENT_SCOPE)
 endfunction()
