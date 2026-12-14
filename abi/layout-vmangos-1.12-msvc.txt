@@ -1,0 +1,3001 @@
+# MCM ABI layout, MSVC x64 (tools/mcm/abi_dump.py). Do not edit; regenerate. strict: no change within an API major; loose: tail growth only.
+Aura size 80 loose
+  at 0 {vfptr}
+  at 8 m_exclusive
+  at 9 m_applied
+  at 12 Modifier m_modifier
+  at 32 m_spellmod
+  at 40 m_applyTime
+  at 48 m_currentBasePoints
+  at 52 m_periodicTimer
+  at 56 m_periodicTick
+  at 68 m_in_use
+  at 72 m_spellAuraHolder
+vtable Aura
+  slot 0 Aura::{dtor}
+  slot 1 Aura::UpdateForAffected
+  slot 2 Aura::GetTriggerTarget
+  slot 3 Aura::Update
+AuraScript size 8 strict
+  at 0 {vfptr}
+vtable AuraScript
+  slot 0 AuraScript::{dtor}
+  slot 1 AuraScript::OnHolderInit
+  slot 2 AuraScript::OnAuraInit
+  slot 3 AuraScript::OnAuraValueCalculate
+  slot 4 AuraScript::OnDurationCalculate
+  slot 5 AuraScript::OnBeforeApply
+  slot 6 AuraScript::OnAfterApply
+  slot 7 AuraScript::OnCheckProc
+  slot 8 AuraScript::OnProc
+  slot 9 AuraScript::OnAbsorb
+  slot 10 AuraScript::OnManaAbsorb
+  slot 11 AuraScript::OnPeriodicCalculateAmount
+  slot 12 AuraScript::OnPeriodicTrigger
+  slot 13 AuraScript::OnPeriodicDummy
+  slot 14 AuraScript::OnPeriodicTickEnd
+  slot 15 AuraScript::OnAreaAuraCheckTarget
+ChatHandler size 24 strict
+  at 0 {vfptr}
+  at 8 m_session
+  at 16 m_sentErrorMessage
+vtable ChatHandler
+  slot 0 ChatHandler::{dtor}
+  slot 1 ChatHandler::GetMangosString
+  slot 2 ChatHandler::SendSysMessage
+  slot 3 ChatHandler::GetNameLink
+  slot 4 ChatHandler::GetAccountId
+  slot 5 ChatHandler::GetAccessLevel
+  slot 6 ChatHandler::isAvailable
+  slot 7 ChatHandler::needReportToTarget
+  slot 8 ChatHandler::GetSessionDbcLocale
+  slot 9 ChatHandler::GetSessionDbLocaleIndex
+Corpse size 672 loose
+  at 0 (base class WorldObject)
+  at 0 (base class Object)
+  at 0 {vfptr}
+  at 8 m_objectType
+  at 10 m_objectTypeId
+  at 11 m_updateFlag
+  at 16 m_int32Values
+  at 16 m_uint32Values
+  at 16 m_floatValues
+  at 24 m_uint32Values_mirror
+  at 32 m_valuesCount
+  at 34 m_objectUpdated
+  at 35 m_deleted
+  at 36 m_delayedActions
+  at 40 m_inWorld
+  at 41 m_isNewObject
+  at 48 PackedGuid m_PackGUID
+  at 88 ?$duration@_JU?$ratio@$00$0DOI@@std@@ m_heartbeatTimer
+  at 96 MovementInfo m_movementInfo
+  at 208 m_transport
+  at 216 m_worldMask
+  at 224 m_zoneScript
+  at 232 m_isActiveObject
+  at 236 m_visibilityModifier
+  at 240 m_currMap
+  at 248 m_mapId
+  at 252 m_instanceId
+  at 256 Position m_position
+  at 272 Cell m_currentCell
+  at 280 ViewPoint m_viewPoint
+  at 304 WorldUpdateCounter m_updateTracker
+  at 308 m_summonLimitAlert
+  at 312 m_mcmReserved
+  at 344 m_mcmExt
+  at 352 Loot loot
+  at 584 lootRecipient
+  at 592 lootForBody
+  at 600 ?$GridReference@VCorpse@@ m_gridRef
+  at 640 m_faction
+  at 648 CorpseType m_type
+  at 656 m_time
+  at 664 ?$CoordPair@$0EA@ m_grid
+vtable Corpse
+  slot 0 Corpse::{dtor}
+  slot 1 Corpse::AddToWorld
+  slot 2 Corpse::RemoveFromWorld
+  slot 3 Object::BuildCreateUpdateBlockForPlayer
+  slot 4 WorldObject::AddToClientUpdateList
+  slot 5 WorldObject::RemoveFromClientUpdateList
+  slot 6 WorldObject::BuildUpdateData
+  slot 7 Object::DestroyForPlayer
+  slot 8 Object::IsCorpse
+  slot 9 Object::IsPet
+  slot 10 Object::HasQuest
+  slot 11 Object::HasInvolvedQuest
+  slot 12 WorldObject::Update
+  slot 13 WorldObject::Heartbeat
+  slot 14 WorldObject::GetSafePosition
+  slot 15 WorldObject::GetLosCheckPosition
+  slot 16 WorldObject::GetObjectBoundingRadius
+  slot 17 WorldObject::GetCombatReach
+  slot 18 Corpse::GetName
+  slot 19 WorldObject::GetNameForLocaleIdx
+  slot 20 WorldObject::GetGender
+  slot 21 WorldObject::GetDefaultGossipMenuId
+  slot 22 WorldObject::SetTransport
+  slot 23 WorldObject::IsMoving
+  slot 24 WorldObject::CleanupsBeforeDelete
+  slot 25 WorldObject::SendMessageToSet
+  slot 26 WorldObject::SendMessageToSet
+  slot 27 WorldObject::SendMessageToSetInRange
+  slot 28 WorldObject::GetAffectingPlayer
+  slot 29 WorldObject::IsCharmerOrOwnerPlayerOrPlayerItself
+  slot 30 Corpse::IsHostileTo
+  slot 31 Corpse::IsFriendlyTo
+  slot 32 Corpse::GetFactionTemplateId
+  slot 33 Corpse::GetReactionTo
+  slot 34 WorldObject::SaveRespawnTime
+  slot 35 WorldObject::DestroyForNearbyPlayers
+  slot 36 WorldObject::UpdateVisibilityAndView
+  slot 37 Corpse::IsVisibleForInState
+  slot 38 WorldObject::IsVisibleForOrDetect
+  slot 39 WorldObject::IsInWater
+  slot 40 WorldObject::IsUnderwater
+  slot 41 WorldObject::GetZoneScript
+  slot 42 WorldObject::SetWorldMask
+Creature size 6192 loose
+  at 0 (base class Unit)
+  at 0 (base class SpellCaster)
+  at 0 (base class WorldObject)
+  at 0 (base class Object)
+  at 0 {vfptr}
+  at 8 m_objectType
+  at 10 m_objectTypeId
+  at 11 m_updateFlag
+  at 16 m_int32Values
+  at 16 m_uint32Values
+  at 16 m_floatValues
+  at 24 m_uint32Values_mirror
+  at 32 m_valuesCount
+  at 34 m_objectUpdated
+  at 35 m_deleted
+  at 36 m_delayedActions
+  at 40 m_inWorld
+  at 41 m_isNewObject
+  at 48 PackedGuid m_PackGUID
+  at 88 ?$duration@_JU?$ratio@$00$0DOI@@std@@ m_heartbeatTimer
+  at 96 MovementInfo m_movementInfo
+  at 208 m_transport
+  at 216 m_worldMask
+  at 224 m_zoneScript
+  at 232 m_isActiveObject
+  at 236 m_visibilityModifier
+  at 240 m_currMap
+  at 248 m_mapId
+  at 252 m_instanceId
+  at 256 Position m_position
+  at 272 Cell m_currentCell
+  at 280 ViewPoint m_viewPoint
+  at 304 WorldUpdateCounter m_updateTracker
+  at 308 m_summonLimitAlert
+  at 312 m_mcmReserved
+  at 344 m_mcmExt
+  at 352 EventProcessor m_Events
+  at 376 ?$map@IV?$time_point@Usystem_clock@chrono@std@@V?$duration@_JU?$ratio@$00$0DOI@@std@@@23@@chrono@std@@U?$less@I@3@V?$allocator@U?$pair@$$CBIV?$time_point@Usystem_clock@chrono@std@@V?$duration@_JU?$ratio@$00$0DOI@@std@@@23@@chrono@std@@@std@@@3@ m_GCDCatMap
+  at 392 ?$map@W4SpellSchools@@V?$time_point@Usystem_clock@chrono@std@@V?$duration@_JU?$ratio@$00$0DOI@@std@@@23@@chrono@std@@U?$less@W4SpellSchools@@@4@V?$allocator@U?$pair@$$CBW4SpellSchools@@V?$time_point@Usystem_clock@chrono@std@@V?$duration@_JU?$ratio@$00$0DOI@@std@@@23@@chrono@std@@@std@@@4@ m_lockoutMap
+  at 408 CooldownContainer m_cooldownMap
+  at 440 ?$vector@VObjectGuid@@V?$allocator@VObjectGuid@@@std@@ m_spellDynObjects
+  at 464 m_procsUpdateTimer
+  at 472 ?$vector@UProcSystemArguments@@V?$allocator@UProcSystemArguments@@@std@@ m_pendingProcChecks
+  at 496 ?$array@PEAVSpell@@$03 m_currentSpells
+  at 528 m_castCounter
+  at 536 m_createStats
+  at 556 m_createResistances
+  at 584 m_auraModifiersGroup
+  at 936 m_attackPowerMods
+  at 960 m_weaponDamage
+  at 1140 m_weaponDamageCount
+  at 1143 m_canModifyStats
+  at 1144 m_regenTimer
+  at 1148 m_modSpellHitChance
+  at 1152 m_modSpellCritChance
+  at 1180 m_threatModifier
+  at 1208 m_modAttackSpeedPct
+  at 1220 m_modRecalcDamagePct
+  at 1232 ?$set@IU?$less@I@std@@V?$allocator@I@2@ m_ComboPointHolders
+  at 1248 m_stateFlags
+  at 1252 m_AINotifyScheduled
+  at 1256 DeathState m_deathState
+  at 1260 m_invincibilityHpThreshold
+  at 1264 m_transform
+  at 1268 m_modelCollisionHeight
+  at 1272 m_isCreatureLinkingTrigger
+  at 1273 m_isSpawningLinked
+  at 1276 m_nativeScale
+  at 1280 m_nativeScaleOverride
+  at 1284 UnitVisibility m_visibility
+  at 1288 Position m_lastNotifiedPosition
+  at 1304 m_detectInvisibilityMask
+  at 1308 m_invisibilityMask
+  at 1312 ?$vector@UDiminishingReturn@@V?$allocator@UDiminishingReturn@@@std@@ m_Diminishing
+  at 1336 ?$multimap@IPEAVSpellAuraHolder@@U?$less@I@std@@V?$allocator@U?$pair@$$CBIPEAVSpellAuraHolder@@@std@@@3@ m_spellAuraHolders
+  at 1352 ?$_Tree_iterator@V?$_Tree_val@U?$_Tree_simple_types@U?$pair@$$CBIPEAVSpellAuraHolder@@@std@@@std@@@std@@ m_spellAuraHoldersUpdateIterator
+  at 1360 ?$list@PEAVAura@@V?$allocator@PEAVAura@@@std@@ m_deletedAuras
+  at 1376 ?$list@PEAVSpellAuraHolder@@V?$allocator@PEAVSpellAuraHolder@@@std@@ m_deletedHolders
+  at 1392 ?$map@PEBVSpellEntry@@VObjectGuid@@U?$less@PEBVSpellEntry@@@std@@V?$allocator@U?$pair@QEBVSpellEntry@@VObjectGuid@@@std@@@4@ m_singleCastSpellTargets
+  at 1408 ?$vector@PEAVGameObject@@V?$allocator@PEAVGameObject@@@std@@ m_spellGameObjects
+  at 1432 m_modAuras
+  at 4520 m_lastManaUseSpellId
+  at 4524 m_lastManaUseTimer
+  at 4528 m_spellUpdateTimeBuffer
+  at 4536 ?$set@PEBVPetAura@@U?$less@PEBVPetAura@@@std@@V?$allocator@PEBVPetAura@@@3@ m_petAuras
+  at 4552 m_ObjectSlotGuid
+  at 4584 m_lastSanctuaryTime
+  at 4588 m_autoRepeatFirstCast
+  at 4592 m_spellImmune
+  at 4736 m_combatTimer
+  at 4744 ObjectGuid m_combatTimerTarget
+  at 4752 m_extraAttacks
+  at 4756 m_extraMute
+  at 4757 m_doExtraAttacks
+  at 4760 m_meleeZLimit
+  at 4764 m_meleeZReach
+  at 4768 ThreatManager m_threatManager
+  at 4832 HostileRefManager m_hostileRefManager
+  at 4888 ?$vector@VObjectGuid@@V?$allocator@VObjectGuid@@@std@@ m_tauntGuids
+  at 4912 m_attackTimer
+  at 4928 ?$set@PEAVUnit@@U?$less@PEAVUnit@@@std@@V?$allocator@PEAVUnit@@@3@ m_attackers
+  at 4944 m_attacking
+  at 4952 m_reactiveTimer
+  at 4976 m_reactiveTarget
+  at 5024 ?$map@VObjectGuid@@IU?$less@VObjectGuid@@@std@@V?$allocator@U?$pair@$$CBVObjectGuid@@I@std@@@3@ m_damageTakenHistory
+  at 5040 m_lastDamageTaken
+  at 5048 FollowerRefManager m_followingRefManager
+  at 5096 ?$set@VObjectGuid@@U?$less@VObjectGuid@@@std@@V?$allocator@VObjectGuid@@@3@ m_guardianPets
+  at 5112 m_totemSlot
+  at 5144 m_charmInfo
+  at 5152 ObjectGuid m_possessorGuid
+  at 5160 m_movementCounter
+  at 5168 ?$deque@UPlayerMovementPendingChange@@V?$allocator@UPlayerMovementPendingChange@@@std@@ m_pendingMovementChanges
+  at 5208 ?$map@W4MovementChangeType@@IU?$less@W4MovementChangeType@@@std@@V?$allocator@U?$pair@$$CBW4MovementChangeType@@I@std@@@3@ m_lastMovementChangeCounterPerType
+  at 5224 m_hasPendingSplineDone
+  at 5228 m_casterChaseDistance
+  at 5232 m_speedRates
+  at 5256 m_jumpInitialSpeed
+  at 5264 MotionMaster m_motionMaster
+  at 5336 movespline
+  at 5344 mutex asyncMovesplineLock
+  at 5424 m_needUpdateVisibility
+  at 5432 m_mcmReserved
+  at 5464 m_mcmExt
+  at 5472 m_AI
+  at 5480 Loot loot
+  at 5712 lootForPickPocketed
+  at 5713 lootForBody
+  at 5714 lootForSkin
+  at 5716 skinningForOthersTimer
+  at 5720 lootForCreator
+  at 5724 m_spells
+  at 5824 m_castingTargetGuid
+  at 5832 m_targetNotReachableTimer
+  at 5836 m_pacifiedTimer
+  at 5840 m_manaRegen
+  at 5844 m_groupLootTimer
+  at 5848 m_groupLootId
+  at 5856 ?$vector@UVendorItemCount@@V?$allocator@UVendorItemCount@@@std@@ m_vendorItemCounts
+  at 5880 m_lootMoney
+  at 5888 ObjectGuid m_lootRecipientGuid
+  at 5896 m_lootGroupRecipientId
+  at 5900 m_corpseDecayTimer
+  at 5904 m_respawnTime
+  at 5912 m_respawnDelay
+  at 5916 m_corpseDelay
+  at 5920 m_wanderDistance
+  at 5928 m_combatStartTime
+  at 5936 m_combatResetCount
+  at 5940 CreatureSubtype m_subtype
+  at 5944 MovementGeneratorType m_defaultMovementType
+  at 5948 m_equipmentId
+  at 5952 m_mountId
+  at 5956 m_isDeadByDefault
+  at 5957 m_AI_locked
+  at 5958 m_creatureStateFlags
+  at 5960 m_temporaryFactionFlags
+  at 5964 m_reputationId
+  at 5968 m_gossipMenuId
+  at 5972 SpellSchoolMask m_meleeDamageSchoolMask
+  at 5976 m_originalEntry
+  at 5984 m_creatureGroup
+  at 5992 ObjectGuid m_followTarget
+  at 6000 m_combatStartX
+  at 6004 m_combatStartY
+  at 6008 m_combatStartZ
+  at 6012 Position m_homePosition
+  at 6028 ReactStates m_reactState
+  at 6032 Position m_summonPos
+  at 6048 ?$shared_ptr@_J m_lastLeashExtensionTime
+  at 6064 m_playerDamageTaken
+  at 6068 m_nonPlayerDamageTaken
+  at 6072 m_callForHelpTimer
+  at 6076 m_callForHelpDist
+  at 6080 m_leashDistance
+  at 6084 m_detectionDistance
+  at 6088 ?$GridReference@VCreature@@ m_gridRef
+  at 6128 m_creatureInfo
+  at 6136 m_creatureData
+  at 6144 m_creatureDataAddon
+  at 6152 m_mcmReserved
+  at 6184 m_mcmExt
+vtable Creature
+  slot 0 Creature::{dtor}
+  slot 1 Creature::AddToWorld
+  slot 2 Creature::RemoveFromWorld
+  slot 3 Object::BuildCreateUpdateBlockForPlayer
+  slot 4 WorldObject::AddToClientUpdateList
+  slot 5 WorldObject::RemoveFromClientUpdateList
+  slot 6 WorldObject::BuildUpdateData
+  slot 7 Object::DestroyForPlayer
+  slot 8 Creature::IsCorpse
+  slot 9 Creature::IsPet
+  slot 10 Creature::HasQuest
+  slot 11 Creature::HasInvolvedQuest
+  slot 12 Creature::Update
+  slot 13 Unit::Heartbeat
+  slot 14 WorldObject::GetSafePosition
+  slot 15 WorldObject::GetLosCheckPosition
+  slot 16 Unit::GetObjectBoundingRadius
+  slot 17 Unit::GetCombatReach
+  slot 18 Creature::GetName
+  slot 19 Creature::GetNameForLocaleIdx
+  slot 20 Unit::GetGender
+  slot 21 Creature::GetDefaultGossipMenuId
+  slot 22 WorldObject::SetTransport
+  slot 23 WorldObject::IsMoving
+  slot 24 Unit::CleanupsBeforeDelete
+  slot 25 WorldObject::SendMessageToSet
+  slot 26 WorldObject::SendMessageToSet
+  slot 27 WorldObject::SendMessageToSetInRange
+  slot 28 Unit::GetAffectingPlayer
+  slot 29 Unit::IsCharmerOrOwnerPlayerOrPlayerItself
+  slot 30 Unit::IsHostileTo
+  slot 31 Unit::IsFriendlyTo
+  slot 32 Unit::GetFactionTemplateId
+  slot 33 WorldObject::GetReactionTo
+  slot 34 Creature::SaveRespawnTime
+  slot 35 WorldObject::DestroyForNearbyPlayers
+  slot 36 Unit::UpdateVisibilityAndView
+  slot 37 Unit::IsVisibleForInState
+  slot 38 Unit::IsVisibleForOrDetect
+  slot 39 WorldObject::IsInWater
+  slot 40 WorldObject::IsUnderwater
+  slot 41 WorldObject::GetZoneScript
+  slot 42 WorldObject::SetWorldMask
+  slot 43 Unit::GetLevel
+  slot 44 Unit::IsSpellCrit
+  slot 45 Creature::GetMeleeDamageSchoolMask
+  slot 46 Unit::DealDamage
+  slot 47 SpellCaster::AddGCD
+  slot 48 SpellCaster::HasGCD
+  slot 49 Creature::AddCooldown
+  slot 50 SpellCaster::RemoveSpellCooldown
+  slot 51 SpellCaster::RemoveSpellCategoryCooldown
+  slot 52 SpellCaster::RemoveAllCooldowns
+  slot 53 Creature::LockOutSpells
+  slot 54 Creature::GetShieldBlockValue
+  slot 55 Creature::UpdateStats
+  slot 56 Creature::UpdateAllStats
+  slot 57 Creature::UpdateResistances
+  slot 58 Creature::UpdateArmor
+  slot 59 Creature::UpdateMaxHealth
+  slot 60 Creature::UpdateMaxPower
+  slot 61 Creature::UpdateManaRegen
+  slot 62 Creature::UpdateAttackPowerAndDamage
+  slot 63 Creature::UpdateDamagePhysical
+  slot 64 Creature::SetDeathState
+  slot 65 Unit::SetSheath
+  slot 66 Unit::Mount
+  slot 67 Unit::Unmount
+  slot 68 Unit::CanBeDetected
+  slot 69 Creature::IsVisibleInGridForPlayer
+  slot 70 Creature::HasSpell
+  slot 71 Unit::GetSpellRank
+  slot 72 Creature::IsImmuneToSpell
+  slot 73 Creature::IsImmuneToDamage
+  slot 74 Creature::IsImmuneToSpellEffect
+  slot 75 Unit::CanAutoAttackTarget
+  slot 76 Creature::CanBeDisarmed
+  slot 77 Creature::GetWeaponBasedAuraModifier
+  slot 78 Creature::OnEnterCombat
+  slot 79 Creature::OnLeaveCombat
+  slot 80 Unit::GetTeam
+  slot 81 Unit::GetMiniPet
+  slot 82 Unit::SetFly
+  slot 83 Creature::CanWalk
+  slot 84 Creature::CanFly
+  slot 85 Creature::CanSwim
+  slot 86 Creature::RegenerateAll
+  slot 87 Creature::SaveToDB
+  slot 88 Creature::SaveToDB
+  slot 89 Creature::DeleteFromDB
+  slot 90 Creature::GetPetAutoSpellSize
+  slot 91 Creature::GetPetAutoSpellOnPos
+  slot 92 Creature::GetFollowAngle
+CreatureAI size 56 strict
+  at 0 {vfptr}
+  at 8 m_creature
+  at 16 m_bUseAiAtControl
+  at 17 m_bMeleeAttack
+  at 18 m_bCombatMovement
+  at 20 m_uiCastingDelay
+  at 24 m_uLastAlertTime
+  at 32 ?$vector@UCreatureAISpellsEntry@@V?$allocator@UCreatureAISpellsEntry@@@std@@ m_CreatureSpells
+vtable CreatureAI
+  slot 0 CreatureAI::{dtor}
+  slot 1 CreatureAI::GetAIInformation
+  slot 2 CreatureAI::GetData
+  slot 3 CreatureAI::MoveInLineOfSight
+  slot 4 CreatureAI::EnterCombat
+  slot 5 CreatureAI::EnterEvadeMode
+  slot 6 CreatureAI::OnCombatStop
+  slot 7 CreatureAI::JustReachedHome
+  slot 8 CreatureAI::HealedBy
+  slot 9 CreatureAI::DamageDeal
+  slot 10 CreatureAI::DamageTaken
+  slot 11 CreatureAI::JustDied
+  slot 12 CreatureAI::SummonedCreatureJustDied
+  slot 13 CreatureAI::GroupMemberJustDied
+  slot 14 CreatureAI::KilledUnit
+  slot 15 CreatureAI::OwnerKilledUnit
+  slot 16 CreatureAI::JustSummoned
+  slot 17 CreatureAI::JustSummoned
+  slot 18 CreatureAI::SummonedCreatureDespawn
+  slot 19 CreatureAI::SpellHit
+  slot 20 CreatureAI::SpellHitTarget
+  slot 21 CreatureAI::AttackedBy
+  slot 22 CreatureAI::JustRespawned
+  slot 23 CreatureAI::MovementInform
+  slot 24 CreatureAI::SummonedMovementInform
+  slot 25 CreatureAI::ReceiveEmote
+  slot 26 CreatureAI::OwnerAttackedBy
+  slot 27 CreatureAI::OwnerAttacked
+  slot 28 CreatureAI::OnScriptEventHappened
+  slot 29 CreatureAI::OnRemoveFromWorld
+  slot 30 CreatureAI::CorpseRemoved
+  slot 31 CreatureAI::AttackStart
+  slot 32 CreatureAI::UpdateAI
+  slot 33 CreatureAI::UpdateAI_corpse
+  slot 34 CreatureAI::OnMoveInStealth
+  slot 35 CreatureAI::CanBeLooted
+  slot 36 CreatureAI::FillLoot
+CreatureInfo size 382 strict
+  at 0 entry
+  at 4 ?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@ name
+  at 36 ?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@ subname
+  at 68 level_min
+  at 72 level_max
+  at 76 faction
+  at 80 npc_flags
+  at 84 gossip_menu_id
+  at 88 display_id
+  at 104 display_scale
+  at 120 display_probability
+  at 136 display_total_probability
+  at 140 mount_display_id
+  at 144 speed_walk
+  at 148 speed_run
+  at 152 detection_range
+  at 156 call_for_help_range
+  at 160 leash_range
+  at 164 type
+  at 168 pet_family
+  at 172 rank
+  at 176 unit_class
+  at 180 xp_multiplier
+  at 184 health_multiplier
+  at 188 mana_multiplier
+  at 192 armor_multiplier
+  at 196 damage_multiplier
+  at 200 damage_variance
+  at 204 damage_school
+  at 208 base_attack_time
+  at 212 ranged_attack_time
+  at 216 holy_res
+  at 220 fire_res
+  at 224 nature_res
+  at 228 frost_res
+  at 232 shadow_res
+  at 236 arcane_res
+  at 240 trainer_type
+  at 244 trainer_spell
+  at 248 trainer_class
+  at 252 trainer_race
+  at 256 loot_id
+  at 260 pickpocket_loot_id
+  at 264 skinning_loot_id
+  at 268 gold_min
+  at 272 gold_max
+  at 276 totem_spell_id
+  at 280 spell_list_id
+  at 284 pet_spell_list_id
+  at 288 spawn_spell_id
+  at 292 auras
+  at 300 ?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@ ai_name
+  at 332 movement_type
+  at 336 inhabit_type
+  at 340 civilian
+  at 341 racial_leader
+  at 342 equipment_id
+  at 346 trainer_id
+  at 350 vendor_id
+  at 354 mechanic_immune_mask
+  at 358 school_immune_mask
+  at 362 immunity_flags
+  at 366 static_flags1
+  at 370 static_flags2
+  at 374 flags_extra
+  at 378 script_id
+DynamicObject size 432 loose
+  at 0 (base class WorldObject)
+  at 0 (base class Object)
+  at 0 {vfptr}
+  at 8 m_objectType
+  at 10 m_objectTypeId
+  at 11 m_updateFlag
+  at 16 m_int32Values
+  at 16 m_uint32Values
+  at 16 m_floatValues
+  at 24 m_uint32Values_mirror
+  at 32 m_valuesCount
+  at 34 m_objectUpdated
+  at 35 m_deleted
+  at 36 m_delayedActions
+  at 40 m_inWorld
+  at 41 m_isNewObject
+  at 48 PackedGuid m_PackGUID
+  at 88 ?$duration@_JU?$ratio@$00$0DOI@@std@@ m_heartbeatTimer
+  at 96 MovementInfo m_movementInfo
+  at 208 m_transport
+  at 216 m_worldMask
+  at 224 m_zoneScript
+  at 232 m_isActiveObject
+  at 236 m_visibilityModifier
+  at 240 m_currMap
+  at 248 m_mapId
+  at 252 m_instanceId
+  at 256 Position m_position
+  at 272 Cell m_currentCell
+  at 280 ViewPoint m_viewPoint
+  at 304 WorldUpdateCounter m_updateTracker
+  at 308 m_summonLimitAlert
+  at 312 m_mcmReserved
+  at 344 m_mcmExt
+  at 352 m_spellId
+  at 356 SpellEffectIndex m_effIndex
+  at 360 m_aliveDuration
+  at 364 m_radius
+  at 368 m_positive
+  at 369 m_channeled
+  at 376 ?$map@VObjectGuid@@IU?$less@VObjectGuid@@@std@@V?$allocator@U?$pair@$$CBVObjectGuid@@I@std@@@3@ m_affected
+  at 392 ?$GridReference@VDynamicObject@@ m_gridRef
+vtable DynamicObject
+  slot 0 DynamicObject::{dtor}
+  slot 1 DynamicObject::AddToWorld
+  slot 2 DynamicObject::RemoveFromWorld
+  slot 3 Object::BuildCreateUpdateBlockForPlayer
+  slot 4 WorldObject::AddToClientUpdateList
+  slot 5 WorldObject::RemoveFromClientUpdateList
+  slot 6 WorldObject::BuildUpdateData
+  slot 7 Object::DestroyForPlayer
+  slot 8 Object::IsCorpse
+  slot 9 Object::IsPet
+  slot 10 Object::HasQuest
+  slot 11 Object::HasInvolvedQuest
+  slot 12 DynamicObject::Update
+  slot 13 WorldObject::Heartbeat
+  slot 14 WorldObject::GetSafePosition
+  slot 15 WorldObject::GetLosCheckPosition
+  slot 16 DynamicObject::GetObjectBoundingRadius
+  slot 17 WorldObject::GetCombatReach
+  slot 18 DynamicObject::GetName
+  slot 19 WorldObject::GetNameForLocaleIdx
+  slot 20 WorldObject::GetGender
+  slot 21 WorldObject::GetDefaultGossipMenuId
+  slot 22 WorldObject::SetTransport
+  slot 23 WorldObject::IsMoving
+  slot 24 WorldObject::CleanupsBeforeDelete
+  slot 25 WorldObject::SendMessageToSet
+  slot 26 WorldObject::SendMessageToSet
+  slot 27 WorldObject::SendMessageToSetInRange
+  slot 28 DynamicObject::GetAffectingPlayer
+  slot 29 DynamicObject::IsCharmerOrOwnerPlayerOrPlayerItself
+  slot 30 DynamicObject::IsHostileTo
+  slot 31 DynamicObject::IsFriendlyTo
+  slot 32 DynamicObject::GetFactionTemplateId
+  slot 33 WorldObject::GetReactionTo
+  slot 34 WorldObject::SaveRespawnTime
+  slot 35 WorldObject::DestroyForNearbyPlayers
+  slot 36 WorldObject::UpdateVisibilityAndView
+  slot 37 DynamicObject::IsVisibleForInState
+  slot 38 WorldObject::IsVisibleForOrDetect
+  slot 39 WorldObject::IsInWater
+  slot 40 WorldObject::IsUnderwater
+  slot 41 WorldObject::GetZoneScript
+  slot 42 WorldObject::SetWorldMask
+GameObject size 1008 loose
+  at 0 (base class SpellCaster)
+  at 0 (base class WorldObject)
+  at 0 (base class Object)
+  at 0 {vfptr}
+  at 8 m_objectType
+  at 10 m_objectTypeId
+  at 11 m_updateFlag
+  at 16 m_int32Values
+  at 16 m_uint32Values
+  at 16 m_floatValues
+  at 24 m_uint32Values_mirror
+  at 32 m_valuesCount
+  at 34 m_objectUpdated
+  at 35 m_deleted
+  at 36 m_delayedActions
+  at 40 m_inWorld
+  at 41 m_isNewObject
+  at 48 PackedGuid m_PackGUID
+  at 88 ?$duration@_JU?$ratio@$00$0DOI@@std@@ m_heartbeatTimer
+  at 96 MovementInfo m_movementInfo
+  at 208 m_transport
+  at 216 m_worldMask
+  at 224 m_zoneScript
+  at 232 m_isActiveObject
+  at 236 m_visibilityModifier
+  at 240 m_currMap
+  at 248 m_mapId
+  at 252 m_instanceId
+  at 256 Position m_position
+  at 272 Cell m_currentCell
+  at 280 ViewPoint m_viewPoint
+  at 304 WorldUpdateCounter m_updateTracker
+  at 308 m_summonLimitAlert
+  at 312 m_mcmReserved
+  at 344 m_mcmExt
+  at 352 EventProcessor m_Events
+  at 376 ?$map@IV?$time_point@Usystem_clock@chrono@std@@V?$duration@_JU?$ratio@$00$0DOI@@std@@@23@@chrono@std@@U?$less@I@3@V?$allocator@U?$pair@$$CBIV?$time_point@Usystem_clock@chrono@std@@V?$duration@_JU?$ratio@$00$0DOI@@std@@@23@@chrono@std@@@std@@@3@ m_GCDCatMap
+  at 392 ?$map@W4SpellSchools@@V?$time_point@Usystem_clock@chrono@std@@V?$duration@_JU?$ratio@$00$0DOI@@std@@@23@@chrono@std@@U?$less@W4SpellSchools@@@4@V?$allocator@U?$pair@$$CBW4SpellSchools@@V?$time_point@Usystem_clock@chrono@std@@V?$duration@_JU?$ratio@$00$0DOI@@std@@@23@@chrono@std@@@std@@@4@ m_lockoutMap
+  at 408 CooldownContainer m_cooldownMap
+  at 440 ?$vector@VObjectGuid@@V?$allocator@VObjectGuid@@@std@@ m_spellDynObjects
+  at 464 m_procsUpdateTimer
+  at 472 ?$vector@UProcSystemArguments@@V?$allocator@UProcSystemArguments@@@std@@ m_pendingProcChecks
+  at 496 ?$array@PEAVSpell@@$03 m_currentSpells
+  at 528 m_castCounter
+  at 536 Loot loot
+  at 768 m_model
+  at 776 m_visible
+  at 780 m_spellId
+  at 784 m_respawnTime
+  at 792 m_respawnDelayTime
+  at 796 LootState m_lootState
+  at 800 m_spawnedByDefault
+  at 808 m_cooldownTime
+  at 816 ?$set@VObjectGuid@@U?$less@VObjectGuid@@@std@@V?$allocator@VObjectGuid@@@3@ m_SkillupSet
+  at 832 m_useTimes
+  at 840 ObjectGuid m_firstUser
+  at 848 ?$set@VObjectGuid@@U?$less@VObjectGuid@@@std@@V?$allocator@VObjectGuid@@@3@ m_UniqueUsers
+  at 864 shared_mutex m_UniqueUsers_lock
+  at 872 ObjectGuid m_summonTarget
+  at 880 m_rotation
+  at 888 m_goInfo
+  at 896 Position m_stationaryPosition
+  at 912 m_AI
+  at 920 m_playerGroupId
+  at 928 ?$GridReference@VGameObject@@ m_gridRef
+  at 968 m_mcmReserved
+  at 1000 m_mcmExt
+vtable GameObject
+  slot 0 GameObject::{dtor}
+  slot 1 GameObject::AddToWorld
+  slot 2 GameObject::RemoveFromWorld
+  slot 3 Object::BuildCreateUpdateBlockForPlayer
+  slot 4 WorldObject::AddToClientUpdateList
+  slot 5 WorldObject::RemoveFromClientUpdateList
+  slot 6 WorldObject::BuildUpdateData
+  slot 7 Object::DestroyForPlayer
+  slot 8 Object::IsCorpse
+  slot 9 Object::IsPet
+  slot 10 GameObject::HasQuest
+  slot 11 GameObject::HasInvolvedQuest
+  slot 12 GameObject::Update
+  slot 13 WorldObject::Heartbeat
+  slot 14 WorldObject::GetSafePosition
+  slot 15 GameObject::GetLosCheckPosition
+  slot 16 GameObject::GetObjectBoundingRadius
+  slot 17 WorldObject::GetCombatReach
+  slot 18 GameObject::GetName
+  slot 19 GameObject::GetNameForLocaleIdx
+  slot 20 WorldObject::GetGender
+  slot 21 GameObject::GetDefaultGossipMenuId
+  slot 22 WorldObject::SetTransport
+  slot 23 WorldObject::IsMoving
+  slot 24 GameObject::CleanupsBeforeDelete
+  slot 25 WorldObject::SendMessageToSet
+  slot 26 WorldObject::SendMessageToSet
+  slot 27 WorldObject::SendMessageToSetInRange
+  slot 28 GameObject::GetAffectingPlayer
+  slot 29 GameObject::IsCharmerOrOwnerPlayerOrPlayerItself
+  slot 30 GameObject::IsHostileTo
+  slot 31 GameObject::IsFriendlyTo
+  slot 32 GameObject::GetFactionTemplateId
+  slot 33 WorldObject::GetReactionTo
+  slot 34 GameObject::SaveRespawnTime
+  slot 35 WorldObject::DestroyForNearbyPlayers
+  slot 36 WorldObject::UpdateVisibilityAndView
+  slot 37 GameObject::IsVisibleForInState
+  slot 38 WorldObject::IsVisibleForOrDetect
+  slot 39 WorldObject::IsInWater
+  slot 40 WorldObject::IsUnderwater
+  slot 41 WorldObject::GetZoneScript
+  slot 42 WorldObject::SetWorldMask
+  slot 43 GameObject::GetLevel
+  slot 44 SpellCaster::IsSpellCrit
+  slot 45 SpellCaster::GetMeleeDamageSchoolMask
+  slot 46 SpellCaster::DealDamage
+  slot 47 SpellCaster::AddGCD
+  slot 48 SpellCaster::HasGCD
+  slot 49 SpellCaster::AddCooldown
+  slot 50 SpellCaster::RemoveSpellCooldown
+  slot 51 SpellCaster::RemoveSpellCategoryCooldown
+  slot 52 SpellCaster::RemoveAllCooldowns
+  slot 53 SpellCaster::LockOutSpells
+  slot 54 GameObject::Create
+GameObjectAI size 16 strict
+  at 0 {vfptr}
+  at 8 me
+vtable GameObjectAI
+  slot 0 GameObjectAI::{dtor}
+  slot 1 GameObjectAI::OnRemoveFromWorld
+  slot 2 GameObjectAI::UpdateAI
+  slot 3 GameObjectAI::SetData
+  slot 4 GameObjectAI::OnUse
+  slot 5 GameObjectAI::OnActivateBySpell
+  slot 6 GameObjectAI::JustSummoned
+  slot 7 GameObjectAI::JustSummoned
+  slot 8 GameObjectAI::SummonedCreatureJustDied
+  slot 9 GameObjectAI::SummonedMovementInform
+Group size 352 loose
+  at 0 m_Id
+  at 8 ?$list@UMemberSlot@Group@@V?$allocator@UMemberSlot@Group@@@std@@ m_memberSlots
+  at 24 GroupRefManager m_memberMgr
+  at 72 ?$set@PEAVPlayer@@U?$less@PEAVPlayer@@@std@@V?$allocator@PEAVPlayer@@@3@ m_invitees
+  at 88 ObjectGuid m_leaderGuid
+  at 96 ?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@ m_leaderName
+  at 128 m_leaderLastOnline
+  at 136 ObjectGuid m_mainTankGuid
+  at 144 ObjectGuid m_mainAssistantGuid
+  at 152 GroupType m_groupType
+  at 160 m_bgGroup
+  at 168 m_targetIcons
+  at 232 LootMethod m_lootMethod
+  at 236 ItemQualities m_lootThreshold
+  at 240 ObjectGuid m_looterGuid
+  at 248 ?$vector@PEAVRoll@@V?$allocator@PEAVRoll@@@std@@ RollId
+  at 272 ?$unordered_map@IUInstanceGroupBind@@U?$hash@I@std@@U?$equal_to@I@3@V?$allocator@U?$pair@$$CBIUInstanceGroupBind@@@std@@@3@ m_boundInstances
+  at 336 m_subGroupsCounts
+  at 344 Team m_groupTeam
+  at 348 m_LFGAreaId
+InstanceData size 152 strict
+  at 0 (base class ZoneScript)
+  at 0 {vfptr}
+  at 8 m_players
+  at 136 m_pMap
+  at 144 instance
+vtable InstanceData
+  slot 0 InstanceData::{dtor}
+  slot 1 ZoneScript::FillInitialWorldStates
+  slot 2 ZoneScript::HandleAreaTrigger
+  slot 3 ZoneScript::HandleCustomSpell
+  slot 4 ZoneScript::HandleOpenGo
+  slot 5 ZoneScript::SetupZoneScript
+  slot 6 ZoneScript::OnGameObjectCreate
+  slot 7 ZoneScript::OnGameObjectRemove
+  slot 8 ZoneScript::OnCreatureRemove
+  slot 9 ZoneScript::OnPlayerDeath
+  slot 10 ZoneScript::OnObjectCreate
+  slot 11 ZoneScript::OnCreatureCreate
+  slot 12 ZoneScript::OnCreatureEnterCombat
+  slot 13 ZoneScript::OnCreatureEvade
+  slot 14 ZoneScript::OnCreatureRespawn
+  slot 15 ZoneScript::OnCreatureDeath
+  slot 16 ZoneScript::OnCreatureSpellHit
+  slot 17 ZoneScript::OnPlayerEnter
+  slot 18 ZoneScript::OnPlayerLeave
+  slot 19 InstanceData::Update
+  slot 20 ZoneScript::HandleKill
+  slot 21 ZoneScript::AwardKillBonus
+  slot 22 ZoneScript::HandleDropFlag
+  slot 23 ZoneScript::HandleGossipOption
+  slot 24 ZoneScript::OnUnitDeath
+  slot 25 ZoneScript::SendRemoveWorldStates
+  slot 26 InstanceData::Initialize
+  slot 27 InstanceData::Load
+  slot 28 InstanceData::Create
+  slot 29 InstanceData::Save
+  slot 30 InstanceData::IsEncounterInProgress
+  slot 31 InstanceData::CustomSpellCasted
+  slot 32 InstanceData::GetData64
+  slot 33 InstanceData::SetData64
+  slot 34 InstanceData::GetData
+  slot 35 InstanceData::SetData
+  slot 36 InstanceData::CheckConditionCriteriaMeet
+Item size 352 loose
+  at 0 (base class Object)
+  at 0 {vfptr}
+  at 8 m_objectType
+  at 10 m_objectTypeId
+  at 11 m_updateFlag
+  at 16 m_int32Values
+  at 16 m_uint32Values
+  at 16 m_floatValues
+  at 24 m_uint32Values_mirror
+  at 32 m_valuesCount
+  at 34 m_objectUpdated
+  at 35 m_deleted
+  at 36 m_delayedActions
+  at 40 m_inWorld
+  at 41 m_isNewObject
+  at 48 PackedGuid m_PackGUID
+  at 88 Loot loot
+  at 320 generatedLoot
+  at 321 m_slot
+  at 328 m_container
+  at 336 ItemUpdateState uState
+  at 340 uQueuePos
+  at 342 mb_in_trade
+  at 344 ItemLootUpdateState m_lootState
+vtable Item
+  slot 0 Item::{dtor}
+  slot 1 Object::AddToWorld
+  slot 2 Item::RemoveFromWorld
+  slot 3 Object::BuildCreateUpdateBlockForPlayer
+  slot 4 Item::AddToClientUpdateList
+  slot 5 Item::RemoveFromClientUpdateList
+  slot 6 Item::BuildUpdateData
+  slot 7 Object::DestroyForPlayer
+  slot 8 Object::IsCorpse
+  slot 9 Object::IsPet
+  slot 10 Item::HasQuest
+  slot 11 Item::HasInvolvedQuest
+  slot 12 Item::Create
+  slot 13 Item::SaveToDB
+  slot 14 Item::LoadFromDB
+  slot 15 Item::DeleteFromDB
+Map size 171528 loose
+  at 0 (base class GridRefManager<class NGrid<16,class Player,struct TypeList<class Player,struct TypeList<class Creature,struct TypeList<class Corpse,struct TypeList<class Camera,class TypeNull> > > >,struct TypeList<class GameObject,struct TypeList<class Creature,struct TypeList<class DynamicObject,struct TypeList<class Corpse,class TypeNull> > > > > >)
+  at 0 (base class RefManager<class GridRefManager<class NGrid<16,class Player,struct TypeList<class Player,struct TypeList<class Creature,struct TypeList<class Corpse,struct TypeList<class Camera,class TypeNull> > > >,struct TypeList<class GameObject,struct TypeList<class Creature,struct TypeList<class DynamicObject,struct TypeList<class Corpse,class TypeNull> > > > > >,class NGrid<16,class Player,struct TypeList<class Player,struct TypeList<class Creature,struct TypeList<class Corpse,struct TypeList<class Camera,class TypeNull> > > >,struct TypeList<class GameObject,struct TypeList<class Creature,struct TypeList<class DynamicObject,struct TypeList<class Corpse,class TypeNull> > > > > >)
+  at 0 {vfptr}
+  at 8 (base class LinkedListHead)
+  at 8 LinkedListElement iFirst
+  at 24 LinkedListElement iLast
+  at 40 iSize
+  at 48 m_processingSendObjUpdates
+  at 52 m_objUpdatesThreads
+  at 56 mutex m_objectsToClientUpdateLock
+  at 136 ?$unordered_set@PEAVObject@@U?$hash@PEAVObject@@@std@@U?$equal_to@PEAVObject@@@3@V?$allocator@PEAVObject@@@3@ m_objectsToClientUpdate
+  at 200 m_processingUnitsRelocation
+  at 204 m_unitRelocationThreads
+  at 208 mutex m_unitsRelocatedLock
+  at 288 ?$unordered_set@PEAVUnit@@U?$hash@PEAVUnit@@@std@@U?$equal_to@PEAVUnit@@@3@V?$allocator@PEAVUnit@@@3@ m_unitsRelocated
+  at 352 mutex m_unitsMvtUpdateLock
+  at 432 ?$unordered_set@PEAVUnit@@U?$hash@PEAVUnit@@@std@@U?$equal_to@PEAVUnit@@@3@V?$allocator@PEAVUnit@@@3@ m_unitsMvtUpdate
+  at 496 mutex m_corpseRemovalLock
+  at 576 ?$list@U?$pair@PEAVCorpse@@VObjectGuid@@@std@@V?$allocator@U?$pair@PEAVCorpse@@VObjectGuid@@@std@@@2@ m_corpseToRemove
+  at 592 mutex m_bonesLock
+  at 672 m_bonesCleanupTimer
+  at 680 ?$list@PEAVCorpse@@V?$allocator@PEAVCorpse@@@std@@ m_bones
+  at 696 ?$unique_ptr@VThreadPool@@U?$default_delete@VThreadPool@@@std@@ m_objectThreads
+  at 704 ?$unique_ptr@VThreadPool@@U?$default_delete@VThreadPool@@@std@@ m_motionThreads
+  at 712 ?$unique_ptr@VThreadPool@@U?$default_delete@VThreadPool@@@std@@ m_visibilityThreads
+  at 720 ?$unique_ptr@VThreadPool@@U?$default_delete@VThreadPool@@@std@@ m_cellThreads
+  at 728 m_mapEntry
+  at 736 m_id
+  at 740 m_instanceId
+  at 744 m_unloadTimer
+  at 748 m_visibilityDistance
+  at 752 m_gridActivationDistance
+  at 760 shared_mutex m_dynamicTreeLock
+  at 768 DynamicMapTree m_dynamicTree
+  at 776 m_persistentState
+  at 784 MapRefManager m_mapRefManager
+  at 832 ?$Iterator@VMapReference@@ m_mapRefIter
+  at 840 ?$set@PEAVWorldObject@@U?$less@PEAVWorldObject@@@std@@V?$allocator@PEAVWorldObject@@@3@ m_activeNonPlayers
+  at 856 ?$_Tree_const_iterator@V?$_Tree_val@U?$_Tree_simple_types@PEAVWorldObject@@@std@@@std@@ m_activeNonPlayersIter
+  at 864 shared_mutex m_objectsStore_lock
+  at 872 ?$TypeUnorderedMapContainer@U?$TypeList@VCreature@@U?$TypeList@VPet@@U?$TypeList@VGameObject@@U?$TypeList@VDynamicObject@@VTypeNull@@@@@@@@@@VObjectGuid@@ m_objectsStore
+  at 1136 ?$set@PEAVGenericTransport@@U?$less@PEAVGenericTransport@@@std@@V?$allocator@PEAVGenericTransport@@@3@ m_transports
+  at 1152 ?$_Tree_const_iterator@V?$_Tree_val@U?$_Tree_simple_types@PEAVGenericTransport@@@std@@@std@@ m_transportsUpdateIter
+  at 1160 m_unloading
+  at 1161 m_crashed
+  at 1162 m_updateFinished
+  at 1164 m_updateDiffMod
+  at 1168 ?$time_point@Usystem_clock@chrono@std@@V?$duration@_JU?$ratio@$00$0DOI@@std@@@23@ m_currentTime
+  at 1176 m_lastMvtSpellsUpdate
+  at 1184 m_createTime
+  at 1192 m_gridExpiry
+  at 1200 m_grids
+  at 33968 m_terrainData
+  at 33976 m_bLoadedGrids
+  at 38072 ?$bitset@$0BAAAAA@ marked_cells
+  at 169144 mutex m_objectsToRemoveLock
+  at 169224 ?$set@PEAVWorldObject@@U?$less@PEAVWorldObject@@@std@@V?$allocator@PEAVWorldObject@@@3@ m_objectsToRemove
+  at 169240 mutex m_scriptSchedule_lock
+  at 169320 ?$multimap@_JUScriptAction@@U?$less@_J@std@@V?$allocator@U?$pair@$$CB_JUScriptAction@@@std@@@3@ m_scriptSchedule
+  at 169336 ?$unordered_map@I_JU?$hash@I@std@@U?$equal_to@I@2@V?$allocator@U?$pair@$$CBI_J@std@@@2@ m_areaTriggerCooldowns
+  at 169400 m_data
+  at 169408 m_scriptId
+  at 169416 mutex m_guidGenerators_lock
+  at 169496 ?$ObjectGuidGenerator@$0PBDA@ m_CreatureGuids
+  at 169544 ?$ObjectGuidGenerator@$0PBBA@ m_GameObjectGuids
+  at 169592 ?$ObjectGuidGenerator@$0GAAA@ m_transportGuids
+  at 169640 ?$ObjectGuidGenerator@$0PBAA@ m_DynObjectGuids
+  at 169688 ?$ObjectGuidGenerator@$0PBEA@ m_PetGuids
+  at 169736 m_lastMapUpdate
+  at 169740 m_lastPlayerLeftTime
+  at 169744 m_lastPlayersUpdate
+  at 169748 m_inactivePlayersSkippedUpdates
+  at 169752 m_lastCellsUpdate
+  at 169760 CreatureLinkingHolder m_creatureLinkingHolder
+  at 169808 CreatureGroupsManager m_creatureGroupManager
+  at 169824 m_weatherSystem
+  at 169832 ?$unordered_map@_KIU?$hash@_K@std@@U?$equal_to@_K@2@V?$allocator@U?$pair@$$CB_KI@std@@@2@ m_mCreatureSummonLimit
+  at 169896 ?$unordered_map@_KIU?$hash@_K@std@@U?$equal_to@_K@2@V?$allocator@U?$pair@$$CB_KI@std@@@2@ m_mCreatureSummonCount
+  at 169960 ?$map@IUScriptedEvent@@U?$less@I@std@@V?$allocator@U?$pair@$$CBIUScriptedEvent@@@std@@@3@ m_mScriptedEvents
+  at 169976 m_uiScriptedEventsTimer
+  at 169984 m_ScriptCommands
+  at 171488 m_mcmReserved
+  at 171520 m_mcmExt
+vtable Map
+  slot 0 Map::{dtor}
+  slot 1 Map::Add
+  slot 2 Map::Remove
+  slot 3 Map::Update
+  slot 4 Map::InitVisibilityDistance
+  slot 5 Map::UnloadAll
+  slot 6 Map::RemoveAllObjectsInRemoveList
+  slot 7 Map::CanEnter
+MotionMaster size 72 loose
+  at 0 (base class std::stack<class MovementGenerator *,class std::deque<class MovementGenerator *,class std::allocator<class MovementGenerator *> > >)
+  at 0 ?$deque@PEAVMovementGenerator@@V?$allocator@PEAVMovementGenerator@@@std@@ c
+  at 40 m_needsAsyncUpdate
+  at 48 m_owner
+  at 56 m_expList
+  at 64 m_cleanFlag
+Object size 88 strict
+  at 0 {vfptr}
+  at 8 m_objectType
+  at 10 m_objectTypeId
+  at 11 m_updateFlag
+  at 16 m_int32Values
+  at 16 m_uint32Values
+  at 16 m_floatValues
+  at 24 m_uint32Values_mirror
+  at 32 m_valuesCount
+  at 34 m_objectUpdated
+  at 35 m_deleted
+  at 36 m_delayedActions
+  at 40 m_inWorld
+  at 41 m_isNewObject
+  at 48 PackedGuid m_PackGUID
+vtable Object
+  slot 0 Object::{dtor}
+  slot 1 Object::AddToWorld
+  slot 2 Object::RemoveFromWorld
+  slot 3 Object::BuildCreateUpdateBlockForPlayer
+  slot 4 Object::AddToClientUpdateList
+  slot 5 Object::RemoveFromClientUpdateList
+  slot 6 Object::BuildUpdateData
+  slot 7 Object::DestroyForPlayer
+  slot 8 Object::IsCorpse
+  slot 9 Object::IsPet
+  slot 10 Object::HasQuest
+  slot 11 Object::HasInvolvedQuest
+ObjectGuid size 8 strict
+  at 0 m_guid
+Pet size 6416 loose
+  at 0 (base class Creature)
+  at 0 (base class Unit)
+  at 0 (base class SpellCaster)
+  at 0 (base class WorldObject)
+  at 0 (base class Object)
+  at 0 {vfptr}
+  at 8 m_objectType
+  at 10 m_objectTypeId
+  at 11 m_updateFlag
+  at 16 m_int32Values
+  at 16 m_uint32Values
+  at 16 m_floatValues
+  at 24 m_uint32Values_mirror
+  at 32 m_valuesCount
+  at 34 m_objectUpdated
+  at 35 m_deleted
+  at 36 m_delayedActions
+  at 40 m_inWorld
+  at 41 m_isNewObject
+  at 48 PackedGuid m_PackGUID
+  at 88 ?$duration@_JU?$ratio@$00$0DOI@@std@@ m_heartbeatTimer
+  at 96 MovementInfo m_movementInfo
+  at 208 m_transport
+  at 216 m_worldMask
+  at 224 m_zoneScript
+  at 232 m_isActiveObject
+  at 236 m_visibilityModifier
+  at 240 m_currMap
+  at 248 m_mapId
+  at 252 m_instanceId
+  at 256 Position m_position
+  at 272 Cell m_currentCell
+  at 280 ViewPoint m_viewPoint
+  at 304 WorldUpdateCounter m_updateTracker
+  at 308 m_summonLimitAlert
+  at 312 m_mcmReserved
+  at 344 m_mcmExt
+  at 352 EventProcessor m_Events
+  at 376 ?$map@IV?$time_point@Usystem_clock@chrono@std@@V?$duration@_JU?$ratio@$00$0DOI@@std@@@23@@chrono@std@@U?$less@I@3@V?$allocator@U?$pair@$$CBIV?$time_point@Usystem_clock@chrono@std@@V?$duration@_JU?$ratio@$00$0DOI@@std@@@23@@chrono@std@@@std@@@3@ m_GCDCatMap
+  at 392 ?$map@W4SpellSchools@@V?$time_point@Usystem_clock@chrono@std@@V?$duration@_JU?$ratio@$00$0DOI@@std@@@23@@chrono@std@@U?$less@W4SpellSchools@@@4@V?$allocator@U?$pair@$$CBW4SpellSchools@@V?$time_point@Usystem_clock@chrono@std@@V?$duration@_JU?$ratio@$00$0DOI@@std@@@23@@chrono@std@@@std@@@4@ m_lockoutMap
+  at 408 CooldownContainer m_cooldownMap
+  at 440 ?$vector@VObjectGuid@@V?$allocator@VObjectGuid@@@std@@ m_spellDynObjects
+  at 464 m_procsUpdateTimer
+  at 472 ?$vector@UProcSystemArguments@@V?$allocator@UProcSystemArguments@@@std@@ m_pendingProcChecks
+  at 496 ?$array@PEAVSpell@@$03 m_currentSpells
+  at 528 m_castCounter
+  at 536 m_createStats
+  at 556 m_createResistances
+  at 584 m_auraModifiersGroup
+  at 936 m_attackPowerMods
+  at 960 m_weaponDamage
+  at 1140 m_weaponDamageCount
+  at 1143 m_canModifyStats
+  at 1144 m_regenTimer
+  at 1148 m_modSpellHitChance
+  at 1152 m_modSpellCritChance
+  at 1180 m_threatModifier
+  at 1208 m_modAttackSpeedPct
+  at 1220 m_modRecalcDamagePct
+  at 1232 ?$set@IU?$less@I@std@@V?$allocator@I@2@ m_ComboPointHolders
+  at 1248 m_stateFlags
+  at 1252 m_AINotifyScheduled
+  at 1256 DeathState m_deathState
+  at 1260 m_invincibilityHpThreshold
+  at 1264 m_transform
+  at 1268 m_modelCollisionHeight
+  at 1272 m_isCreatureLinkingTrigger
+  at 1273 m_isSpawningLinked
+  at 1276 m_nativeScale
+  at 1280 m_nativeScaleOverride
+  at 1284 UnitVisibility m_visibility
+  at 1288 Position m_lastNotifiedPosition
+  at 1304 m_detectInvisibilityMask
+  at 1308 m_invisibilityMask
+  at 1312 ?$vector@UDiminishingReturn@@V?$allocator@UDiminishingReturn@@@std@@ m_Diminishing
+  at 1336 ?$multimap@IPEAVSpellAuraHolder@@U?$less@I@std@@V?$allocator@U?$pair@$$CBIPEAVSpellAuraHolder@@@std@@@3@ m_spellAuraHolders
+  at 1352 ?$_Tree_iterator@V?$_Tree_val@U?$_Tree_simple_types@U?$pair@$$CBIPEAVSpellAuraHolder@@@std@@@std@@@std@@ m_spellAuraHoldersUpdateIterator
+  at 1360 ?$list@PEAVAura@@V?$allocator@PEAVAura@@@std@@ m_deletedAuras
+  at 1376 ?$list@PEAVSpellAuraHolder@@V?$allocator@PEAVSpellAuraHolder@@@std@@ m_deletedHolders
+  at 1392 ?$map@PEBVSpellEntry@@VObjectGuid@@U?$less@PEBVSpellEntry@@@std@@V?$allocator@U?$pair@QEBVSpellEntry@@VObjectGuid@@@std@@@4@ m_singleCastSpellTargets
+  at 1408 ?$vector@PEAVGameObject@@V?$allocator@PEAVGameObject@@@std@@ m_spellGameObjects
+  at 1432 m_modAuras
+  at 4520 m_lastManaUseSpellId
+  at 4524 m_lastManaUseTimer
+  at 4528 m_spellUpdateTimeBuffer
+  at 4536 ?$set@PEBVPetAura@@U?$less@PEBVPetAura@@@std@@V?$allocator@PEBVPetAura@@@3@ m_petAuras
+  at 4552 m_ObjectSlotGuid
+  at 4584 m_lastSanctuaryTime
+  at 4588 m_autoRepeatFirstCast
+  at 4592 m_spellImmune
+  at 4736 m_combatTimer
+  at 4744 ObjectGuid m_combatTimerTarget
+  at 4752 m_extraAttacks
+  at 4756 m_extraMute
+  at 4757 m_doExtraAttacks
+  at 4760 m_meleeZLimit
+  at 4764 m_meleeZReach
+  at 4768 ThreatManager m_threatManager
+  at 4832 HostileRefManager m_hostileRefManager
+  at 4888 ?$vector@VObjectGuid@@V?$allocator@VObjectGuid@@@std@@ m_tauntGuids
+  at 4912 m_attackTimer
+  at 4928 ?$set@PEAVUnit@@U?$less@PEAVUnit@@@std@@V?$allocator@PEAVUnit@@@3@ m_attackers
+  at 4944 m_attacking
+  at 4952 m_reactiveTimer
+  at 4976 m_reactiveTarget
+  at 5024 ?$map@VObjectGuid@@IU?$less@VObjectGuid@@@std@@V?$allocator@U?$pair@$$CBVObjectGuid@@I@std@@@3@ m_damageTakenHistory
+  at 5040 m_lastDamageTaken
+  at 5048 FollowerRefManager m_followingRefManager
+  at 5096 ?$set@VObjectGuid@@U?$less@VObjectGuid@@@std@@V?$allocator@VObjectGuid@@@3@ m_guardianPets
+  at 5112 m_totemSlot
+  at 5144 m_charmInfo
+  at 5152 ObjectGuid m_possessorGuid
+  at 5160 m_movementCounter
+  at 5168 ?$deque@UPlayerMovementPendingChange@@V?$allocator@UPlayerMovementPendingChange@@@std@@ m_pendingMovementChanges
+  at 5208 ?$map@W4MovementChangeType@@IU?$less@W4MovementChangeType@@@std@@V?$allocator@U?$pair@$$CBW4MovementChangeType@@I@std@@@3@ m_lastMovementChangeCounterPerType
+  at 5224 m_hasPendingSplineDone
+  at 5228 m_casterChaseDistance
+  at 5232 m_speedRates
+  at 5256 m_jumpInitialSpeed
+  at 5264 MotionMaster m_motionMaster
+  at 5336 movespline
+  at 5344 mutex asyncMovesplineLock
+  at 5424 m_needUpdateVisibility
+  at 5432 m_mcmReserved
+  at 5464 m_mcmExt
+  at 5472 m_AI
+  at 5480 Loot loot
+  at 5712 lootForPickPocketed
+  at 5713 lootForBody
+  at 5714 lootForSkin
+  at 5716 skinningForOthersTimer
+  at 5720 lootForCreator
+  at 5724 m_spells
+  at 5824 m_castingTargetGuid
+  at 5832 m_targetNotReachableTimer
+  at 5836 m_pacifiedTimer
+  at 5840 m_manaRegen
+  at 5844 m_groupLootTimer
+  at 5848 m_groupLootId
+  at 5856 ?$vector@UVendorItemCount@@V?$allocator@UVendorItemCount@@@std@@ m_vendorItemCounts
+  at 5880 m_lootMoney
+  at 5888 ObjectGuid m_lootRecipientGuid
+  at 5896 m_lootGroupRecipientId
+  at 5900 m_corpseDecayTimer
+  at 5904 m_respawnTime
+  at 5912 m_respawnDelay
+  at 5916 m_corpseDelay
+  at 5920 m_wanderDistance
+  at 5928 m_combatStartTime
+  at 5936 m_combatResetCount
+  at 5940 CreatureSubtype m_subtype
+  at 5944 MovementGeneratorType m_defaultMovementType
+  at 5948 m_equipmentId
+  at 5952 m_mountId
+  at 5956 m_isDeadByDefault
+  at 5957 m_AI_locked
+  at 5958 m_creatureStateFlags
+  at 5960 m_temporaryFactionFlags
+  at 5964 m_reputationId
+  at 5968 m_gossipMenuId
+  at 5972 SpellSchoolMask m_meleeDamageSchoolMask
+  at 5976 m_originalEntry
+  at 5984 m_creatureGroup
+  at 5992 ObjectGuid m_followTarget
+  at 6000 m_combatStartX
+  at 6004 m_combatStartY
+  at 6008 m_combatStartZ
+  at 6012 Position m_homePosition
+  at 6028 ReactStates m_reactState
+  at 6032 Position m_summonPos
+  at 6048 ?$shared_ptr@_J m_lastLeashExtensionTime
+  at 6064 m_playerDamageTaken
+  at 6068 m_nonPlayerDamageTaken
+  at 6072 m_callForHelpTimer
+  at 6076 m_callForHelpDist
+  at 6080 m_leashDistance
+  at 6084 m_detectionDistance
+  at 6088 ?$GridReference@VCreature@@ m_gridRef
+  at 6128 m_creatureInfo
+  at 6136 m_creatureData
+  at 6144 m_creatureDataAddon
+  at 6152 m_mcmReserved
+  at 6184 m_mcmExt
+  at 6192 ?$unordered_map@IUPetSpell@@U?$hash@I@std@@U?$equal_to@I@3@V?$allocator@U?$pair@$$CBIUPetSpell@@@std@@@3@ m_petSpells
+  at 6256 ?$map@IIU?$less@I@std@@V?$allocator@U?$pair@$$CBII@std@@@2@ m_teachspells
+  at 6272 ?$vector@IV?$allocator@I@std@@ m_autospells
+  at 6296 m_trainingPoints
+  at 6300 m_resetTalentsCost
+  at 6304 m_resetTalentsTime
+  at 6312 m_removed
+  at 6320 ?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@ m_name
+  at 6352 m_focusTimer
+  at 6356 m_happinessTimer
+  at 6360 m_loyaltyTimer
+  at 6364 PetType m_petType
+  at 6368 m_duration
+  at 6372 m_loyaltyPoints
+  at 6376 m_bonusdamage
+  at 6384 m_auraUpdateMask
+  at 6392 m_loading
+  at 6400 m_pTmpCache
+  at 6408 m_unSummoned
+  at 6412 m_followAngle
+vtable Pet
+  slot 0 Pet::{dtor}
+  slot 1 Pet::AddToWorld
+  slot 2 Pet::RemoveFromWorld
+  slot 3 Object::BuildCreateUpdateBlockForPlayer
+  slot 4 WorldObject::AddToClientUpdateList
+  slot 5 WorldObject::RemoveFromClientUpdateList
+  slot 6 WorldObject::BuildUpdateData
+  slot 7 Object::DestroyForPlayer
+  slot 8 Creature::IsCorpse
+  slot 9 Creature::IsPet
+  slot 10 Creature::HasQuest
+  slot 11 Creature::HasInvolvedQuest
+  slot 12 Pet::Update
+  slot 13 Unit::Heartbeat
+  slot 14 WorldObject::GetSafePosition
+  slot 15 WorldObject::GetLosCheckPosition
+  slot 16 Unit::GetObjectBoundingRadius
+  slot 17 Unit::GetCombatReach
+  slot 18 Pet::GetName
+  slot 19 Pet::GetNameForLocaleIdx
+  slot 20 Unit::GetGender
+  slot 21 Creature::GetDefaultGossipMenuId
+  slot 22 WorldObject::SetTransport
+  slot 23 WorldObject::IsMoving
+  slot 24 Unit::CleanupsBeforeDelete
+  slot 25 WorldObject::SendMessageToSet
+  slot 26 WorldObject::SendMessageToSet
+  slot 27 WorldObject::SendMessageToSetInRange
+  slot 28 Unit::GetAffectingPlayer
+  slot 29 Unit::IsCharmerOrOwnerPlayerOrPlayerItself
+  slot 30 Unit::IsHostileTo
+  slot 31 Unit::IsFriendlyTo
+  slot 32 Unit::GetFactionTemplateId
+  slot 33 WorldObject::GetReactionTo
+  slot 34 Creature::SaveRespawnTime
+  slot 35 WorldObject::DestroyForNearbyPlayers
+  slot 36 Unit::UpdateVisibilityAndView
+  slot 37 Unit::IsVisibleForInState
+  slot 38 Unit::IsVisibleForOrDetect
+  slot 39 WorldObject::IsInWater
+  slot 40 WorldObject::IsUnderwater
+  slot 41 WorldObject::GetZoneScript
+  slot 42 WorldObject::SetWorldMask
+  slot 43 Unit::GetLevel
+  slot 44 Unit::IsSpellCrit
+  slot 45 Creature::GetMeleeDamageSchoolMask
+  slot 46 Unit::DealDamage
+  slot 47 SpellCaster::AddGCD
+  slot 48 SpellCaster::HasGCD
+  slot 49 Creature::AddCooldown
+  slot 50 SpellCaster::RemoveSpellCooldown
+  slot 51 SpellCaster::RemoveSpellCategoryCooldown
+  slot 52 Pet::RemoveAllCooldowns
+  slot 53 Creature::LockOutSpells
+  slot 54 Creature::GetShieldBlockValue
+  slot 55 Creature::UpdateStats
+  slot 56 Pet::UpdateAllStats
+  slot 57 Pet::UpdateResistances
+  slot 58 Pet::UpdateArmor
+  slot 59 Creature::UpdateMaxHealth
+  slot 60 Creature::UpdateMaxPower
+  slot 61 Creature::UpdateManaRegen
+  slot 62 Pet::UpdateAttackPowerAndDamage
+  slot 63 Pet::UpdateDamagePhysical
+  slot 64 Pet::SetDeathState
+  slot 65 Unit::SetSheath
+  slot 66 Unit::Mount
+  slot 67 Unit::Unmount
+  slot 68 Unit::CanBeDetected
+  slot 69 Creature::IsVisibleInGridForPlayer
+  slot 70 Pet::HasSpell
+  slot 71 Unit::GetSpellRank
+  slot 72 Creature::IsImmuneToSpell
+  slot 73 Creature::IsImmuneToDamage
+  slot 74 Creature::IsImmuneToSpellEffect
+  slot 75 Unit::CanAutoAttackTarget
+  slot 76 Creature::CanBeDisarmed
+  slot 77 Creature::GetWeaponBasedAuraModifier
+  slot 78 Creature::OnEnterCombat
+  slot 79 Creature::OnLeaveCombat
+  slot 80 Unit::GetTeam
+  slot 81 Unit::GetMiniPet
+  slot 82 Unit::SetFly
+  slot 83 Creature::CanWalk
+  slot 84 Creature::CanFly
+  slot 85 Creature::CanSwim
+  slot 86 Pet::RegenerateAll
+  slot 87 Pet::SaveToDB
+  slot 88 Creature::SaveToDB
+  slot 89 Pet::DeleteFromDB
+  slot 90 Pet::GetPetAutoSpellSize
+  slot 91 Pet::GetPetAutoSpellOnPos
+  slot 92 Pet::GetFollowAngle
+Player size 9240 loose
+  at 0 (base class Unit)
+  at 0 (base class SpellCaster)
+  at 0 (base class WorldObject)
+  at 0 (base class Object)
+  at 0 {vfptr}
+  at 8 m_objectType
+  at 10 m_objectTypeId
+  at 11 m_updateFlag
+  at 16 m_int32Values
+  at 16 m_uint32Values
+  at 16 m_floatValues
+  at 24 m_uint32Values_mirror
+  at 32 m_valuesCount
+  at 34 m_objectUpdated
+  at 35 m_deleted
+  at 36 m_delayedActions
+  at 40 m_inWorld
+  at 41 m_isNewObject
+  at 48 PackedGuid m_PackGUID
+  at 88 ?$duration@_JU?$ratio@$00$0DOI@@std@@ m_heartbeatTimer
+  at 96 MovementInfo m_movementInfo
+  at 208 m_transport
+  at 216 m_worldMask
+  at 224 m_zoneScript
+  at 232 m_isActiveObject
+  at 236 m_visibilityModifier
+  at 240 m_currMap
+  at 248 m_mapId
+  at 252 m_instanceId
+  at 256 Position m_position
+  at 272 Cell m_currentCell
+  at 280 ViewPoint m_viewPoint
+  at 304 WorldUpdateCounter m_updateTracker
+  at 308 m_summonLimitAlert
+  at 312 m_mcmReserved
+  at 344 m_mcmExt
+  at 352 EventProcessor m_Events
+  at 376 ?$map@IV?$time_point@Usystem_clock@chrono@std@@V?$duration@_JU?$ratio@$00$0DOI@@std@@@23@@chrono@std@@U?$less@I@3@V?$allocator@U?$pair@$$CBIV?$time_point@Usystem_clock@chrono@std@@V?$duration@_JU?$ratio@$00$0DOI@@std@@@23@@chrono@std@@@std@@@3@ m_GCDCatMap
+  at 392 ?$map@W4SpellSchools@@V?$time_point@Usystem_clock@chrono@std@@V?$duration@_JU?$ratio@$00$0DOI@@std@@@23@@chrono@std@@U?$less@W4SpellSchools@@@4@V?$allocator@U?$pair@$$CBW4SpellSchools@@V?$time_point@Usystem_clock@chrono@std@@V?$duration@_JU?$ratio@$00$0DOI@@std@@@23@@chrono@std@@@std@@@4@ m_lockoutMap
+  at 408 CooldownContainer m_cooldownMap
+  at 440 ?$vector@VObjectGuid@@V?$allocator@VObjectGuid@@@std@@ m_spellDynObjects
+  at 464 m_procsUpdateTimer
+  at 472 ?$vector@UProcSystemArguments@@V?$allocator@UProcSystemArguments@@@std@@ m_pendingProcChecks
+  at 496 ?$array@PEAVSpell@@$03 m_currentSpells
+  at 528 m_castCounter
+  at 536 m_createStats
+  at 556 m_createResistances
+  at 584 m_auraModifiersGroup
+  at 936 m_attackPowerMods
+  at 960 m_weaponDamage
+  at 1140 m_weaponDamageCount
+  at 1143 m_canModifyStats
+  at 1144 m_regenTimer
+  at 1148 m_modSpellHitChance
+  at 1152 m_modSpellCritChance
+  at 1180 m_threatModifier
+  at 1208 m_modAttackSpeedPct
+  at 1220 m_modRecalcDamagePct
+  at 1232 ?$set@IU?$less@I@std@@V?$allocator@I@2@ m_ComboPointHolders
+  at 1248 m_stateFlags
+  at 1252 m_AINotifyScheduled
+  at 1256 DeathState m_deathState
+  at 1260 m_invincibilityHpThreshold
+  at 1264 m_transform
+  at 1268 m_modelCollisionHeight
+  at 1272 m_isCreatureLinkingTrigger
+  at 1273 m_isSpawningLinked
+  at 1276 m_nativeScale
+  at 1280 m_nativeScaleOverride
+  at 1284 UnitVisibility m_visibility
+  at 1288 Position m_lastNotifiedPosition
+  at 1304 m_detectInvisibilityMask
+  at 1308 m_invisibilityMask
+  at 1312 ?$vector@UDiminishingReturn@@V?$allocator@UDiminishingReturn@@@std@@ m_Diminishing
+  at 1336 ?$multimap@IPEAVSpellAuraHolder@@U?$less@I@std@@V?$allocator@U?$pair@$$CBIPEAVSpellAuraHolder@@@std@@@3@ m_spellAuraHolders
+  at 1352 ?$_Tree_iterator@V?$_Tree_val@U?$_Tree_simple_types@U?$pair@$$CBIPEAVSpellAuraHolder@@@std@@@std@@@std@@ m_spellAuraHoldersUpdateIterator
+  at 1360 ?$list@PEAVAura@@V?$allocator@PEAVAura@@@std@@ m_deletedAuras
+  at 1376 ?$list@PEAVSpellAuraHolder@@V?$allocator@PEAVSpellAuraHolder@@@std@@ m_deletedHolders
+  at 1392 ?$map@PEBVSpellEntry@@VObjectGuid@@U?$less@PEBVSpellEntry@@@std@@V?$allocator@U?$pair@QEBVSpellEntry@@VObjectGuid@@@std@@@4@ m_singleCastSpellTargets
+  at 1408 ?$vector@PEAVGameObject@@V?$allocator@PEAVGameObject@@@std@@ m_spellGameObjects
+  at 1432 m_modAuras
+  at 4520 m_lastManaUseSpellId
+  at 4524 m_lastManaUseTimer
+  at 4528 m_spellUpdateTimeBuffer
+  at 4536 ?$set@PEBVPetAura@@U?$less@PEBVPetAura@@@std@@V?$allocator@PEBVPetAura@@@3@ m_petAuras
+  at 4552 m_ObjectSlotGuid
+  at 4584 m_lastSanctuaryTime
+  at 4588 m_autoRepeatFirstCast
+  at 4592 m_spellImmune
+  at 4736 m_combatTimer
+  at 4744 ObjectGuid m_combatTimerTarget
+  at 4752 m_extraAttacks
+  at 4756 m_extraMute
+  at 4757 m_doExtraAttacks
+  at 4760 m_meleeZLimit
+  at 4764 m_meleeZReach
+  at 4768 ThreatManager m_threatManager
+  at 4832 HostileRefManager m_hostileRefManager
+  at 4888 ?$vector@VObjectGuid@@V?$allocator@VObjectGuid@@@std@@ m_tauntGuids
+  at 4912 m_attackTimer
+  at 4928 ?$set@PEAVUnit@@U?$less@PEAVUnit@@@std@@V?$allocator@PEAVUnit@@@3@ m_attackers
+  at 4944 m_attacking
+  at 4952 m_reactiveTimer
+  at 4976 m_reactiveTarget
+  at 5024 ?$map@VObjectGuid@@IU?$less@VObjectGuid@@@std@@V?$allocator@U?$pair@$$CBVObjectGuid@@I@std@@@3@ m_damageTakenHistory
+  at 5040 m_lastDamageTaken
+  at 5048 FollowerRefManager m_followingRefManager
+  at 5096 ?$set@VObjectGuid@@U?$less@VObjectGuid@@@std@@V?$allocator@VObjectGuid@@@3@ m_guardianPets
+  at 5112 m_totemSlot
+  at 5144 m_charmInfo
+  at 5152 ObjectGuid m_possessorGuid
+  at 5160 m_movementCounter
+  at 5168 ?$deque@UPlayerMovementPendingChange@@V?$allocator@UPlayerMovementPendingChange@@@std@@ m_pendingMovementChanges
+  at 5208 ?$map@W4MovementChangeType@@IU?$less@W4MovementChangeType@@@std@@V?$allocator@U?$pair@$$CBW4MovementChangeType@@I@std@@@3@ m_lastMovementChangeCounterPerType
+  at 5224 m_hasPendingSplineDone
+  at 5228 m_casterChaseDistance
+  at 5232 m_speedRates
+  at 5256 m_jumpInitialSpeed
+  at 5264 MotionMaster m_motionMaster
+  at 5336 movespline
+  at 5344 mutex asyncMovesplineLock
+  at 5424 m_needUpdateVisibility
+  at 5432 m_mcmReserved
+  at 5464 m_mcmExt
+  at 5472 m_gmInvisibilityLevel
+  at 5476 m_currentTicketCounter
+  at 5480 m_cheatOptions
+  at 5488 ObjectGuid m_lootGuid
+  at 5496 m_items
+  at 6440 m_currentBuybackSlot
+  at 6448 ?$vector@PEAVItem@@V?$allocator@PEAVItem@@@std@@ m_itemUpdateQueue
+  at 6472 m_itemUpdateQueueBlocked
+  at 6480 ?$list@UEnchantDuration@@V?$allocator@UEnchantDuration@@@std@@ m_enchantDuration
+  at 6496 ?$list@PEAVItem@@V?$allocator@PEAVItem@@@std@@ m_itemDuration
+  at 6512 m_trade
+  at 6520 m_weaponProficiency
+  at 6524 m_armorProficiency
+  at 6528 PlayerTalkClass
+  at 6536 ?$set@IU?$less@I@std@@V?$allocator@I@2@ m_timedquests
+  at 6552 ?$optional@UQuestShareInfo@@ m_questShareInfo
+  at 6584 m_ingametime
+  at 6592 ?$map@IUQuestStatusData@@U?$less@I@std@@V?$allocator@U?$pair@$$CBIUQuestStatusData@@@std@@@3@ mQuestStatus
+  at 6608 m_characterFlags
+  at 6612 m_nextSave
+  at 6616 m_saveDisabled
+  at 6624 ObjectGuid m_miniPetGuid
+  at 6632 m_temporaryUnsummonedPetNumber
+  at 6636 m_stableSlots
+  at 6640 m_petEntry
+  at 6644 m_petSpell
+  at 6648 ?$unordered_map@IUPlayerSpell@@U?$hash@I@std@@U?$equal_to@I@3@V?$allocator@U?$pair@$$CBIUPlayerSpell@@@std@@@3@ m_spells
+  at 6712 m_auraBaseMod
+  at 6736 m_spellMods
+  at 7200 m_lastFromClientCastedSpellID
+  at 7208 ?$map@IUItemSetEffect@@U?$less@I@std@@V?$allocator@U?$pair@$$CBIUItemSetEffect@@@std@@@3@ m_itemSetEffects
+  at 7224 m_resetTalentsMultiplier
+  at 7232 m_resetTalentsTime
+  at 7240 m_usedTalentCount
+  at 7244 m_modManaRegen
+  at 7248 m_modManaRegenInterrupt
+  at 7252 m_carryHealthRegen
+  at 7256 ObjectGuid m_comboTargetGuid
+  at 7264 m_comboPoints
+  at 7268 m_weaponChangeTimer
+  at 7272 m_canParry
+  at 7273 m_canBlock
+  at 7274 m_canDualWield
+  at 7276 m_ammoDPS
+  at 7280 m_personalXpRate
+  at 7288 ?$unordered_map@IUSkillStatusData@@U?$hash@I@std@@U?$equal_to@I@3@V?$allocator@U?$pair@$$CBIUSkillStatusData@@@std@@@3@ m_skillStatusMap
+  at 7352 ?$unordered_map@GGU?$hash@G@std@@U?$equal_to@G@2@V?$allocator@U?$pair@$$CBGG@std@@@2@ m_forgottenSkills
+  at 7416 m_zoneUpdateId
+  at 7420 m_zoneUpdateTimer
+  at 7424 m_areaUpdateId
+  at 7428 WorldLocation m_teleportDest
+  at 7448 m_teleportOptions
+  at 7456 ?$function@$$A6AXXZ m_teleportRecover
+  at 7520 ?$function@$$A6AXXZ m_teleportRecoverDelayed
+  at 7584 m_semaphoreTeleportNear
+  at 7585 m_semaphoreTeleportFar
+  at 7586 m_pendingFarTeleport
+  at 7588 m_delayedOperations
+  at 7592 m_bCanDelayTeleport
+  at 7593 m_bHasDelayedTeleport
+  at 7594 m_bHasBeenAliveAtDelayedTeleport
+  at 7596 m_areaCheckTimer
+  at 7600 m_justBoarded
+  at 7608 m_mover
+  at 7616 ?$GridReference@VPlayer@@ m_gridRef
+  at 7656 MapReference m_mapRef
+  at 7696 m_fallStartZ
+  at 7700 m_recallMap
+  at 7704 m_recallX
+  at 7708 m_recallY
+  at 7712 m_recallZ
+  at 7716 m_recallO
+  at 7720 m_summon_expire
+  at 7728 m_summon_mapid
+  at 7732 m_summon_x
+  at 7736 m_summon_y
+  at 7740 m_summon_z
+  at 7744 Camera m_camera
+  at 7800 ObjectGuid m_pendingCameraUpdate
+  at 7808 m_cameraUpdateTimer
+  at 7812 m_longSightRange
+  at 7816 m_longSightSpell
+  at 7820 WorldLocation m_homebind
+  at 7840 m_homebindAreaId
+  at 7842 m_launched
+  at 7848 m_lastLiquid
+  at 7856 m_isunderwater
+  at 7864 ?$unordered_set@VObjectGuid@@U?$hash@VObjectGuid@@@std@@U?$equal_to@VObjectGuid@@@3@V?$allocator@VObjectGuid@@@3@ m_visibleGUIDs
+  at 7928 shared_mutex m_visibleGUIDs_lock
+  at 7936 ?$map@VObjectGuid@@_NU?$less@VObjectGuid@@@std@@V?$allocator@U?$pair@$$CBVObjectGuid@@_N@std@@@3@ m_visibleGobjQuestActivated
+  at 7952 mutex m_visibleGobjsQuestAct_lock
+  at 8032 Position m_lastSafePosition
+  at 8048 m_undermapPosValid
+  at 8049 m_environmentFlags
+  at 8052 m_environmentBreathingMultiplier
+  at 8056 m_mirrorTimers
+  at 8200 m_restTime
+  at 8208 m_timeInnEnter
+  at 8216 m_innTriggerId
+  at 8220 m_restBonus
+  at 8224 RestType m_restType
+  at 8232 PlayerTaxi m_taxi
+  at 8352 m_currentCinematicEntry
+  at 8356 Position m_cinematicStartPos
+  at 8372 m_cinematicLastCheck
+  at 8376 m_cinematicElapsedTime
+  at 8380 AutoAttackCheckResult m_swingErrorMsg
+  at 8384 m_cannotBeDetectedTimer
+  at 8392 m_AI
+  at 8400 m_session
+  at 8408 m_skippedUpdateTime
+  at 8416 m_createTime
+  at 8424 m_loginTime
+  at 8432 m_lastTick
+  at 8440 m_playedTime
+  at 8448 m_isStandUpScheduled
+  at 8452 m_detectInvisibilityTimer
+  at 8456 m_ExtraFlags
+  at 8464 ObjectGuid m_curSelectionGuid
+  at 8472 ResurrectionData m_resurrectData
+  at 8512 m_drunkTimer
+  at 8516 m_drunk
+  at 8520 m_deathTimer
+  at 8528 m_deathExpireTime
+  at 8536 m_repopAtGraveyardPending
+  at 8544 ObjectGuid m_selectedGobj
+  at 8552 ObjectGuid m_escortingGuid
+  at 8560 ObjectGuid m_currentBankerGuid
+  at 8568 ?$list@PEAVChannel@@V?$allocator@PEAVChannel@@@std@@ m_channels
+  at 8584 ?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@ m_name
+  at 8616 m_knownLanguagesMask
+  at 8624 Team m_team
+  at 8632 ReputationMgr m_reputationMgr
+  at 8672 ?$set@IU?$less@I@std@@V?$allocator@I@2@ m_temporaryAtWarFactions
+  at 8688 HonorMgr m_honorMgr
+  at 8776 PvPInfo pvpInfo
+  at 8792 m_duel
+  at 8800 m_bgBattleGroundQueueID
+  at 8824 BGData m_bgData
+  at 8896 ?$shared_ptr@VPlayerBroadcaster@@ m_broadcaster
+  at 8912 m_enableInstanceSwitch
+  at 8913 m_smartInstanceRebind
+  at 8916 m_homebindTimer
+  at 8920 m_instanceValid
+  at 8928 ?$unordered_map@IUInstancePlayerBind@@U?$hash@I@std@@U?$equal_to@I@3@V?$allocator@U?$pair@$$CBIUInstancePlayerBind@@@std@@@3@ m_boundInstances
+  at 8992 mutex m_boundInstancesMutex
+  at 9072 GroupReference m_group
+  at 9120 GroupReference m_originalGroup
+  at 9168 m_groupInvite
+  at 9176 m_groupUpdateMask
+  at 9184 m_auraUpdateMask
+  at 9192 m_LFGAreaId
+  at 9196 m_guildIdInvited
+  at 9200 m_mcmReserved
+  at 9232 m_mcmExt
+vtable Player
+  slot 0 Player::{dtor}
+  slot 1 Player::AddToWorld
+  slot 2 Player::RemoveFromWorld
+  slot 3 Player::BuildCreateUpdateBlockForPlayer
+  slot 4 WorldObject::AddToClientUpdateList
+  slot 5 WorldObject::RemoveFromClientUpdateList
+  slot 6 WorldObject::BuildUpdateData
+  slot 7 Player::DestroyForPlayer
+  slot 8 Object::IsCorpse
+  slot 9 Object::IsPet
+  slot 10 Object::HasQuest
+  slot 11 Object::HasInvolvedQuest
+  slot 12 Player::Update
+  slot 13 Player::Heartbeat
+  slot 14 Player::GetSafePosition
+  slot 15 WorldObject::GetLosCheckPosition
+  slot 16 Unit::GetObjectBoundingRadius
+  slot 17 Unit::GetCombatReach
+  slot 18 Player::GetName
+  slot 19 WorldObject::GetNameForLocaleIdx
+  slot 20 Unit::GetGender
+  slot 21 WorldObject::GetDefaultGossipMenuId
+  slot 22 Player::SetTransport
+  slot 23 WorldObject::IsMoving
+  slot 24 Player::CleanupsBeforeDelete
+  slot 25 Player::SendMessageToSet
+  slot 26 Player::SendMessageToSet
+  slot 27 Player::SendMessageToSetInRange
+  slot 28 Unit::GetAffectingPlayer
+  slot 29 Unit::IsCharmerOrOwnerPlayerOrPlayerItself
+  slot 30 Unit::IsHostileTo
+  slot 31 Unit::IsFriendlyTo
+  slot 32 Unit::GetFactionTemplateId
+  slot 33 WorldObject::GetReactionTo
+  slot 34 WorldObject::SaveRespawnTime
+  slot 35 WorldObject::DestroyForNearbyPlayers
+  slot 36 Unit::UpdateVisibilityAndView
+  slot 37 Unit::IsVisibleForInState
+  slot 38 Unit::IsVisibleForOrDetect
+  slot 39 Player::IsInWater
+  slot 40 Player::IsUnderwater
+  slot 41 Player::GetZoneScript
+  slot 42 Player::SetWorldMask
+  slot 43 Unit::GetLevel
+  slot 44 Unit::IsSpellCrit
+  slot 45 SpellCaster::GetMeleeDamageSchoolMask
+  slot 46 Unit::DealDamage
+  slot 47 Player::AddGCD
+  slot 48 SpellCaster::HasGCD
+  slot 49 Player::AddCooldown
+  slot 50 Player::RemoveSpellCooldown
+  slot 51 Player::RemoveSpellCategoryCooldown
+  slot 52 Player::RemoveAllCooldowns
+  slot 53 Player::LockOutSpells
+  slot 54 Player::GetShieldBlockValue
+  slot 55 Player::UpdateStats
+  slot 56 Player::UpdateAllStats
+  slot 57 Player::UpdateResistances
+  slot 58 Player::UpdateArmor
+  slot 59 Player::UpdateMaxHealth
+  slot 60 Player::UpdateMaxPower
+  slot 61 Player::UpdateManaRegen
+  slot 62 Player::UpdateAttackPowerAndDamage
+  slot 63 Player::UpdateDamagePhysical
+  slot 64 Player::SetDeathState
+  slot 65 Unit::SetSheath
+  slot 66 Player::Mount
+  slot 67 Player::Unmount
+  slot 68 Player::CanBeDetected
+  slot 69 Player::IsVisibleInGridForPlayer
+  slot 70 Player::HasSpell
+  slot 71 Player::GetSpellRank
+  slot 72 Unit::IsImmuneToSpell
+  slot 73 Unit::IsImmuneToDamage
+  slot 74 Player::IsImmuneToSpellEffect
+  slot 75 Player::CanAutoAttackTarget
+  slot 76 Player::CanBeDisarmed
+  slot 77 Player::GetWeaponBasedAuraModifier
+  slot 78 Unit::OnEnterCombat
+  slot 79 Unit::OnLeaveCombat
+  slot 80 Player::GetTeam
+  slot 81 Player::GetMiniPet
+  slot 82 Player::SetFly
+  slot 83 Player::CanWalk
+  slot 84 Player::CanFly
+  slot 85 Player::CanSwim
+Script size 232 strict
+  at 0 ?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@ Name
+  at 32 pGossipHello
+  at 40 pGOGossipHello
+  at 48 pQuestAcceptNPC
+  at 56 pGossipSelect
+  at 64 pGOGossipSelect
+  at 72 pGossipSelectWithCode
+  at 80 pGOGossipSelectWithCode
+  at 88 pQuestComplete
+  at 96 pNPCDialogStatus
+  at 104 pGODialogStatus
+  at 112 pQuestRewardedNPC
+  at 120 pQuestRewardedGO
+  at 128 pGOHello
+  at 136 pAreaTrigger
+  at 144 pProcessEventId
+  at 152 pGOQuestAccept
+  at 160 pEffectDummyCreature
+  at 168 pEffectDummyGameObj
+  at 176 pEffectAuraDummy
+  at 184 pGOOpen
+  at 192 GOGetAI
+  at 200 GetAI
+  at 208 GetInstanceData
+  at 216 GetSpellScript
+  at 224 GetAuraScript
+ScriptInfo size 80 strict
+  at 0 id
+  at 4 delay
+  at 8 command
+  at 12 condition
+  at 16 <unnamed-type-talk> talk
+  at 16 <unnamed-type-emote> emote
+  at 16 <unnamed-type-setField> setField
+  at 16 <unnamed-type-moveTo> moveTo
+  at 16 <unnamed-type-modFlags> modFlags
+  at 16 <unnamed-type-interruptCasts> interruptCasts
+  at 16 <unnamed-type-teleportTo> teleportTo
+  at 16 <unnamed-type-questExplored> questExplored
+  at 16 <unnamed-type-killCredit> killCredit
+  at 16 <unnamed-type-respawnGo> respawnGo
+  at 16 <unnamed-type-summonCreature> summonCreature
+  at 16 <unnamed-type-openDoor> openDoor
+  at 16 <unnamed-type-closeDoor> closeDoor
+  at 16 <unnamed-type-removeAura> removeAura
+  at 16 <unnamed-type-castSpell> castSpell
+  at 16 <unnamed-type-playSound> playSound
+  at 16 <unnamed-type-createItem> createItem
+  at 16 <unnamed-type-despawn> despawn
+  at 16 <unnamed-type-setEquipment> setEquipment
+  at 16 <unnamed-type-movement> movement
+  at 16 <unnamed-type-activeObject> activeObject
+  at 16 <unnamed-type-faction> faction
+  at 16 <unnamed-type-morph> morph
+  at 16 <unnamed-type-mount> mount
+  at 16 <unnamed-type-run> run
+  at 16 <unnamed-type-updateEntry> updateEntry
+  at 16 <unnamed-type-standState> standState
+  at 16 <unnamed-type-modThreat> modThreat
+  at 16 <unnamed-type-sendTaxiPath> sendTaxiPath
+  at 16 <unnamed-type-terminateScript> terminateScript
+  at 16 <unnamed-type-terminateCond> terminateCond
+  at 16 <unnamed-type-setHome> setHome
+  at 16 <unnamed-type-turnTo> turnTo
+  at 16 <unnamed-type-meetingstone> meetingstone
+  at 16 <unnamed-type-setData> setData
+  at 16 <unnamed-type-setData64> setData64
+  at 16 <unnamed-type-startScript> startScript
+  at 16 <unnamed-type-removeItem> removeItem
+  at 16 <unnamed-type-enableMelee> enableMelee
+  at 16 <unnamed-type-combatMovement> combatMovement
+  at 16 <unnamed-type-setPhase> setPhase
+  at 16 <unnamed-type-setPhaseRandom> setPhaseRandom
+  at 16 <unnamed-type-setPhaseRange> setPhaseRange
+  at 16 <unnamed-type-flee> flee
+  at 16 <unnamed-type-dealDamage> dealDamage
+  at 16 <unnamed-type-combatPulse> combatPulse
+  at 16 <unnamed-type-setSheath> setSheath
+  at 16 <unnamed-type-invincibility> invincibility
+  at 16 <unnamed-type-gameEvent> gameEvent
+  at 16 <unnamed-type-serverVariable> serverVariable
+  at 16 <unnamed-type-creatureSpells> creatureSpells
+  at 16 <unnamed-type-removeGuardian> removeGuardian
+  at 16 <unnamed-type-addCooldown> addCooldown
+  at 16 <unnamed-type-removeCooldown> removeCooldown
+  at 16 <unnamed-type-setReactState> setReactState
+  at 16 <unnamed-type-startWaypoints> startWaypoints
+  at 16 <unnamed-type-startMapEvent> startMapEvent
+  at 16 <unnamed-type-endMapEvent> endMapEvent
+  at 16 <unnamed-type-addMapEventTarget> addMapEventTarget
+  at 16 <unnamed-type-removeMapEventTarget> removeMapEventTarget
+  at 16 <unnamed-type-setMapEventData> setMapEventData
+  at 16 <unnamed-type-sendMapEvent> sendMapEvent
+  at 16 <unnamed-type-setDefaultMovement> setDefaultMovement
+  at 16 <unnamed-type-startScriptForAll> startScriptForAll
+  at 16 <unnamed-type-editMapEvent> editMapEvent
+  at 16 <unnamed-type-failQuest> failQuest
+  at 16 <unnamed-type-respawnCreature> respawnCreature
+  at 16 <unnamed-type-addAura> addAura
+  at 16 <unnamed-type-summonObject> summonObject
+  at 16 <unnamed-type-setFly> setFly
+  at 16 <unnamed-type-joinCreatureGroup> joinCreatureGroup
+  at 16 <unnamed-type-setGoState> setGoState
+  at 16 <unnamed-type-despawnGo> despawnGo
+  at 16 <unnamed-type-loadGo> loadGo
+  at 16 <unnamed-type-setGossipMenu> setGossipMenu
+  at 16 <unnamed-type-sendScriptEvent> sendScriptEvent
+  at 16 <unnamed-type-setPvP> setPvP
+  at 16 <unnamed-type-setCommandState> setCommandState
+  at 16 <unnamed-type-playCustomAnim> playCustomAnim
+  at 16 <unnamed-type-loadCreature> loadCreature
+  at 16 <unnamed-type-startScriptOnZone> startScriptOnZone
+  at 16 <unnamed-type-followEscort> followEscort
+  at 16 <unnamed-type-raw> raw
+  at 52 target_param1
+  at 56 target_param2
+  at 60 target_type
+  at 64 x
+  at 68 y
+  at 72 z
+  at 76 o
+ScriptMgr size 336 loose
+  at 0 ?$unordered_map@IIU?$hash@I@std@@U?$equal_to@I@2@V?$allocator@U?$pair@$$CBII@std@@@2@ m_EventIdScripts
+  at 64 ?$vector@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@V?$allocator@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@2@ m_scriptNames
+  at 88 ?$unordered_map@HUStringTextData@@U?$hash@H@std@@U?$equal_to@H@3@V?$allocator@U?$pair@$$CBHUStringTextData@@@std@@@3@ m_mTextDataMap
+  at 152 ?$unordered_map@IV?$vector@UScriptPointMove@@V?$allocator@UScriptPointMove@@@std@@@std@@U?$hash@I@2@U?$equal_to@I@2@V?$allocator@U?$pair@$$CBIV?$vector@UScriptPointMove@@V?$allocator@UScriptPointMove@@@std@@@std@@@std@@@2@ m_mPointMoveMap
+  at 216 ?$unordered_map@HUCreatureEscortData@@U?$hash@H@std@@U?$equal_to@H@3@V?$allocator@U?$pair@$$CBHUCreatureEscortData@@@std@@@3@ m_mEscortDataMap
+  at 280 ?$set@IU?$less@I@std@@V?$allocator@I@2@ m_referencedCreatureGuids
+  at 296 ?$set@IU?$less@I@std@@V?$allocator@I@2@ m_referencedGameObjectGuids
+  at 312 ?$atomic@H m_scheduledScripts
+  at 320 m_scriptLoaderCallback
+  at 328 m_modulesLoaderCallback
+ScriptedAI size 88 strict
+  at 0 (base class BasicAI)
+  at 0 (base class CreatureAI)
+  at 0 {vfptr}
+  at 8 m_creature
+  at 16 m_bUseAiAtControl
+  at 17 m_bMeleeAttack
+  at 18 m_bCombatMovement
+  at 20 m_uiCastingDelay
+  at 24 m_uLastAlertTime
+  at 32 ?$vector@UCreatureAISpellsEntry@@V?$allocator@UCreatureAISpellsEntry@@@std@@ m_CreatureSpells
+  at 56 m_bCanSummonGuards
+  at 64 me
+  at 72 m_uiEvadeCheckCooldown
+  at 76 m_bEvadeOutOfHomeArea
+  at 80 m_uiHomeArea
+vtable ScriptedAI
+  slot 0 ScriptedAI::{dtor}
+  slot 1 CreatureAI::GetAIInformation
+  slot 2 CreatureAI::GetData
+  slot 3 BasicAI::MoveInLineOfSight
+  slot 4 ScriptedAI::EnterCombat
+  slot 5 ScriptedAI::EnterEvadeMode
+  slot 6 ScriptedAI::OnCombatStop
+  slot 7 CreatureAI::JustReachedHome
+  slot 8 CreatureAI::HealedBy
+  slot 9 CreatureAI::DamageDeal
+  slot 10 CreatureAI::DamageTaken
+  slot 11 CreatureAI::JustDied
+  slot 12 CreatureAI::SummonedCreatureJustDied
+  slot 13 CreatureAI::GroupMemberJustDied
+  slot 14 CreatureAI::KilledUnit
+  slot 15 CreatureAI::OwnerKilledUnit
+  slot 16 CreatureAI::JustSummoned
+  slot 17 CreatureAI::JustSummoned
+  slot 18 BasicAI::SummonedCreatureDespawn
+  slot 19 CreatureAI::SpellHit
+  slot 20 CreatureAI::SpellHitTarget
+  slot 21 CreatureAI::AttackedBy
+  slot 22 ScriptedAI::JustRespawned
+  slot 23 CreatureAI::MovementInform
+  slot 24 CreatureAI::SummonedMovementInform
+  slot 25 CreatureAI::ReceiveEmote
+  slot 26 CreatureAI::OwnerAttackedBy
+  slot 27 CreatureAI::OwnerAttacked
+  slot 28 CreatureAI::OnScriptEventHappened
+  slot 29 CreatureAI::OnRemoveFromWorld
+  slot 30 CreatureAI::CorpseRemoved
+  slot 31 CreatureAI::AttackStart
+  slot 32 BasicAI::UpdateAI
+  slot 33 CreatureAI::UpdateAI_corpse
+  slot 34 CreatureAI::OnMoveInStealth
+  slot 35 CreatureAI::CanBeLooted
+  slot 36 CreatureAI::FillLoot
+  slot 37 ScriptedAI::Reset
+  slot 38 ScriptedAI::ResetCreature
+  slot 39 ScriptedAI::Aggro
+ScriptedInstance size 184 strict
+  at 0 (base class InstanceData)
+  at 0 (base class ZoneScript)
+  at 0 {vfptr}
+  at 8 m_players
+  at 136 m_pMap
+  at 144 instance
+  at 152 ?$map@IVObjectGuid@@U?$less@I@std@@V?$allocator@U?$pair@$$CBIVObjectGuid@@@std@@@3@ m_mGoEntryGuidStore
+  at 168 ?$map@IVObjectGuid@@U?$less@I@std@@V?$allocator@U?$pair@$$CBIVObjectGuid@@@std@@@3@ m_mNpcEntryGuidStore
+vtable ScriptedInstance
+  slot 0 ScriptedInstance::{dtor}
+  slot 1 ZoneScript::FillInitialWorldStates
+  slot 2 ZoneScript::HandleAreaTrigger
+  slot 3 ZoneScript::HandleCustomSpell
+  slot 4 ZoneScript::HandleOpenGo
+  slot 5 ZoneScript::SetupZoneScript
+  slot 6 ZoneScript::OnGameObjectCreate
+  slot 7 ZoneScript::OnGameObjectRemove
+  slot 8 ZoneScript::OnCreatureRemove
+  slot 9 ZoneScript::OnPlayerDeath
+  slot 10 ZoneScript::OnObjectCreate
+  slot 11 ZoneScript::OnCreatureCreate
+  slot 12 ZoneScript::OnCreatureEnterCombat
+  slot 13 ZoneScript::OnCreatureEvade
+  slot 14 ZoneScript::OnCreatureRespawn
+  slot 15 ZoneScript::OnCreatureDeath
+  slot 16 ZoneScript::OnCreatureSpellHit
+  slot 17 ZoneScript::OnPlayerEnter
+  slot 18 ZoneScript::OnPlayerLeave
+  slot 19 InstanceData::Update
+  slot 20 ZoneScript::HandleKill
+  slot 21 ZoneScript::AwardKillBonus
+  slot 22 ZoneScript::HandleDropFlag
+  slot 23 ZoneScript::HandleGossipOption
+  slot 24 ZoneScript::OnUnitDeath
+  slot 25 ZoneScript::SendRemoveWorldStates
+  slot 26 InstanceData::Initialize
+  slot 27 InstanceData::Load
+  slot 28 InstanceData::Create
+  slot 29 InstanceData::Save
+  slot 30 InstanceData::IsEncounterInProgress
+  slot 31 InstanceData::CustomSpellCasted
+  slot 32 InstanceData::GetData64
+  slot 33 InstanceData::SetData64
+  slot 34 InstanceData::GetData
+  slot 35 InstanceData::SetData
+  slot 36 InstanceData::CheckConditionCriteriaMeet
+Spell size 664 loose
+  at 0 m_spellInfo
+  at 8 m_originalSpellInfo
+  at 16 m_triggeredBySpellInfo
+  at 24 m_triggeredByParentSpellInfo
+  at 32 m_currentBasePoints
+  at 48 m_CastItem
+  at 56 SpellCastTargets m_targets
+  at 184 m_isClientStarted
+  at 192 ?$list@PEAUSpellModifier@@V?$allocator@PEAUSpellModifier@@@std@@ m_appliedMods
+  at 208 SpellSchoolMask m_spellSchoolMask
+  at 216 m_caster
+  at 224 m_casterUnit
+  at 232 m_casterGo
+  at 240 ObjectGuid m_originalCasterGUID
+  at 248 m_originalCaster
+  at 256 m_selfContainer
+  at 264 WeaponAttackType m_attackType
+  at 268 m_powerCost
+  at 272 m_casttime
+  at 276 m_duration
+  at 280 m_canReflect
+  at 281 m_autoRepeat
+  at 282 m_delayed
+  at 283 m_successCast
+  at 284 m_channeled
+  at 285 m_isChannelingVisual
+  at 286 m_setCreatureTarget
+  at 287 m_delayAtDamageCount
+  at 288 m_delayStart
+  at 296 m_delayMoment
+  at 304 m_immediateHandled
+  at 312 ?$list@PEAVSpellAuraHolder@@V?$allocator@PEAVSpellAuraHolder@@@std@@ m_channeledHolders
+  at 328 ?$_List_iterator@V?$_List_val@U?$_List_simple_types@PEAVSpellAuraHolder@@@std@@@std@@ m_channeledUpdateIterator
+  at 336 m_channeledVisualKit
+  at 340 m_channeledVisualTimer
+  at 344 m_referencedFromCurrentSpell
+  at 348 m_executeStack
+  at 352 m_needSpellLog
+  at 353 m_applyMultiplierMask
+  at 356 m_damageMultipliers
+  at 368 m_targetNum
+  at 376 unitTarget
+  at 384 itemTarget
+  at 392 corpseTarget
+  at 400 gameObjTarget
+  at 408 m_spellAuraHolder
+  at 416 isReflected
+  at 420 damage
+  at 424 DiminishingLevels m_diminishLevel
+  at 428 DiminishingGroup m_diminishGroup
+  at 432 focusObject
+  at 440 m_damage
+  at 444 m_healing
+  at 448 m_absorbed
+  at 452 m_canTrigger
+  at 453 m_negativeEffectMask
+  at 456 m_procAttacker
+  at 460 m_procVictim
+  at 464 ?$vector@UTargetInfo@Spell@@V?$allocator@UTargetInfo@Spell@@@std@@ m_UniqueTargetInfo
+  at 488 ?$vector@UGOTargetInfo@Spell@@V?$allocator@UGOTargetInfo@Spell@@@std@@ m_UniqueGOTargetInfo
+  at 512 ?$vector@UItemTargetInfo@Spell@@V?$allocator@UItemTargetInfo@Spell@@@std@@ m_UniqueItemInfo
+  at 536 m_needAliveTargetMask
+  at 537 m_destroyed
+  at 544 m_spellScript
+  at 552 m_spellState
+  at 556 m_timer
+  at 560 m_triggeredByAuraBasePoints
+  at 564 Position m_castPosition
+  at 580 m_IsTriggeredSpell
+  at 584 m_triggeredByAuraSpell
+  at 592 m_executeLogInfo
+SpellAuraHolder size 144 loose
+  at 0 m_auras
+  at 24 _heartBeatRandValue
+  at 32 _pveHeartBeatData
+  at 40 m_visibleSlotLimitAffected
+  at 44 m_visibleSlotLimitScore
+  at 48 m_target
+  at 56 ObjectGuid m_casterGuid
+  at 64 ObjectGuid m_realCasterGuid
+  at 72 ObjectGuid m_castItemGuid
+  at 80 m_applyTime
+  at 88 m_spellProto
+  at 96 m_auraScript
+  at 104 m_auraSlot
+  at 105 m_auraLevel
+  at 108 m_procCharges
+  at 112 m_stackAmount
+  at 116 m_maxDuration
+  at 120 m_duration
+  at 124 m_timeCla
+  at 133 m_makesTargetSecondaryFocus
+  at 134 m_spellTriggered
+  at 135 m_isReflected
+  at 136 m_addedBySpell
+  at 140 m_in_use
+SpellCastTargets size 128 loose
+  at 0 m_srcX
+  at 4 m_srcY
+  at 8 m_srcZ
+  at 12 m_destX
+  at 16 m_destY
+  at 20 m_destZ
+  at 24 ?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@ m_strTarget
+  at 56 m_targetMask
+  at 64 m_unitTarget
+  at 72 m_GOTarget
+  at 80 m_itemTarget
+  at 88 ObjectGuid m_unitTargetGUID
+  at 96 ObjectGuid m_GOTargetGUID
+  at 104 ObjectGuid m_CorpseTargetGUID
+  at 112 ObjectGuid m_itemTargetGUID
+  at 120 m_itemTargetEntry
+SpellEntry size 1088 strict
+  at 0 Id
+  at 4 School
+  at 8 Category
+  at 12 Dispel
+  at 16 Mechanic
+  at 20 Attributes
+  at 24 AttributesEx
+  at 28 AttributesEx2
+  at 32 AttributesEx3
+  at 36 AttributesEx4
+  at 40 Stances
+  at 44 StancesNot
+  at 48 Targets
+  at 52 TargetCreatureType
+  at 56 RequiresSpellFocus
+  at 60 CasterAuraState
+  at 64 TargetAuraState
+  at 68 CastingTimeIndex
+  at 72 RecoveryTime
+  at 76 CategoryRecoveryTime
+  at 80 InterruptFlags
+  at 84 AuraInterruptFlags
+  at 88 ChannelInterruptFlags
+  at 92 procFlags
+  at 96 procChance
+  at 100 procCharges
+  at 104 maxLevel
+  at 108 baseLevel
+  at 112 spellLevel
+  at 116 DurationIndex
+  at 120 powerType
+  at 124 manaCost
+  at 128 manaCostPerlevel
+  at 132 manaPerSecond
+  at 136 manaPerSecondPerLevel
+  at 140 rangeIndex
+  at 144 speed
+  at 148 StackAmount
+  at 152 Totem
+  at 160 Reagent
+  at 192 ReagentCount
+  at 224 EquippedItemClass
+  at 228 EquippedItemSubClassMask
+  at 232 EquippedItemInventoryTypeMask
+  at 236 Effect
+  at 248 EffectDieSides
+  at 260 EffectBaseDice
+  at 272 EffectDicePerLevel
+  at 284 EffectRealPointsPerLevel
+  at 296 EffectBasePoints
+  at 308 EffectBonusCoefficient
+  at 320 EffectMechanic
+  at 332 EffectImplicitTargetA
+  at 344 EffectImplicitTargetB
+  at 356 EffectRadiusIndex
+  at 368 EffectApplyAuraName
+  at 380 EffectAmplitude
+  at 392 EffectMultipleValue
+  at 404 EffectChainTarget
+  at 416 EffectItemType
+  at 440 EffectMiscValue
+  at 452 EffectTriggerSpell
+  at 464 EffectPointsPerComboPoint
+  at 476 SpellVisual
+  at 480 SpellIconID
+  at 484 activeIconID
+  at 488 spellPriority
+  at 496 ?$array@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@$07 SpellName
+  at 752 ?$array@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@$07 Rank
+  at 1008 ManaCostPercentage
+  at 1012 StartRecoveryCategory
+  at 1016 StartRecoveryTime
+  at 1020 MaxTargetLevel
+  at 1024 SpellFamilyName
+  at 1032 SpellFamilyFlags
+  at 1040 MaxAffectedTargets
+  at 1044 DmgClass
+  at 1048 PreventionType
+  at 1052 DmgMultiplier
+  at 1064 MinTargetLevel
+  at 1068 Custom
+  at 1072 Internal
+  at 1076 AllowedTargetMask
+  at 1080 ScriptId
+SpellScript size 8 strict
+  at 0 {vfptr}
+vtable SpellScript
+  slot 0 SpellScript::{dtor}
+  slot 1 SpellScript::OnInit
+  slot 2 SpellScript::OnSuccessfulStart
+  slot 3 SpellScript::OnSuccessfulFinish
+  slot 4 SpellScript::OnCheckCast
+  slot 5 SpellScript::OnEffectExecute
+  slot 6 SpellScript::OnSetTargetMap
+  slot 7 SpellScript::OnCheckTarget
+  slot 8 SpellScript::OnCheckTarget
+  slot 9 SpellScript::OnCast
+  slot 10 SpellScript::OnHit
+  slot 11 SpellScript::OnAfterHit
+  slot 12 SpellScript::OnSummon
+  slot 13 SpellScript::OnSummon
+  slot 14 SpellScript::OnSuccessfulDispel
+TemporarySummon size 6224 loose
+  at 0 (base class Creature)
+  at 0 (base class Unit)
+  at 0 (base class SpellCaster)
+  at 0 (base class WorldObject)
+  at 0 (base class Object)
+  at 0 {vfptr}
+  at 8 m_objectType
+  at 10 m_objectTypeId
+  at 11 m_updateFlag
+  at 16 m_int32Values
+  at 16 m_uint32Values
+  at 16 m_floatValues
+  at 24 m_uint32Values_mirror
+  at 32 m_valuesCount
+  at 34 m_objectUpdated
+  at 35 m_deleted
+  at 36 m_delayedActions
+  at 40 m_inWorld
+  at 41 m_isNewObject
+  at 48 PackedGuid m_PackGUID
+  at 88 ?$duration@_JU?$ratio@$00$0DOI@@std@@ m_heartbeatTimer
+  at 96 MovementInfo m_movementInfo
+  at 208 m_transport
+  at 216 m_worldMask
+  at 224 m_zoneScript
+  at 232 m_isActiveObject
+  at 236 m_visibilityModifier
+  at 240 m_currMap
+  at 248 m_mapId
+  at 252 m_instanceId
+  at 256 Position m_position
+  at 272 Cell m_currentCell
+  at 280 ViewPoint m_viewPoint
+  at 304 WorldUpdateCounter m_updateTracker
+  at 308 m_summonLimitAlert
+  at 312 m_mcmReserved
+  at 344 m_mcmExt
+  at 352 EventProcessor m_Events
+  at 376 ?$map@IV?$time_point@Usystem_clock@chrono@std@@V?$duration@_JU?$ratio@$00$0DOI@@std@@@23@@chrono@std@@U?$less@I@3@V?$allocator@U?$pair@$$CBIV?$time_point@Usystem_clock@chrono@std@@V?$duration@_JU?$ratio@$00$0DOI@@std@@@23@@chrono@std@@@std@@@3@ m_GCDCatMap
+  at 392 ?$map@W4SpellSchools@@V?$time_point@Usystem_clock@chrono@std@@V?$duration@_JU?$ratio@$00$0DOI@@std@@@23@@chrono@std@@U?$less@W4SpellSchools@@@4@V?$allocator@U?$pair@$$CBW4SpellSchools@@V?$time_point@Usystem_clock@chrono@std@@V?$duration@_JU?$ratio@$00$0DOI@@std@@@23@@chrono@std@@@std@@@4@ m_lockoutMap
+  at 408 CooldownContainer m_cooldownMap
+  at 440 ?$vector@VObjectGuid@@V?$allocator@VObjectGuid@@@std@@ m_spellDynObjects
+  at 464 m_procsUpdateTimer
+  at 472 ?$vector@UProcSystemArguments@@V?$allocator@UProcSystemArguments@@@std@@ m_pendingProcChecks
+  at 496 ?$array@PEAVSpell@@$03 m_currentSpells
+  at 528 m_castCounter
+  at 536 m_createStats
+  at 556 m_createResistances
+  at 584 m_auraModifiersGroup
+  at 936 m_attackPowerMods
+  at 960 m_weaponDamage
+  at 1140 m_weaponDamageCount
+  at 1143 m_canModifyStats
+  at 1144 m_regenTimer
+  at 1148 m_modSpellHitChance
+  at 1152 m_modSpellCritChance
+  at 1180 m_threatModifier
+  at 1208 m_modAttackSpeedPct
+  at 1220 m_modRecalcDamagePct
+  at 1232 ?$set@IU?$less@I@std@@V?$allocator@I@2@ m_ComboPointHolders
+  at 1248 m_stateFlags
+  at 1252 m_AINotifyScheduled
+  at 1256 DeathState m_deathState
+  at 1260 m_invincibilityHpThreshold
+  at 1264 m_transform
+  at 1268 m_modelCollisionHeight
+  at 1272 m_isCreatureLinkingTrigger
+  at 1273 m_isSpawningLinked
+  at 1276 m_nativeScale
+  at 1280 m_nativeScaleOverride
+  at 1284 UnitVisibility m_visibility
+  at 1288 Position m_lastNotifiedPosition
+  at 1304 m_detectInvisibilityMask
+  at 1308 m_invisibilityMask
+  at 1312 ?$vector@UDiminishingReturn@@V?$allocator@UDiminishingReturn@@@std@@ m_Diminishing
+  at 1336 ?$multimap@IPEAVSpellAuraHolder@@U?$less@I@std@@V?$allocator@U?$pair@$$CBIPEAVSpellAuraHolder@@@std@@@3@ m_spellAuraHolders
+  at 1352 ?$_Tree_iterator@V?$_Tree_val@U?$_Tree_simple_types@U?$pair@$$CBIPEAVSpellAuraHolder@@@std@@@std@@@std@@ m_spellAuraHoldersUpdateIterator
+  at 1360 ?$list@PEAVAura@@V?$allocator@PEAVAura@@@std@@ m_deletedAuras
+  at 1376 ?$list@PEAVSpellAuraHolder@@V?$allocator@PEAVSpellAuraHolder@@@std@@ m_deletedHolders
+  at 1392 ?$map@PEBVSpellEntry@@VObjectGuid@@U?$less@PEBVSpellEntry@@@std@@V?$allocator@U?$pair@QEBVSpellEntry@@VObjectGuid@@@std@@@4@ m_singleCastSpellTargets
+  at 1408 ?$vector@PEAVGameObject@@V?$allocator@PEAVGameObject@@@std@@ m_spellGameObjects
+  at 1432 m_modAuras
+  at 4520 m_lastManaUseSpellId
+  at 4524 m_lastManaUseTimer
+  at 4528 m_spellUpdateTimeBuffer
+  at 4536 ?$set@PEBVPetAura@@U?$less@PEBVPetAura@@@std@@V?$allocator@PEBVPetAura@@@3@ m_petAuras
+  at 4552 m_ObjectSlotGuid
+  at 4584 m_lastSanctuaryTime
+  at 4588 m_autoRepeatFirstCast
+  at 4592 m_spellImmune
+  at 4736 m_combatTimer
+  at 4744 ObjectGuid m_combatTimerTarget
+  at 4752 m_extraAttacks
+  at 4756 m_extraMute
+  at 4757 m_doExtraAttacks
+  at 4760 m_meleeZLimit
+  at 4764 m_meleeZReach
+  at 4768 ThreatManager m_threatManager
+  at 4832 HostileRefManager m_hostileRefManager
+  at 4888 ?$vector@VObjectGuid@@V?$allocator@VObjectGuid@@@std@@ m_tauntGuids
+  at 4912 m_attackTimer
+  at 4928 ?$set@PEAVUnit@@U?$less@PEAVUnit@@@std@@V?$allocator@PEAVUnit@@@3@ m_attackers
+  at 4944 m_attacking
+  at 4952 m_reactiveTimer
+  at 4976 m_reactiveTarget
+  at 5024 ?$map@VObjectGuid@@IU?$less@VObjectGuid@@@std@@V?$allocator@U?$pair@$$CBVObjectGuid@@I@std@@@3@ m_damageTakenHistory
+  at 5040 m_lastDamageTaken
+  at 5048 FollowerRefManager m_followingRefManager
+  at 5096 ?$set@VObjectGuid@@U?$less@VObjectGuid@@@std@@V?$allocator@VObjectGuid@@@3@ m_guardianPets
+  at 5112 m_totemSlot
+  at 5144 m_charmInfo
+  at 5152 ObjectGuid m_possessorGuid
+  at 5160 m_movementCounter
+  at 5168 ?$deque@UPlayerMovementPendingChange@@V?$allocator@UPlayerMovementPendingChange@@@std@@ m_pendingMovementChanges
+  at 5208 ?$map@W4MovementChangeType@@IU?$less@W4MovementChangeType@@@std@@V?$allocator@U?$pair@$$CBW4MovementChangeType@@I@std@@@3@ m_lastMovementChangeCounterPerType
+  at 5224 m_hasPendingSplineDone
+  at 5228 m_casterChaseDistance
+  at 5232 m_speedRates
+  at 5256 m_jumpInitialSpeed
+  at 5264 MotionMaster m_motionMaster
+  at 5336 movespline
+  at 5344 mutex asyncMovesplineLock
+  at 5424 m_needUpdateVisibility
+  at 5432 m_mcmReserved
+  at 5464 m_mcmExt
+  at 5472 m_AI
+  at 5480 Loot loot
+  at 5712 lootForPickPocketed
+  at 5713 lootForBody
+  at 5714 lootForSkin
+  at 5716 skinningForOthersTimer
+  at 5720 lootForCreator
+  at 5724 m_spells
+  at 5824 m_castingTargetGuid
+  at 5832 m_targetNotReachableTimer
+  at 5836 m_pacifiedTimer
+  at 5840 m_manaRegen
+  at 5844 m_groupLootTimer
+  at 5848 m_groupLootId
+  at 5856 ?$vector@UVendorItemCount@@V?$allocator@UVendorItemCount@@@std@@ m_vendorItemCounts
+  at 5880 m_lootMoney
+  at 5888 ObjectGuid m_lootRecipientGuid
+  at 5896 m_lootGroupRecipientId
+  at 5900 m_corpseDecayTimer
+  at 5904 m_respawnTime
+  at 5912 m_respawnDelay
+  at 5916 m_corpseDelay
+  at 5920 m_wanderDistance
+  at 5928 m_combatStartTime
+  at 5936 m_combatResetCount
+  at 5940 CreatureSubtype m_subtype
+  at 5944 MovementGeneratorType m_defaultMovementType
+  at 5948 m_equipmentId
+  at 5952 m_mountId
+  at 5956 m_isDeadByDefault
+  at 5957 m_AI_locked
+  at 5958 m_creatureStateFlags
+  at 5960 m_temporaryFactionFlags
+  at 5964 m_reputationId
+  at 5968 m_gossipMenuId
+  at 5972 SpellSchoolMask m_meleeDamageSchoolMask
+  at 5976 m_originalEntry
+  at 5984 m_creatureGroup
+  at 5992 ObjectGuid m_followTarget
+  at 6000 m_combatStartX
+  at 6004 m_combatStartY
+  at 6008 m_combatStartZ
+  at 6012 Position m_homePosition
+  at 6028 ReactStates m_reactState
+  at 6032 Position m_summonPos
+  at 6048 ?$shared_ptr@_J m_lastLeashExtensionTime
+  at 6064 m_playerDamageTaken
+  at 6068 m_nonPlayerDamageTaken
+  at 6072 m_callForHelpTimer
+  at 6076 m_callForHelpDist
+  at 6080 m_leashDistance
+  at 6084 m_detectionDistance
+  at 6088 ?$GridReference@VCreature@@ m_gridRef
+  at 6128 m_creatureInfo
+  at 6136 m_creatureData
+  at 6144 m_creatureDataAddon
+  at 6152 m_mcmReserved
+  at 6184 m_mcmExt
+  at 6192 TempSummonType m_type
+  at 6196 m_timer
+  at 6200 m_lifetime
+  at 6208 ObjectGuid m_summoner
+  at 6216 m_justDied
+  at 6217 m_unSummonInformed
+vtable TemporarySummon
+  slot 0 TemporarySummon::{dtor}
+  slot 1 Creature::AddToWorld
+  slot 2 Creature::RemoveFromWorld
+  slot 3 Object::BuildCreateUpdateBlockForPlayer
+  slot 4 WorldObject::AddToClientUpdateList
+  slot 5 WorldObject::RemoveFromClientUpdateList
+  slot 6 WorldObject::BuildUpdateData
+  slot 7 Object::DestroyForPlayer
+  slot 8 Creature::IsCorpse
+  slot 9 Creature::IsPet
+  slot 10 Creature::HasQuest
+  slot 11 Creature::HasInvolvedQuest
+  slot 12 TemporarySummon::Update
+  slot 13 Unit::Heartbeat
+  slot 14 WorldObject::GetSafePosition
+  slot 15 WorldObject::GetLosCheckPosition
+  slot 16 Unit::GetObjectBoundingRadius
+  slot 17 Unit::GetCombatReach
+  slot 18 Creature::GetName
+  slot 19 Creature::GetNameForLocaleIdx
+  slot 20 Unit::GetGender
+  slot 21 Creature::GetDefaultGossipMenuId
+  slot 22 WorldObject::SetTransport
+  slot 23 WorldObject::IsMoving
+  slot 24 TemporarySummon::CleanupsBeforeDelete
+  slot 25 WorldObject::SendMessageToSet
+  slot 26 WorldObject::SendMessageToSet
+  slot 27 WorldObject::SendMessageToSetInRange
+  slot 28 Unit::GetAffectingPlayer
+  slot 29 Unit::IsCharmerOrOwnerPlayerOrPlayerItself
+  slot 30 Unit::IsHostileTo
+  slot 31 Unit::IsFriendlyTo
+  slot 32 Unit::GetFactionTemplateId
+  slot 33 WorldObject::GetReactionTo
+  slot 34 Creature::SaveRespawnTime
+  slot 35 WorldObject::DestroyForNearbyPlayers
+  slot 36 Unit::UpdateVisibilityAndView
+  slot 37 Unit::IsVisibleForInState
+  slot 38 Unit::IsVisibleForOrDetect
+  slot 39 WorldObject::IsInWater
+  slot 40 WorldObject::IsUnderwater
+  slot 41 WorldObject::GetZoneScript
+  slot 42 WorldObject::SetWorldMask
+  slot 43 Unit::GetLevel
+  slot 44 Unit::IsSpellCrit
+  slot 45 Creature::GetMeleeDamageSchoolMask
+  slot 46 Unit::DealDamage
+  slot 47 SpellCaster::AddGCD
+  slot 48 SpellCaster::HasGCD
+  slot 49 Creature::AddCooldown
+  slot 50 SpellCaster::RemoveSpellCooldown
+  slot 51 SpellCaster::RemoveSpellCategoryCooldown
+  slot 52 SpellCaster::RemoveAllCooldowns
+  slot 53 Creature::LockOutSpells
+  slot 54 Creature::GetShieldBlockValue
+  slot 55 Creature::UpdateStats
+  slot 56 Creature::UpdateAllStats
+  slot 57 Creature::UpdateResistances
+  slot 58 Creature::UpdateArmor
+  slot 59 Creature::UpdateMaxHealth
+  slot 60 Creature::UpdateMaxPower
+  slot 61 Creature::UpdateManaRegen
+  slot 62 Creature::UpdateAttackPowerAndDamage
+  slot 63 Creature::UpdateDamagePhysical
+  slot 64 Creature::SetDeathState
+  slot 65 Unit::SetSheath
+  slot 66 Unit::Mount
+  slot 67 Unit::Unmount
+  slot 68 Unit::CanBeDetected
+  slot 69 Creature::IsVisibleInGridForPlayer
+  slot 70 Creature::HasSpell
+  slot 71 Unit::GetSpellRank
+  slot 72 Creature::IsImmuneToSpell
+  slot 73 Creature::IsImmuneToDamage
+  slot 74 Creature::IsImmuneToSpellEffect
+  slot 75 Unit::CanAutoAttackTarget
+  slot 76 Creature::CanBeDisarmed
+  slot 77 Creature::GetWeaponBasedAuraModifier
+  slot 78 Creature::OnEnterCombat
+  slot 79 Creature::OnLeaveCombat
+  slot 80 Unit::GetTeam
+  slot 81 Unit::GetMiniPet
+  slot 82 Unit::SetFly
+  slot 83 Creature::CanWalk
+  slot 84 Creature::CanFly
+  slot 85 Creature::CanSwim
+  slot 86 Creature::RegenerateAll
+  slot 87 Creature::SaveToDB
+  slot 88 TemporarySummon::SaveToDB
+  slot 89 Creature::DeleteFromDB
+  slot 90 Creature::GetPetAutoSpellSize
+  slot 91 Creature::GetPetAutoSpellOnPos
+  slot 92 Creature::GetFollowAngle
+ThreatManager size 64 loose
+  at 0 iCurrentVictim
+  at 8 iOwner
+  at 16 ThreatContainer iThreatContainer
+  at 40 ThreatContainer iThreatOfflineContainer
+Totem size 6200 loose
+  at 0 (base class Creature)
+  at 0 (base class Unit)
+  at 0 (base class SpellCaster)
+  at 0 (base class WorldObject)
+  at 0 (base class Object)
+  at 0 {vfptr}
+  at 8 m_objectType
+  at 10 m_objectTypeId
+  at 11 m_updateFlag
+  at 16 m_int32Values
+  at 16 m_uint32Values
+  at 16 m_floatValues
+  at 24 m_uint32Values_mirror
+  at 32 m_valuesCount
+  at 34 m_objectUpdated
+  at 35 m_deleted
+  at 36 m_delayedActions
+  at 40 m_inWorld
+  at 41 m_isNewObject
+  at 48 PackedGuid m_PackGUID
+  at 88 ?$duration@_JU?$ratio@$00$0DOI@@std@@ m_heartbeatTimer
+  at 96 MovementInfo m_movementInfo
+  at 208 m_transport
+  at 216 m_worldMask
+  at 224 m_zoneScript
+  at 232 m_isActiveObject
+  at 236 m_visibilityModifier
+  at 240 m_currMap
+  at 248 m_mapId
+  at 252 m_instanceId
+  at 256 Position m_position
+  at 272 Cell m_currentCell
+  at 280 ViewPoint m_viewPoint
+  at 304 WorldUpdateCounter m_updateTracker
+  at 308 m_summonLimitAlert
+  at 312 m_mcmReserved
+  at 344 m_mcmExt
+  at 352 EventProcessor m_Events
+  at 376 ?$map@IV?$time_point@Usystem_clock@chrono@std@@V?$duration@_JU?$ratio@$00$0DOI@@std@@@23@@chrono@std@@U?$less@I@3@V?$allocator@U?$pair@$$CBIV?$time_point@Usystem_clock@chrono@std@@V?$duration@_JU?$ratio@$00$0DOI@@std@@@23@@chrono@std@@@std@@@3@ m_GCDCatMap
+  at 392 ?$map@W4SpellSchools@@V?$time_point@Usystem_clock@chrono@std@@V?$duration@_JU?$ratio@$00$0DOI@@std@@@23@@chrono@std@@U?$less@W4SpellSchools@@@4@V?$allocator@U?$pair@$$CBW4SpellSchools@@V?$time_point@Usystem_clock@chrono@std@@V?$duration@_JU?$ratio@$00$0DOI@@std@@@23@@chrono@std@@@std@@@4@ m_lockoutMap
+  at 408 CooldownContainer m_cooldownMap
+  at 440 ?$vector@VObjectGuid@@V?$allocator@VObjectGuid@@@std@@ m_spellDynObjects
+  at 464 m_procsUpdateTimer
+  at 472 ?$vector@UProcSystemArguments@@V?$allocator@UProcSystemArguments@@@std@@ m_pendingProcChecks
+  at 496 ?$array@PEAVSpell@@$03 m_currentSpells
+  at 528 m_castCounter
+  at 536 m_createStats
+  at 556 m_createResistances
+  at 584 m_auraModifiersGroup
+  at 936 m_attackPowerMods
+  at 960 m_weaponDamage
+  at 1140 m_weaponDamageCount
+  at 1143 m_canModifyStats
+  at 1144 m_regenTimer
+  at 1148 m_modSpellHitChance
+  at 1152 m_modSpellCritChance
+  at 1180 m_threatModifier
+  at 1208 m_modAttackSpeedPct
+  at 1220 m_modRecalcDamagePct
+  at 1232 ?$set@IU?$less@I@std@@V?$allocator@I@2@ m_ComboPointHolders
+  at 1248 m_stateFlags
+  at 1252 m_AINotifyScheduled
+  at 1256 DeathState m_deathState
+  at 1260 m_invincibilityHpThreshold
+  at 1264 m_transform
+  at 1268 m_modelCollisionHeight
+  at 1272 m_isCreatureLinkingTrigger
+  at 1273 m_isSpawningLinked
+  at 1276 m_nativeScale
+  at 1280 m_nativeScaleOverride
+  at 1284 UnitVisibility m_visibility
+  at 1288 Position m_lastNotifiedPosition
+  at 1304 m_detectInvisibilityMask
+  at 1308 m_invisibilityMask
+  at 1312 ?$vector@UDiminishingReturn@@V?$allocator@UDiminishingReturn@@@std@@ m_Diminishing
+  at 1336 ?$multimap@IPEAVSpellAuraHolder@@U?$less@I@std@@V?$allocator@U?$pair@$$CBIPEAVSpellAuraHolder@@@std@@@3@ m_spellAuraHolders
+  at 1352 ?$_Tree_iterator@V?$_Tree_val@U?$_Tree_simple_types@U?$pair@$$CBIPEAVSpellAuraHolder@@@std@@@std@@@std@@ m_spellAuraHoldersUpdateIterator
+  at 1360 ?$list@PEAVAura@@V?$allocator@PEAVAura@@@std@@ m_deletedAuras
+  at 1376 ?$list@PEAVSpellAuraHolder@@V?$allocator@PEAVSpellAuraHolder@@@std@@ m_deletedHolders
+  at 1392 ?$map@PEBVSpellEntry@@VObjectGuid@@U?$less@PEBVSpellEntry@@@std@@V?$allocator@U?$pair@QEBVSpellEntry@@VObjectGuid@@@std@@@4@ m_singleCastSpellTargets
+  at 1408 ?$vector@PEAVGameObject@@V?$allocator@PEAVGameObject@@@std@@ m_spellGameObjects
+  at 1432 m_modAuras
+  at 4520 m_lastManaUseSpellId
+  at 4524 m_lastManaUseTimer
+  at 4528 m_spellUpdateTimeBuffer
+  at 4536 ?$set@PEBVPetAura@@U?$less@PEBVPetAura@@@std@@V?$allocator@PEBVPetAura@@@3@ m_petAuras
+  at 4552 m_ObjectSlotGuid
+  at 4584 m_lastSanctuaryTime
+  at 4588 m_autoRepeatFirstCast
+  at 4592 m_spellImmune
+  at 4736 m_combatTimer
+  at 4744 ObjectGuid m_combatTimerTarget
+  at 4752 m_extraAttacks
+  at 4756 m_extraMute
+  at 4757 m_doExtraAttacks
+  at 4760 m_meleeZLimit
+  at 4764 m_meleeZReach
+  at 4768 ThreatManager m_threatManager
+  at 4832 HostileRefManager m_hostileRefManager
+  at 4888 ?$vector@VObjectGuid@@V?$allocator@VObjectGuid@@@std@@ m_tauntGuids
+  at 4912 m_attackTimer
+  at 4928 ?$set@PEAVUnit@@U?$less@PEAVUnit@@@std@@V?$allocator@PEAVUnit@@@3@ m_attackers
+  at 4944 m_attacking
+  at 4952 m_reactiveTimer
+  at 4976 m_reactiveTarget
+  at 5024 ?$map@VObjectGuid@@IU?$less@VObjectGuid@@@std@@V?$allocator@U?$pair@$$CBVObjectGuid@@I@std@@@3@ m_damageTakenHistory
+  at 5040 m_lastDamageTaken
+  at 5048 FollowerRefManager m_followingRefManager
+  at 5096 ?$set@VObjectGuid@@U?$less@VObjectGuid@@@std@@V?$allocator@VObjectGuid@@@3@ m_guardianPets
+  at 5112 m_totemSlot
+  at 5144 m_charmInfo
+  at 5152 ObjectGuid m_possessorGuid
+  at 5160 m_movementCounter
+  at 5168 ?$deque@UPlayerMovementPendingChange@@V?$allocator@UPlayerMovementPendingChange@@@std@@ m_pendingMovementChanges
+  at 5208 ?$map@W4MovementChangeType@@IU?$less@W4MovementChangeType@@@std@@V?$allocator@U?$pair@$$CBW4MovementChangeType@@I@std@@@3@ m_lastMovementChangeCounterPerType
+  at 5224 m_hasPendingSplineDone
+  at 5228 m_casterChaseDistance
+  at 5232 m_speedRates
+  at 5256 m_jumpInitialSpeed
+  at 5264 MotionMaster m_motionMaster
+  at 5336 movespline
+  at 5344 mutex asyncMovesplineLock
+  at 5424 m_needUpdateVisibility
+  at 5432 m_mcmReserved
+  at 5464 m_mcmExt
+  at 5472 m_AI
+  at 5480 Loot loot
+  at 5712 lootForPickPocketed
+  at 5713 lootForBody
+  at 5714 lootForSkin
+  at 5716 skinningForOthersTimer
+  at 5720 lootForCreator
+  at 5724 m_spells
+  at 5824 m_castingTargetGuid
+  at 5832 m_targetNotReachableTimer
+  at 5836 m_pacifiedTimer
+  at 5840 m_manaRegen
+  at 5844 m_groupLootTimer
+  at 5848 m_groupLootId
+  at 5856 ?$vector@UVendorItemCount@@V?$allocator@UVendorItemCount@@@std@@ m_vendorItemCounts
+  at 5880 m_lootMoney
+  at 5888 ObjectGuid m_lootRecipientGuid
+  at 5896 m_lootGroupRecipientId
+  at 5900 m_corpseDecayTimer
+  at 5904 m_respawnTime
+  at 5912 m_respawnDelay
+  at 5916 m_corpseDelay
+  at 5920 m_wanderDistance
+  at 5928 m_combatStartTime
+  at 5936 m_combatResetCount
+  at 5940 CreatureSubtype m_subtype
+  at 5944 MovementGeneratorType m_defaultMovementType
+  at 5948 m_equipmentId
+  at 5952 m_mountId
+  at 5956 m_isDeadByDefault
+  at 5957 m_AI_locked
+  at 5958 m_creatureStateFlags
+  at 5960 m_temporaryFactionFlags
+  at 5964 m_reputationId
+  at 5968 m_gossipMenuId
+  at 5972 SpellSchoolMask m_meleeDamageSchoolMask
+  at 5976 m_originalEntry
+  at 5984 m_creatureGroup
+  at 5992 ObjectGuid m_followTarget
+  at 6000 m_combatStartX
+  at 6004 m_combatStartY
+  at 6008 m_combatStartZ
+  at 6012 Position m_homePosition
+  at 6028 ReactStates m_reactState
+  at 6032 Position m_summonPos
+  at 6048 ?$shared_ptr@_J m_lastLeashExtensionTime
+  at 6064 m_playerDamageTaken
+  at 6068 m_nonPlayerDamageTaken
+  at 6072 m_callForHelpTimer
+  at 6076 m_callForHelpDist
+  at 6080 m_leashDistance
+  at 6084 m_detectionDistance
+  at 6088 ?$GridReference@VCreature@@ m_gridRef
+  at 6128 m_creatureInfo
+  at 6136 m_creatureData
+  at 6144 m_creatureDataAddon
+  at 6152 m_mcmReserved
+  at 6184 m_mcmExt
+  at 6192 TotemType m_type
+  at 6196 m_duration
+vtable Totem
+  slot 0 Totem::{dtor}
+  slot 1 Creature::AddToWorld
+  slot 2 Creature::RemoveFromWorld
+  slot 3 Object::BuildCreateUpdateBlockForPlayer
+  slot 4 WorldObject::AddToClientUpdateList
+  slot 5 WorldObject::RemoveFromClientUpdateList
+  slot 6 WorldObject::BuildUpdateData
+  slot 7 Object::DestroyForPlayer
+  slot 8 Creature::IsCorpse
+  slot 9 Creature::IsPet
+  slot 10 Creature::HasQuest
+  slot 11 Creature::HasInvolvedQuest
+  slot 12 Totem::Update
+  slot 13 Unit::Heartbeat
+  slot 14 WorldObject::GetSafePosition
+  slot 15 WorldObject::GetLosCheckPosition
+  slot 16 Unit::GetObjectBoundingRadius
+  slot 17 Unit::GetCombatReach
+  slot 18 Creature::GetName
+  slot 19 Creature::GetNameForLocaleIdx
+  slot 20 Unit::GetGender
+  slot 21 Creature::GetDefaultGossipMenuId
+  slot 22 WorldObject::SetTransport
+  slot 23 WorldObject::IsMoving
+  slot 24 Unit::CleanupsBeforeDelete
+  slot 25 WorldObject::SendMessageToSet
+  slot 26 WorldObject::SendMessageToSet
+  slot 27 WorldObject::SendMessageToSetInRange
+  slot 28 Unit::GetAffectingPlayer
+  slot 29 Unit::IsCharmerOrOwnerPlayerOrPlayerItself
+  slot 30 Unit::IsHostileTo
+  slot 31 Unit::IsFriendlyTo
+  slot 32 Unit::GetFactionTemplateId
+  slot 33 WorldObject::GetReactionTo
+  slot 34 Creature::SaveRespawnTime
+  slot 35 WorldObject::DestroyForNearbyPlayers
+  slot 36 Unit::UpdateVisibilityAndView
+  slot 37 Unit::IsVisibleForInState
+  slot 38 Unit::IsVisibleForOrDetect
+  slot 39 WorldObject::IsInWater
+  slot 40 WorldObject::IsUnderwater
+  slot 41 WorldObject::GetZoneScript
+  slot 42 WorldObject::SetWorldMask
+  slot 43 Unit::GetLevel
+  slot 44 Unit::IsSpellCrit
+  slot 45 Creature::GetMeleeDamageSchoolMask
+  slot 46 Unit::DealDamage
+  slot 47 SpellCaster::AddGCD
+  slot 48 SpellCaster::HasGCD
+  slot 49 Creature::AddCooldown
+  slot 50 SpellCaster::RemoveSpellCooldown
+  slot 51 SpellCaster::RemoveSpellCategoryCooldown
+  slot 52 SpellCaster::RemoveAllCooldowns
+  slot 53 Creature::LockOutSpells
+  slot 54 Creature::GetShieldBlockValue
+  slot 55 Totem::UpdateStats
+  slot 56 Creature::UpdateAllStats
+  slot 57 Totem::UpdateResistances
+  slot 58 Totem::UpdateArmor
+  slot 59 Totem::UpdateMaxHealth
+  slot 60 Totem::UpdateMaxPower
+  slot 61 Creature::UpdateManaRegen
+  slot 62 Totem::UpdateAttackPowerAndDamage
+  slot 63 Totem::UpdateDamagePhysical
+  slot 64 Creature::SetDeathState
+  slot 65 Unit::SetSheath
+  slot 66 Unit::Mount
+  slot 67 Unit::Unmount
+  slot 68 Unit::CanBeDetected
+  slot 69 Creature::IsVisibleInGridForPlayer
+  slot 70 Creature::HasSpell
+  slot 71 Unit::GetSpellRank
+  slot 72 Creature::IsImmuneToSpell
+  slot 73 Creature::IsImmuneToDamage
+  slot 74 Totem::IsImmuneToSpellEffect
+  slot 75 Unit::CanAutoAttackTarget
+  slot 76 Creature::CanBeDisarmed
+  slot 77 Creature::GetWeaponBasedAuraModifier
+  slot 78 Creature::OnEnterCombat
+  slot 79 Creature::OnLeaveCombat
+  slot 80 Unit::GetTeam
+  slot 81 Unit::GetMiniPet
+  slot 82 Unit::SetFly
+  slot 83 Creature::CanWalk
+  slot 84 Creature::CanFly
+  slot 85 Creature::CanSwim
+  slot 86 Creature::RegenerateAll
+  slot 87 Creature::SaveToDB
+  slot 88 Creature::SaveToDB
+  slot 89 Creature::DeleteFromDB
+  slot 90 Creature::GetPetAutoSpellSize
+  slot 91 Creature::GetPetAutoSpellOnPos
+  slot 92 Creature::GetFollowAngle
+Unit size 5472 strict
+  at 0 (base class SpellCaster)
+  at 0 (base class WorldObject)
+  at 0 (base class Object)
+  at 0 {vfptr}
+  at 8 m_objectType
+  at 10 m_objectTypeId
+  at 11 m_updateFlag
+  at 16 m_int32Values
+  at 16 m_uint32Values
+  at 16 m_floatValues
+  at 24 m_uint32Values_mirror
+  at 32 m_valuesCount
+  at 34 m_objectUpdated
+  at 35 m_deleted
+  at 36 m_delayedActions
+  at 40 m_inWorld
+  at 41 m_isNewObject
+  at 48 PackedGuid m_PackGUID
+  at 88 ?$duration@_JU?$ratio@$00$0DOI@@std@@ m_heartbeatTimer
+  at 96 MovementInfo m_movementInfo
+  at 208 m_transport
+  at 216 m_worldMask
+  at 224 m_zoneScript
+  at 232 m_isActiveObject
+  at 236 m_visibilityModifier
+  at 240 m_currMap
+  at 248 m_mapId
+  at 252 m_instanceId
+  at 256 Position m_position
+  at 272 Cell m_currentCell
+  at 280 ViewPoint m_viewPoint
+  at 304 WorldUpdateCounter m_updateTracker
+  at 308 m_summonLimitAlert
+  at 312 m_mcmReserved
+  at 344 m_mcmExt
+  at 352 EventProcessor m_Events
+  at 376 ?$map@IV?$time_point@Usystem_clock@chrono@std@@V?$duration@_JU?$ratio@$00$0DOI@@std@@@23@@chrono@std@@U?$less@I@3@V?$allocator@U?$pair@$$CBIV?$time_point@Usystem_clock@chrono@std@@V?$duration@_JU?$ratio@$00$0DOI@@std@@@23@@chrono@std@@@std@@@3@ m_GCDCatMap
+  at 392 ?$map@W4SpellSchools@@V?$time_point@Usystem_clock@chrono@std@@V?$duration@_JU?$ratio@$00$0DOI@@std@@@23@@chrono@std@@U?$less@W4SpellSchools@@@4@V?$allocator@U?$pair@$$CBW4SpellSchools@@V?$time_point@Usystem_clock@chrono@std@@V?$duration@_JU?$ratio@$00$0DOI@@std@@@23@@chrono@std@@@std@@@4@ m_lockoutMap
+  at 408 CooldownContainer m_cooldownMap
+  at 440 ?$vector@VObjectGuid@@V?$allocator@VObjectGuid@@@std@@ m_spellDynObjects
+  at 464 m_procsUpdateTimer
+  at 472 ?$vector@UProcSystemArguments@@V?$allocator@UProcSystemArguments@@@std@@ m_pendingProcChecks
+  at 496 ?$array@PEAVSpell@@$03 m_currentSpells
+  at 528 m_castCounter
+  at 536 m_createStats
+  at 556 m_createResistances
+  at 584 m_auraModifiersGroup
+  at 936 m_attackPowerMods
+  at 960 m_weaponDamage
+  at 1140 m_weaponDamageCount
+  at 1143 m_canModifyStats
+  at 1144 m_regenTimer
+  at 1148 m_modSpellHitChance
+  at 1152 m_modSpellCritChance
+  at 1180 m_threatModifier
+  at 1208 m_modAttackSpeedPct
+  at 1220 m_modRecalcDamagePct
+  at 1232 ?$set@IU?$less@I@std@@V?$allocator@I@2@ m_ComboPointHolders
+  at 1248 m_stateFlags
+  at 1252 m_AINotifyScheduled
+  at 1256 DeathState m_deathState
+  at 1260 m_invincibilityHpThreshold
+  at 1264 m_transform
+  at 1268 m_modelCollisionHeight
+  at 1272 m_isCreatureLinkingTrigger
+  at 1273 m_isSpawningLinked
+  at 1276 m_nativeScale
+  at 1280 m_nativeScaleOverride
+  at 1284 UnitVisibility m_visibility
+  at 1288 Position m_lastNotifiedPosition
+  at 1304 m_detectInvisibilityMask
+  at 1308 m_invisibilityMask
+  at 1312 ?$vector@UDiminishingReturn@@V?$allocator@UDiminishingReturn@@@std@@ m_Diminishing
+  at 1336 ?$multimap@IPEAVSpellAuraHolder@@U?$less@I@std@@V?$allocator@U?$pair@$$CBIPEAVSpellAuraHolder@@@std@@@3@ m_spellAuraHolders
+  at 1352 ?$_Tree_iterator@V?$_Tree_val@U?$_Tree_simple_types@U?$pair@$$CBIPEAVSpellAuraHolder@@@std@@@std@@@std@@ m_spellAuraHoldersUpdateIterator
+  at 1360 ?$list@PEAVAura@@V?$allocator@PEAVAura@@@std@@ m_deletedAuras
+  at 1376 ?$list@PEAVSpellAuraHolder@@V?$allocator@PEAVSpellAuraHolder@@@std@@ m_deletedHolders
+  at 1392 ?$map@PEBVSpellEntry@@VObjectGuid@@U?$less@PEBVSpellEntry@@@std@@V?$allocator@U?$pair@QEBVSpellEntry@@VObjectGuid@@@std@@@4@ m_singleCastSpellTargets
+  at 1408 ?$vector@PEAVGameObject@@V?$allocator@PEAVGameObject@@@std@@ m_spellGameObjects
+  at 1432 m_modAuras
+  at 4520 m_lastManaUseSpellId
+  at 4524 m_lastManaUseTimer
+  at 4528 m_spellUpdateTimeBuffer
+  at 4536 ?$set@PEBVPetAura@@U?$less@PEBVPetAura@@@std@@V?$allocator@PEBVPetAura@@@3@ m_petAuras
+  at 4552 m_ObjectSlotGuid
+  at 4584 m_lastSanctuaryTime
+  at 4588 m_autoRepeatFirstCast
+  at 4592 m_spellImmune
+  at 4736 m_combatTimer
+  at 4744 ObjectGuid m_combatTimerTarget
+  at 4752 m_extraAttacks
+  at 4756 m_extraMute
+  at 4757 m_doExtraAttacks
+  at 4760 m_meleeZLimit
+  at 4764 m_meleeZReach
+  at 4768 ThreatManager m_threatManager
+  at 4832 HostileRefManager m_hostileRefManager
+  at 4888 ?$vector@VObjectGuid@@V?$allocator@VObjectGuid@@@std@@ m_tauntGuids
+  at 4912 m_attackTimer
+  at 4928 ?$set@PEAVUnit@@U?$less@PEAVUnit@@@std@@V?$allocator@PEAVUnit@@@3@ m_attackers
+  at 4944 m_attacking
+  at 4952 m_reactiveTimer
+  at 4976 m_reactiveTarget
+  at 5024 ?$map@VObjectGuid@@IU?$less@VObjectGuid@@@std@@V?$allocator@U?$pair@$$CBVObjectGuid@@I@std@@@3@ m_damageTakenHistory
+  at 5040 m_lastDamageTaken
+  at 5048 FollowerRefManager m_followingRefManager
+  at 5096 ?$set@VObjectGuid@@U?$less@VObjectGuid@@@std@@V?$allocator@VObjectGuid@@@3@ m_guardianPets
+  at 5112 m_totemSlot
+  at 5144 m_charmInfo
+  at 5152 ObjectGuid m_possessorGuid
+  at 5160 m_movementCounter
+  at 5168 ?$deque@UPlayerMovementPendingChange@@V?$allocator@UPlayerMovementPendingChange@@@std@@ m_pendingMovementChanges
+  at 5208 ?$map@W4MovementChangeType@@IU?$less@W4MovementChangeType@@@std@@V?$allocator@U?$pair@$$CBW4MovementChangeType@@I@std@@@3@ m_lastMovementChangeCounterPerType
+  at 5224 m_hasPendingSplineDone
+  at 5228 m_casterChaseDistance
+  at 5232 m_speedRates
+  at 5256 m_jumpInitialSpeed
+  at 5264 MotionMaster m_motionMaster
+  at 5336 movespline
+  at 5344 mutex asyncMovesplineLock
+  at 5424 m_needUpdateVisibility
+  at 5432 m_mcmReserved
+  at 5464 m_mcmExt
+vtable Unit
+  slot 0 Unit::{dtor}
+  slot 1 Unit::AddToWorld
+  slot 2 Unit::RemoveFromWorld
+  slot 3 Object::BuildCreateUpdateBlockForPlayer
+  slot 4 WorldObject::AddToClientUpdateList
+  slot 5 WorldObject::RemoveFromClientUpdateList
+  slot 6 WorldObject::BuildUpdateData
+  slot 7 Object::DestroyForPlayer
+  slot 8 Object::IsCorpse
+  slot 9 Object::IsPet
+  slot 10 Object::HasQuest
+  slot 11 Object::HasInvolvedQuest
+  slot 12 Unit::Update
+  slot 13 Unit::Heartbeat
+  slot 14 WorldObject::GetSafePosition
+  slot 15 WorldObject::GetLosCheckPosition
+  slot 16 Unit::GetObjectBoundingRadius
+  slot 17 Unit::GetCombatReach
+  slot 18 WorldObject::GetName
+  slot 19 WorldObject::GetNameForLocaleIdx
+  slot 20 Unit::GetGender
+  slot 21 WorldObject::GetDefaultGossipMenuId
+  slot 22 WorldObject::SetTransport
+  slot 23 WorldObject::IsMoving
+  slot 24 Unit::CleanupsBeforeDelete
+  slot 25 WorldObject::SendMessageToSet
+  slot 26 WorldObject::SendMessageToSet
+  slot 27 WorldObject::SendMessageToSetInRange
+  slot 28 Unit::GetAffectingPlayer
+  slot 29 Unit::IsCharmerOrOwnerPlayerOrPlayerItself
+  slot 30 Unit::IsHostileTo
+  slot 31 Unit::IsFriendlyTo
+  slot 32 Unit::GetFactionTemplateId
+  slot 33 WorldObject::GetReactionTo
+  slot 34 WorldObject::SaveRespawnTime
+  slot 35 WorldObject::DestroyForNearbyPlayers
+  slot 36 Unit::UpdateVisibilityAndView
+  slot 37 Unit::IsVisibleForInState
+  slot 38 Unit::IsVisibleForOrDetect
+  slot 39 WorldObject::IsInWater
+  slot 40 WorldObject::IsUnderwater
+  slot 41 WorldObject::GetZoneScript
+  slot 42 WorldObject::SetWorldMask
+  slot 43 Unit::GetLevel
+  slot 44 Unit::IsSpellCrit
+  slot 45 SpellCaster::GetMeleeDamageSchoolMask
+  slot 46 Unit::DealDamage
+  slot 47 SpellCaster::AddGCD
+  slot 48 SpellCaster::HasGCD
+  slot 49 SpellCaster::AddCooldown
+  slot 50 SpellCaster::RemoveSpellCooldown
+  slot 51 SpellCaster::RemoveSpellCategoryCooldown
+  slot 52 SpellCaster::RemoveAllCooldowns
+  slot 53 SpellCaster::LockOutSpells
+  slot 54 Unit::GetShieldBlockValue
+  slot 55 Unit::UpdateStats
+  slot 56 Unit::UpdateAllStats
+  slot 57 Unit::UpdateResistances
+  slot 58 Unit::UpdateArmor
+  slot 59 Unit::UpdateMaxHealth
+  slot 60 Unit::UpdateMaxPower
+  slot 61 Unit::UpdateManaRegen
+  slot 62 Unit::UpdateAttackPowerAndDamage
+  slot 63 Unit::UpdateDamagePhysical
+  slot 64 Unit::SetDeathState
+  slot 65 Unit::SetSheath
+  slot 66 Unit::Mount
+  slot 67 Unit::Unmount
+  slot 68 Unit::CanBeDetected
+  slot 69 Unit::IsVisibleInGridForPlayer
+  slot 70 Unit::HasSpell
+  slot 71 Unit::GetSpellRank
+  slot 72 Unit::IsImmuneToSpell
+  slot 73 Unit::IsImmuneToDamage
+  slot 74 Unit::IsImmuneToSpellEffect
+  slot 75 Unit::CanAutoAttackTarget
+  slot 76 Unit::CanBeDisarmed
+  slot 77 Unit::GetWeaponBasedAuraModifier
+  slot 78 Unit::OnEnterCombat
+  slot 79 Unit::OnLeaveCombat
+  slot 80 Unit::GetTeam
+  slot 81 Unit::GetMiniPet
+  slot 82 Unit::SetFly
+  slot 83 Unit::CanWalk
+  slot 84 Unit::CanFly
+  slot 85 Unit::CanSwim
+WorldObject size 352 strict
+  at 0 (base class Object)
+  at 0 {vfptr}
+  at 8 m_objectType
+  at 10 m_objectTypeId
+  at 11 m_updateFlag
+  at 16 m_int32Values
+  at 16 m_uint32Values
+  at 16 m_floatValues
+  at 24 m_uint32Values_mirror
+  at 32 m_valuesCount
+  at 34 m_objectUpdated
+  at 35 m_deleted
+  at 36 m_delayedActions
+  at 40 m_inWorld
+  at 41 m_isNewObject
+  at 48 PackedGuid m_PackGUID
+  at 88 ?$duration@_JU?$ratio@$00$0DOI@@std@@ m_heartbeatTimer
+  at 96 MovementInfo m_movementInfo
+  at 208 m_transport
+  at 216 m_worldMask
+  at 224 m_zoneScript
+  at 232 m_isActiveObject
+  at 236 m_visibilityModifier
+  at 240 m_currMap
+  at 248 m_mapId
+  at 252 m_instanceId
+  at 256 Position m_position
+  at 272 Cell m_currentCell
+  at 280 ViewPoint m_viewPoint
+  at 304 WorldUpdateCounter m_updateTracker
+  at 308 m_summonLimitAlert
+  at 312 m_mcmReserved
+  at 344 m_mcmExt
+vtable WorldObject
+  slot 0 WorldObject::{dtor}
+  slot 1 Object::AddToWorld
+  slot 2 Object::RemoveFromWorld
+  slot 3 Object::BuildCreateUpdateBlockForPlayer
+  slot 4 WorldObject::AddToClientUpdateList
+  slot 5 WorldObject::RemoveFromClientUpdateList
+  slot 6 WorldObject::BuildUpdateData
+  slot 7 Object::DestroyForPlayer
+  slot 8 Object::IsCorpse
+  slot 9 Object::IsPet
+  slot 10 Object::HasQuest
+  slot 11 Object::HasInvolvedQuest
+  slot 12 WorldObject::Update
+  slot 13 WorldObject::Heartbeat
+  slot 14 WorldObject::GetSafePosition
+  slot 15 WorldObject::GetLosCheckPosition
+  slot 16 WorldObject::GetObjectBoundingRadius
+  slot 17 WorldObject::GetCombatReach
+  slot 18 WorldObject::GetName
+  slot 19 WorldObject::GetNameForLocaleIdx
+  slot 20 WorldObject::GetGender
+  slot 21 WorldObject::GetDefaultGossipMenuId
+  slot 22 WorldObject::SetTransport
+  slot 23 WorldObject::IsMoving
+  slot 24 WorldObject::CleanupsBeforeDelete
+  slot 25 WorldObject::SendMessageToSet
+  slot 26 WorldObject::SendMessageToSet
+  slot 27 WorldObject::SendMessageToSetInRange
+  slot 28 WorldObject::GetAffectingPlayer
+  slot 29 WorldObject::IsCharmerOrOwnerPlayerOrPlayerItself
+  slot 30 WorldObject::IsHostileTo
+  slot 31 WorldObject::IsFriendlyTo
+  slot 32 WorldObject::GetFactionTemplateId
+  slot 33 WorldObject::GetReactionTo
+  slot 34 WorldObject::SaveRespawnTime
+  slot 35 WorldObject::DestroyForNearbyPlayers
+  slot 36 WorldObject::UpdateVisibilityAndView
+  slot 37 WorldObject::IsVisibleForInState
+  slot 38 WorldObject::IsVisibleForOrDetect
+  slot 39 WorldObject::IsInWater
+  slot 40 WorldObject::IsUnderwater
+  slot 41 WorldObject::GetZoneScript
+  slot 42 WorldObject::SetWorldMask
+ZoneScript size 144 strict
+  at 0 {vfptr}
+  at 8 m_players
+  at 136 m_pMap
+vtable ZoneScript
+  slot 0 ZoneScript::{dtor}
+  slot 1 ZoneScript::FillInitialWorldStates
+  slot 2 ZoneScript::HandleAreaTrigger
+  slot 3 ZoneScript::HandleCustomSpell
+  slot 4 ZoneScript::HandleOpenGo
+  slot 5 ZoneScript::SetupZoneScript
+  slot 6 ZoneScript::OnGameObjectCreate
+  slot 7 ZoneScript::OnGameObjectRemove
+  slot 8 ZoneScript::OnCreatureRemove
+  slot 9 ZoneScript::OnPlayerDeath
+  slot 10 ZoneScript::OnObjectCreate
+  slot 11 ZoneScript::OnCreatureCreate
+  slot 12 ZoneScript::OnCreatureEnterCombat
+  slot 13 ZoneScript::OnCreatureEvade
+  slot 14 ZoneScript::OnCreatureRespawn
+  slot 15 ZoneScript::OnCreatureDeath
+  slot 16 ZoneScript::OnCreatureSpellHit
+  slot 17 ZoneScript::OnPlayerEnter
+  slot 18 ZoneScript::OnPlayerLeave
+  slot 19 ZoneScript::Update
+  slot 20 ZoneScript::HandleKill
+  slot 21 ZoneScript::AwardKillBonus
+  slot 22 ZoneScript::HandleDropFlag
+  slot 23 ZoneScript::HandleGossipOption
+  slot 24 ZoneScript::OnUnitDeath
+  slot 25 ZoneScript::SendRemoveWorldStates
