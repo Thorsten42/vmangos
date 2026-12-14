@@ -2469,6 +2469,10 @@ void Unit::AttackerStateUpdateEx(Unit* pVictim, WeaponAttackType attType, bool c
     if (checkLoS && !HasUnitState(UNIT_STATE_ALLOW_LOS_ATTACK) && !IsWithinLOSInMap(pVictim))
         return;
 
+    // TortoiseWoW: the swing can be redirected to another target (Intervene, Shield Guard)
+    if (Unit* magnetTarget = SelectMagnetTarget(pVictim))
+        pVictim = magnetTarget;
+
     if (GetExtraAttacks() && !extra)
         AddExtraAttackOnUpdate();
 
