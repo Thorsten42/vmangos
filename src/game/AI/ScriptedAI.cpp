@@ -299,6 +299,17 @@ bool ScriptedAI::EnterEvadeIfOutOfCombatArea(uint32 const uiDiff)
         return false;
     }
 
+    // TortoiseWoW: Karazhan's level 63 bosses are leashed 120 yards from home against kiting
+    if (m_creature->GetMapId() == 532 && m_creature->GetLevel() == 63)
+    {
+        Position const& home = m_creature->GetHomePosition();
+        if (m_creature->GetDistance(home.x, home.y, home.z) <= 120.0f)
+            return false;
+
+        EnterEvadeMode();
+        return true;
+    }
+
     switch(m_creature->GetEntry())
     {
         case NPC_BROODLORD:                                 // broodlord (not move down stairs)
