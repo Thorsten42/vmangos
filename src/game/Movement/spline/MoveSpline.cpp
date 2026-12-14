@@ -19,6 +19,7 @@
 #include "MoveSpline.h"
 #include <sstream>
 #include <atomic>
+#include <limits>
 #include "Log.h"
 #include "Unit.h"
 
