@@ -1,0 +1,25 @@
+# The classes a module may call into. One name per line. Adding a class publishes its public members (API minor bump).
+Log
+Object
+WorldObject
+Unit
+SpellCaster
+Creature
+Player
+GameObject
+Map
+World
+ObjectMgr
+ObjectAccessor
+ScriptMgr
+InstanceData
+CreatureAI
+ChatHandler
+Spell
+Aura
+SpellAuraHolder
+Group
+Item
+Pet
+MotionMaster
+ThreatManager
