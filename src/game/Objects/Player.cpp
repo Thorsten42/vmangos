@@ -1911,6 +1911,18 @@ uint32 Player::GetTotalQuestCount() const
     });
 }
 
+// A model swap makes the client read the appearance bytes again. Under another
+// model (a form, a transform) the new look shows when the native model returns.
+void Player::UpdateAppearance()
+{
+    if (GetDisplayId() != GetNativeDisplayId())
+        return;
+
+    SetDisplayId(4);
+    DirectSendPublicValueUpdate(UNIT_FIELD_DISPLAYID);
+    DeMorph();
+}
+
 void Player::SendAddonMessage(std::string const& prefix, std::string const& message, Player const* from)
 {
     if (!from)
@@ -8607,6 +8619,8 @@ void Player::CastItemUseSpell(Item* item, SpellCastTargets const& targets)
 
     // use triggered flag only for items with many spell casts and for not first cast
     int count = 0;
+    bool spellStarted = false;
+    ObjectGuid const itemGuid = item->GetObjectGuid();
 
     // item spells casted at use
     for (const auto& spellData : proto->Spells)
@@ -8631,10 +8645,15 @@ void Player::CastItemUseSpell(Item* item, SpellCastTargets const& targets)
         Spell* spell = new Spell(this, spellInfo, (count > 0));
         spell->SetClientStarted(!IsBot());
         spell->SetCastItem(item);
-        spell->prepare(targets);
+        if (spell->prepare(targets) == SPELL_CAST_OK)
+            spellStarted = true;
 
         ++count;
     }
+
+    // TortoiseWoW's item scripts. Not with the item: a use spell may have used it up.
+    if (spellStarted)
+        sScriptMgr.OnItemUseSpell(this, proto, itemGuid, targets);
 }
 
 ItemSetEffect* Player::GetItemSetEffect(uint32 setId)
