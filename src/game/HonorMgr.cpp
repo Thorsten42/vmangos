@@ -1263,12 +1263,17 @@ void HonorMgr::SendPVPCredit(Unit const* victim, float honor, uint32 creatureRan
     {
         packet->victimGuid = victim->GetObjectGuid();
 
+        // Never display just "HK:" without rank name (see below)
+        int32 const minimumRank = (HONOR_RANK_COUNT - POSITIVE_HONOR_RANK_COUNT) + 1; // "Scout"
+
         if (victim->IsCreature())
         {
             if (victim->ToCreature()->IsRacialLeader())
                 packet->victimRank = 19;
             else if (creatureRank)
                 packet->victimRank = creatureRank;
+            else
+                packet->victimRank = minimumRank; // other creatures that give honor show the lowest rank
         }
         else if (victim->IsPlayer())
         {
@@ -1279,7 +1284,7 @@ void HonorMgr::SendPVPCredit(Unit const* victim, float honor, uint32 creatureRan
             // New classic client does this on its own.
             int32 rank = victim->ToPlayer()->GetHonorMgr().GetRank().rank;
             if (!rank)
-                rank = (HONOR_RANK_COUNT - POSITIVE_HONOR_RANK_COUNT) + 1; // At least "Scout"
+                rank = minimumRank;
             packet->victimRank = rank;
         }
     }
