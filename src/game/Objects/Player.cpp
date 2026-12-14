@@ -80,6 +80,7 @@
 #include "PlayerBroadcaster.h"
 #include "CharacterDatabaseCache.h"
 #include "GameEventMgr.h"
+#include "ScriptObjects.h"
 #include "world/scourge_invasion.h"
 #include "world/world_event_wareffort.h"
 
@@ -1114,6 +1115,11 @@ void Player::Update(uint32 update_diff, uint32 p_time)
     if (!IsInWorld())
         return;
 
+    ScriptRegistry<PlayerScript>::ForEachEnabledHook(PLAYERHOOK_ON_BEFORE_UPDATE, [&](PlayerScript* script)
+    {
+        script->OnBeforeUpdate(this, update_diff);
+    });
+
     UpdateMirrorTimers(update_diff);
 
     //used to implement delayed far teleports
@@ -1350,6 +1356,11 @@ void Player::Update(uint32 update_diff, uint32 p_time)
         if (cheatAction)
             GetSession()->ProcessAnticheatAction("MovementAnticheat", reason.str().c_str(), cheatAction, sWorld.getConfig(CONFIG_UINT32_AC_MOVEMENT_BAN_DURATION));
     }
+
+    ScriptRegistry<PlayerScript>::ForEachEnabledHook(PLAYERHOOK_ON_UPDATE, [&](PlayerScript* script)
+    {
+        script->OnUpdate(this, update_diff);
+    });
 }
 
 void Player::OnDisconnected()
@@ -1866,6 +1877,11 @@ bool Player::TeleportTo(uint32 mapId, float x, float y, float z, float orientati
     // don't let gm level > 1 either
     if (!InBattleGround() && pMapEntry->IsBattleGround())
         return false;
+
+    ScriptRegistry<PlayerScript>::ForEachEnabledHook(PLAYERHOOK_ON_BEFORE_TELEPORT, [&](PlayerScript* script)
+    {
+        script->OnBeforeTeleport(this, mapId, x, y, z, orientation);
+    });
 
     sLog.Out(LOG_BASIC, LOG_LVL_DEBUG, "Player %s will teleported to map %u", GetName(), mapId);
 
@@ -3019,6 +3035,11 @@ void Player::GiveXP(uint32 xp, Unit const* victim)
     if (GetPersonalXpRate() >= 0.0f)
         xp *= GetPersonalXpRate();
 
+    ScriptRegistry<PlayerScript>::ForEachEnabledHook(PLAYERHOOK_ON_GIVE_EXP, [&](PlayerScript* script)
+    {
+        script->OnGiveXP(this, xp, const_cast<Unit*>(victim));
+    });
+
     if (xp < 1)
         return;
 
@@ -3063,6 +3084,8 @@ void Player::GiveLevel(uint32 level)
 {
     if (level == GetLevel())
         return;
+
+    uint8 const oldLevel = GetLevel();
 
     uint32 numInstanceMembers = 0;
     uint32 numGroupMembers = 0;
@@ -3187,6 +3210,11 @@ void Player::GiveLevel(uint32 level)
     m_playedTime[PLAYED_TIME_LEVEL] = 0;               // Level Played Time reset
     SetLevel(level);
     UpdateSkillsForLevel();
+
+    ScriptRegistry<PlayerScript>::ForEachEnabledHook(PLAYERHOOK_ON_LEVEL_CHANGED, [&](PlayerScript* script)
+    {
+        script->OnLevelChanged(this, oldLevel);
+    });
 
     // save base values (bonuses already included in stored stats
     for (int i = STAT_STRENGTH; i < MAX_STATS; ++i)
@@ -3778,6 +3806,10 @@ void Player::LearnSpell(uint32 spellId, bool dependent, bool talent)
         auto learnedPacket = std::make_unique<WorldPackets::Spell::LearnedSpell>();
         learnedPacket->spellId = spellId;
         GetSession()->SendPacket(std::move(learnedPacket));
+        ScriptRegistry<PlayerScript>::ForEachEnabledHook(PLAYERHOOK_ON_LEARN_SPELL, [&](PlayerScript* script)
+        {
+            script->OnLearnSpell(this, spellId);
+        });
     }
 
     // learn all disabled higher ranks (recursive) - skip for talent spells
@@ -3845,6 +3877,10 @@ void Player::RemoveSpell(uint32 spellId, bool disabled, bool learnLowRank)
     }
 
     RemoveAurasDueToSpell(spellId);
+    ScriptRegistry<PlayerScript>::ForEachEnabledHook(PLAYERHOOK_ON_FORGOT_SPELL, [&](PlayerScript* script)
+    {
+        script->OnForgotSpell(this, spellId);
+    });
 
     // remove pet auras
     if (PetAura const* petSpell = sSpellMgr.GetPetAura(spellId))
@@ -4143,6 +4179,12 @@ bool Player::ResetTalents(bool noCost)
 
     //FIXME: remove pet before or after unlearn spells? for now after unlearn to allow removing of talent related, pet affecting auras
     RemovePet(PET_SAVE_REAGENTS);
+
+    ScriptRegistry<PlayerScript>::ForEachEnabledHook(PLAYERHOOK_ON_TALENTS_RESET, [&](PlayerScript* script)
+    {
+        script->OnTalentsReset(this, noCost);
+    });
+
     return true;
 }
 
@@ -4637,6 +4679,11 @@ void Player::BuildPlayerRepop()
     // stop countdown until repop
     m_deathTimer = 0;
     SetDeathState(DEAD);
+
+    ScriptRegistry<PlayerScript>::ForEachEnabledHook(PLAYERHOOK_ON_PLAYER_RELEASED_GHOST, [&](PlayerScript* script)
+    {
+        script->OnPlayerReleasedGhost(this);
+    });
 }
 
 void Player::ResurrectPlayer(float restore_percent, bool applySickness)
@@ -6577,6 +6624,7 @@ void Player::UpdateArea(uint32 newArea)
     if (m_areaUpdateId != newArea && GetGroup())
         SetGroupUpdateFlag(GROUP_UPDATE_FLAG_ZONE);
 
+    uint32 oldArea = m_areaUpdateId;
     m_areaUpdateId    = newArea;
 
     DismountCheck();
@@ -6599,6 +6647,14 @@ void Player::UpdateArea(uint32 newArea)
     }
 
     UpdateAreaDependentAuras();
+
+    if (oldArea != newArea)
+    {
+        ScriptRegistry<PlayerScript>::ForEachEnabledHook(PLAYERHOOK_ON_UPDATE_AREA, [&](PlayerScript* script)
+        {
+            script->OnUpdateArea(this, oldArea, newArea);
+        });
+    }
 }
 
 void Player::UpdateZone(uint32 newZone, uint32 newArea)
@@ -6680,6 +6736,14 @@ void Player::UpdateZone(uint32 newZone, uint32 newArea)
 
     UpdateZoneDependentAuras();
     SetZoneScript();
+
+    if (oldZoneId != newZone)
+    {
+        ScriptRegistry<PlayerScript>::ForEachEnabledHook(PLAYERHOOK_ON_UPDATE_ZONE, [&](PlayerScript* script)
+        {
+            script->OnUpdateZone(this, newZone, newArea);
+        });
+    }
 }
 
 //If players are too far way of duel flag... then player loose the duel
@@ -6829,6 +6893,11 @@ void Player::DuelComplete(DuelCompleteType type)
     SetUInt32Value(PLAYER_DUEL_TEAM, 0);
     m_duel->opponent->SetGuidValue(PLAYER_DUEL_ARBITER, ObjectGuid());
     m_duel->opponent->SetUInt32Value(PLAYER_DUEL_TEAM, 0);
+
+    ScriptRegistry<PlayerScript>::ForEachEnabledHook(PLAYERHOOK_ON_DUEL_END, [&](PlayerScript* script)
+    {
+        script->OnDuelEnd(m_duel->opponent, this, type);
+    });
 
     if (m_duel->opponent->m_duel)
         m_duel->opponent->m_duel->finished = true;
@@ -13072,6 +13141,11 @@ void Player::CompleteQuest(uint32 questId)
             if (log_slot < MAX_QUEST_LOG_SIZE && qInfo->HasQuestFlag(QuestFlags(QUEST_FLAGS_PARTY_ACCEPT | QUEST_FLAGS_EXPLORATION)))
                 SetQuestSlotState(log_slot, QUEST_STATE_COMPLETE);
 
+            ScriptRegistry<PlayerScript>::ForEachEnabledHook(PLAYERHOOK_ON_PLAYER_COMPLETE_QUEST, [&](PlayerScript* script)
+            {
+                script->OnPlayerCompleteQuest(this, qInfo);
+            });
+
             if (qInfo->HasQuestFlag(QUEST_FLAGS_AUTO_REWARDED))
                 RewardQuest(qInfo, 0, this, false);
         }
@@ -14066,7 +14140,20 @@ void Player::ItemRemovedQuestCheck(uint32 entry, uint32 count)
 void Player::KilledMonster(CreatureInfo const* cInfo, ObjectGuid guid)
 {
     if (cInfo->entry)
+    {
+        if (Map* map = FindMap())
+        {
+            if (Creature* creature = map->GetCreature(guid))
+            {
+                ScriptRegistry<PlayerScript>::ForEachEnabledHook(PLAYERHOOK_ON_CREATURE_KILL, [&](PlayerScript* script)
+                {
+                    script->OnCreatureKill(this, creature);
+                });
+            }
+        }
+
         KilledMonsterCredit(cInfo->entry, guid);
+    }
 }
 
 void Player::KilledMonsterCredit(uint32 entry, ObjectGuid guid)
@@ -14253,6 +14340,20 @@ void Player::TalkedToCreature(uint32 entry, ObjectGuid guid)
             }
         }
     }
+}
+
+void Player::ModifyMoney(int32 d)
+{
+    int32 amount = d;
+    ScriptRegistry<PlayerScript>::ForEachEnabledHook(PLAYERHOOK_ON_MONEY_CHANGED, [&](PlayerScript* script)
+    {
+        script->OnMoneyChanged(this, amount);
+    });
+
+    if (amount < 0)
+        SetMoney(GetMoney() > uint32(-amount) ? GetMoney() + amount : 0);
+    else
+        SetMoney((uint32)std::min<uint64>(uint64(GetMoney()) + uint64(amount), GetMaxMoney()));
 }
 
 void Player::LogModifyMoney(int32 d, char const* type, ObjectGuid fromGuid, uint32 data)
@@ -16599,7 +16700,7 @@ void Player::SaveToDB(bool online, bool force)
     sObjectMgr.SetPlayerWorldMask(GetGUIDLow(), GetWorldMask());
     GetSession()->SaveTutorialsData();                      // changed only while character in game
 
-    CharacterDatabase.CommitTransaction();
+    bool const saved = CharacterDatabase.CommitTransaction();
 
     // check if stats should only be saved on logout
     // save stats can be out of transaction
@@ -16613,6 +16714,14 @@ void Player::SaveToDB(bool online, bool force)
     {
         data->uiLevel = GetLevel();
         data->uiZoneId = GetCachedZoneId();
+    }
+
+    if (saved)
+    {
+        ScriptRegistry<PlayerScript>::ForEachEnabledHook(PLAYERHOOK_ON_SAVE, [&](PlayerScript* script)
+        {
+            script->OnSave(this);
+        });
     }
 }
 
@@ -20083,6 +20192,14 @@ void Player::RewardSinglePlayerAtKill(Unit const* pVictim)
         if (pVictim->GetTypeId() == TYPEID_UNIT)
             KilledMonster(((Creature*)pVictim)->GetCreatureInfo(), pVictim->GetObjectGuid());
     }
+    else if (pVictim->IsPlayer())
+    {
+        Player* playerVictim = const_cast<Player*>(pVictim->ToPlayer());
+        ScriptRegistry<PlayerScript>::ForEachEnabledHook(PLAYERHOOK_ON_PVP_KILL, [&](PlayerScript* script)
+        {
+            script->OnPVPKill(this, playerVictim);
+        });
+    }
 }
 
 void Player::RewardPlayerAndGroupAtEvent(uint32 creatureId, WorldObject const* pRewardSource)
@@ -20600,6 +20717,10 @@ void Player::AutoStoreLoot(Loot& loot, bool broadcast, uint8 bag, uint8 slot)
         SendNotifyLootItemRemoved(i);
         Item* pItem = StoreNewItem(dest, lootItem->itemid, true, lootItem->randomPropertyId);
         SendNewItem(pItem, lootItem->count, false, false, broadcast);
+        ScriptRegistry<PlayerScript>::ForEachEnabledHook(PLAYERHOOK_ON_LOOT_ITEM, [&](PlayerScript* script)
+        {
+            script->OnLootItem(this, pItem, lootItem->count, GetLootGuid());
+        });
     }
 }
 

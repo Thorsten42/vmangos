@@ -40,6 +40,7 @@
 #include "CellImpl.h"
 #include "Anticheat.h"
 #include "AccountMgr.h"
+#include "ScriptObjects.h"
 
 bool WorldSession::SanitizeChatMessage(std::string& msg, uint32 lang, uint32 msgType)
 {
@@ -63,10 +64,15 @@ bool WorldSession::SanitizeChatMessage(std::string& msg, uint32 lang, uint32 msg
     return true;
 }
 
-bool WorldSession::SanitizeChatMessageAndProcessCommand(std::string& msg, uint32 lang, uint32 msgType)
+bool WorldSession::SanitizeChatMessageAndProcessCommand(std::string& msg, uint32& lang, uint32& msgType)
 {
     if (!SanitizeChatMessage(msg, lang, msgType))
         return false; // was invalid message
+
+    ScriptRegistry<PlayerScript>::ForEachEnabledHook(PLAYERHOOK_ON_BEFORE_SEND_CHAT_MESSAGE, [&](PlayerScript* script)
+    {
+        script->OnBeforeSendChatMessage(GetPlayer(), msgType, lang, msg);
+    });
 
     ChatHandler handler(this);
     if (handler.ParseCommands(msg.c_str()) == ParseCommandResult::CommandDetectedAndHandled)
@@ -236,7 +242,7 @@ void WorldSession::HandleChatMessageOpcode(WorldPackets::Chat::ChatMessage const
                 GetMasterPlayer()->UpdateSpeakTime(); // Anti chat flood
 
             // process message
-            if (!SanitizeChatMessageAndProcessCommand(const_cast<std::string&>(packet.message), packet.lang, packet.type)) // <-- includes `CheckChatMessageValidity`
+            if (!SanitizeChatMessageAndProcessCommand(const_cast<std::string&>(packet.message), const_cast<uint32&>(packet.lang), const_cast<uint32&>(packet.type))) // <-- includes `CheckChatMessageValidity`
                 return;
         }
     }
@@ -340,6 +346,12 @@ void WorldSession::HandleChatMessageOpcode(WorldPackets::Chat::ChatMessage const
 
             GetPlayer()->Say(packet.message.c_str(), packet.lang);
 
+            // Speech names nobody, so at most one managed bot nearby looks up.
+            if (packet.lang != LANG_ADDON)
+                ScriptRegistry<PlayerScript>::ForEachEnabledHook(PLAYERHOOK_ON_CHAT_SAY,
+                    [&](PlayerScript* s) { s->OnChatSay(GetPlayer(),
+                        sWorld.getConfig(CONFIG_FLOAT_LISTEN_RANGE_SAY), packet.message.c_str()); });
+
             if (packet.lang != LANG_ADDON)
             {
                 sWorld.LogChat(this, "Say", packet.message.c_str());
@@ -384,6 +396,11 @@ void WorldSession::HandleChatMessageOpcode(WorldPackets::Chat::ChatMessage const
                 return;
 
             GetPlayer()->Yell(packet.message.c_str(), packet.lang);
+
+            if (packet.lang != LANG_ADDON)
+                ScriptRegistry<PlayerScript>::ForEachEnabledHook(PLAYERHOOK_ON_CHAT_YELL,
+                    [&](PlayerScript* s) { s->OnChatYell(GetPlayer(),
+                        GetPlayer()->GetYellRange(), packet.message.c_str()); });
 
             if (packet.lang != LANG_ADDON)
             {
@@ -455,7 +472,16 @@ void WorldSession::HandleChatMessageOpcode(WorldPackets::Chat::ChatMessage const
                 }
 
                 if (masterPlr->IsGameMaster() || allowSendWhisper)
+                {
                     masterPlr->Whisper(packet.message.c_str(), packet.lang, player);
+
+                    // A module listens to whispers and party chat for one thing only:
+                    // somebody calling an errand off. Everything else it is told
+                    // arrives through a channel.
+                    if (_player)
+                        ScriptRegistry<PlayerScript>::ForEachEnabledHook(PLAYERHOOK_ON_CHAT_WHISPER,
+                            [&](PlayerScript* s) { s->OnChatWhisper(_player, packet.message.c_str()); });
+                }
 
                 if (packet.lang != LANG_ADDON)
                 {
@@ -484,6 +510,13 @@ void WorldSession::HandleChatMessageOpcode(WorldPackets::Chat::ChatMessage const
                     return;
             }
 
+            if (packet.lang == LANG_ADDON && _player && sScriptMgr.OnAddonMessage(_player, packet.message))
+                return;
+
+            if (_player && packet.lang != LANG_ADDON)
+                ScriptRegistry<PlayerScript>::ForEachEnabledHook(PLAYERHOOK_ON_CHAT_WHISPER,
+                    [&](PlayerScript* s) { s->OnChatWhisper(_player, packet.message.c_str()); });
+
             WorldPacket data;
             ChatHandler::BuildChatPacket(data, ChatMsg(packet.type), packet.message.c_str(), Language(packet.lang), _player->GetChatTag(), _player->GetObjectGuid(), _player->GetName());
             group->BroadcastPacket(&data, false, group->GetMemberGroup(GetPlayer()->GetObjectGuid()));
@@ -494,8 +527,20 @@ void WorldSession::HandleChatMessageOpcode(WorldPackets::Chat::ChatMessage const
         case CHAT_MSG_GUILD: // Master side
         {
             if (GetMasterPlayer()->GetGuildId())
+            {
                 if (Guild* guild = sGuildMgr.GetGuildById(GetMasterPlayer()->GetGuildId()))
+                {
+                    if (packet.lang == LANG_ADDON && _player && sScriptMgr.OnAddonMessage(_player, packet.message))
+                        return;
+
                     guild->BroadcastToGuild(this, packet.message.c_str(), packet.lang == LANG_ADDON ? LANG_ADDON : LANG_UNIVERSAL);
+
+                    // Module hook: guild chat with our people in it answers back.
+                    if (_player && packet.lang != LANG_ADDON)
+                        ScriptRegistry<PlayerScript>::ForEachEnabledHook(PLAYERHOOK_ON_CHAT_GUILD,
+                            [&](PlayerScript* s) { s->OnChatGuild(_player, packet.message.c_str()); });
+                }
+            }
 
             if (packet.lang != LANG_ADDON)
                 sWorld.LogChat(this, "Guild", packet.message.c_str(), nullptr, GetMasterPlayer()->GetGuildId());
@@ -505,7 +550,12 @@ void WorldSession::HandleChatMessageOpcode(WorldPackets::Chat::ChatMessage const
         {
             if (GetMasterPlayer()->GetGuildId())
                 if (Guild* guild = sGuildMgr.GetGuildById(GetMasterPlayer()->GetGuildId()))
+                {
+                    if (packet.lang == LANG_ADDON && _player && sScriptMgr.OnAddonMessage(_player, packet.message))
+                        return;
+
                     guild->BroadcastChatMsgToOfficers(this, packet.message.c_str(), packet.lang == LANG_ADDON ? LANG_ADDON : LANG_UNIVERSAL);
+                }
 
             if (packet.lang != LANG_ADDON)
                 sWorld.LogChat(this, "Officer", packet.message.c_str(), nullptr, GetMasterPlayer()->GetGuildId());
@@ -525,6 +575,9 @@ void WorldSession::HandleChatMessageOpcode(WorldPackets::Chat::ChatMessage const
 #endif
                     return;
             }
+
+            if (packet.lang == LANG_ADDON && _player && sScriptMgr.OnAddonMessage(_player, packet.message))
+                return;
 
             WorldPacket data;
             ChatHandler::BuildChatPacket(data, CHAT_MSG_RAID, packet.message.c_str(), Language(packet.lang), _player->GetChatTag(), _player->GetObjectGuid(), _player->GetName());
@@ -550,6 +603,9 @@ void WorldSession::HandleChatMessageOpcode(WorldPackets::Chat::ChatMessage const
 #endif
             }
 
+            if (packet.lang == LANG_ADDON && _player && sScriptMgr.OnAddonMessage(_player, packet.message))
+                return;
+
             WorldPacket data;
             ChatHandler::BuildChatPacket(data, CHAT_MSG_RAID_LEADER, packet.message.c_str(), Language(packet.lang), _player->GetChatTag(), _player->GetObjectGuid(), _player->GetName());
             group->BroadcastPacket(&data, false);
@@ -563,6 +619,9 @@ void WorldSession::HandleChatMessageOpcode(WorldPackets::Chat::ChatMessage const
             Group* group = GetPlayer()->GetGroup();
             if (!group || !group->isRaidGroup() ||
                     !(group->IsLeader(GetPlayer()->GetObjectGuid()) || group->IsAssistant(GetPlayer()->GetObjectGuid())))
+                return;
+
+            if (packet.lang == LANG_ADDON && _player && sScriptMgr.OnAddonMessage(_player, packet.message))
                 return;
 
             WorldPacket data;
@@ -583,6 +642,9 @@ void WorldSession::HandleChatMessageOpcode(WorldPackets::Chat::ChatMessage const
             if (!group || !group->isBGGroup())
                 return;
 
+            if (packet.lang == LANG_ADDON && _player && sScriptMgr.OnAddonMessage(_player, packet.message))
+                return;
+
             WorldPacket data;
             ChatHandler::BuildChatPacket(data, CHAT_MSG_BATTLEGROUND, packet.message.c_str(), Language(packet.lang), _player->GetChatTag(), _player->GetObjectGuid(), _player->GetName());
             group->BroadcastPacket(&data, false);
@@ -597,6 +659,9 @@ void WorldSession::HandleChatMessageOpcode(WorldPackets::Chat::ChatMessage const
             // battleground raid is always in Player->GetGroup(), never in GetOriginalGroup()
             Group* group = GetPlayer()->GetGroup();
             if (!group || !group->isBGGroup() || !group->IsLeader(GetPlayer()->GetObjectGuid()))
+                return;
+
+            if (packet.lang == LANG_ADDON && _player && sScriptMgr.OnAddonMessage(_player, packet.message))
                 return;
 
             WorldPacket data;
@@ -671,6 +736,11 @@ void WorldSession::HandleEmoteOpcode(WorldPackets::Misc::Emote const& packet)
     if (packet.emote != EMOTE_ONESHOT_NONE && packet.emote != EMOTE_ONESHOT_WAVE)
         return;
 
+    ScriptRegistry<PlayerScript>::ForEachEnabledHook(PLAYERHOOK_ON_EMOTE, [&](PlayerScript* script)
+    {
+        script->OnEmote(GetPlayer(), packet.emote);
+    });
+
     GetPlayer()->InterruptSpellsWithChannelFlags(AURA_INTERRUPT_ANIM_CANCELS);
     GetPlayer()->RemoveAurasWithInterruptFlags(AURA_INTERRUPT_ANIM_CANCELS);
     GetPlayer()->HandleEmoteCommand(packet.emote);
@@ -720,6 +790,11 @@ void WorldSession::HandleTextEmoteOpcode(WorldPackets::Misc::TextEmote const& pa
         return;
     }
 
+    ScriptRegistry<PlayerScript>::ForEachEnabledHook(PLAYERHOOK_ON_TEXT_EMOTE, [&](PlayerScript* script)
+    {
+        script->OnTextEmote(GetPlayer(), packet.textEmote, packet.emoteNum, packet.guid);
+    });
+
     EmotesTextEntry const* em = sEmotesTextStore.LookupEntry(packet.textEmote);
     if (!em)
         return;
@@ -750,6 +825,14 @@ void WorldSession::HandleTextEmoteOpcode(WorldPackets::Misc::TextEmote const& pa
     //Send scripted event call
     if (unit && unit->IsCreature() && ((Creature*)unit)->AI())
         ((Creature*)unit)->AI()->ReceiveEmote(GetPlayer(), packet.textEmote);
+
+    // And the same courtesy for managed bots. The packet carried its target, so
+    // this is the one place in the game where who was addressed is not a
+    // guess -- no distance heuristic, no name parsing, no language involved.
+    if (unit && GetPlayer()->IsWithinDistInMap(unit,
+        sWorld.getConfig(CONFIG_FLOAT_LISTEN_RANGE_TEXTEMOTE)))
+        ScriptRegistry<PlayerScript>::ForEachEnabledHook(PLAYERHOOK_ON_TEXT_EMOTE_HEARD,
+            [&](PlayerScript* s) { s->OnTextEmoteHeard(GetPlayer(), packet.textEmote, packet.guid); });
 }
 
 void WorldSession::HandleChatIgnoredOpcode(WorldPackets::Misc::ChatIgnored const& packet)

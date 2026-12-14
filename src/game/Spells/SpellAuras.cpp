@@ -50,6 +50,7 @@
 #include "MovementPacketSender.h"
 #include "ZoneScript.h"
 #include "LoveIsInTheAir.h"
+#include "ScriptObjects.h"
 #include "Utilities/Random.h"
 
 using namespace Spells;
@@ -942,6 +943,24 @@ void Aura::ApplyModifier(bool apply, bool Real, bool skipCheckExclusive)
         (this->*AuraHandler [aura])(apply, Real);
     if (GetAuraScript())
         GetAuraScript()->OnAfterApply(this, apply);
+
+    if (Real)
+    {
+        if (apply)
+        {
+            ScriptRegistry<UnitScript>::ForEachEnabledHook(UNITHOOK_ON_AURA_APPLY, [&](UnitScript* script)
+            {
+                script->OnAuraApply(GetTarget(), this);
+            });
+        }
+        else
+        {
+            ScriptRegistry<UnitScript>::ForEachEnabledHook(UNITHOOK_ON_AURA_REMOVE, [&](UnitScript* script)
+            {
+                script->OnAuraRemove(GetTarget(), this);
+            });
+        }
+    }
 
     if (!apply && !skipCheckExclusive && IsExclusive())
         ExclusiveAuraUnapply();
