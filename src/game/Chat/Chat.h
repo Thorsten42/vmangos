@@ -553,6 +553,7 @@ class ChatHandler
         bool HandleGuildInviteCommand(char* args);
         bool HandleGuildUninviteCommand(char* args);
         bool HandleGuildRankCommand(char* args);
+        bool HandleGuildLeaderCommand(char* args);
         bool HandleGuildDeleteCommand(char* args);
         bool HandleGuildRenameCommand(char* args);
         bool HandleGuildHouseCommand(char* args);
