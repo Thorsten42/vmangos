@@ -3915,7 +3915,7 @@ void Player::LearnSpell(uint32 spellId, bool dependent, bool talent)
     }
 }
 
-void Player::RemoveSpell(uint32 spellId, bool disabled, bool learnLowRank)
+void Player::RemoveSpell(uint32 spellId, bool disabled, bool learnLowRank, bool hardReset)
 {
     PlayerSpellMap::iterator itr = m_spells.find(spellId);
     if (itr == m_spells.end())
@@ -3999,7 +3999,7 @@ void Player::RemoveSpell(uint32 spellId, bool disabled, bool learnLowRank)
     }
 
     // remove dependent skills
-    UpdateSpellTrainedSkills(spellId, false);
+    UpdateSpellTrainedSkills(spellId, false, hardReset);
 
     // activate lesser rank in spellbook/action bar, and cast it if need
     bool previousActivated = false;
@@ -6045,7 +6045,7 @@ void Player::UpdateSkillTrainedSpells(uint16 id, uint16 currVal)
     }
 }
 
-void Player::UpdateSpellTrainedSkills(uint32 spellId, bool apply)
+void Player::UpdateSpellTrainedSkills(uint32 spellId, bool apply, bool hardReset)
 {
     if (SpellLearnSkillNode const* skillLearnInfo = sSpellMgr.GetSpellLearnSkill(spellId))
     {
@@ -6157,7 +6157,8 @@ void Player::UpdateSpellTrainedSkills(uint32 spellId, bool apply)
                     ((pSkill->id == SKILL_POISONS || pSkill->id == SKILL_LOCKPICKING) && skillAbility->max_value == 0))
                 {
                     // not reset skills for professions and racial abilities
-                    if ((pSkill->categoryId == SKILL_CATEGORY_SECONDARY || pSkill->categoryId == SKILL_CATEGORY_PROFESSION) &&
+                    // (a race change resets the old race's racial skill lines)
+                    if (!hardReset && (pSkill->categoryId == SKILL_CATEGORY_SECONDARY || pSkill->categoryId == SKILL_CATEGORY_PROFESSION) &&
                         (IsProfessionSkill(pSkill->id) || skillAbility->racemask != 0))
                         continue;
 
@@ -22138,7 +22139,7 @@ bool Player::ConvertSpell(uint32 oldSpellId, uint32 newSpellId)
     if (mySpells_itr != m_spells.end() && mySpells_itr->second.state != PLAYERSPELL_REMOVED)
     {
         CHANGERACE_LOG("Spell change %u -> %u", oldSpellId, newSpellId);
-        RemoveSpell(oldSpellId, false, false);
+        RemoveSpell(oldSpellId, false, false, true);
         if (newSpellId > 0)
             LearnSpell(newSpellId, false);
     }
