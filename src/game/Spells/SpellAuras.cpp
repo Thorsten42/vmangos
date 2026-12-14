@@ -1758,7 +1758,7 @@ void Aura::HandleAuraDummy(bool apply, bool Real)
                         if (Unit* caster = GetCaster())
                         {
                             if (Player* player = caster->ToPlayer())
-                                if (!player->InBattleGround())
+                                if (!player->InBattleGround() && !player->InGurubashiArena(true))
                                     player->RemoveAurasDueToSpell(2584);
                         }
                         return;

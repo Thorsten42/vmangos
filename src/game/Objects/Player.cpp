@@ -4794,7 +4794,7 @@ void Player::RemoveGhostForm()
 void Player::BuildPlayerRepop()
 {
     // Waiting to Resurrect (probably redundant cast, yet to check thoroughly)
-    if (InBattleGround())
+    if (InBattleGround() || InGurubashiArena(true))
         CastSpell(this, 2584, true);
 
     //this is spirit release confirm?
