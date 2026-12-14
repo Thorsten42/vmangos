@@ -156,7 +156,8 @@ void WorldSession::HandleCorpseQueryOpcode(NullClientPacket const& /*packet*/)
 {
     Corpse* corpse = GetPlayer()->GetCorpse();
 
-    if (!corpse)
+    // no corpse, or in the arena (TortoiseWoW: no resurrection there)
+    if (!corpse || GetPlayer()->InArena())
     {
         SendPacket(std::make_unique<WorldPackets::Query::CorpseQueryResponse>()); // corpse not found
         return;
