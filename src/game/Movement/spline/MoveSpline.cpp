@@ -19,6 +19,7 @@
 #include "MoveSpline.h"
 #include <sstream>
 #include <atomic>
+#include <limits>
 #include "Log.h"
 #include "Unit.h"
 
@@ -130,7 +131,12 @@ struct CommonInitializer
     int32 time;
     inline int32 operator()(Spline<int32>& s, int32 i)
     {
-        time += (s.SegLength(i) * velocityInv);
+        // Summed in double and held at the largest duration: a unit with a
+        // tiny speed (Lightning Totem 16385 has 0.00001) takes more
+        // milliseconds per yard than an int32 holds after a few yards, and
+        // the wrapped sum made later segments end before earlier ones.
+        double const total = double(time) + double(s.SegLength(i)) * double(velocityInv);
+        time = total < double(std::numeric_limits<int32>::max()) ? int32(total) : std::numeric_limits<int32>::max();
         return time;
     }
 };
