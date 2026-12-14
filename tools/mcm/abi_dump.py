@@ -12,7 +12,8 @@ import os, re, subprocess, sys
 
 ENUMS = {  # enum name -> header that declares it (relative to src/game)
     'eScriptCommand': 'ScriptMgr.h', 'TempSummonType': 'Objects/ObjectDefines.h', 'SpellCastResult': 'Spells/SpellDefines.h',
-    'CanCastResult': 'AI/CreatureAI.h', 'Powers': 'SharedDefines.h', 'Stats': 'SharedDefines.h', 'Team': 'SharedDefines.h',
+    'WorldHook': 'ScriptObjects.h', 'PlayerHook': 'ScriptObjects.h', 'UnitHook': 'ScriptObjects.h', 'ServerHook': 'ScriptObjects.h',
+    'Powers': 'SharedDefines.h', 'Stats': 'SharedDefines.h', 'Team': 'SharedDefines.h',
     'DamageEffectType': 'SharedDefines.h', 'SpellEffects': 'SharedDefines.h', 'AuraType': 'SharedDefines.h',
     'UnitMoveType': 'Objects/UnitDefines.h', 'UnitState': 'Objects/UnitDefines.h', 'MovementGeneratorType': 'Movement/MovementDefines.h',
     'SelectFlags': 'AI/CreatureAI.h', 'CastFlags': 'AI/CreatureAI.h', 'ConditionType': 'ObjectMgr.h', 'GossipOptionIcon': 'GossipDef.h',
@@ -69,16 +70,64 @@ def eval_enum(body):
     return out
 
 
-def dump_enums(root):
-    lines = []
+def enum_names(root, name, header):
+    """The enumerator names of an enum, in order, from its header (names only: the values come from the compiler)."""
+    t = open(header, encoding='utf-8', errors='replace').read()
+    m = re.search(r'\benum\s+(?:class\s+)?' + re.escape(name) + r'\b[^;{]*\{(.*?)\}\s*;', t, re.S)
+    body = m.group(1)
+    inc = re.search(r'#include\s+"(Mcm/\w+\.inc)"', body)
+    if inc:      # the hook enums: the names live in an .inc list, followed by the _END line of the body
+        names = re.findall(r'MCM_HOOK\((\w+)\)', open(os.path.join(root, 'src/game', inc.group(1)), encoding='utf-8').read())
+        rest = re.sub(r'#[^\n]*', '', body)
+        return names + re.findall(r'\b(\w+)\b', rest)
+    return [n for n, _ in eval_enum(body)]
+
+
+def compiler_values(root, enums, generated, headers):
+    """Compile and run a TU that prints every enumerator as the compiler evaluated it (the headers are the probe's)."""
+    tmp = os.environ.get('TEMP', '.')
+    src = os.path.join(tmp, 'mcm_enum_values.cpp')
+    lines = ['#include "Mcm/abi_layout.h"', '#include "ScriptedAI.h"'] + ['#include "%s"' % os.path.abspath(h).replace(chr(92), '/') for h in sorted(headers)] + ['#include <cstdio>', 'int main(){']
+    for en, names in enums:
+        for n in names:
+            lines.append('std::printf("%%s %%s %%lld\\n", "%s", "%s", (long long)(%s));' % (en, n, n))
+    lines.append('return 0;}')
+    open(src, 'w').write('\n'.join(lines))
+    inc, defs = probe_flags(root, generated)
+    rsp = os.path.join(tmp, 'mcm_enum_values.rsp')
+    open(rsp, 'w').write('\n'.join(inc + defs))
+    exe = os.path.join(tmp, 'mcm_enum_values.exe')
+    vc = os.environ.get('MCM_VCVARS', r'C:\Program Files\Microsoft Visual Studio\18\Community\VC\Auxiliary\Build\vcvars64.bat')
+    bat = os.path.join(tmp, 'mcm_enum_values.bat')
+    out = os.path.join(tmp, 'mcm_enum_values.out')
+    open(bat, 'w').write('@echo off\ncall "%s" >nul\ncl /nologo /std:c++20 /EHsc /MD /bigobj /Zc:implicitNoexcept- /w /Fo:"%s\mcm_enum_values.obj" /Fe:"%s" @"%s" "%s" /link /FORCE:UNRESOLVED > "%s" 2>&1\n"%s" > "%s.vals"\n'
+                         % (vc, tmp, exe, rsp, src, out, exe, out))
+    subprocess.run(['cmd', '/c', bat], check=False)
+    vals = {}
+    try:
+        for ln in open(out + '.vals').read().split('\n'):
+            p = ln.split()
+            if len(p) == 3: vals[(p[0], p[1])] = p[2]
+    except OSError:
+        pass
+    return vals, out
+
+
+def dump_enums(root, generated=None):
+    lines, todo, headers = [], [], set()
     for name in sorted(ENUMS):
         h = find_enum_header(root, name, ENUMS[name])
         if not h:
-            lines.append('enum %s MISSING' % name); continue
-        t = open(h, encoding='utf-8', errors='replace').read()
-        m = re.search(r'\benum\s+(?:class\s+)?' + re.escape(name) + r'\b[^;{]*\{(.*?)\}\s*;', t, re.S)
+            raise SystemExit('abi_dump: enum %s of the list is declared in no header' % name)
+        todo.append((name, enum_names(root, name, h)))
+        headers.add(h)
+    vals, out = compiler_values(root, todo, generated, headers)
+    for name, names in todo:
         lines.append('enum %s' % name)
-        for n, v in eval_enum(m.group(1)):
+        for n in names:
+            v = vals.get((name, n))
+            if v is None:
+                raise SystemExit('abi_dump: the compiler gave no value for %s::%s (see %s)' % (name, n, out))
             lines.append('  %s = %s' % (n, v))
     return '\n'.join(lines) + '\n'
 
@@ -101,12 +150,18 @@ def class_lists(root):
 PROBE_DEFINES = ['NDEBUG', '__ACE_INLINE__', 'USE_ANTICHEAT', 'DO_MYSQL', 'WIN32', '_WIN32', '_CRT_SECURE_NO_WARNINGS', 'USE_STANDARD_MALLOC', 'FMT_HEADER_ONLY']
 
 
-def run_probe(root, generated):
+def probe_flags(root, generated):
     sub = lambda top: [os.path.relpath(d, root).replace('\\', '/') for d, _, _ in os.walk(os.path.join(root, top)) if os.path.relpath(d, os.path.join(root, top)) != '.']
     inc = ['src/game', 'src/shared', 'src/framework', 'src', 'dep/include', 'dep/fmt/include', 'dep/windows/include/mysql', 'dep/windows/include', 'dep/include/g3dlite', 'dep/g3dlite/include', 'dep/recastnavigation/Detour', 'dep/recastnavigation', 'dep/libdeflate', 'dep/re2', 'dep/fmt', 'src/scripts'] + sub('src/game') + sub('src/framework')
     # ACE (and anything else the headers need that is not in the tree): MCM_PROBE_INCLUDES, ';'-separated; else ACE_ROOT/include, else the vcpkg of the lab
     extra = [d for d in os.environ.get('MCM_PROBE_INCLUDES', '').split(';') if d] or [os.path.join(os.environ.get('ACE_ROOT', r'vcpkg_installed/x64-windows'), 'include')]
     incs = ['/I"%s"' % os.path.join(root, i) for i in inc] + ['/I"%s"' % d for d in extra] + (['/I"%s"' % generated] if generated else []) + ['/D' + d for d in PROBE_DEFINES]
+    return incs[:-len(PROBE_DEFINES)], incs[-len(PROBE_DEFINES):]
+
+
+def run_probe(root, generated):
+    inc_, defs_ = probe_flags(root, generated)
+    incs = inc_ + defs_
     rsp = os.path.join(os.environ.get('TEMP', '.'), 'mcm_abi_probe.rsp')
     open(rsp, 'w').write('\n'.join(incs))
     vc = os.environ.get('MCM_VCVARS', r'C:\Program Files\Microsoft Visual Studio\18\Community\VC\Auxiliary\Build\vcvars64.bat')
@@ -165,7 +220,7 @@ def main():
         print('abi_dump: classes of the lists not found in the compiler report:', ', '.join(missing)); return 1
     layout = '# MCM ABI layout, MSVC x64 (tools/mcm/abi_dump.py). Do not edit; regenerate. strict: no change within an API major; loose: tail growth only.\n' + \
         '\n'.join('\n'.join(cls[n]) for n in sorted(cls)) + '\n'
-    enums = '# MCM module-visible enums (tools/mcm/abi_dump.py). Do not edit; regenerate. Changed or removed value = major, appended = minor.\n' + dump_enums(root)
+    enums = '# MCM module-visible enums (tools/mcm/abi_dump.py). Do not edit; regenerate. Changed or removed value = major, appended = minor.\n' + dump_enums(root, opt('--generated'))
     if '--check' in a:
         stale = []
         for p, t in ((out_layout, layout), (out_enums, enums)):

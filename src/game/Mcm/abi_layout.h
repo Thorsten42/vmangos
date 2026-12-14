@@ -21,6 +21,7 @@
 #include "GameObject.h"
 #include "Map.h"
 #include "ScriptMgr.h"
+#include "ScriptObjects.h"
 #include "InstanceData.h"
 #include "CreatureAI.h"
 #include "GameObjectAI.h"
@@ -59,6 +60,17 @@ MCM_ASSERT_RESERVED_LAST(Map);
 
 namespace mcm_abi_detail
 {
+    constexpr void MixStr(std::uint64_t& h, char const* s)
+    {
+        for (; *s; ++s)
+        {
+            h ^= static_cast<unsigned char>(*s);
+            h *= 1099511628211ull;
+        }
+        h ^= 0xFFu;                                 // end of string
+        h *= 1099511628211ull;
+    }
+
     constexpr void Mix(std::uint64_t& h, std::uint64_t v)
     {
         for (int i = 0; i < 8; ++i)
@@ -77,6 +89,31 @@ namespace mcm_abi_detail
 #define MCM_ABI_LOOSE_LIST(X) \
     X(Map) X(Creature) X(Player) X(GameObject) X(Spell) X(Aura) X(SpellAuraHolder) X(ScriptMgr)
 
+// The hook enums: every name and its value, in order. Insert, remove, rename or reorder one and the hash changes.
+// The script families: the size of every class a module derives from (a virtual added to one changes its size).
+#define MCM_SCRIPT_FAMILY_LIST(X)     X(ScriptObject) X(WorldScript) X(PlayerScript) X(CreatureScript) X(GameObjectScript) X(ItemScript) X(SpellScriptLoader)     X(AreaTriggerScript) X(CommandScript) X(ModuleScript) X(AccountScript) X(AllCommandScript) X(AllMapScript) X(WorldMapScript)     X(InstanceMapScript) X(TransportScript) X(WeatherScript) X(DynamicObjectScript) X(UnitScript) X(WorldObjectScript)     X(AllCreatureScript) X(AllGameObjectScript) X(AllItemScript) X(AllSpellScript) X(DatabaseScript) X(GlobalScript)     X(ServerScript) X(MiscScript) X(FormulaScript) X(ConditionScript) X(LootScript) X(GameEventScript) X(AuctionHouseScript)     X(BattlegroundScript) X(BattlegroundMapScript) X(AllBattlegroundScript) X(GroupScript) X(GuildScript) X(MailScript)     X(MovementHandlerScript) X(OutdoorPvPScript) X(PetScript) X(TicketScript)
+
+constexpr std::uint64_t McmHookEnumHash()
+{
+    std::uint64_t h = 14695981039346656037ull;
+    std::uint64_t i = 0;
+#define MCM_HOOK(n) mcm_abi_detail::MixStr(h, #n); mcm_abi_detail::Mix(h, i++);
+    mcm_abi_detail::MixStr(h, "WorldHook");
+#include "Mcm/WorldHooks.inc"
+    mcm_abi_detail::Mix(h, WORLDHOOK_END);
+    i = 0; mcm_abi_detail::MixStr(h, "PlayerHook");
+#include "Mcm/PlayerHooks.inc"
+    mcm_abi_detail::Mix(h, PLAYERHOOK_END);
+    i = 0; mcm_abi_detail::MixStr(h, "UnitHook");
+#include "Mcm/UnitHooks.inc"
+    mcm_abi_detail::Mix(h, UNITHOOK_END);
+    i = 0; mcm_abi_detail::MixStr(h, "ServerHook");
+#include "Mcm/ServerHooks.inc"
+    mcm_abi_detail::Mix(h, SERVERHOOK_END);
+#undef MCM_HOOK
+    return h;
+}
+
 constexpr std::uint64_t McmAbiStrict()
 {
     std::uint64_t h = 14695981039346656037ull;
@@ -86,6 +123,10 @@ constexpr std::uint64_t McmAbiStrict()
     // the reserved blocks of the base classes: where the block starts is part of the layout of everything derived
     mcm_abi_detail::Mix(h, offsetof(WorldObject, m_mcmReserved));
     mcm_abi_detail::Mix(h, offsetof(Unit, m_mcmReserved));
+    mcm_abi_detail::Mix(h, McmHookEnumHash());
+#define MCM_ABI_MIX(T) mcm_abi_detail::MixStr(h, #T); mcm_abi_detail::Mix(h, sizeof(T));
+    MCM_SCRIPT_FAMILY_LIST(MCM_ABI_MIX)
+#undef MCM_ABI_MIX
     mcm_abi_detail::Mix(h, MCM_API_MAJOR);
     return h;
 }
