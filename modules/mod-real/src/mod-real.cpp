@@ -3,6 +3,7 @@
 #include "ObjectMgr.h"
 #include "Mcm/McmExtensions.h"
 #include "Mcm/McmStore.h"
+#include "Mcm/McmHooks.h"
 #include "Map.h"
 #include "Creature.h"
 #include "Unit.h"
@@ -21,6 +22,14 @@ namespace
     {
     public:
         RealWorldScript() : WorldScript("mod_real_world", { WORLDHOOK_ON_STARTUP }) {}
+        bool OnMcmHook(uint32 id, McmHookArgs const* args) override
+        {
+            // a field is read only when the core's struct covers it; an id this module does not know is not its business
+            if (id != MCM_HOOK_WORLD_STARTED || args->size < sizeof(McmHookWorldStarted))
+                return false;
+            sLog.Out(LOG_BASIC, LOG_LVL_MINIMAL, "[mod-real] hook %u: %u world scripts", id, static_cast<McmHookWorldStarted const*>(args)->world_scripts);
+            return true;
+        }
         void OnStartup() override
         {
             // engine call 1: a non-inline ObjectMgr member; engine call 2: an MCM registry function

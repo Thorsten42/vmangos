@@ -1928,6 +1928,18 @@ void World::SetInitialWorldSettings()
         script->OnStartup();
     });
 
+    {
+        // MCM: the one extension hook in use (Mcm/McmHooks.h): the world is up, every world script is told
+        McmHookWorldStarted args;
+        args.size = sizeof(args);
+        args.id = MCM_HOOK_WORLD_STARTED;
+        args.world_scripts = 0;
+        ScriptRegistry<WorldScript>::ForEach([&](WorldScript*) { ++args.world_scripts; });
+        uint32 answered = 0;
+        ScriptRegistry<WorldScript>::ForEach([&](WorldScript* script) { if (script->OnMcmHook(args.id, &args)) ++answered; });
+        sLog.Out(LOG_BASIC, LOG_LVL_MINIMAL, "MCM hook %u: %u world scripts, %u handled it", (unsigned)args.id, args.world_scripts, answered);
+    }
+
     sLog.Out(LOG_BASIC, LOG_LVL_MINIMAL, "");
     sLog.Out(LOG_BASIC, LOG_LVL_MINIMAL, "==========================================================");
     sLog.Out(LOG_BASIC, LOG_LVL_MINIMAL, "Current content is set to %s.", GetPatchName());

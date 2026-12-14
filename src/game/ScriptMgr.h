@@ -21,6 +21,7 @@
 #define _SCRIPTMGR_H
 
 #include "Common.h"
+#include "Mcm/McmHooks.h"
 #include "Policies/Singleton.h"
 #include "DBCEnums.h"
 #include "ScriptCommands.h"
@@ -428,6 +429,8 @@ class ScriptObject
         virtual bool IsDatabaseBound() const { return false; }
         virtual bool IsAfterDatabaseLoad() const { return IsDatabaseBound(); }
         virtual void CheckValidity() {}
+        // MCM extension hook (Mcm/McmHooks.h): true = handled. A module built before the hook existed answers false.
+        virtual bool OnMcmHook(uint32 /*id*/, McmHookArgs const* /*args*/) { return false; }
 
         std::string const& GetName() const { return m_name; }
         uint16 GetTotalAvailableHooks() const { return m_totalAvailableHooks; }
