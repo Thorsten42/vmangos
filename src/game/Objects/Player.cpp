@@ -16341,6 +16341,9 @@ bool Player::_LoadInventory(std::unique_ptr<QueryResult> result, uint32 timediff
                         success = false;
                     }
                 }
+                // TortoiseWoW: buyback items saved at logout, bought back at their sell price
+                else if (slot >= BUYBACK_SLOT_START && slot < BUYBACK_SLOT_END)
+                    AddItemToBuyBackSlot(item, item->GetProto()->SellPrice * item->GetCount(), ObjectGuid());
 
                 if (success)
                 {
@@ -17461,23 +17464,17 @@ bool Player::SaveAura(SpellAuraHolder const* holder, AuraSaveStruct& saveStruct)
 
 void Player::_SaveInventory()
 {
-    // force items in buyback slots to new state
-    // and remove those that aren't already
+    // TortoiseWoW: items in buyback slots are saved in their slots too, so
+    // they are still there after a logout (_LoadInventory puts them back)
     for (uint8 i = BUYBACK_SLOT_START; i < BUYBACK_SLOT_END; ++i)
     {
         Item* item = m_items[i];
-        if (!item || item->GetState() == ITEM_NEW) continue;
+        if (!item)
+            continue;
 
-        static SqlStatementID delInv ;
-        static SqlStatementID delItemInst ;
-
-        SqlStatement stmt = CharacterDatabase.CreateStatement(delInv, "DELETE FROM `character_inventory` WHERE `item_guid` = ?");
-        stmt.PExecute(item->GetGUIDLow());
-
-        stmt = CharacterDatabase.CreateStatement(delItemInst, "DELETE FROM `item_instance` WHERE `guid` = ?");
-        stmt.PExecute(item->GetGUIDLow());
-
-        m_items[i]->FSetState(ITEM_NEW);
+        item->SetSlot(i);
+        item->SetContainer(nullptr);
+        item->SetState(ITEM_CHANGED, this);
     }
 
     // update enchantment durations
@@ -17494,7 +17491,11 @@ void Player::_SaveInventory()
         if (!item)
             continue;
 
-        if (item->GetState() != ITEM_REMOVED)
+        // buyback slots are out of GetItemByPos's reach
+        bool const isBuyback = !item->GetContainer() && item->GetSlot() >= BUYBACK_SLOT_START &&
+                               item->GetSlot() < BUYBACK_SLOT_END && m_items[item->GetSlot()] == item;
+
+        if (item->GetState() != ITEM_REMOVED && !isBuyback)
         {
             // Several anti-duplicate tests ...
             Item* test = GetItemByPos(item->GetBagSlot(), item->GetSlot());
