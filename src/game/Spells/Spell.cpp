@@ -6693,9 +6693,6 @@ SpellCastResult Spell::CheckCast(bool strict)
                     !sMapStorage.LookupEntry<MapEntry>(m_casterUnit->GetMapId())->IsMountAllowed() && !m_IsTriggeredSpell)
                     return SPELL_FAILED_NO_MOUNTS_ALLOWED;
 
-                if (m_casterUnit->GetAreaId() == 35)
-                    return SPELL_FAILED_NO_MOUNTS_ALLOWED;
-
                 if (m_casterUnit->IsInDisallowedMountForm())
                     return SPELL_FAILED_NOT_SHAPESHIFT;
 
