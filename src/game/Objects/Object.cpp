@@ -3924,6 +3924,10 @@ bool WorldObject::IsValidAttackTarget(Unit const* target, bool checkAlive) const
     // PvP checks
     if (playerAffectingAttacker && playerAffectingTarget)
     {
+        // TortoiseWoW: members of one group never fight each other, not even in a duel
+        if (playerAffectingAttacker->GetGroup() && playerAffectingAttacker->GetGroup() == playerAffectingTarget->GetGroup())
+            return false;
+
         if (playerAffectingAttacker->m_duel && playerAffectingAttacker->m_duel->opponent == playerAffectingTarget && playerAffectingAttacker->m_duel->startTime != 0)
             return true;
 
