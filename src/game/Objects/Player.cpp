@@ -21466,6 +21466,7 @@ void Player::RemoveItemDependentAurasAndCasts(Item const* pItem)
         case 5522:
         case 13602:
         case 13603:
+        case 21685:                                         // TortoiseWoW: Petrified Scarab's Mercurial Shield stays
             return;
     }
     SpellAuraHolderMap& auras = GetSpellAuraHolderMap();
