@@ -36,6 +36,11 @@
 
 typedef std::vector<Script*> ScriptVector;
 int num_sc_scripts;
+
+// the one instance of each script family's registry (see ScriptMgr.h)
+#define MCM_INSTANTIATE_FAMILY(f) template class MCM_CORE_API ScriptRegistry<f>;
+MCM_SCRIPT_FAMILIES(MCM_INSTANTIATE_FAMILY)
+#undef MCM_INSTANTIATE_FAMILY
 ScriptVector m_scripts;
 
 ScriptMapMap sAreaTriggerScripts;

@@ -194,11 +194,13 @@ foreach(SOURCE_MODULE ${MODULES_MODULE_LIST})
         ${MODULE_EXTRA_SCRIPT_INCLUDE_DIRS})
 
     if(WIN32)
+      # A dynamic module resolves every engine symbol out of the executable's import library;
+      # linking the static game/shared/framework libs as well would duplicate them (LNK2005).
       target_link_libraries(${MODULE_PROJECT_NAME}
         PUBLIC
-          game
-          shared
-          framework)
+          "$<TARGET_LINKER_FILE:mangosd>")
+      add_dependencies(${MODULE_PROJECT_NAME} mangosd)
+      target_compile_definitions(${MODULE_PROJECT_NAME} PRIVATE MCM_MODULE_DLL)
     else()
       target_link_libraries(${MODULE_PROJECT_NAME}
         PUBLIC

@@ -140,9 +140,23 @@ if(APPLE)
   set(EXECUTABLE_LINK_FLAGS "-framework Carbon ${EXECUTABLE_LINK_FLAGS}")
 endif()
 
+if(WIN32 AND MSVC)
+  # WINDOWS_EXPORT_ALL_SYMBOLS misses the vararg Log members that live in shared.lib (found by the
+  # dynamic probe link): name them explicitly.
+  target_link_options(${EXECUTABLE_NAME} PRIVATE
+    "/EXPORT:?Out@Log@@QEAAXW4LogType@@W4LogLevel@@PEBDZZ")
+endif()
+
 set_target_properties(${EXECUTABLE_NAME} PROPERTIES LINK_FLAGS
   "${EXECUTABLE_LINK_FLAGS}"
 )
+
+# Dynamic modules resolve the core's globals and functions out of the executable, the way the
+# Linux build does with -rdynamic. On Windows that needs an export table/import library.
+if(WIN32)
+  set_target_properties(${EXECUTABLE_NAME} PROPERTIES ENABLE_EXPORTS ON
+    WINDOWS_EXPORT_ALL_SYMBOLS TRUE)
+endif()
 
 install(TARGETS ${EXECUTABLE_NAME} DESTINATION ${BIN_DIR})
 install(FILES run-mangosd DESTINATION ${BIN_DIR})

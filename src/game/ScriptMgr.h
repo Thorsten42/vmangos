@@ -405,7 +405,19 @@ class ScriptMgr
 
 #define sScriptMgr MaNGOS::Singleton<ScriptMgr>::Instance()
 
-extern int num_sc_scripts;
+// One instance of the core's state for the core and every dynamic module (Windows): the registry statics and num_sc_scripts live in
+// mangosd.exe. A module (MCM_MODULE_DLL, set by modules/CMakeLists.txt) imports them; everything else exports them. Linux: -rdynamic, empty.
+#if defined(_WIN32) && defined(_MSC_VER)
+#  ifdef MCM_MODULE_DLL
+#    define MCM_CORE_API __declspec(dllimport)
+#  else
+#    define MCM_CORE_API __declspec(dllexport)
+#  endif
+#else
+#  define MCM_CORE_API
+#endif
+
+extern MCM_CORE_API int num_sc_scripts;
 
 // Script objects of the module system (AzerothCore-style hooks):
 // a script registers itself on construction, for the hooks it lists.
@@ -671,6 +683,58 @@ template<class TScript> typename ScriptRegistry<TScript>::ScriptMap ScriptRegist
 template<class TScript> typename ScriptRegistry<TScript>::AfterDatabaseLoadScriptList ScriptRegistry<TScript>::AfterDatabaseLoadScripts;
 template<class TScript> typename ScriptRegistry<TScript>::EnabledHooksList ScriptRegistry<TScript>::EnabledHooks;
 template<class TScript> uint32 ScriptRegistry<TScript>::_scriptIdCounter = 0;
+
+// The registry of each script family is instantiated once, in ScriptMgr.cpp (explicit instantiation definition); everywhere else
+// (a module included) it is an import. Without this a dynamic module would register into its own private copy of the lists.
+#define MCM_SCRIPT_FAMILIES(X) \
+    X(WorldScript) \
+    X(PlayerScript) \
+    X(CreatureScript) \
+    X(GameObjectScript) \
+    X(ItemScript) \
+    X(SpellScriptLoader) \
+    X(AreaTriggerScript) \
+    X(CommandScript) \
+    X(ModuleScript) \
+    X(AccountScript) \
+    X(AllCommandScript) \
+    X(AllMapScript) \
+    X(WorldMapScript) \
+    X(InstanceMapScript) \
+    X(TransportScript) \
+    X(WeatherScript) \
+    X(DynamicObjectScript) \
+    X(UnitScript) \
+    X(WorldObjectScript) \
+    X(AllCreatureScript) \
+    X(AllGameObjectScript) \
+    X(AllItemScript) \
+    X(AllSpellScript) \
+    X(DatabaseScript) \
+    X(GlobalScript) \
+    X(ServerScript) \
+    X(MiscScript) \
+    X(FormulaScript) \
+    X(ConditionScript) \
+    X(LootScript) \
+    X(GameEventScript) \
+    X(AuctionHouseScript) \
+    X(BattlegroundScript) \
+    X(BattlegroundMapScript) \
+    X(AllBattlegroundScript) \
+    X(GroupScript) \
+    X(GuildScript) \
+    X(MailScript) \
+    X(MovementHandlerScript) \
+    X(OutdoorPvPScript) \
+    X(PetScript) \
+    X(TicketScript)
+#define MCM_FWD_FAMILY(f) class f;
+MCM_SCRIPT_FAMILIES(MCM_FWD_FAMILY)
+#undef MCM_FWD_FAMILY
+#define MCM_EXTERN_FAMILY(f) extern template class MCM_CORE_API ScriptRegistry<f>;
+MCM_SCRIPT_FAMILIES(MCM_EXTERN_FAMILY)
+#undef MCM_EXTERN_FAMILY
 
 
 uint32 GetEventIdScriptId(uint32 eventId);
