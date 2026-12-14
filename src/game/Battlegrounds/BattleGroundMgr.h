@@ -267,8 +267,13 @@ class BattleGroundMgr
 
         BgFreeSlotQueueType m_bgFreeSlotQueue[MAX_BATTLEGROUND_TYPE_ID];
 
+        // The queues belong to the world thread: Update runs after the map
+        // updates. Code that runs on a map thread (unit events, level ups,
+        // battlegrounds, logouts from a map) only hands requests to it.
         void ScheduleQueueUpdate(BattleGroundQueueTypeId bgQueueTypeId, BattleGroundTypeId bgTypeId, BattleGroundBracketId bracketId);
         std::vector<BattleGroundQueue::QueuedParticipantInfo> GetQueuedParticipants(BattleGroundQueueTypeId queueTypeId, BattleGroundBracketId bracketId = BG_BRACKET_ID_NONE) const;
+        void ScheduleInviteRemoval(ObjectGuid playerGuid, uint32 bgInstanceGuid, BattleGroundTypeId bgTypeId, BattleGroundQueueTypeId bgQueueTypeId, uint32 removeTime);
+        void ScheduleBracketCleanup(ObjectGuid playerGuid, BattleGroundQueueTypeId bgQueueTypeId, BattleGroundTypeId bgTypeId, BattleGroundBracketId oldBracketId);
         uint32 GetPrematureFinishTime() const;
 
         void ToggleTesting();
@@ -337,7 +342,32 @@ class BattleGroundMgr
         void PlayerLoggedIn(Player* player);
         void PlayerLoggedOut(Player* player);
     private:
-        //std::mutex    schedulerLock;
+        enum class QueueRequestType : uint8
+        {
+            InviteRemoval,
+            BracketCleanup,
+            PlayerLogout,
+        };
+
+        struct QueueRequest
+        {
+            QueueRequestType type;
+            ObjectGuid playerGuid;
+            uint32 bgInstanceGuid;
+            BattleGroundTypeId bgTypeId;
+            BattleGroundQueueTypeId bgQueueTypeId;
+            uint32 removeTime;
+            BattleGroundBracketId bracketId;
+        };
+
+        void ScheduleQueueRequest(QueueRequest const& request);
+        void ProcessInviteRemoval(QueueRequest const& request);
+        void ProcessBracketCleanup(QueueRequest const& request);
+        void ProcessPlayerLogout(QueueRequest const& request);
+
+        // guards only the two request lists, never the queues themselves
+        std::mutex m_queueRequestLock;
+        std::vector<QueueRequest> m_queueRequests;
         BattleMastersMap    m_battleMastersMap;
         CreatureBattleEventIndexesMap m_creatureBattleEventIndexMap;
         GameObjectBattleEventIndexesMap m_gameObjectBattleEventIndexMap;
