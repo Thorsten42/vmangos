@@ -61,6 +61,7 @@
 
 Map::~Map()
 {
+    McmStoreRelease(m_mcmExt);
     UnloadAll(true);
 
     if (!m_scriptSchedule.empty())

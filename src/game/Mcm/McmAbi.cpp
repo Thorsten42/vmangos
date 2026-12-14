@@ -12,9 +12,9 @@
 char const* McmAbiLayout()
 {
     static char line[768];
-    std::snprintf(line, sizeof(line), "MCM ABI ScriptInfo=%zu Map=%zu ScriptMgr=%zu InstanceData=%zu Spell=%zu Aura=%zu SpellAuraHolder=%zu api=%d.%d family=%s strict=%016llx loose=%016llx tool=%s",
+    std::snprintf(line, sizeof(line), "MCM ABI ScriptInfo=%zu Map=%zu ScriptMgr=%zu InstanceData=%zu Spell=%zu Aura=%zu SpellAuraHolder=%zu api=%d.%d family=%s strict=%016llx tool=%s",
                   sizeof(ScriptInfo), sizeof(Map), sizeof(ScriptMgr), sizeof(InstanceData), sizeof(Spell), sizeof(Aura), sizeof(SpellAuraHolder),
-                  MCM_API_MAJOR, MCM_API_MINOR, MCM_CORE_FAMILY, (unsigned long long)McmAbiStrict(), (unsigned long long)McmAbiLoose(), McmToolchainTag());
+                  MCM_API_MAJOR, MCM_API_MINOR, MCM_CORE_FAMILY, (unsigned long long)McmAbiStrict(), McmToolchainTag());
     return line;
 }
 

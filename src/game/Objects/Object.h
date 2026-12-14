@@ -488,7 +488,7 @@ class WorldObject : public Object
                 WorldObject* const m_obj;
         };
 
-        virtual ~WorldObject () override {}
+        virtual ~WorldObject () override { McmStoreRelease(m_mcmExt); }
 
         virtual void Update(uint32 /*update_diff*/, uint32 /*time_diff*/);
         virtual void Heartbeat() {}

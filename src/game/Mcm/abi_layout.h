@@ -5,7 +5,8 @@
 //
 //   McmAbiStrict(): sizeof (and the reserved-block offset) of every class whose change breaks a module: the base classes of
 //                   the script hierarchies and the structs modules read or fill.
-//   McmAbiLoose():  the same over classes that may grow at the tail (their reserved block is the tail).
+//   (classes that may grow at the tail are not in any runtime value: their reserved block is the tail. The offline layout
+//   dump and abi_diff.py still watch them, list MCM_ABI_LOOSE_LIST.)
 //   McmToolchainTag(): the compiler/STL/CRT line. Different tag = different binary interface, whatever the layouts say.
 //
 // The runtime hash is a tripwire: the full truth is the layout dump of the gate (tools/mcm/abi_probe.cpp, abi_diff.py).
@@ -48,8 +49,8 @@
 // The reserved block is the last member of its class: after m_mcmExt there is at most the padding of the class. If a member
 // is ever added behind it, the block is no longer the tail and the one-time freeze is broken.
 #define MCM_ASSERT_RESERVED_LAST(T) \
-    static_assert(offsetof(T, m_mcmExt) + sizeof(void*) + alignof(T) > sizeof(T), #T ": MCM_RESERVED_BLOCK must be the last member"); \
-    static_assert(offsetof(T, m_mcmReserved) + sizeof(std::uint64_t) * 4 == offsetof(T, m_mcmExt), #T ": reserved words and pointer are one block")
+    static_assert(McmReservedAccess::ExtOffset<T>() + sizeof(void*) + alignof(T) > sizeof(T), #T ": MCM_RESERVED_BLOCK must be the last member"); \
+    static_assert(McmReservedAccess::ReservedOffset<T>() + sizeof(std::uint64_t) * 4 == McmReservedAccess::ExtOffset<T>(), #T ": reserved words and pointer are one block")
 
 MCM_ASSERT_RESERVED_LAST(WorldObject);
 MCM_ASSERT_RESERVED_LAST(Unit);
@@ -121,22 +122,13 @@ constexpr std::uint64_t McmAbiStrict()
     MCM_ABI_STRICT_LIST(MCM_ABI_MIX)
 #undef MCM_ABI_MIX
     // the reserved blocks of the base classes: where the block starts is part of the layout of everything derived
-    mcm_abi_detail::Mix(h, offsetof(WorldObject, m_mcmReserved));
-    mcm_abi_detail::Mix(h, offsetof(Unit, m_mcmReserved));
+    mcm_abi_detail::Mix(h, McmReservedAccess::ReservedOffset<WorldObject>());
+    mcm_abi_detail::Mix(h, McmReservedAccess::ReservedOffset<Unit>());
     mcm_abi_detail::Mix(h, McmHookEnumHash());
 #define MCM_ABI_MIX(T) mcm_abi_detail::MixStr(h, #T); mcm_abi_detail::Mix(h, sizeof(T));
     MCM_SCRIPT_FAMILY_LIST(MCM_ABI_MIX)
 #undef MCM_ABI_MIX
     mcm_abi_detail::Mix(h, MCM_API_MAJOR);
-    return h;
-}
-
-constexpr std::uint64_t McmAbiLoose()
-{
-    std::uint64_t h = 14695981039346656037ull;
-#define MCM_ABI_MIX(T) mcm_abi_detail::Mix(h, sizeof(T));
-    MCM_ABI_LOOSE_LIST(MCM_ABI_MIX)
-#undef MCM_ABI_MIX
     return h;
 }
 

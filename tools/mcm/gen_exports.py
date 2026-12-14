@@ -10,11 +10,15 @@ Singleton<T>::Instance of a listed class. Nothing else is exported: the list of 
 """
 import argparse, re, sys
 
+# header-only fingerprint helpers: inline in abi_layout.h on purpose, so each side computes them from the headers it saw.
+# A copy the core's library happens to carry out of line is not API.
+HEADER_ONLY = {'McmAbiStrict', 'McmHookEnumHash', 'McmToolchainTag'}
+
 def class_of(sym):
     """('Class', is_data) when sym is a member / vtable of a plain class, else None."""
     m = re.match(r'\?(Mcm[A-Za-z0-9_]*)@@YA', sym)       # free functions of the MCM layer are API by their prefix
     if m:
-        return 'Mcm', False
+        return (None if m.group(1) in HEADER_ONLY else 'Mcm'), False
     if sym.startswith('??_7'):                          # vftable
         m = re.match(r'\?\?_7([A-Za-z_]\w*)@@6B', sym)
         return (m.group(1), True) if m else None

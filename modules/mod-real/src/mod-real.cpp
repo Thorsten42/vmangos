@@ -1,0 +1,54 @@
+#include "ScriptObjects.h"
+#include "Log.h"
+#include "ObjectMgr.h"
+#include "Mcm/McmExtensions.h"
+#include "Mcm/McmStore.h"
+#include "Map.h"
+#include "Creature.h"
+#include "Unit.h"
+
+namespace
+{
+    // The keyed module store, end to end: per-map state of this module, created on first use, destroyed by the core with the map.
+    struct MapCounter
+    {
+        uint32 updates = 0;
+        ~MapCounter() { sLog.Out(LOG_BASIC, LOG_LVL_MINIMAL, "[mod-real] map data released after %u updates", updates); }
+    };
+
+    bool RunNothing(Map*, ScriptInfo const&, WorldObject*, WorldObject*) { return true; }
+    class RealWorldScript : public WorldScript
+    {
+    public:
+        RealWorldScript() : WorldScript("mod_real_world", { WORLDHOOK_ON_STARTUP }) {}
+        void OnStartup() override
+        {
+            // engine call 1: a non-inline ObjectMgr member; engine call 2: an MCM registry function
+            CreatureInfo const* ci = sObjectMgr.GetCreatureTemplate(1);
+            McmRegisterScriptCommand(1001, RunNothing);
+            if (ci && ci->entry == 0xFFFFFFFF) { Unit* u = nullptr; u->CastSpell(u, 1u, true); u->SetHealth(1); }
+            sLog.Out(LOG_BASIC, LOG_LVL_MINIMAL, "[mod-real] template %p", (void const*)ci);
+
+            // the keyed store on an object, end to end: an unplaced creature (no map needed) carries data of this module and the core
+            // destroys it with the object
+            Creature* probe = new Creature(CREATURE_SUBTYPE_GENERIC);
+            McmObjectData<MapCounter>(probe, "mod-real.counter").updates = 7;
+            sLog.Out(LOG_BASIC, LOG_LVL_MINIMAL, "[mod-real] object data found again: %u", McmObjectData<MapCounter>(probe, "mod-real.counter").updates);
+            delete probe;
+        }
+    };
+
+    class RealMapScript : public AllMapScript
+    {
+    public:
+        RealMapScript() : AllMapScript("mod_real_maps") {}
+        void OnCreateMap(Map* map) override
+        {
+            McmMapData<MapCounter>(map, "mod-real.counter");
+            sLog.Out(LOG_BASIC, LOG_LVL_MINIMAL, "[mod-real] map %u: data attached", map->GetId());
+        }
+        void OnMapUpdate(Map* map, uint32) override { ++McmMapData<MapCounter>(map, "mod-real.counter").updates; }
+    };
+}
+
+void Addmod_realScripts() { new RealWorldScript(); new RealMapScript(); }

@@ -78,6 +78,7 @@ set (game_SRCS
     Chat/Chat.cpp
     Mcm/McmAbi.cpp
     Mcm/McmExtensions.cpp
+    Mcm/McmStore.cpp
     Chat/AsyncCommandHandlers.cpp
     Chat/AbstractPlayer.cpp
     Chat/MasterPlayer.cpp
