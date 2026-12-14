@@ -13761,6 +13761,14 @@ void Player::RemoveQuestAtSlot(uint32 slot)
     }
 }
 
+uint32 Player::GetTotalQuestCount() const
+{
+    return std::count_if(mQuestStatus.begin(), mQuestStatus.end(), [](QuestStatusMap::value_type const& value)
+    {
+        return value.second.uState != QUEST_DELETED && value.second.m_rewarded;
+    });
+}
+
 void Player::RewardQuest(Quest const* pQuest, uint32 reward, WorldObject* questEnder, bool announce)
 {
     uint32 questId = pQuest->GetQuestId();

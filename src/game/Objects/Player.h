@@ -1213,6 +1213,7 @@ class Player final: public Unit
         QuestStatusMap& getQuestStatusMap() { return mQuestStatus; }
 
         uint32 GetTotalDeaths() const { return m_totalDeaths; }
+        uint32 GetTotalQuestCount() const;                   // TortoiseWoW: quests turned in
         bool HasCustomFlag(CustomPlayerFlags flag) const { return (m_customFlags & flag) == flag; }
         void SetCustomFlag(CustomPlayerFlags flag) { m_customFlags |= flag; }
         // `characters`.`extra_flags` bits a module keeps (saved with the character)
