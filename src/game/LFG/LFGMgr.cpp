@@ -306,6 +306,8 @@ void LFGMgr::UpdateGroup(Group* group, bool join, ObjectGuid playerGuid)
     LFGGroupQueueInfo groupInfo;
     if (!group->IsFull())
         group->CalculateLFGRoles(groupInfo);
+    else
+        groupInfo.playerCount = group->GetMembersCount();
     sWorld.GetLFGQueue().GetMessager().AddMessage([groupInfo, join, playerGuid, groupId = group->GetId()](LFGQueue* queue)
     {
         queue->UpdateGroup(groupInfo, join, playerGuid, groupId);
