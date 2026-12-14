@@ -610,6 +610,9 @@ bool inline ConditionEntry::Evaluate(WorldObject const* target, Map const* map, 
         {
             time_t rawtime;
             time(&rawtime);
+            if (map)                                        // TortoiseWoW: the map's own clock
+                if (MapEntry const* mapEntry = sMapStorage.LookupEntry<MapEntry>(map->GetId()))
+                    rawtime += mapEntry->timeOffset;
 
             std::tm tmv = McmLabLocalTime(rawtime);
             struct tm* timeinfo = &tmv;
