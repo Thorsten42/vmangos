@@ -36,6 +36,8 @@
 #include "Spell.h"
 #include "Chat.h"
 #include "CharacterDatabaseCache.h"
+#include "Utilities/Random.h"
+#include "World.h"
 
 enum StableResultCode
 {
@@ -351,6 +353,10 @@ void WorldSession::HandleGossipHelloOpcode(WorldPackets::Npc::GossipHello const&
 
     if (pCreature->IsSpiritGuide())
         pCreature->SendAreaSpiritHealerQueryOpcode(_player);
+
+    // TortoiseWoW: April Fools, now and then an NPC dances
+    if (sWorld.IsAprilFools() && urand(0, 8) == 1)
+        pCreature->HandleEmote(EMOTE_STATE_DANCE);
 
     if (!sScriptMgr.OnGossipHello(_player, pCreature))
     {
