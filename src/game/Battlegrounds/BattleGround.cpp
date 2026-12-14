@@ -328,11 +328,8 @@ void BattleGround::Update(uint32 diff)
         else if (m_prematureCountDownTimer < diff)
         {
             // time's up!
-            Team winner = TEAM_NONE;
-            if (GetPlayersCountByTeam(ALLIANCE) >= GetMinPlayersPerTeam())
-                winner = ALLIANCE;
-            else if (GetPlayersCountByTeam(HORDE) >= GetMinPlayersPerTeam())
-                winner = HORDE;
+            // TortoiseWoW: the side that leads wins
+            Team winner = GetWinningTeam();
 
             // a module may name another winner (MCM_HOOK_BG_PREMATURE_WINNER, Mcm/McmHooks.h)
             if (McmHookWanted(MCM_HOOK_BG_PREMATURE_WINNER))
