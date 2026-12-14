@@ -21,7 +21,7 @@ namespace
     class RealWorldScript : public WorldScript
     {
     public:
-        RealWorldScript() : WorldScript("mod_real_world", { WORLDHOOK_ON_STARTUP }) {}
+        RealWorldScript() : WorldScript("mod_real_world", { WORLDHOOK_ON_STARTUP, WORLDHOOK_ON_SHUTDOWN, WORLDHOOK_ON_UPDATE }) {}
         bool OnMcmHook(uint32 id, McmHookArgs const* args) override
         {
             // a field is read only when the core's struct covers it; an id this module does not know is not its business
@@ -30,11 +30,26 @@ namespace
             sLog.Out(LOG_BASIC, LOG_LVL_MINIMAL, "[mod-real] hook %u: %u world scripts", id, static_cast<McmHookWorldStarted const*>(args)->world_scripts);
             return true;
         }
+        void OnUpdate(uint32) override
+        {
+            if (m_ticked)
+                return;
+            m_ticked = true;
+            sLog.Out(LOG_BASIC, LOG_LVL_MINIMAL, "[mod-real] first world tick");
+            McmRegisterScriptCommand(1003, RunNothing);       // after start-up: refused, the registries are sealed
+        }
+        bool m_ticked = false;
+        void OnShutdown() override
+        {
+            sLog.Out(LOG_BASIC, LOG_LVL_MINIMAL, "[mod-real] shutdown hook");
+            McmRegisterScriptCommand(1002, RunNothing);       // after start-up: refused, the registries are sealed
+        }
         void OnStartup() override
         {
             // engine call 1: a non-inline ObjectMgr member; engine call 2: an MCM registry function
             CreatureInfo const* ci = sObjectMgr.GetCreatureTemplate(1);
             McmRegisterScriptCommand(1001, RunNothing);
+            McmRegisterScriptCommand(1001, RunNothing);       // the same id again: refused, the first stands
             if (ci && ci->entry == 0xFFFFFFFF) { Unit* u = nullptr; u->CastSpell(u, 1u, true); u->SetHealth(1); }
             sLog.Out(LOG_BASIC, LOG_LVL_MINIMAL, "[mod-real] template %p", (void const*)ci);
 

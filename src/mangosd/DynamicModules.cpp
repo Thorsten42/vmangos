@@ -28,10 +28,6 @@
 #define MCM_DYNAMIC_MODULES ""
 #endif
 
-#ifndef MCM_MODULES_BUILD_DIRECTIVE
-#define MCM_MODULES_BUILD_DIRECTIVE ""
-#endif
-
 #ifndef MCM_DYNAMIC_MODULES_INSTALL_DIR
 #define MCM_DYNAMIC_MODULES_INSTALL_DIR ""
 #endif
@@ -50,7 +46,6 @@ namespace
     void CloseLibrary(ModuleHandle handle) { dlclose(handle); }
 #endif
 
-    typedef char const* (*ModuleStringFunction)();
     typedef void (*ModuleScriptLoaderFunction)();
 
     struct LoadedModule
@@ -191,28 +186,9 @@ namespace
     bool ValidateModule(std::string const& moduleName, std::string const& modulePath, ModuleHandle handle,
                         ModuleScriptLoaderFunction& addScripts)
     {
-        ModuleStringFunction getScriptModule = reinterpret_cast<ModuleStringFunction>(ResolveRequiredSymbol(handle, "GetScriptModule", modulePath));
         addScripts = reinterpret_cast<ModuleScriptLoaderFunction>(ResolveRequiredSymbol(handle, "AddModulesScripts", modulePath));
-        ModuleStringFunction getBuildDirective = reinterpret_cast<ModuleStringFunction>(ResolveRequiredSymbol(handle, "GetModulesBuildDirective", modulePath));
-
-        if (!getScriptModule || !addScripts || !getBuildDirective)
+        if (!addScripts)
             return false;
-
-        char const* scriptModule = getScriptModule();
-        if (!scriptModule || moduleName != scriptModule)
-        {
-            sLog.Out(LOG_BASIC, LOG_LVL_ERROR, "Dynamic module %s reports module name %s, expected %s.",
-                          modulePath.c_str(), scriptModule ? scriptModule : "<null>", moduleName.c_str());
-            return false;
-        }
-
-        char const* buildDirective = getBuildDirective();
-        if (!buildDirective || std::strcmp(buildDirective, MCM_MODULES_BUILD_DIRECTIVE) != 0)
-        {
-            sLog.Out(LOG_BASIC, LOG_LVL_ERROR, "Dynamic module %s build type mismatch: module=%s core=%s.",
-                          modulePath.c_str(), buildDirective ? buildDirective : "<null>", MCM_MODULES_BUILD_DIRECTIVE);
-            return false;
-        }
 
         return true;
     }
@@ -406,6 +382,13 @@ void AddConfiguredModulesScripts()
 {
     sLog.Out(LOG_BASIC, LOG_LVL_MINIMAL, "%s", McmAbiLayout());
     AddModulesScripts();
+
+    // A core on the static CRT cannot share heap, locale or exceptions with a module library: no dynamic module is loaded.
+    if (std::strstr(McmToolchainTag(), "-mt") && !GetDynamicModuleNames().empty())
+    {
+        sLog.Out(LOG_BASIC, LOG_LVL_ERROR, "MCM: this core is built with the static CRT (%s): dynamic modules are not loaded.", McmToolchainTag());
+        return;
+    }
 
     std::vector<std::string> const moduleNames = GetDynamicModuleNames();
     for (std::string const& moduleName : moduleNames)

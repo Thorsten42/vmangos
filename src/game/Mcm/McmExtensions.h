@@ -14,6 +14,10 @@ struct ScriptInfo;
 #define MCM_SCRIPT_COMMAND_BASE 1000        // script command ids >= this are MCM commands
 #define MCM_CONDITION_BASE      1000        // condition types >= this are MCM conditions
 
+// The registries are sealed once the world has started (after every OnStartup): later registrations are refused, so the tables are
+// read-only while maps run on several threads. A second registration of an id is refused too; the first one stands.
+void McmSealRegistries();
+
 // ---- script commands -----------------------------------------------------------------------------------------------------
 typedef bool (*McmScriptCommandFn)(Map* map, ScriptInfo const& script, WorldObject* source, WorldObject* target);
 // load-time check of a row of this command; false = the row is refused (the function logs why)

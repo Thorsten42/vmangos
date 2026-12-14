@@ -1938,6 +1938,7 @@ void World::SetInitialWorldSettings()
         uint32 answered = 0;
         ScriptRegistry<WorldScript>::ForEach([&](WorldScript* script) { if (script->OnMcmHook(args.id, &args)) ++answered; });
         sLog.Out(LOG_BASIC, LOG_LVL_MINIMAL, "MCM hook %u: %u world scripts, %u handled it", (unsigned)args.id, args.world_scripts, answered);
+        McmSealRegistries();
     }
 
     sLog.Out(LOG_BASIC, LOG_LVL_MINIMAL, "");

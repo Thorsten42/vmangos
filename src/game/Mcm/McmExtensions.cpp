@@ -12,6 +12,19 @@ namespace
     std::map<uint32, CommandEntry>& Commands() { static std::map<uint32, CommandEntry> m; return m; }
     std::map<int32, ConditionEntryReg>& Conditions() { static std::map<int32, ConditionEntryReg> m; return m; }
     std::vector<McmScriptLoaderFn>& Loaders() { static std::vector<McmScriptLoaderFn> v; return v; }
+    bool g_sealed = false;
+
+    bool Sealed(char const* what)
+    {
+        if (g_sealed)
+            sLog.Out(LOG_BASIC, LOG_LVL_ERROR, "MCM: %s registered after start-up refused: the registries are sealed once the world has started.", what);
+        return g_sealed;
+    }
+}
+
+void McmSealRegistries()
+{
+    g_sealed = true;
 }
 
 void McmRegisterScriptCommand(uint32 id, McmScriptCommandFn run, McmScriptCommandCheckFn check)
@@ -21,7 +34,10 @@ void McmRegisterScriptCommand(uint32 id, McmScriptCommandFn run, McmScriptComman
         sLog.Out(LOG_BASIC, LOG_LVL_ERROR, "MCM: script command %u refused: ids below %u belong to the core.", id, (unsigned)MCM_SCRIPT_COMMAND_BASE);
         return;
     }
-    Commands()[id] = { run, check };
+    if (Sealed("script command"))
+        return;
+    if (!Commands().emplace(id, CommandEntry{ run, check }).second)
+        sLog.Out(LOG_BASIC, LOG_LVL_ERROR, "MCM: script command %u refused: the id is already registered (ids are claimed first come, by one module).", id);
 }
 
 bool McmScriptCommandKnown(uint32 id)
@@ -50,7 +66,10 @@ void McmRegisterCondition(int32 type, uint8 targetRequirement, McmConditionMeets
         sLog.Out(LOG_BASIC, LOG_LVL_ERROR, "MCM: condition type %i refused: types below %i belong to the core.", type, (int)MCM_CONDITION_BASE);
         return;
     }
-    Conditions()[type] = { targetRequirement, meets, valid };
+    if (Sealed("condition"))
+        return;
+    if (!Conditions().emplace(type, ConditionEntryReg{ targetRequirement, meets, valid }).second)
+        sLog.Out(LOG_BASIC, LOG_LVL_ERROR, "MCM: condition type %i refused: the id is already registered.", type);
 }
 
 bool McmConditionKnown(int32 type)
@@ -80,8 +99,15 @@ bool McmConditionValid(ConditionEntry const& cond)
 
 void McmRegisterScriptLoader(McmScriptLoaderFn loader)
 {
-    if (loader)
-        Loaders().push_back(loader);
+    if (!loader || Sealed("script loader"))
+        return;
+    for (McmScriptLoaderFn known : Loaders())
+        if (known == loader)
+        {
+            sLog.Out(LOG_BASIC, LOG_LVL_ERROR, "MCM: script loader registered twice, the second is refused.");
+            return;
+        }
+    Loaders().push_back(loader);
 }
 
 void McmRunScriptLoaders()

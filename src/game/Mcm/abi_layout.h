@@ -194,7 +194,10 @@ constexpr std::uint64_t McmAbiStrict()
 #  define MCM_TC_CONFIG "-dbg"
 #endif
 
-#define MCM_TOOLCHAIN_TAG MCM_TC_COMPILER MCM_TC_PTR MCM_TC_CRT MCM_TC_IDL MCM_TC_ELUNA MCM_TC_CONFIG
+// The client build the headers were compiled for: SUPPORTED_CLIENT_BUILD selects whole layouts (183 #if in the headers).
+#define MCM_TC_CLIENT "-cb" MCM_STR(SUPPORTED_CLIENT_BUILD)
+
+#define MCM_TOOLCHAIN_TAG MCM_TC_COMPILER MCM_TC_PTR MCM_TC_CRT MCM_TC_IDL MCM_TC_ELUNA MCM_TC_CLIENT MCM_TC_CONFIG
 
 inline char const* McmToolchainTag()
 {

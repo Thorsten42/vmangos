@@ -12,7 +12,7 @@
 
 // McmModuleInfo::flags. The low byte is informational (a core that does not know a bit ignores it). The high byte is
 // must-understand: a core that finds a bit there it does not know refuses the module.
-#define MCM_MODULE_MAP_LOCAL_STATE 0x0001   // informational: the module keeps no mutable global state (multi-threaded-map cores)
+// (no flag is defined yet; a bit is added here when there is a fact the core must be told)
 #define MCM_FLAGS_INFORMATIONAL_MASK 0x00FF
 #define MCM_FLAGS_MUST_UNDERSTAND_MASK 0xFF00
 #define MCM_FLAGS_KNOWN_MUST_UNDERSTAND 0x0000  // no must-understand bit is defined yet
