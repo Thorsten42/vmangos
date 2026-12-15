@@ -235,6 +235,14 @@ struct ScriptedEvent
     std::unordered_map<uint32, uint32> m_mData;
     std::vector<ScriptedEventTarget> m_vTargets;
 
+    // EDIT_MAP_EVENT_STICKY: the range and the follower flag of the switch applied at the start of every tick (0 = none)
+    uint32 m_uiSwitchRange = 0;
+    bool m_bSwitchFollowerOnly = false;
+
+    // The target moves to the first living group member within the range of the event's source when it is gone (dead, not in the world,
+    // or beyond the range; followerOnly: only when dead or gone). A target not on this map is not looked up.
+    void SwitchTarget(uint32 range, bool followerOnly);
+
     // Returns true when event has expired.
     bool UpdateEvent();
 

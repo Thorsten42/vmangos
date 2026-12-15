@@ -1149,6 +1149,7 @@ EXPORTS
     ?EnableEvent@GameEventMgr@@QEAAXG_N@Z
     ?EnableMoveInLosEvent@Creature@@QEAAXXZ
     ?EndEvent@ScriptedEvent@@QEAAX_N@Z
+    ?SwitchTarget@ScriptedEvent@@QEAAXI_N@Z
     ?EndRoll@Group@@QEAAXPEAULoot@@@Z
     ?EnergizeBySpell@SpellCaster@@QEAAXPEAVUnit@@IIW4Powers@@@Z
     ?EnsureGridCreated@Map@@AEAAXAEBU?$CoordPair@$0EA@@@@Z

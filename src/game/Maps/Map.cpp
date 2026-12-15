@@ -1127,6 +1127,31 @@ ScriptedEvent* Map::StartScriptedEvent(uint32 id, WorldObject* source, WorldObje
     return &itr.first->second;
 }
 
+void ScriptedEvent::SwitchTarget(uint32 range, bool followerOnly)
+{
+    Player* pCurrent = !m_Target.IsEmpty() ? m_Map.GetPlayer(m_Target) : nullptr;
+    WorldObject* pEventSource = !m_Source.IsEmpty() ? m_Map.GetWorldObject(m_Source) : nullptr;
+    if (!pCurrent || !pEventSource)
+        return;
+
+    bool const gone = !pCurrent->IsInWorld() || !pCurrent->IsAlive();
+    if (followerOnly ? !gone : !(gone || !pEventSource->IsWithinDistInMap(pCurrent, float(range))))
+        return;
+
+    if (Group* pGroup = pCurrent->GetGroup())
+    {
+        for (GroupReference* ref = pGroup->GetFirstMember(); ref != nullptr; ref = ref->next())
+        {
+            Player* pMember = ref->getSource();
+            if (pMember && pMember->IsInWorld() && pMember->IsAlive() && pEventSource->IsWithinDistInMap(pMember, float(range)))
+            {
+                m_Target = pMember->GetObjectGuid();
+                break;
+            }
+        }
+    }
+}
+
 bool ScriptedEvent::UpdateEvent()
 {
     if (m_bEnded)
@@ -1137,6 +1162,10 @@ bool ScriptedEvent::UpdateEvent()
         EndEvent(false);
         return true;
     }
+
+    // EDIT_MAP_EVENT_STICKY: the switch first, so the checks of this tick do not see the dead starter
+    if (m_uiSwitchRange)
+        SwitchTarget(m_uiSwitchRange, m_bSwitchFollowerOnly);
 
     WorldObject* pSource = GetSourceObject();
     WorldObject* pTarget = GetTargetObject();
