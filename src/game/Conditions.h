@@ -265,7 +265,8 @@ enum ConditionType
 enum ConditionFlags
 {
     CONDITION_FLAG_REVERSE_RESULT = 0x1,
-    CONDITION_FLAG_SWAP_TARGETS   = 0x2
+    CONDITION_FLAG_SWAP_TARGETS   = 0x2,
+    CONDITION_FLAG_SOURCE_OWNER   = 0x4                     // after the swap, a Unit source is replaced by its owner (GetOwner()); a source with no owner stays as it is
 };
 
 enum ConditionSource                                        // From where was the condition called?

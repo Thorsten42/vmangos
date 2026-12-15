@@ -126,6 +126,14 @@ bool ConditionEntry::Meets(WorldObject const* target, Map const* map, WorldObjec
     if (m_flags & CONDITION_FLAG_SWAP_TARGETS)
         std::swap(source, target);
 
+    // a creature's condition can ask about its owner (a pet's sight, a guardian's master) as the source
+    if (m_flags & CONDITION_FLAG_SOURCE_OWNER)
+    {
+        if (source && source->IsUnit())
+            if (Unit const* owner = source->ToUnit()->GetOwner())
+                source = owner;
+    }
+
     if (!CheckParamRequirements(target, map, source))
     {
         sLog.Out(LOG_DBERROR, LOG_LVL_MINIMAL, "CONDITION %u type %i used with bad parameters, called from %s, used with target: %s, map %i, source %s",
