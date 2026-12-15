@@ -106,6 +106,13 @@ const char* CONF_mpq_list[] =
     "terrain.MPQ",
     "patch.MPQ",
     "patch-2.MPQ",
+    "patch-3.mpq",                                          // Turtle WoW: its content patches carry the maps and the DBC the 1.12 ones do not
+    "patch-4.mpq",
+    "patch-5.mpq",
+    "patch-6.mpq",
+    "patch-7.mpq",
+    "patch-8.mpq",
+    "patch-9.mpq",
 };
 
 void CreateDir(const std::string& Path)
