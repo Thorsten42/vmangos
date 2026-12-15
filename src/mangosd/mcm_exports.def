@@ -4365,6 +4365,8 @@ EXPORTS
     ?McmRegisterScriptFlags@@YAXI@Z
     ?McmRegisterAreaTriggerHook@@YAXP6AXPEAVPlayer@@I@Z@Z
     ?McmRunAreaTriggerHooks@@YAXPEAVPlayer@@I@Z
+    ?McmRegisterWorldHooks@@YAXAEBUMcmWorldHooks@@@Z
+    ?McmGetWorldHooks@@YAPEBUMcmWorldHooks@@XZ
     ?McmRegisterScriptLoader@@YAXP6AXXZ@Z
     ?McmRegisterScriptRowTranslator@@YAXP6AXPEBDAEAUScriptInfo@@@Z@Z
     ?McmRegisterTargetType@@YAXEP6APEAVWorldObject@@PEAV1@0PEAVMap@@IIPEBVSpellEntry@@@ZP6A_NIIPEBDI@Z@Z

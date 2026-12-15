@@ -273,3 +273,20 @@ void McmRunAreaTriggerHooks(Player* player, uint32 triggerId)
     for (McmAreaTriggerFn fn : AreaTriggerHooks())
         fn(player, triggerId);
 }
+
+namespace
+{
+    McmWorldHooks g_worldHooks;
+    bool g_worldHooksSet = false;
+}
+void McmRegisterWorldHooks(McmWorldHooks const& hooks)
+{
+    if (g_worldHooksSet || Sealed("world hooks"))
+        return;
+    g_worldHooks = hooks;
+    g_worldHooksSet = true;
+}
+McmWorldHooks const* McmGetWorldHooks()
+{
+    return g_worldHooksSet ? &g_worldHooks : nullptr;
+}

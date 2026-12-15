@@ -452,6 +452,10 @@ bool Map::Add(Player* player)
     if (m_data)
         m_data->OnPlayerEnter(player);
 
+    if (McmWorldHooks const* mcm = McmGetWorldHooks())
+        if (mcm->mapPlayer)
+            mcm->mapPlayer(player, this, 0);
+
     // Remove any buffs defined in instance_aura_removal for the new map
     sAuraRemovalMgr.PlayerEnterMap(m_id, player);
 
@@ -1053,6 +1057,10 @@ void Map::Update(uint32 t_diff)
     if (m_data)
         m_data->Update(t_diff);
 
+    if (McmWorldHooks const* mcm = McmGetWorldHooks())
+        if (mcm->mapUpdate)
+            mcm->mapUpdate(this, t_diff);
+
     m_weatherSystem->UpdateWeathers(t_diff);
 
     bool packetBroadcastSlow = sWorld.GetBroadcaster()->IsMapSlow(GetInstanceId());
@@ -1236,6 +1244,10 @@ void Map::Remove(Player* player, bool remove)
 
     if (m_data)
         m_data->OnPlayerLeave(player);
+
+    if (McmWorldHooks const* mcm = McmGetWorldHooks())
+        if (mcm->mapPlayer)
+            mcm->mapPlayer(player, this, 1);
 
     m_mCreatureSummonCount.erase(player->GetGUID());
     m_mCreatureSummonLimit.erase(player->GetGUID());
@@ -1992,12 +2004,18 @@ void Map::CreateInstanceData(bool load)
     if (m_data)
         return;
 
-    if (!m_mapEntry->scriptId)
-        return;
+    if (m_mapEntry->scriptId)
+    {
+        m_scriptId = m_mapEntry->scriptId;
+        m_data = sScriptMgr.CreateInstanceData(this);
+    }
 
-    m_scriptId = m_mapEntry->scriptId;
+    // a dungeon or raid no script made data for: the module's rows store, if one is registered
+    if (!m_data && IsDungeon())
+        if (McmWorldHooks const* mcm = McmGetWorldHooks())
+            if (mcm->instanceData)
+                m_data = mcm->instanceData(this);
 
-    m_data = sScriptMgr.CreateInstanceData(this);
     if (!m_data)
         return;
 

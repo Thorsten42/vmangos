@@ -20,6 +20,7 @@
  */
 
 #include "Common.h"
+#include "Mcm/McmExtensions.h"
 #include "WorldPacket.h"
 #include "WorldSession.h"
 #include "Opcodes.h"
@@ -943,6 +944,18 @@ void Aura::ApplyModifier(bool apply, bool Real, bool skipCheckExclusive)
         (this->*AuraHandler [aura])(apply, Real);
     if (GetAuraScript())
         GetAuraScript()->OnAfterApply(this, apply);
+    else if (Real)                                          // no module AuraScript: a module's aura rows (apply, remove, expire, remove-not-dispel)
+    {
+        if (McmWorldHooks const* mcm = McmGetWorldHooks())
+            if (mcm->auraEvent)
+            {
+                mcm->auraEvent(this, apply ? 0 : 1);
+                if (!apply && m_removeMode == AURA_REMOVE_BY_EXPIRE)
+                    mcm->auraEvent(this, 2);
+                if (!apply && m_removeMode != AURA_REMOVE_BY_DISPEL)
+                    mcm->auraEvent(this, 5);
+            }
+    }
 
     if (Real)
     {
@@ -6409,6 +6422,9 @@ void Aura::PeriodicTick(SpellEntry const* sProto, AuraType auraType, uint32 data
 
     if (GetAuraScript())
         GetAuraScript()->OnPeriodicTickEnd(this);
+    else if (McmWorldHooks const* mcm = McmGetWorldHooks())
+        if (mcm->auraEvent)
+            mcm->auraEvent(this, 3);
 }
 
 void Aura::PeriodicDummyTick()
@@ -8146,6 +8162,12 @@ void Aura::CalculatePeriodic(Player* modOwner, bool create)
         case SPELL_AURA_POWER_BURN_MANA:
         case SPELL_AURA_PERIODIC_TRIGGER_SPELL:
             m_isPeriodic = true;
+            break;
+        case SPELL_AURA_DUMMY:                              // a dummy aura with a DBC amplitude ticks when a module's rows own its tick (aura event 3)
+            if (m_modifier.periodictime && !GetHolder()->GetAuraScript())
+                if (McmWorldHooks const* mcm = McmGetWorldHooks())
+                    if (mcm->hasAuraEvent && mcm->hasAuraEvent(GetId(), m_effIndex, 3))
+                        m_isPeriodic = true;
             break;
         default:
             break;

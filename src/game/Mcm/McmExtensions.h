@@ -12,6 +12,10 @@ class ConditionEntry;
 struct ScriptInfo;
 class SpellEntry;
 class Player;
+class Aura;
+class SpellAuraHolder;
+class Unit;
+class InstanceData;
 
 #define MCM_SCRIPT_COMMAND_BASE 1000        // script command ids >= this are MCM commands
 #define MCM_CONDITION_BASE      1000        // condition types >= this are MCM conditions
@@ -97,5 +101,29 @@ void McmRunScriptLoaders();                               // after the core's ow
 typedef void (*McmAreaTriggerFn)(Player* player, uint32 triggerId);
 void McmRegisterAreaTriggerHook(McmAreaTriggerFn fn);
 void McmRunAreaTriggerHooks(Player* player, uint32 triggerId);
+
+// A module's rows for the places the core has no table of its own for: a player entering or leaving a map, a map's own clock, an
+// aura applied / removed / ticking / dispelled, and the instance data of a dungeon that has no script. One module may register
+// them (the first registration stands). A null member is skipped. Every call site first asks McmGetWorldHooks(), which is null
+// when no module registered, so a core with no such module pays one test.
+struct McmWorldHooks
+{
+    // event 0: after the player is on the map and the instance script's OnPlayerEnter ran; 1: before he is taken off it.
+    void (*mapPlayer)(Player* player, Map* map, uint32 event);
+    // once per Map::Update, after the instance script's update, with the update's diff in ms.
+    void (*mapUpdate)(Map* map, uint32 diff);
+    // an aura effect applied (0), removed (1), removed by expiry (2), end of a periodic tick (3), removed in any mode but dispel (5);
+    // only for auras with no module AuraScript bound.
+    void (*auraEvent)(Aura* aura, uint32 event);
+    // does a row exist for this spell / effect / event (used to let rows own a dummy aura's tick)
+    bool (*hasAuraEvent)(uint32 spellId, uint32 effIndex, uint32 event);
+    // dispel: the holder about to be removed (event 4), and once removed (event 6; caster given as raw guid)
+    void (*auraDispel)(SpellAuraHolder* holder);
+    void (*auraDispelAfter)(uint32 spellId, Unit* target, uint64 casterRawGuid);
+    // the instance data of a dungeon or raid map that no script made one for (called from Map::CreateInstanceData); may return null
+    InstanceData* (*instanceData)(Map* map);
+};
+void McmRegisterWorldHooks(McmWorldHooks const& hooks);
+McmWorldHooks const* McmGetWorldHooks();
 
 #endif

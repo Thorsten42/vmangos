@@ -20,6 +20,7 @@
  */
 
 #include "Common.h"
+#include "Mcm/McmExtensions.h"
 #include "SharedDefines.h"
 #include "WorldPacket.h"
 #include "CharacterDatabaseCache.h"
@@ -2573,7 +2574,16 @@ void Spell::EffectDispel(SpellEffectIndex effIdx)
             {
                 SpellAuraHolder* dispelledHolder = j.first;
                 data << uint32(dispelledHolder->GetId());   // Spell Id
-                unitTarget->RemoveAuraHolderDueToSpellByDispel(dispelledHolder->GetId(), j.second, dispelledHolder->GetCasterGuid());
+                // a module's dispel rows (event 4 before, 6 after), where no module AuraScript owns the spell
+                McmWorldHooks const* const mcm = McmGetWorldHooks();
+                bool const dispelRows = mcm && !dispelledHolder->GetAuraScript();
+                uint32 const dispelledId = dispelledHolder->GetId();
+                ObjectGuid const dispelledCaster = dispelledHolder->GetCasterGuid();
+                if (dispelRows && mcm->auraDispel)
+                    mcm->auraDispel(dispelledHolder);
+                unitTarget->RemoveAuraHolderDueToSpellByDispel(dispelledId, j.second, dispelledCaster);
+                if (dispelRows && mcm->auraDispelAfter)
+                    mcm->auraDispelAfter(dispelledId, unitTarget, dispelledCaster.GetRawValue());
             }
             m_caster->SendMessageToSet(&data, true);
 
