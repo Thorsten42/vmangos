@@ -23,6 +23,7 @@
 #define MANGOS_DBCSTORES_H
 
 #include "Common.h"
+#include "McmCoreApi.h"
 #include "Database/DBCStore.h"
 #include "DBCStructure.h"
 
@@ -81,7 +82,7 @@ extern DBCStorage <ItemRandomPropertiesEntry>    sItemRandomPropertiesStore;
 extern DBCStorage <ItemSetEntry>                 sItemSetStore;
 extern DBCStorage <LockEntry>                    sLockStore;
 extern DBCStorage <QuestSortEntry>               sQuestSortStore;
-extern DBCStorage <SkillLineEntry>               sSkillLineStore;
+extern MCM_CORE_API DBCStorage <SkillLineEntry> sSkillLineStore;
 extern DBCStorage <SkillRaceClassInfoEntry>      sSkillRaceClassInfoStore;
 extern DBCStorage <SkillTiersEntry>              sSkillTiersStore;
 extern DBCStorage <SpellCastTimesEntry>          sSpellCastTimesStore;

@@ -32,7 +32,7 @@ extern SQLStorage sGameObjectDisplayInfoAddonStorage;
 extern SQLStorage sPageTextStore;
 extern MCM_CORE_API SQLStorage sMapStorage;
 extern MCM_CORE_API SQLStorage sConditionStorage;
-extern SQLStorage sAreaStorage;
+extern MCM_CORE_API SQLStorage sAreaStorage;
 extern SQLStorage sMailTemplateStorage;
 extern SQLStorage sCreatureSpellDataStorage;
 
