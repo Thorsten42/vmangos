@@ -107,7 +107,7 @@ bool adt_MCNK::prepareLoadedData()
         return false;
     // Check liquid data. MCLQ stores no usable size of its own, so the layer
     // count in the parent is the only thing that can be verified.
-    if (offsMCLQ)
+    if (getMCLQ())
     {
         if (sizeMCLQ > 8 && (sizeMCLQ - 8) % ADT_LIQUID_LAYER_SIZE)
             return false;

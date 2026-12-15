@@ -170,7 +170,8 @@ class adt_MCNK
         }
         adt_MCLQ* getMCLQ()
         {
-            if (offsMCLQ)
+            // The Turtle client writes 0xFFFFFFFF as the offset of a chunk without liquid
+            if (offsMCLQ && offsMCLQ != 0xFFFFFFFFu)
                 return (adt_MCLQ*)((uint8*)this + offsMCLQ);
             return 0;
         }
@@ -178,7 +179,7 @@ class adt_MCNK
         // count from the chunk size keeps it consistent with what is really there.
         uint32 getLiquidLayerCount() const
         {
-            if (!offsMCLQ || sizeMCLQ <= 8)
+            if (!offsMCLQ || offsMCLQ == 0xFFFFFFFFu || sizeMCLQ <= 8)
                 return 0;
             return (sizeMCLQ - 8) / ADT_LIQUID_LAYER_SIZE;
         }
