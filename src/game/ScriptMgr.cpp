@@ -172,6 +172,8 @@ void ScriptMgr::LoadScripts(ScriptMapMap& scripts, char const* tablename)
         tmp.o            = fields[18].GetFloat();
         tmp.condition    = fields[19].GetUInt32();
 
+        McmTranslateScriptRow(tablename, tmp);                  // MCM: a module may rewrite the row onto the core's ids before validation
+
         if (tmp.condition && !sConditionStorage.LookupEntry<ConditionEntry>(tmp.condition))
         {
             sLog.Out(LOG_DBERROR, LOG_LVL_MINIMAL, "Table `%s` has condition = %u for script id %u, but this condition entry does not exist.", tablename, tmp.condition, tmp.id);
@@ -181,7 +183,7 @@ void ScriptMgr::LoadScripts(ScriptMapMap& scripts, char const* tablename)
         if (!CheckScriptTargets(tmp.target_type, tmp.target_param1, tmp.target_param2, tablename, tmp.id))
             DisableScriptAction(tmp);
 
-        if (tmp.raw.data[4] != (tmp.raw.data[4] & ALL_DB_SCRIPT_FLAGS))
+        if (tmp.raw.data[4] != (tmp.raw.data[4] & (ALL_DB_SCRIPT_FLAGS | McmScriptFlagMask())))
         {
             sLog.Out(LOG_DBERROR, LOG_LVL_MINIMAL, "Table `%s` has unknown script flags (data_flags = %u) for script id %u", tablename, tmp.raw.data[4], tmp.id);
             continue;
@@ -1462,7 +1464,15 @@ bool ScriptMgr::CheckScriptTargets(uint32 targetType, uint32 targetParam1, uint3
         }
         default:
         {
-            if (targetType >= TARGET_T_END)
+            if (targetType >= MCM_TARGET_TYPE_BASE)
+            {
+                if (!McmTargetTypeCheck(targetType, targetParam1, targetParam2, tableName, tableEntry))
+                {
+                    sLog.Out(LOG_BASIC, LOG_LVL_ERROR, "Table `%s` has an unknown or refused MCM target_type = %u used for id %u.", tableName, targetType, tableEntry);
+                    return false;
+                }
+            }
+            else if (targetType >= TARGET_T_END)
                 sLog.Out(LOG_BASIC, LOG_LVL_ERROR, "Table `%s` has an unknown target_type = %u used for id %u.", tableName, targetType, tableEntry);
             break;
         }
@@ -3211,5 +3221,7 @@ WorldObject* GetTargetByType(WorldObject* pSource, WorldObject* pTarget, Map* pM
                 return pUnitSource->FindNearestFriendlyPlayer(param1);
             break;
     }
+    if (targetType >= MCM_TARGET_TYPE_BASE)
+        return McmResolveTargetType(targetType, pSource, pTarget, pMap, param1, param2, pSpellEntry);
     return nullptr;
 }

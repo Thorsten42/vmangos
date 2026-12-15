@@ -10,6 +10,7 @@ class Map;
 class WorldObject;
 class ConditionEntry;
 struct ScriptInfo;
+class SpellEntry;
 
 #define MCM_SCRIPT_COMMAND_BASE 1000        // script command ids >= this are MCM commands
 #define MCM_CONDITION_BASE      1000        // condition types >= this are MCM conditions
@@ -17,6 +18,8 @@ struct ScriptInfo;
 // The registries are sealed once the world has started (after every OnStartup): later registrations are refused, so the tables are
 // read-only while maps run on several threads. A second registration of an id is refused too; the first one stands.
 void McmSealRegistries();
+
+typedef void (*McmScriptLoaderFn)();
 
 // ---- script commands -----------------------------------------------------------------------------------------------------
 typedef bool (*McmScriptCommandFn)(Map* map, ScriptInfo const& script, WorldObject* source, WorldObject* target);
@@ -45,8 +48,39 @@ uint8 McmConditionTargetRequirement(int32 type);          // 0 (CONDITION_REQ_NO
 bool McmConditionMeets(ConditionEntry const& cond, WorldObject const* target, Map const* map, WorldObject const* source);
 bool McmConditionValid(ConditionEntry const& cond);
 
+// ---- row translation -----------------------------------------------------------------------------------------------------
+// A module whose rows were written for another numbering of target types, script flags and condition types (the rows layer) gets the
+// row before the core validates it: it rewrites the row onto the core's own ids, or onto MCM ids registered below. One translator per
+// kind; the first registration stands. Nothing here knows any module's numbering.
+typedef void (*McmScriptRowTranslateFn)(char const* table, ScriptInfo& row);
+typedef void (*McmConditionRowTranslateFn)(uint32 entry, ConditionEntry& cond);
+void McmRegisterScriptRowTranslator(McmScriptRowTranslateFn fn);
+void McmRegisterConditionRowTranslator(McmConditionRowTranslateFn fn);
+void McmTranslateScriptRow(char const* table, ScriptInfo& row);          // no-op without a translator
+void McmTranslateConditionRow(uint32 entry, ConditionEntry& cond);       // no-op without a translator
+
+// ---- target types and script flags ---------------------------------------------------------------------------------------------
+// target_type is a byte: ids from MCM_TARGET_TYPE_BASE up are MCM target types, resolved by the registered function.
+#define MCM_TARGET_TYPE_BASE 128
+typedef WorldObject* (*McmTargetResolveFn)(WorldObject* source, WorldObject* target, Map* map, uint32 param1, uint32 param2, SpellEntry const* spell);
+typedef bool (*McmTargetCheckFn)(uint32 param1, uint32 param2, char const* table, uint32 tableEntry);
+void McmRegisterTargetType(uint8 id, McmTargetResolveFn resolve, McmTargetCheckFn check = nullptr);
+bool McmTargetTypeKnown(uint8 id);
+bool McmTargetTypeCheck(uint8 id, uint32 param1, uint32 param2, char const* table, uint32 tableEntry);
+WorldObject* McmResolveTargetType(uint8 id, WorldObject* source, WorldObject* target, Map* map, uint32 param1, uint32 param2, SpellEntry const* spell);
+// Script flag bits (data_flags) beyond the core's own ALL_DB_SCRIPT_FLAGS that a module accepts: the loader lets them through and the
+// module's commands and target types read them; the core scheduler does not act on them.
+void McmRegisterScriptFlags(uint32 mask);
+uint32 McmScriptFlagMask();
+
+// ---- early module loading ------------------------------------------------------------------------------------------------------
+// The tables the translators and registries serve are read before ScriptMgr::Initialize adds the modules' script objects. The host
+// sets a loader that opens the dynamic modules and runs their optional McmRegisterExtensions entry; the world runs it before the
+// condition table is read. Without a host loader (tools linking the game library) nothing happens.
+void McmSetEarlyModuleLoader(McmScriptLoaderFn loader);
+void McmRunEarlyModuleLoader();
+
 // ---- loaders -------------------------------------------------------------------------------------------------------------
-typedef void (*McmScriptLoaderFn)();
 void McmRegisterScriptLoader(McmScriptLoaderFn loader);
 void McmRunScriptLoaders();                               // after the core's own script tables are loaded
 

@@ -322,6 +322,10 @@ class ConditionEntry
 
         // Checks correctness of values
         bool IsValid();
+        // MCM extension: the condition-row translator rewrites a row in place (type, values, flags), before IsValid
+        void McmSetRow(int32 type, int32 v1, int32 v2, int32 v3, int32 v4, uint8 flags) { m_condition = ConditionType(type); m_value1 = v1; m_value2 = v2; m_value3 = v3; m_value4 = v4; m_flags = flags; }
+        uint8 McmFlags() const { return m_flags; }
+        uint32 McmEntry() const { return m_entry; }
         int32 McmType() const { return int32(m_condition); }                 // MCM extension: the registries in Mcm/McmExtensions.h read the row through these
         int64 McmValue(int index) const { return index == 1 ? m_value1 : index == 2 ? m_value2 : index == 3 ? m_value3 : m_value4; }
         static bool CanBeUsedWithoutPlayer(uint32 entry);

@@ -87,6 +87,96 @@ bool McmRunScriptCommand(Map* map, ScriptInfo const& script, WorldObject* source
     return it != Commands().end() && it->second.run(map, script, source, target);
 }
 
+namespace
+{
+    McmScriptRowTranslateFn g_scriptTranslate = nullptr;
+    McmConditionRowTranslateFn g_conditionTranslate = nullptr;
+    struct TargetEntry { McmTargetResolveFn resolve; McmTargetCheckFn check; };
+    TargetEntry g_targets[256 - MCM_TARGET_TYPE_BASE] = {};
+    uint32 g_flagMask = 0;
+}
+
+namespace { McmScriptLoaderFn g_earlyLoader = nullptr; }
+void McmSetEarlyModuleLoader(McmScriptLoaderFn loader) { g_earlyLoader = loader; }
+void McmRunEarlyModuleLoader() { if (g_earlyLoader) g_earlyLoader(); }
+
+void McmRegisterScriptRowTranslator(McmScriptRowTranslateFn fn)
+{
+    if (Sealed("script row translator"))
+        return;
+    if (g_scriptTranslate)
+        sLog.Out(LOG_BASIC, LOG_LVL_ERROR, "MCM: script row translator refused: one is already registered.");
+    else
+        g_scriptTranslate = fn;
+}
+
+void McmRegisterConditionRowTranslator(McmConditionRowTranslateFn fn)
+{
+    if (Sealed("condition row translator"))
+        return;
+    if (g_conditionTranslate)
+        sLog.Out(LOG_BASIC, LOG_LVL_ERROR, "MCM: condition row translator refused: one is already registered.");
+    else
+        g_conditionTranslate = fn;
+}
+
+void McmTranslateScriptRow(char const* table, ScriptInfo& row)
+{
+    if (g_scriptTranslate)
+        g_scriptTranslate(table, row);
+}
+
+void McmTranslateConditionRow(uint32 entry, ConditionEntry& cond)
+{
+    if (g_conditionTranslate)
+        g_conditionTranslate(entry, cond);
+}
+
+void McmRegisterTargetType(uint8 id, McmTargetResolveFn resolve, McmTargetCheckFn check)
+{
+    if (id < MCM_TARGET_TYPE_BASE || !resolve)
+    {
+        sLog.Out(LOG_BASIC, LOG_LVL_ERROR, "MCM: target type %u refused: ids below %u belong to the core.", (unsigned)id, (unsigned)MCM_TARGET_TYPE_BASE);
+        return;
+    }
+    if (Sealed("target type"))
+        return;
+    TargetEntry& e = g_targets[id - MCM_TARGET_TYPE_BASE];
+    if (e.resolve)
+        sLog.Out(LOG_BASIC, LOG_LVL_ERROR, "MCM: target type %u refused: the id is already registered.", (unsigned)id);
+    else
+        e = TargetEntry{ resolve, check };
+}
+
+bool McmTargetTypeKnown(uint8 id)
+{
+    return id >= MCM_TARGET_TYPE_BASE && g_targets[id - MCM_TARGET_TYPE_BASE].resolve;
+}
+
+bool McmTargetTypeCheck(uint8 id, uint32 param1, uint32 param2, char const* table, uint32 tableEntry)
+{
+    if (!McmTargetTypeKnown(id))
+        return false;
+    McmTargetCheckFn check = g_targets[id - MCM_TARGET_TYPE_BASE].check;
+    return !check || check(param1, param2, table, tableEntry);
+}
+
+WorldObject* McmResolveTargetType(uint8 id, WorldObject* source, WorldObject* target, Map* map, uint32 param1, uint32 param2, SpellEntry const* spell)
+{
+    return McmTargetTypeKnown(id) ? g_targets[id - MCM_TARGET_TYPE_BASE].resolve(source, target, map, param1, param2, spell) : nullptr;
+}
+
+void McmRegisterScriptFlags(uint32 mask)
+{
+    if (!Sealed("script flags"))
+        g_flagMask |= mask;
+}
+
+uint32 McmScriptFlagMask()
+{
+    return g_flagMask;
+}
+
 void McmRegisterCondition(int32 type, uint8 targetRequirement, McmConditionMeetsFn meets, McmConditionValidFn valid)
 {
     if (type < MCM_CONDITION_BASE || !meets)

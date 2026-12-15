@@ -1599,6 +1599,7 @@ void World::SetInitialWorldSettings()
     sLog.Out(LOG_BASIC, LOG_LVL_MINIMAL, "");
 
     // Load Conditions
+    McmRunEarlyModuleLoader();                              // MCM: modules register their extensions before the rows they translate are read
     sLog.Out(LOG_BASIC, LOG_LVL_MINIMAL, "Loading Conditions ...");
     sObjectMgr.LoadConditions();
 

@@ -4360,15 +4360,27 @@ EXPORTS
     ?McmObjectDataPut@@YAXPEAVWorldObject@@PEBDPEAXP6AX2@Z@Z
     ?McmOverrideScriptCommand@@YAXIP6A_NPEAVMap@@AEBUScriptInfo@@PEAVWorldObject@@2@ZP6A_N1PEBD@Z@Z
     ?McmRegisterCondition@@YAXHEP6A_NAEBVConditionEntry@@PEBVWorldObject@@PEBVMap@@1@ZP6A_N0@Z@Z
+    ?McmRegisterConditionRowTranslator@@YAXP6AXIAEAVConditionEntry@@@Z@Z
     ?McmRegisterScriptCommand@@YAXIP6A_NPEAVMap@@AEBUScriptInfo@@PEAVWorldObject@@2@ZP6A_N1PEBD@Z@Z
+    ?McmRegisterScriptFlags@@YAXI@Z
     ?McmRegisterScriptLoader@@YAXP6AXXZ@Z
+    ?McmRegisterScriptRowTranslator@@YAXP6AXPEBDAEAUScriptInfo@@@Z@Z
+    ?McmRegisterTargetType@@YAXEP6APEAVWorldObject@@PEAV1@0PEAVMap@@IIPEBVSpellEntry@@@ZP6A_NIIPEBDI@Z@Z
+    ?McmResolveTargetType@@YAPEAVWorldObject@@EPEAV1@0PEAVMap@@IIPEBVSpellEntry@@@Z
+    ?McmRunEarlyModuleLoader@@YAXXZ
     ?McmRunScriptCommand@@YA_NPEAVMap@@AEBUScriptInfo@@PEAVWorldObject@@2@Z
     ?McmRunScriptLoaders@@YAXXZ
     ?McmScriptCommandCheck@@YA_NAEBUScriptInfo@@PEBD@Z
     ?McmScriptCommandKnown@@YA_NI@Z
     ?McmScriptCommandOverride@@YAP6A_NPEAVMap@@AEBUScriptInfo@@PEAVWorldObject@@2@ZI@Z
+    ?McmScriptFlagMask@@YAIXZ
     ?McmSealRegistries@@YAXXZ
+    ?McmSetEarlyModuleLoader@@YAXP6AXXZ@Z
     ?McmStoreRelease@@YAXAEAPEAX@Z
+    ?McmTargetTypeCheck@@YA_NEIIPEBDI@Z
+    ?McmTargetTypeKnown@@YA_NE@Z
+    ?McmTranslateConditionRow@@YAXIAEAVConditionEntry@@@Z
+    ?McmTranslateScriptRow@@YAXPEBDAEAUScriptInfo@@@Z
     ?MeetsSelectAttackingRequirement@Creature@@IEBA_NPEBVUnit@@PEBVSpellEntry@@I@Z
     ?MeleeDamageBonusDone@SpellCaster@@QEAAMPEBVUnit@@MW4WeaponAttackType@@PEBVSpellEntry@@W4SpellEffectIndex@@W4DamageEffectType@@IPEAVSpell@@_N@Z
     ?MeleeDamageBonusTaken@Unit@@QEAAMPEBVSpellCaster@@MW4WeaponAttackType@@PEBVSpellEntry@@W4SpellEffectIndex@@W4DamageEffectType@@IPEAVSpell@@_N@Z

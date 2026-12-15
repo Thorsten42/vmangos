@@ -27,6 +27,7 @@
 #include "Database/DatabaseEnv.h"
 #include "Config/Config.h"
 #include "DynamicModules.h"
+#include "Mcm/McmExtensions.h"
 #include "ProgressBar.h"
 #include "Log.h"
 #include "Master.h"
@@ -94,6 +95,7 @@ extern int main(int argc, char **argv)
     }
 
     sScriptMgr.SetModulesLoader(AddConfiguredModulesScripts);
+    McmSetEarlyModuleLoader(LoadExtensionModules);
 
     sLog.OpenWorldLogFiles();
 

@@ -20,6 +20,7 @@
  */
 
 #include "ObjectMgr.h"
+#include "Mcm/McmExtensions.h"
 #include "Database/DatabaseEnv.h"
 #include "Database/DatabaseImpl.h"
 #include "Database/SQLStorageImpl.h"
@@ -11977,6 +11978,8 @@ void ObjectMgr::LoadConditions()
         ConditionEntry* condition = const_cast<ConditionEntry*>(sConditionStorage.LookupEntry<ConditionEntry>(i));
         if (!condition)
             continue;
+
+        McmTranslateConditionRow(i, *condition);                // MCM: a module may rewrite the row onto the core's types before validation
 
         if (!condition->IsValid())
         {

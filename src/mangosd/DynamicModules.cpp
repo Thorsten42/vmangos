@@ -52,6 +52,9 @@ namespace
     {
         std::string path;
         ModuleHandle handle;
+        std::string name;
+        ModuleScriptLoaderFunction addScripts;
+        bool scriptsAdded;
     };
 
     std::vector<LoadedModule>& LoadedModules()
@@ -337,8 +340,20 @@ namespace
     }
 #endif
 
-    bool LoadDynamicModule(std::string const& moduleName)
+    bool LoadDynamicModule(std::string const& moduleName, bool addScriptsNow)
     {
+        for (LoadedModule& m : LoadedModules())
+            if (m.name == moduleName)
+            {
+                if (addScriptsNow && !m.scriptsAdded)
+                {
+                    m.scriptsAdded = true;
+                    m.addScripts();
+                    sLog.Out(LOG_BASIC, LOG_LVL_MINIMAL, "Loaded dynamic module %s from %s.", moduleName.c_str(), m.path.c_str());
+                }
+                return true;
+            }
+
         for (std::string const& modulePath : GetModuleCandidatePaths(moduleName))
         {
             {
@@ -367,9 +382,17 @@ namespace
                 return false;
             }
 
-            addScripts();
-            LoadedModules().push_back({modulePath, handle});
-            sLog.Out(LOG_BASIC, LOG_LVL_MINIMAL, "Loaded dynamic module %s from %s.", moduleName.c_str(), modulePath.c_str());
+            // MCM: an optional early entry registers the module's extensions (script commands, conditions, row translators, target types,
+            // flags, loaders) before the world tables are read; AddModulesScripts follows later with the script objects.
+            if (ModuleScriptLoaderFunction const registerExtensions = reinterpret_cast<ModuleScriptLoaderFunction>(FindSymbol(handle, "McmRegisterExtensions")))
+                registerExtensions();
+            LoadedModules().push_back({modulePath, handle, moduleName, addScripts, false});
+            if (addScriptsNow)
+            {
+                LoadedModules().back().scriptsAdded = true;
+                addScripts();
+                sLog.Out(LOG_BASIC, LOG_LVL_MINIMAL, "Loaded dynamic module %s from %s.", moduleName.c_str(), modulePath.c_str());
+            }
             return true;
         }
 
@@ -392,5 +415,15 @@ void AddConfiguredModulesScripts()
 
     std::vector<std::string> const moduleNames = GetDynamicModuleNames();
     for (std::string const& moduleName : moduleNames)
-        LoadDynamicModule(moduleName);
+        LoadDynamicModule(moduleName, true);
+}
+
+// MCM: called by the world before the tables the extensions translate are read. Opens the dynamic modules and runs their optional
+// McmRegisterExtensions entry; AddConfiguredModulesScripts later finishes them.
+void LoadExtensionModules()
+{
+    if (std::strstr(McmToolchainTag(), "-mt"))
+        return;                                             // AddConfiguredModulesScripts reports it
+    for (std::string const& moduleName : GetDynamicModuleNames())
+        LoadDynamicModule(moduleName, false);
 }
