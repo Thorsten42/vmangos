@@ -356,6 +356,7 @@ class Spell
         void CleanupTargetList();
         void ClearCastItem();
 
+        float m_scriptDamageRatio = 1.0f;                   // CAST_SPELL custom mode 3 (a module's row command): the value of effect 0 is multiplied by it in HandleEffects (no spell script bound)
         bool m_isClientStarted = false;
         void SetClientStarted(bool isClientStarted);
         bool IsTriggered() const       { return m_IsTriggeredSpell; }

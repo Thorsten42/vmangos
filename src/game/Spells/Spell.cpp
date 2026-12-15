@@ -5241,6 +5241,8 @@ void Spell::HandleEffects(Unit* pUnitTarget, Item *pItemTarget, GameObject* pGOT
     uint8 eff = m_spellInfo->Effect[i];
 
     damage = CalculateDamage(i, unitTarget) * DamageMultiplier;
+    if (m_scriptDamageRatio != 1.0f && i == EFFECT_INDEX_0 && !m_spellScript && damage > 0)
+        damage = int32(std::min(double(damage) * double(m_scriptDamageRatio), 2147483647.0));
 
     DEBUG_FILTER_LOG(LOG_FILTER_SPELL_CAST, "Spell %u Effect%d : %u Targets: %s, %s, %s",
                      m_spellInfo->Id, i, eff,
