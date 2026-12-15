@@ -78,10 +78,9 @@ MPQFile::MPQFile(const char* filename):
         // HACK: in patch.mpq some files don't want to open and give 1 for filesize
         if (size <= 1)
         {
-            // printf("info: file %s has size %d; considered dummy file.\n", filename, size);
-            eof = true;
-            buffer = 0;
-            return;
+            // a stub in a patch archive: keep looking in the older archives for the real file
+            size = 0;
+            continue;
         }
         buffer = new char[size];
 
