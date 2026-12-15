@@ -22,6 +22,7 @@
 #ifndef MANGOS_MAP_H
 #define MANGOS_MAP_H
 
+#include <atomic>
 #include "../Mcm/McmReserved.h"
 #include "Common.h"
 #include "Policies/ThreadingModel.h"
@@ -753,6 +754,11 @@ class Map : public GridRefManager<NGridType>
         void HoldScriptSteps(ScriptAction const& step, bool playerGone, uint64_t nowMs);   // schedule lock held
         void PauseFightingScriptSteps(uint64_t elapsedMs);
         uint64_t m_lastScriptsProcessMs = 0;
+        uint64_t ScriptKeyMs(ScriptInfo const& script, uint32 delay) const;   // due time in ms of a step on the millisecond schedule
+        uint64_t m_prevUpdateMs = 0;                  // ScriptClockMs() at the start of the map's previous update
+        std::atomic<uint64_t> m_periodStartMs{0};     // while a map update runs: the start of its period (the previous update); 0 outside an update
+        std::atomic<uint64_t> m_runningStepKey{0};    // the due key of the script step running now (valid while m_scriptStepDepth is above 0)
+        std::atomic<uint32_t> m_scriptStepDepth{0};
         std::unordered_map<uint32, time_t> m_areaTriggerCooldowns;
 
         InstanceData* m_data = nullptr;

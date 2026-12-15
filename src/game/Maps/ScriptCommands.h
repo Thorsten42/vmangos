@@ -526,6 +526,8 @@ enum eDataFlags
 // MCM: data_flags 0x200 (a module's rows layer): the row's delay is in milliseconds. Not part of ALL_DB_SCRIPT_FLAGS: a module registers the bit
 // (McmRegisterScriptFlags); the map keeps such steps on a millisecond schedule of its own.
 constexpr uint32 SF_GENERAL_DELAY_MS = 0x200;
+constexpr uint32 SF_GENERAL_NEXT_UPDATE = 0x1000;               // with DELAY_MS: due delay ms after now, never in the running update (delay 0 = the next map update)
+constexpr uint32 SF_GENERAL_DELAY_FROM_PREVIOUS_UPDATE = 0x4000; // with DELAY_MS: due delay ms after the start of the running update's period (the map's previous update), see Map::ScriptKeyMs
 constexpr uint32 SF_GENERAL_HOLD_WHILE_VICTIM = 0x80;        // the step waits (with every pending step of its script) while its source creature has a victim
 constexpr uint32 SF_GENERAL_SEARCH_FROM_TARGET = 0x100;      // the target_type search runs from the provided target (the source when there is none)
 constexpr uint32 SF_GENERAL_PAUSE_WHILE_FIGHTING = 0x800;    // with DELAY_MS: the countdown stops while the source creature is in combat or evading

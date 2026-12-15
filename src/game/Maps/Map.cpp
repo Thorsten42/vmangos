@@ -971,6 +971,14 @@ void Map::Update(uint32 t_diff)
         script->OnMapUpdate(this, t_diff);
     });
 
+    {
+        uint64_t const clockMs = ScriptClockMs();
+        uint64_t start = (m_prevUpdateMs && m_prevUpdateMs < clockMs) ? m_prevUpdateMs : clockMs;
+        if (clockMs - start > t_diff)
+            start = clockMs - t_diff;
+        m_periodStartMs.store(start, std::memory_order_relaxed);
+        m_prevUpdateMs = clockMs;
+    }
     uint32 updateMapTime = WorldTimer::getMSTime();
     m_currentTime = std::chrono::time_point_cast<std::chrono::milliseconds>(Clock::now());
     m_dynamicTree.update(t_diff);
@@ -1103,6 +1111,7 @@ void Map::Update(uint32 t_diff)
                 m_visibilityDistance = World::GetMaxVisibleDistanceOnContinents();
         }
     }
+    m_periodStartMs.store(0, std::memory_order_relaxed);
     m_updateFinished = true;
 }
 
@@ -2605,6 +2614,26 @@ void BattleGroundMap::UnloadAll(bool pForce)
     Map::UnloadAll(pForce);
 }
 
+uint64_t Map::ScriptKeyMs(ScriptInfo const& script, uint32 delay) const
+{
+    uint64_t const nowMs = ScriptClockMs();
+    uint32 const flags = script.raw.data[4];
+    if (flags & SF_GENERAL_NEXT_UPDATE)
+        return nowMs + std::max<uint32>(delay, 1);
+    if (flags & SF_GENERAL_DELAY_FROM_PREVIOUS_UPDATE)
+    {
+        uint64_t const periodStart = m_periodStartMs.load(std::memory_order_relaxed);
+        if (periodStart)
+        {
+            // queued by a running step: due delay ms after that step's own key (or the period start when later), and never in the pass that runs it
+            if (m_scriptStepDepth.load(std::memory_order_relaxed))
+                return std::max<uint64_t>(std::max<uint64_t>(m_runningStepKey.load(std::memory_order_relaxed), periodStart) + delay, nowMs + 1);
+            return periodStart + delay;
+        }
+    }
+    return nowMs + delay;
+}
+
 // Put scripts in the execution queue
 void Map::ScriptsStart(ScriptMapMap const& scripts, uint32 id, ObjectGuid sourceGuid, ObjectGuid targetGuid)
 {
@@ -2627,7 +2656,7 @@ void Map::ScriptsStart(ScriptMapMap const& scripts, uint32 id, ObjectGuid source
         sa.script = &iter->second;
         if (iter->second.raw.data[4] & SF_GENERAL_DELAY_MS)
         {
-            m_scriptScheduleMs.insert(std::make_pair(ScriptClockMs() + iter->first, sa));
+            m_scriptScheduleMs.insert(std::make_pair(ScriptKeyMs(iter->second, iter->first), sa));
             sScriptMgr.IncreaseScheduledScriptsCount();
             continue;
         }
@@ -2651,7 +2680,7 @@ void Map::ScriptCommandStart(ScriptInfo const& script, uint32 delay, ObjectGuid 
     std::lock_guard<std::mutex> lock(m_scriptSchedule_lock);
     if (script.raw.data[4] & SF_GENERAL_DELAY_MS)           // MCM: delay in ms
     {
-        m_scriptScheduleMs.insert(std::make_pair(ScriptClockMs() + delay, sa));
+        m_scriptScheduleMs.insert(std::make_pair(ScriptKeyMs(script, delay), sa));
         sScriptMgr.IncreaseScheduledScriptsCount();
         return;
     }
@@ -2661,6 +2690,12 @@ void Map::ScriptCommandStart(ScriptInfo const& script, uint32 delay, ObjectGuid 
 
 bool Map::ScriptCommandStartDirect(ScriptInfo const& script, WorldObject* source, WorldObject* target)
 {
+    // a step that must not run in the running update is queued, not run in the call
+    if (script.raw.data[4] & SF_GENERAL_NEXT_UPDATE)
+    {
+        ScriptCommandStart(script, 0, source ? source->GetObjectGuid() : ObjectGuid(), target ? target->GetObjectGuid() : ObjectGuid());
+        return false;
+    }
     if ((script.command != SCRIPT_COMMAND_DISABLED) &&
         FindScriptFinalTargets(source, target, script) &&
         (!script.condition || IsConditionSatisfied(script.condition, target, this, source, CONDITION_FROM_DBSCRIPTS)))
@@ -2943,9 +2978,13 @@ void Map::ScriptsProcess()
         while (!m_scriptScheduleMs.empty() && m_scriptScheduleMs.begin()->first <= nowMs)
         {
             ScriptAction const step = m_scriptScheduleMs.begin()->second;
+            uint64_t const stepKey = m_scriptScheduleMs.begin()->first;
             lock.unlock();
             bool playerGone = false;
+            m_runningStepKey.store(stepKey, std::memory_order_relaxed);
+            m_scriptStepDepth.fetch_add(1, std::memory_order_relaxed);
             int const res = RunScriptStep(step, playerGone);
+            m_scriptStepDepth.fetch_sub(1, std::memory_order_relaxed);
             lock.lock();
 
             if (res == 2)
