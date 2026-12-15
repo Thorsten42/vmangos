@@ -23,14 +23,15 @@
 #define MANGOS_SQLSTORAGES_H
 
 #include "Common.h"
+#include "McmCoreApi.h"
 #include "Database/SQLStorage.h"
 
 extern SQLStorage sCreatureDataAddonStorage;
 extern SQLStorage sCreatureDisplayInfoAddonStorage;
 extern SQLStorage sGameObjectDisplayInfoAddonStorage;
 extern SQLStorage sPageTextStore;
-extern SQLStorage sMapStorage;
-extern SQLStorage sConditionStorage;
+extern MCM_CORE_API SQLStorage sMapStorage;
+extern MCM_CORE_API SQLStorage sConditionStorage;
 extern SQLStorage sAreaStorage;
 extern SQLStorage sMailTemplateStorage;
 extern SQLStorage sCreatureSpellDataStorage;

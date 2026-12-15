@@ -21,6 +21,7 @@
 #define _SCRIPTMGR_H
 
 #include "Common.h"
+#include "McmCoreApi.h"
 #include "Mcm/McmHooks.h"
 #include "Policies/Singleton.h"
 #include "DBCEnums.h"
@@ -68,7 +69,7 @@ extern ScriptMapMap sCreatureMovementScripts;
 extern ScriptMapMap sCreatureSpellScripts;
 extern ScriptMapMap sEventScripts;
 extern ScriptMapMap sGameObjectScripts;
-extern ScriptMapMap sGenericScripts;
+extern MCM_CORE_API ScriptMapMap sGenericScripts;
 extern ScriptMapMap sGossipScripts;
 extern ScriptMapMap sQuestEndScripts;
 extern ScriptMapMap sQuestStartScripts;
@@ -407,16 +408,7 @@ class ScriptMgr
 #define sScriptMgr MaNGOS::Singleton<ScriptMgr>::Instance()
 
 // One instance of the core's state for the core and every dynamic module (Windows): the registry statics and num_sc_scripts live in
-// mangosd.exe. A module (MCM_MODULE_DLL, set by modules/CMakeLists.txt) imports them; everything else exports them. Linux: -rdynamic, empty.
-#if defined(_WIN32) && defined(_MSC_VER)
-#  ifdef MCM_MODULE_DLL
-#    define MCM_CORE_API __declspec(dllimport)
-#  else
-#    define MCM_CORE_API __declspec(dllexport)
-#  endif
-#else
-#  define MCM_CORE_API
-#endif
+// mangosd.exe (MCM_CORE_API, shared/McmCoreApi.h).
 
 extern MCM_CORE_API int num_sc_scripts;
 

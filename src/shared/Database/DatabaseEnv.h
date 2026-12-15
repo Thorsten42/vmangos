@@ -23,6 +23,7 @@
 #define DATABASEENV_H
 
 #include "Common.h"
+#include "McmCoreApi.h"
 #include "Database/Field.h"
 #include "Database/QueryResult.h"
 #include "Database/QueryResultMysql.h"
@@ -31,7 +32,7 @@
 
 typedef DatabaseMysql DatabaseType;
 
-extern DatabaseType WorldDatabase;
+extern MCM_CORE_API DatabaseType WorldDatabase;
 extern DatabaseType CharacterDatabase;
 extern DatabaseType LoginDatabase;
 extern DatabaseType LogsDatabase;
