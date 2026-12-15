@@ -2615,7 +2615,10 @@ bool Map::FindScriptFinalTargets(WorldObject*& source, WorldObject*& target, Scr
     {
         // Cast Spell scripts include spellinfo in target finding
         SpellEntry const* pSpellInfo = (script.command == SCRIPT_COMMAND_CAST_SPELL) ? sSpellMgr.GetSpellEntry(script.castSpell.spellId) : nullptr;
-        if (!(target = GetTargetByType(source, target, this, script.target_type, script.target_param1, script.target_param2, pSpellInfo)))
+        McmSetTargetStep(&script);                          // MCM: a module's target type may read the step
+        target = GetTargetByType(source, target, this, script.target_type, script.target_param1, script.target_param2, pSpellInfo);
+        McmSetTargetStep(nullptr);
+        if (!target)
         {
             if (!(script.raw.data[4] & SF_GENERAL_SKIP_MISSING_TARGETS))
                 sLog.Out(LOG_BASIC, LOG_LVL_ERROR, "FindScriptTargets: Failed to find target for script with id %u (target_param1: %u), (target_param2: %u), (target_type: %u).", script.id, script.target_param1, script.target_param2, script.target_type);

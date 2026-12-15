@@ -91,7 +91,8 @@ namespace
 {
     McmScriptRowTranslateFn g_scriptTranslate = nullptr;
     McmConditionRowTranslateFn g_conditionTranslate = nullptr;
-    struct TargetEntry { McmTargetResolveFn resolve; McmTargetCheckFn check; };
+    struct TargetEntry { McmTargetResolveFn resolve; McmTargetCheckFn check; McmTargetResolveStepFn resolveStep; };
+    thread_local ScriptInfo const* g_targetStep = nullptr;
     TargetEntry g_targets[256 - MCM_TARGET_TYPE_BASE] = {};
     uint32 g_flagMask = 0;
 }
@@ -145,12 +146,30 @@ void McmRegisterTargetType(uint8 id, McmTargetResolveFn resolve, McmTargetCheckF
     if (e.resolve)
         sLog.Out(LOG_BASIC, LOG_LVL_ERROR, "MCM: target type %u refused: the id is already registered.", (unsigned)id);
     else
-        e = TargetEntry{ resolve, check };
+        e = TargetEntry{ resolve, check, nullptr };
 }
+
+void McmRegisterTargetTypeStep(uint8 id, McmTargetResolveStepFn resolve, McmTargetCheckFn check)
+{
+    if (id < MCM_TARGET_TYPE_BASE || !resolve)
+    {
+        sLog.Out(LOG_BASIC, LOG_LVL_ERROR, "MCM: target type %u refused: ids below %u belong to the core.", (unsigned)id, (unsigned)MCM_TARGET_TYPE_BASE);
+        return;
+    }
+    if (Sealed("target type"))
+        return;
+    TargetEntry& e = g_targets[id - MCM_TARGET_TYPE_BASE];
+    if (e.resolve || e.resolveStep)
+        sLog.Out(LOG_BASIC, LOG_LVL_ERROR, "MCM: target type %u refused: the id is already registered.", (unsigned)id);
+    else
+        e = TargetEntry{ nullptr, check, resolve };
+}
+
+void McmSetTargetStep(ScriptInfo const* step) { g_targetStep = step; }
 
 bool McmTargetTypeKnown(uint8 id)
 {
-    return id >= MCM_TARGET_TYPE_BASE && g_targets[id - MCM_TARGET_TYPE_BASE].resolve;
+    return id >= MCM_TARGET_TYPE_BASE && (g_targets[id - MCM_TARGET_TYPE_BASE].resolve || g_targets[id - MCM_TARGET_TYPE_BASE].resolveStep);
 }
 
 bool McmTargetTypeCheck(uint8 id, uint32 param1, uint32 param2, char const* table, uint32 tableEntry)
@@ -163,7 +182,10 @@ bool McmTargetTypeCheck(uint8 id, uint32 param1, uint32 param2, char const* tabl
 
 WorldObject* McmResolveTargetType(uint8 id, WorldObject* source, WorldObject* target, Map* map, uint32 param1, uint32 param2, SpellEntry const* spell)
 {
-    return McmTargetTypeKnown(id) ? g_targets[id - MCM_TARGET_TYPE_BASE].resolve(source, target, map, param1, param2, spell) : nullptr;
+    if (!McmTargetTypeKnown(id))
+        return nullptr;
+    TargetEntry const& e = g_targets[id - MCM_TARGET_TYPE_BASE];
+    return e.resolveStep ? e.resolveStep(source, target, map, param1, param2, spell, g_targetStep) : e.resolve(source, target, map, param1, param2, spell);
 }
 
 void McmRegisterScriptFlags(uint32 mask)

@@ -4366,6 +4366,8 @@ EXPORTS
     ?McmRegisterScriptLoader@@YAXP6AXXZ@Z
     ?McmRegisterScriptRowTranslator@@YAXP6AXPEBDAEAUScriptInfo@@@Z@Z
     ?McmRegisterTargetType@@YAXEP6APEAVWorldObject@@PEAV1@0PEAVMap@@IIPEBVSpellEntry@@@ZP6A_NIIPEBDI@Z@Z
+    ?McmRegisterTargetTypeStep@@YAXEP6APEAVWorldObject@@PEAV1@0PEAVMap@@IIPEBVSpellEntry@@PEBUScriptInfo@@@ZP6A_NIIPEBDI@Z@Z
+    ?McmSetTargetStep@@YAXPEBUScriptInfo@@@Z
     ?McmResolveTargetType@@YAPEAVWorldObject@@EPEAV1@0PEAVMap@@IIPEBVSpellEntry@@@Z
     ?McmRunEarlyModuleLoader@@YAXXZ
     ?McmRunScriptCommand@@YA_NPEAVMap@@AEBUScriptInfo@@PEAVWorldObject@@2@Z

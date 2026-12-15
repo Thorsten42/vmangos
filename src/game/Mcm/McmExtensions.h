@@ -65,6 +65,11 @@ void McmTranslateConditionRow(uint32 entry, ConditionEntry& cond);       // no-o
 typedef WorldObject* (*McmTargetResolveFn)(WorldObject* source, WorldObject* target, Map* map, uint32 param1, uint32 param2, SpellEntry const* spell);
 typedef bool (*McmTargetCheckFn)(uint32 param1, uint32 param2, char const* table, uint32 tableEntry);
 void McmRegisterTargetType(uint8 id, McmTargetResolveFn resolve, McmTargetCheckFn check = nullptr);
+// A resolver that reads the step itself (its condition, data_flags): the step is the script row being run, or null when the target is
+// found for no step. McmSetTargetStep brackets the core's target search for one step.
+typedef WorldObject* (*McmTargetResolveStepFn)(WorldObject* source, WorldObject* target, Map* map, uint32 param1, uint32 param2, SpellEntry const* spell, ScriptInfo const* step);
+void McmRegisterTargetTypeStep(uint8 id, McmTargetResolveStepFn resolve, McmTargetCheckFn check = nullptr);
+void McmSetTargetStep(ScriptInfo const* step);
 bool McmTargetTypeKnown(uint8 id);
 bool McmTargetTypeCheck(uint8 id, uint32 param1, uint32 param2, char const* table, uint32 tableEntry);
 WorldObject* McmResolveTargetType(uint8 id, WorldObject* source, WorldObject* target, Map* map, uint32 param1, uint32 param2, SpellEntry const* spell);
