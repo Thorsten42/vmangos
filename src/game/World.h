@@ -711,6 +711,9 @@ class World
 
         // Get current server's WoW Patch
         uint8 GetWowPatch() const { return m_wowPatch; }
+        // The phase the database rows see: phases above the core's own list (a module's, McmRegisterPatchName) have no rows of their own, so they read as the last one.
+        uint8 GetContentPatch() const { return m_wowPatch > MAX_CONTENT_PATCH ? uint8(MAX_CONTENT_PATCH) : m_wowPatch; }
+        void ResolveWowPatch();
         char const* GetPatchName() const;
 
         LocaleConstant GetDefaultDbcLocale() const { return m_defaultDbcLocale; }

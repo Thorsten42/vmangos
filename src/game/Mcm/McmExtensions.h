@@ -126,4 +126,11 @@ struct McmWorldHooks
 void McmRegisterWorldHooks(McmWorldHooks const& hooks);
 McmWorldHooks const* McmGetWorldHooks();
 
+// Content phases above the core's own list (WOW_PATCH_102 .. 112 = 0 .. 10): a module names a phase id 11..255 for the WowPatch config value and the
+// boot line. The phase has no content of its own: every database row filter sees min(phase, 10) (World::GetContentPatch), conditions of type
+// "patch" see the phase itself. The ids are stable: they end up in data and config, so a module never renumbers one. First registration of an id
+// stands; ids 0..10 are the core's and are refused; registering after start-up is refused.
+void McmRegisterPatchName(uint32 id, char const* name);
+char const* McmGetPatchName(uint32 id);
+
 #endif

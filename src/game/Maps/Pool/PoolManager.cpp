@@ -667,7 +667,7 @@ bool CheckPoolAndChance(char const* table, uint16 pool_id, float chance)
 
 void PoolManager::LoadFromDB()
 {
-    std::unique_ptr<QueryResult> result = WorldDatabase.PQuery("SELECT MAX(`entry`) FROM `pool_template` WHERE %u BETWEEN `patch_min` AND `patch_max`", sWorld.GetWowPatch());
+    std::unique_ptr<QueryResult> result = WorldDatabase.PQuery("SELECT MAX(`entry`) FROM `pool_template` WHERE %u BETWEEN `patch_min` AND `patch_max`", sWorld.GetContentPatch());
     if (!result)
     {
         sLog.Out(LOG_BASIC, LOG_LVL_MINIMAL, ">> Table pool_template is empty.");
@@ -682,7 +682,7 @@ void PoolManager::LoadFromDB()
 
     m_poolTemplate.resize(m_maxPoolId + 1);
 
-    result = WorldDatabase.PQuery("SELECT `entry`, `max_limit`, `flags`, `description`, `instance` FROM `pool_template` WHERE %u BETWEEN `patch_min` AND `patch_max`", sWorld.GetWowPatch());
+    result = WorldDatabase.PQuery("SELECT `entry`, `max_limit`, `flags`, `description`, `instance` FROM `pool_template` WHERE %u BETWEEN `patch_min` AND `patch_max`", sWorld.GetContentPatch());
     if (!result)
     {
         m_poolTemplate.clear();
@@ -732,7 +732,7 @@ void PoolManager::LoadFromDB()
             "SELECT `guid`, `pool_entry`, `chance`, 0, `flags`, `patch_min`, `patch_max` FROM `pool_creature` WHERE %u BETWEEN `patch_min` AND `patch_max` "
             "UNION "
             " SELECT `guid`, `pool_entry`, `chance`, `pool_creature_template`.`id`, `pool_creature_template`.`flags`, `pool_creature_template`.`patch_min`, `pool_creature_template`.`patch_max` "
-            "FROM `pool_creature_template` LEFT JOIN `creature` ON `creature`.`id` = `pool_creature_template`.`id`;", sWorld.GetWowPatch());
+            "FROM `pool_creature_template` LEFT JOIN `creature` ON `creature`.`id` = `pool_creature_template`.`id`;", sWorld.GetContentPatch());
 
     count = 0;
     if (!result)
@@ -761,7 +761,7 @@ void PoolManager::LoadFromDB()
             uint32 patch_min = fields[5].GetUInt8();
             uint32 patch_max = fields[6].GetUInt8();
 
-            if ((patch_min > sWorld.GetWowPatch()) || (patch_max < sWorld.GetWowPatch()))
+            if ((patch_min > sWorld.GetContentPatch()) || (patch_max < sWorld.GetContentPatch()))
                 continue;
 
             char const* table = entry_id ? "pool_creature_template" : "pool_creature";
@@ -819,7 +819,7 @@ void PoolManager::LoadFromDB()
     result = WorldDatabase.PQuery("SELECT `guid`, `pool_entry`, `chance`, 0, `flags`, `patch_min`, `patch_max` FROM `pool_gameobject` WHERE (%u BETWEEN `patch_min` AND `patch_max`) "
         "UNION "
         "SELECT `guid`, `pool_entry`, `chance`, `pool_gameobject_template`.`id`, `pool_gameobject_template`.`flags`, `pool_gameobject_template`.`patch_min`, `pool_gameobject_template`.`patch_max` "
-        "FROM `pool_gameobject_template` LEFT JOIN `gameobject` ON `gameobject`.`id` = `pool_gameobject_template`.`id`", sWorld.GetWowPatch());
+        "FROM `pool_gameobject_template` LEFT JOIN `gameobject` ON `gameobject`.`id` = `pool_gameobject_template`.`id`", sWorld.GetContentPatch());
 
     count = 0;
     if (!result)
@@ -848,7 +848,7 @@ void PoolManager::LoadFromDB()
             uint32 patch_min = fields[5].GetUInt8();
             uint32 patch_max = fields[6].GetUInt8();
 
-            if ((patch_min > sWorld.GetWowPatch()) || (patch_max < sWorld.GetWowPatch()))
+            if ((patch_min > sWorld.GetContentPatch()) || (patch_max < sWorld.GetContentPatch()))
                 continue;
 
             char const* table = entry_id ? "pool_gameobject_template" : "pool_gameobject";

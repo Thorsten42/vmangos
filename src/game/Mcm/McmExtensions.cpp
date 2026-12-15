@@ -290,3 +290,27 @@ McmWorldHooks const* McmGetWorldHooks()
 {
     return g_worldHooksSet ? &g_worldHooks : nullptr;
 }
+
+namespace
+{
+    std::map<uint32, std::string>& PatchNames() { static std::map<uint32, std::string> m; return m; }
+}
+
+void McmRegisterPatchName(uint32 id, char const* name)
+{
+    if (id <= 10 || id > 255 || !name || !*name)
+    {
+        sLog.Out(LOG_BASIC, LOG_LVL_ERROR, "MCM: content phase %u refused: ids 11 to 255 with a name only (0 to 10 belong to the core).", id);
+        return;
+    }
+    if (Sealed("content phase name"))
+        return;
+    if (!PatchNames().emplace(id, name).second)
+        sLog.Out(LOG_BASIC, LOG_LVL_ERROR, "MCM: content phase %u refused: the id is already named.", id);
+}
+
+char const* McmGetPatchName(uint32 id)
+{
+    auto const it = PatchNames().find(id);
+    return it == PatchNames().end() ? nullptr : it->second.c_str();
+}

@@ -489,10 +489,9 @@ void World::LoadConfigSettings(bool reload)
     }
 
     // Set the available content patch.
-    m_wowPatch = sConfig.GetIntDefault("WowPatch", WOW_PATCH_102);
-
-    if (m_wowPatch > MAX_CONTENT_PATCH)
-        m_wowPatch = MAX_CONTENT_PATCH;
+    // a value above the core's list stays until the modules have registered their phase names (ResolveWowPatch)
+    int const wowPatch = sConfig.GetIntDefault("WowPatch", WOW_PATCH_102);
+    m_wowPatch = uint8(wowPatch < 0 ? 0 : (wowPatch > 255 ? 255 : wowPatch));
 
     // Read the player limit and the Message of the day from the config file
     SetPlayerLimit(sConfig.GetIntDefault("PlayerLimit", DEFAULT_PLAYER_LIMIT), true);
@@ -1290,8 +1289,18 @@ void CharactersDatabaseWorkerThread()
     CharacterDatabase.ThreadEnd();
 }
 
+void World::ResolveWowPatch()
+{
+    if (m_wowPatch <= MAX_CONTENT_PATCH || McmGetPatchName(m_wowPatch))
+        return;
+    sLog.Out(LOG_BASIC, LOG_LVL_ERROR, "WowPatch %u is above the core's list and no module has named it: using %u.", uint32(m_wowPatch), uint32(MAX_CONTENT_PATCH));
+    m_wowPatch = MAX_CONTENT_PATCH;
+}
+
 char const* World::GetPatchName() const
 {
+    if (char const* name = McmGetPatchName(GetWowPatch()))
+        return name;
     switch(GetWowPatch())
     {
         case 0:
@@ -1600,6 +1609,9 @@ void World::SetInitialWorldSettings()
 
     // Load Conditions
     McmRunEarlyModuleLoader();                              // MCM: modules register their extensions before the rows they translate are read
+    ResolveWowPatch();                                      // MCM: a module's content phase name is known now; the Motd names the phase
+    SetMotd(sConfig.GetStringDefault("Motd", "Welcome to the Massive Network Game Object Server.") + std::string("
+") + std::string(GetPatchName()) + std::string(" is now live!"));
     sLog.Out(LOG_BASIC, LOG_LVL_MINIMAL, "Loading Conditions ...");
     sObjectMgr.LoadConditions();
 
