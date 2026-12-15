@@ -971,6 +971,17 @@ void LoadCommonMPQFiles()
         if (FileExists(filename))
             new MPQArchive(filename);
     }
+
+    // The Turtle client keeps its content in patch-3 .. patch-9 (the extension is .mpq there, .MPQ in the older patches). Opened after patch-2 in
+    // ascending order: a later archive is searched first, so the highest patch wins.
+    for (int patch = 3; patch <= 9; ++patch)
+    {
+        snprintf(filename, sizeof(filename), "%s/Data/patch-%d.MPQ", input_path, patch);
+        if (!FileExists(filename))
+            snprintf(filename, sizeof(filename), "%s/Data/patch-%d.mpq", input_path, patch);
+        if (FileExists(filename))
+            new MPQArchive(filename);
+    }
 }
 
 inline void CloseMPQFiles()

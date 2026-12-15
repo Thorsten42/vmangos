@@ -306,7 +306,14 @@ bool scan_patches(char* scanmatch, std::vector<std::string>& pArchiveNames)
         {
             snprintf(path, sizeof(path), "%s.MPQ", scanmatch);
         }
-        if (FILE* h = fopen(path, "rb"))
+        FILE* h = fopen(path, "rb");
+        if (!h && i > 1)
+        {
+            // the Turtle client names patch-3 .. patch-9 with a lowercase extension
+            snprintf(path, sizeof(path), "%s-%d.mpq", scanmatch, i);
+            h = fopen(path, "rb");
+        }
+        if (h)
         {
             fclose(h);
             //matches.push_back(path);
