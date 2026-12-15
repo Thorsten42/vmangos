@@ -1610,8 +1610,7 @@ void World::SetInitialWorldSettings()
     // Load Conditions
     McmRunEarlyModuleLoader();                              // MCM: modules register their extensions before the rows they translate are read
     ResolveWowPatch();                                      // MCM: a module's content phase name is known now; the Motd names the phase
-    SetMotd(sConfig.GetStringDefault("Motd", "Welcome to the Massive Network Game Object Server.") + std::string("
-") + std::string(GetPatchName()) + std::string(" is now live!"));
+    SetMotd(sConfig.GetStringDefault("Motd", "Welcome to the Massive Network Game Object Server.") + std::string("\n") + std::string(GetPatchName()) + std::string(" is now live!"));
     sLog.Out(LOG_BASIC, LOG_LVL_MINIMAL, "Loading Conditions ...");
     sObjectMgr.LoadConditions();
 
