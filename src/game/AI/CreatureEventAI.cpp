@@ -834,7 +834,7 @@ void CreatureEventAI::MoveInLineOfSight(Unit* pWho)
     if (IsHoldBlindInCombat())
         return;
 
-    if (m_creature->HasScriptEscort() && pWho->IsTargetable(true, false) && pWho->IsInAccessablePlaceFor(m_creature) && AssistEscortPlayer(pWho))
+    if (m_creature->HasScriptEscort() && pWho->IsTargetableBy(m_creature) && pWho->IsInAccessablePlaceFor(m_creature) && AssistEscortPlayer(pWho))
         return;
 
     // Check for OOC LOS Event
