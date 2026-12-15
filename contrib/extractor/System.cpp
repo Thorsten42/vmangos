@@ -673,8 +673,19 @@ bool ConvertADT(char* filename, char* filename2, int cell_y, int cell_x)
 
     GridMapLiquidHeader liquidHeader;
 
+    // A grid whose liquid types are set but whose sub cells are all hidden has nothing to store: the bounding box below
+    // would be empty and its negative size would run the writer off the height table.
+    bool anyLiquidShown = false;
+    for (int y = 0; y < ADT_GRID_SIZE && !anyLiquidShown; y++)
+        for (int x = 0; x < ADT_GRID_SIZE; x++)
+            if (liquid_show[y][x])
+            {
+                anyLiquidShown = true;
+                break;
+            }
+
     // no water data (if all grid have 0 liquid type)
-    if (firstLiquidFlag == 0 && !fullType)
+    if ((firstLiquidFlag == 0 && !fullType) || !anyLiquidShown)
     {
         // No liquid data
         map.liquidMapOffset = 0;
