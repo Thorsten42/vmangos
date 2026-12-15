@@ -217,7 +217,7 @@ void ScriptMgr::LoadScripts(ScriptMapMap& scripts, char const* tablename)
         {
             case SCRIPT_COMMAND_TALK:
             {
-                if (tmp.talk.chatType >= CHAT_TYPE_MAX)
+                if (tmp.talk.chatType >= CHAT_TYPE_MAX && !McmScriptCommandOverride(tmp.command))   // MCM: a module's own TALK reads the chat types it knows
                 {
                     sLog.Out(LOG_DBERROR, LOG_LVL_MINIMAL, "Table `%s` has invalid CHAT_TYPE_ (datalong = %u) in SCRIPT_COMMAND_TALK for script id %u", tablename, tmp.talk.chatType, tmp.id);
                     continue;
@@ -263,7 +263,7 @@ void ScriptMgr::LoadScripts(ScriptMapMap& scripts, char const* tablename)
             }
             case SCRIPT_COMMAND_MOVE_TO:
             {
-                if (tmp.moveTo.coordinatesType >= MOVETO_COORDINATES_MAX)
+                if (tmp.moveTo.coordinatesType >= MOVETO_COORDINATES_MAX && !McmScriptCommandOverride(tmp.command))
                 {
                     sLog.Out(LOG_DBERROR, LOG_LVL_MINIMAL, "Table `%s` has invalid coordinates type (datalong = %u) in SCRIPT_COMMAND_MOVE_TO for script id %u", tablename, tmp.moveTo.coordinatesType, tmp.id);
                     continue;
@@ -500,7 +500,7 @@ void ScriptMgr::LoadScripts(ScriptMapMap& scripts, char const* tablename)
                     else
                         DisableScriptAction(tmp);
                 }
-                if (tmp.castSpell.flags & ~ALL_CAST_FLAGS)
+                if ((tmp.castSpell.flags & ~ALL_CAST_FLAGS) && !McmScriptCommandOverride(tmp.command))
                 {
                     sLog.Out(LOG_DBERROR, LOG_LVL_MINIMAL, "Table `%s` using unknown flags in datalong2 (%u) in SCRIPT_COMMAND_CAST_SPELL for script id %u",
                                     tablename, tmp.castSpell.flags, tmp.id);
@@ -775,7 +775,7 @@ void ScriptMgr::LoadScripts(ScriptMapMap& scripts, char const* tablename)
             }
             case SCRIPT_COMMAND_TURN_TO:
             {
-                if (tmp.turnTo.facingLogic > 1)
+                if (tmp.turnTo.facingLogic > 1 && !McmScriptCommandOverride(tmp.command))
                 {
                     sLog.Out(LOG_DBERROR, LOG_LVL_MINIMAL, "Table `%s` using unknown option in datalong (%u) in SCRIPT_COMMAND_TURN_TO for script id %u", tablename, tmp.turnTo.facingLogic, tmp.id);
                     continue;
@@ -1063,7 +1063,7 @@ void ScriptMgr::LoadScripts(ScriptMapMap& scripts, char const* tablename)
             }
             case SCRIPT_COMMAND_START_SCRIPT_FOR_ALL:
             {
-                if (!tmp.startScriptForAll.searchRadius)
+                if (!tmp.startScriptForAll.searchRadius && !McmScriptCommandOverride(tmp.command))
                 {
                     sLog.Out(LOG_DBERROR, LOG_LVL_MINIMAL, "Table `%s` has datalong4 = %u in SCRIPT_COMMAND_START_SCRIPT_FOR_ALL for script id %u.", tablename, tmp.startScriptForAll.searchRadius, tmp.id);
                     continue;
@@ -1111,6 +1111,8 @@ void ScriptMgr::LoadScripts(ScriptMapMap& scripts, char const* tablename)
                     } 
                     default:
                     {
+                        if (McmScriptCommandOverride(tmp.command))   // MCM: a module's own handler knows more object types
+                            break;
                         sLog.Out(LOG_DBERROR, LOG_LVL_MINIMAL, "Table `%s` has datalong2 = %u in SCRIPT_COMMAND_START_SCRIPT_FOR_ALL for script id %u.", tablename, tmp.startScriptForAll.objectType, tmp.id);
                         continue;
                     }
