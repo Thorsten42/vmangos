@@ -1562,3 +1562,14 @@ bool ExistsRefLootTemplate(uint32 refLootId)
 {
     return LootTemplates_Reference.HaveLootFor(refLootId);
 }
+
+uint32 RollReferenceLootItem(uint32 refLootId)
+{
+    LootTemplate const* tab = LootTemplates_Reference.GetLootFor(refLootId);
+    if (!tab)
+        return 0;
+
+    Loot loot(nullptr);
+    tab->Process(loot, LootTemplates_Reference, nullptr, false);
+    return loot.items.empty() ? 0 : loot.items.front().itemid;
+}

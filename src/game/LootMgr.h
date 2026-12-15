@@ -443,5 +443,7 @@ inline void LoadLootTables(LootIdSet& ids_set)
 }
 
 bool ExistsRefLootTemplate(uint32 refLootId);
+// one item rolled from a reference_loot_template entry (0: no such entry or nothing rolled); used by the CREATE_ITEM script command
+uint32 RollReferenceLootItem(uint32 refLootId);
 
 #endif
