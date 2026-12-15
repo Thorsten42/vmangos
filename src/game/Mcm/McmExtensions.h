@@ -15,6 +15,7 @@ class Player;
 class Aura;
 class SpellAuraHolder;
 class Unit;
+class Creature;
 class InstanceData;
 
 #define MCM_SCRIPT_COMMAND_BASE 1000        // script command ids >= this are MCM commands
@@ -122,6 +123,8 @@ struct McmWorldHooks
     void (*auraDispelAfter)(uint32 spellId, Unit* target, uint64 casterRawGuid);
     // the instance data of a dungeon or raid map that no script made one for (called from Map::CreateInstanceData); may return null
     InstanceData* (*instanceData)(Map* map);
+    // a creature's point movement ended (arrived, or its generator was removed): after its AI's MovementInform; null = skipped
+    void (*pointArrived)(Creature* creature, uint32 pointId);
 };
 void McmRegisterWorldHooks(McmWorldHooks const& hooks);
 McmWorldHooks const* McmGetWorldHooks();

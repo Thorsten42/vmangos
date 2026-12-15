@@ -18,6 +18,7 @@
 
 #include "PointMovementGenerator.h"
 #include "Creature.h"
+#include "Mcm/McmExtensions.h"
 #include "CreatureAI.h"
 #include "GameObject.h"
 #include "GameObjectAI.h"
@@ -119,6 +120,10 @@ void PointMovementGenerator<Creature>::MovementInform(Creature& unit)
 
     if (unit.AI())
         unit.AI()->MovementInform(POINT_MOTION_TYPE, m_id);
+
+    if (McmWorldHooks const* mcm = McmGetWorldHooks())
+        if (mcm->pointArrived)
+            mcm->pointArrived(&unit, m_id);
 
     if (unit.IsTemporarySummon())
     {
