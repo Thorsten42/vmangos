@@ -19,6 +19,7 @@
  * Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
  */
 
+#include <chrono>
 #include "Map.h"
 #include "MapManager.h"
 #include "Player.h"
@@ -64,8 +65,8 @@ Map::~Map()
     McmStoreRelease(m_mcmExt);
     UnloadAll(true);
 
-    if (!m_scriptSchedule.empty())
-        sScriptMgr.DecreaseScheduledScriptCount(m_scriptSchedule.size());
+    if (!m_scriptSchedule.empty() || !m_scriptScheduleMs.empty())
+        sScriptMgr.DecreaseScheduledScriptCount(m_scriptSchedule.size() + m_scriptScheduleMs.size());
 
     if (m_persistentState)
         m_persistentState->SetUsedByMapState(nullptr);         // field pointer can be deleted after this
@@ -2559,6 +2560,12 @@ void Map::ScriptsStart(ScriptMapMap const& scripts, uint32 id, ObjectGuid source
         sa.targetGuid = targetGuid;
 
         sa.script = &iter->second;
+        if (iter->second.raw.data[4] & SF_GENERAL_DELAY_MS)
+        {
+            m_scriptScheduleMs.insert(std::make_pair(ScriptClockMs() + iter->first, sa));
+            sScriptMgr.IncreaseScheduledScriptsCount();
+            continue;
+        }
         m_scriptSchedule.insert(ScriptScheduleMap::value_type(time_t(sWorld.GetGameTime() + iter->first), sa));
         if (iter->first == 0)
             immedScript = true;
@@ -2577,6 +2584,12 @@ void Map::ScriptCommandStart(ScriptInfo const& script, uint32 delay, ObjectGuid 
 
     sa.script = &script;
     std::lock_guard<std::mutex> lock(m_scriptSchedule_lock);
+    if (script.raw.data[4] & SF_GENERAL_DELAY_MS)           // MCM: delay in ms
+    {
+        m_scriptScheduleMs.insert(std::make_pair(ScriptClockMs() + delay, sa));
+        sScriptMgr.IncreaseScheduledScriptsCount();
+        return;
+    }
     m_scriptSchedule.insert(ScriptScheduleMap::value_type(time_t(sWorld.GetGameTime() + delay), sa));
     sScriptMgr.IncreaseScheduledScriptsCount();
 }
@@ -2656,8 +2669,23 @@ bool Map::FindScriptFinalTargets(WorldObject*& source, WorldObject*& target, Scr
     return true;
 }
 
+uint64_t Map::ScriptClockMs()
+{
+    return uint64_t(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count());
+}
+
 void Map::TerminateScript(ScriptAction const& step)
 {
+    for (auto rmItr = m_scriptScheduleMs.begin(); rmItr != m_scriptScheduleMs.end();)
+    {
+        if (rmItr->second.IsSameScript(step.script->id, step.sourceGuid, step.targetGuid))
+        {
+            m_scriptScheduleMs.erase(rmItr++);
+            sScriptMgr.DecreaseScheduledScriptCount();
+        }
+        else
+            ++rmItr;
+    }
     for (auto rmItr = m_scriptSchedule.begin(); rmItr != m_scriptSchedule.end();)
     {
         if (rmItr->second.IsSameScript(step.script->id, step.sourceGuid, step.targetGuid))
@@ -2670,10 +2698,64 @@ void Map::TerminateScript(ScriptAction const& step)
     }
 }
 
+bool Map::RunScriptStep(ScriptAction const& step)
+{
+    WorldObject* source = nullptr;
+    WorldObject* target = nullptr;
+
+    bool scriptResultOk = (step.script->command != SCRIPT_COMMAND_DISABLED) &&
+                          FindScriptInitialTargets(source, target, step) &&
+                          FindScriptFinalTargets(source, target, *step.script) &&
+                          (!step.script->condition || IsConditionSatisfied(step.script->condition, target, this, source, CONDITION_FROM_DBSCRIPTS));
+
+    if (scriptResultOk)
+    {
+        if (step.script->command < SCRIPT_COMMAND_MAX)
+        {
+            // MCM: a module's own version of a core command (McmOverrideScriptCommand) runs instead of the core's
+            McmScriptCommandFn const over = McmScriptCommandOverride(step.script->command);
+            scriptResultOk = over ? over(this, *step.script, source, target)
+                                  : (this->*(m_ScriptCommands[step.script->command]))(*step.script, source, target);
+        }
+        else
+            scriptResultOk = McmRunScriptCommand(this, *step.script, source, target);
+    }
+    else
+        scriptResultOk = (step.script->raw.data[4] & SF_GENERAL_ABORT_ON_FAILURE) != 0;
+    return scriptResultOk;
+}
+
 // Process queued scripts
 void Map::ScriptsProcess()
 {
     std::unique_lock<std::mutex> lock(m_scriptSchedule_lock);
+
+    // MCM: the millisecond schedule first (rows with SF_GENERAL_DELAY_MS), due at the first update at or after their time
+    if (!m_scriptScheduleMs.empty())
+    {
+        uint64_t const nowMs = ScriptClockMs();
+        while (!m_scriptScheduleMs.empty() && m_scriptScheduleMs.begin()->first <= nowMs)
+        {
+            ScriptAction const step = m_scriptScheduleMs.begin()->second;
+            lock.unlock();
+            bool const abortScript = RunScriptStep(step);
+            lock.lock();
+
+            if (abortScript)
+                TerminateScript(step);
+            else
+            {
+                // the step may have started or terminated others: remove this one by identity
+                for (auto it = m_scriptScheduleMs.begin(); it != m_scriptScheduleMs.end(); ++it)
+                    if (it->second.script == step.script && it->second.sourceGuid == step.sourceGuid && it->second.targetGuid == step.targetGuid)
+                    {
+                        m_scriptScheduleMs.erase(it);
+                        break;
+                    }
+                sScriptMgr.DecreaseScheduledScriptCount();
+            }
+        }
+    }
 
     if (m_scriptSchedule.empty())
         return;
@@ -2686,28 +2768,7 @@ void Map::ScriptsProcess()
         ScriptAction const step = iter->second;
         lock.unlock();
 
-        WorldObject* source = nullptr;
-        WorldObject* target = nullptr;
-
-        bool scriptResultOk = (step.script->command != SCRIPT_COMMAND_DISABLED) &&
-                              FindScriptInitialTargets(source, target, step) &&
-                              FindScriptFinalTargets(source, target, *step.script) &&
-                              (!step.script->condition || IsConditionSatisfied(step.script->condition, target, this, source, CONDITION_FROM_DBSCRIPTS));
-
-        if (scriptResultOk)
-        {
-            if (step.script->command < SCRIPT_COMMAND_MAX)
-            {
-                // MCM: a module's own version of a core command (McmOverrideScriptCommand) runs instead of the core's
-                McmScriptCommandFn const over = McmScriptCommandOverride(step.script->command);
-                scriptResultOk = over ? over(this, *step.script, source, target)
-                                      : (this->*(m_ScriptCommands[step.script->command]))(*step.script, source, target);
-            }
-            else
-                scriptResultOk = McmRunScriptCommand(this, *step.script, source, target);
-        }
-        else
-            scriptResultOk = (step.script->raw.data[4] & SF_GENERAL_ABORT_ON_FAILURE) != 0;
+        bool scriptResultOk = RunScriptStep(step);
 
         lock.lock();
 
@@ -3548,8 +3609,8 @@ void Map::CrashUnload()
     }
     //UnloadAll(true);
 
-    if (!m_scriptSchedule.empty())
-        sScriptMgr.DecreaseScheduledScriptCount(m_scriptSchedule.size());
+    if (!m_scriptSchedule.empty() || !m_scriptScheduleMs.empty())
+        sScriptMgr.DecreaseScheduledScriptCount(m_scriptSchedule.size() + m_scriptScheduleMs.size());
 
     if (m_persistentState)
     {
@@ -3595,7 +3656,7 @@ void Map::PrintInfos(ChatHandler& handler)
     handler.PSendSysMessage("%u non player active", m_activeNonPlayers.size());
     handler.PSendSysMessage("%u objects to client update [%u threads]", m_objectsToClientUpdate.size(), m_objUpdatesThreads);
     handler.PSendSysMessage("%u objects relocated [%u threads]", m_unitsRelocated.size(), m_unitRelocationThreads);
-    handler.PSendSysMessage("%u scripts scheduled", m_scriptSchedule.size());
+    handler.PSendSysMessage("%u scripts scheduled", m_scriptSchedule.size() + m_scriptScheduleMs.size());
     handler.PSendSysMessage("Vis:%.1f Act:%.1f", m_visibilityDistance, m_gridActivationDistance);
 }
 

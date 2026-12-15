@@ -727,6 +727,11 @@ class Map : public GridRefManager<NGridType>
         typedef std::multimap<time_t, ScriptAction> ScriptScheduleMap;
         mutable MapMutexType      m_scriptSchedule_lock;
         ScriptScheduleMap m_scriptSchedule;
+        // MCM: steps whose row carries SF_GENERAL_DELAY_MS, keyed by the due time in ms of a steady clock
+        std::multimap<uint64_t, ScriptAction> m_scriptScheduleMs;
+        static uint64_t ScriptClockMs();
+        // runs one due step; true = the script must be terminated
+        bool RunScriptStep(ScriptAction const& step);
         std::unordered_map<uint32, time_t> m_areaTriggerCooldowns;
 
         InstanceData* m_data = nullptr;

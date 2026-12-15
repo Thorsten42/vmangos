@@ -523,6 +523,10 @@ enum eDataFlags
     SF_GENERAL_SKIP_MISSING_TARGETS = 0x10,                 // Command is skipped if source or target is not found, without printing an error.
 };
 
+// MCM: data_flags 0x200 (a module's rows layer): the row's delay is in milliseconds. Not part of ALL_DB_SCRIPT_FLAGS: a module registers the bit
+// (McmRegisterScriptFlags); the map keeps such steps on a millisecond schedule of its own.
+constexpr uint32 SF_GENERAL_DELAY_MS = 0x200;
+
 #define ALL_DB_SCRIPT_FLAGS (SF_GENERAL_SWAP_INITIAL_TARGETS | SF_GENERAL_SWAP_FINAL_TARGETS | SF_GENERAL_TARGET_SELF | SF_GENERAL_ABORT_ON_FAILURE | SF_GENERAL_SKIP_MISSING_TARGETS)
 
 struct ScriptInfo
