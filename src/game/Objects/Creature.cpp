@@ -2244,6 +2244,8 @@ void Creature::SetDeathState(DeathState s)
     // what a script set does not outlive the creature's life
     if (s == JUST_DIED)
         SetScriptEscort(ObjectGuid());
+    if (s == JUST_DIED || s == JUST_ALIVED)
+        ClearScriptUnitStates();
     // a hold does not outlive the life it was set in; only a hidden one touched the visibility
     if ((s == JUST_DIED || s == JUST_ALIVED) && m_hold != HOLD_NONE)
     {

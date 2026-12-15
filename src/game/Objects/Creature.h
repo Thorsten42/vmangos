@@ -165,6 +165,10 @@ class Creature : public Unit
         bool HasScriptEscort() const { return !m_scriptEscortGuid.IsEmpty(); }
         CreatureHold GetHold() const { return m_hold; }
         void SetHold(CreatureHold hold) { m_hold = hold; }
+        // the unit state bits a script row set (SCRIPT_COMMAND_UNIT_STATE, a module's row command): they do not outlive the creature's life
+        void AddScriptUnitState(uint32 mask) { m_scriptUnitStates |= mask; AddUnitState(mask); }
+        void ClearScriptUnitState(uint32 mask) { m_scriptUnitStates &= ~mask; ClearUnitState(mask); }
+        void ClearScriptUnitStates() { if (m_scriptUnitStates) ClearUnitState(m_scriptUnitStates); m_scriptUnitStates = 0; }
         bool IsVisibilityHold() const { return m_hold == HOLD_HIDDEN; }
         bool IsTemporarySummon() const { return m_subtype == CREATURE_SUBTYPE_TEMPORARY_SUMMON; }
         bool IsCorpse() const override { return GetDeathState() ==  CORPSE; }
@@ -655,6 +659,7 @@ class Creature : public Unit
         // Timers
         uint32 m_corpseDecayTimer;                          // (msecs)timer for death or corpse disappearance
         CreatureHold m_hold = HOLD_NONE;
+        uint32 m_scriptUnitStates = 0;
         ObjectGuid m_scriptEscortGuid;
         bool m_scriptEscortNoPull = false;
         float m_scriptEscortAssistRange = 0.0f;

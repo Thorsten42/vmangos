@@ -322,6 +322,8 @@ class CreatureEventAI : public BasicAI
 
         void JustRespawned() override;
         void Reset();
+        bool CanBeLooted() const override { return !m_lootBlocked; }
+        void SetLootBlocked(bool blocked) { m_lootBlocked = blocked; }   // SCRIPT_COMMAND_SET_LOOT_BLOCK (a module's row command), cleared by Reset
         void JustReachedHome() override;
         void EnterCombat(Unit* enemy) override;
         void EnterEvadeMode() override;
@@ -361,6 +363,7 @@ class CreatureEventAI : public BasicAI
         void UpdateEventsOn_MoveInLineOfSight(Unit* pWho);
 
         bool   m_bLeavingCombat = false;
+        bool   m_lootBlocked = false;
         bool   m_holdPausesTimers = false;
         bool   m_holdKeepsTargetGuid = false;
         bool   m_holdNoSelfEvade = false;

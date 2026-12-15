@@ -602,6 +602,7 @@ void CreatureEventAI::Reset()
     m_EventUpdateTime = EVENT_UPDATE_TIME;
     m_EventDiff = 0;
     EndHold();
+    m_lootBlocked = false;
 
     if (m_bEmptyList)
         return;
