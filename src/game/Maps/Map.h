@@ -731,7 +731,11 @@ class Map : public GridRefManager<NGridType>
         std::multimap<uint64_t, ScriptAction> m_scriptScheduleMs;
         static uint64_t ScriptClockMs();
         // runs one due step; true = the script must be terminated
-        bool RunScriptStep(ScriptAction const& step);
+        // 0 = done, 1 = terminate the script, 2 = hold (HOLD_WHILE_VICTIM / HOLD_WHILE_PLAYER_GONE: nothing ran)
+        int RunScriptStep(ScriptAction const& step, bool& playerGone);
+        void HoldScriptSteps(ScriptAction const& step, bool playerGone, uint64_t nowMs);   // schedule lock held
+        void PauseFightingScriptSteps(uint64_t elapsedMs);
+        uint64_t m_lastScriptsProcessMs = 0;
         std::unordered_map<uint32, time_t> m_areaTriggerCooldowns;
 
         InstanceData* m_data = nullptr;

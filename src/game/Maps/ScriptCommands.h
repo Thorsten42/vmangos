@@ -526,6 +526,10 @@ enum eDataFlags
 // MCM: data_flags 0x200 (a module's rows layer): the row's delay is in milliseconds. Not part of ALL_DB_SCRIPT_FLAGS: a module registers the bit
 // (McmRegisterScriptFlags); the map keeps such steps on a millisecond schedule of its own.
 constexpr uint32 SF_GENERAL_DELAY_MS = 0x200;
+constexpr uint32 SF_GENERAL_HOLD_WHILE_VICTIM = 0x80;        // the step waits (with every pending step of its script) while its source creature has a victim
+constexpr uint32 SF_GENERAL_SEARCH_FROM_TARGET = 0x100;      // the target_type search runs from the provided target (the source when there is none)
+constexpr uint32 SF_GENERAL_PAUSE_WHILE_FIGHTING = 0x800;    // with DELAY_MS: the countdown stops while the source creature is in combat or evading
+constexpr uint32 SF_GENERAL_HOLD_WHILE_PLAYER_GONE = 0x2000; // the step waits while the player the script was started for is not in the world
 
 #define ALL_DB_SCRIPT_FLAGS (SF_GENERAL_SWAP_INITIAL_TARGETS | SF_GENERAL_SWAP_FINAL_TARGETS | SF_GENERAL_TARGET_SELF | SF_GENERAL_ABORT_ON_FAILURE | SF_GENERAL_SKIP_MISSING_TARGETS)
 
@@ -1129,6 +1133,8 @@ struct ScriptAction
     ObjectGuid sourceGuid;
     ObjectGuid targetGuid;
     ScriptInfo const* script;                               // pointer to static script data
+    uint64_t heldSinceMs = 0;                               // MCM: HOLD_WHILE_PLAYER_GONE, the start of the absence and the last hold (steady clock ms)
+    uint64_t heldLastMs = 0;
 
     bool IsSameScript(uint32 id, ObjectGuid sourceGuid, ObjectGuid targetGuid) const
     {

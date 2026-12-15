@@ -2647,7 +2647,9 @@ bool Map::FindScriptFinalTargets(WorldObject*& source, WorldObject*& target, Scr
         // Cast Spell scripts include spellinfo in target finding
         SpellEntry const* pSpellInfo = (script.command == SCRIPT_COMMAND_CAST_SPELL) ? sSpellMgr.GetSpellEntry(script.castSpell.spellId) : nullptr;
         McmSetTargetStep(&script);                          // MCM: a module's target type may read the step
-        target = GetTargetByType(source, target, this, script.target_type, script.target_param1, script.target_param2, pSpellInfo);
+        // MCM: SF_GENERAL_SEARCH_FROM_TARGET runs the search from the provided target (the source when there is none)
+        WorldObject* const searchFrom = ((script.raw.data[4] & SF_GENERAL_SEARCH_FROM_TARGET) && target) ? target : source;
+        target = GetTargetByType(searchFrom, target, this, script.target_type, script.target_param1, script.target_param2, pSpellInfo);
         McmSetTargetStep(nullptr);
         if (!target)
         {
@@ -2698,15 +2700,31 @@ void Map::TerminateScript(ScriptAction const& step)
     }
 }
 
-bool Map::RunScriptStep(ScriptAction const& step)
+int Map::RunScriptStep(ScriptAction const& step, bool& playerGone)
 {
     WorldObject* source = nullptr;
     WorldObject* target = nullptr;
+    playerGone = false;
 
-    bool scriptResultOk = (step.script->command != SCRIPT_COMMAND_DISABLED) &&
-                          FindScriptInitialTargets(source, target, step) &&
-                          FindScriptFinalTargets(source, target, *step.script) &&
-                          (!step.script->condition || IsConditionSatisfied(step.script->condition, target, this, source, CONDITION_FROM_DBSCRIPTS));
+    bool scriptResultOk = (step.script->command != SCRIPT_COMMAND_DISABLED);
+    // SF_GENERAL_HOLD_WHILE_PLAYER_GONE: the player the script was started for is not in the world here; no target is resolved
+    if (scriptResultOk && (step.script->raw.data[4] & SF_GENERAL_HOLD_WHILE_PLAYER_GONE) && step.targetGuid.IsPlayer())
+    {
+        Player* eventPlayer = GetPlayer(step.targetGuid);
+        if (!eventPlayer || !eventPlayer->IsInWorld())
+        {
+            playerGone = true;
+            return 2;
+        }
+    }
+    scriptResultOk = scriptResultOk && FindScriptInitialTargets(source, target, step) && FindScriptFinalTargets(source, target, *step.script);
+
+    // SF_GENERAL_HOLD_WHILE_VICTIM: nothing of the step runs while its source creature has a victim
+    if (scriptResultOk && (step.script->raw.data[4] & SF_GENERAL_HOLD_WHILE_VICTIM) && source && source->IsCreature() &&
+        static_cast<Creature*>(source)->GetVictim())
+        return 2;
+
+    scriptResultOk = scriptResultOk && (!step.script->condition || IsConditionSatisfied(step.script->condition, target, this, source, CONDITION_FROM_DBSCRIPTS));
 
     if (scriptResultOk)
     {
@@ -2722,7 +2740,121 @@ bool Map::RunScriptStep(ScriptAction const& step)
     }
     else
         scriptResultOk = (step.script->raw.data[4] & SF_GENERAL_ABORT_ON_FAILURE) != 0;
-    return scriptResultOk;
+    return scriptResultOk ? 1 : 0;
+}
+
+// A held step and every pending step of the same started script move later together, so their gaps stay: one second (one ms on the
+// millisecond schedule), never still due. HOLD_WHILE_PLAYER_GONE gives up after 10 minutes of one absence (a hold gap over 5 s is a new absence).
+void Map::HoldScriptSteps(ScriptAction const& step, bool playerGone, uint64_t nowMs)
+{
+    uint64_t holdSince = nowMs;
+    if (playerGone)
+    {
+        uint64_t oldest = 0;
+        auto const consider = [&](ScriptAction const& a)
+        {
+            if (a.heldSinceMs && a.heldLastMs && nowMs - a.heldLastMs <= 5000 && (!oldest || a.heldSinceMs < oldest))
+                oldest = a.heldSinceMs;
+        };
+        consider(step);
+        for (auto const& q : m_scriptSchedule)
+            if (q.second.IsSameScript(step.script->id, step.sourceGuid, step.targetGuid))
+                consider(q.second);
+        for (auto const& q : m_scriptScheduleMs)
+            if (q.second.IsSameScript(step.script->id, step.sourceGuid, step.targetGuid))
+                consider(q.second);
+        holdSince = oldest ? oldest : nowMs;
+        if (nowMs - holdSince >= 600000)
+        {
+            sLog.Out(LOG_BASIC, LOG_LVL_ERROR, "Script %u of map %u was dropped: the player it waited for has been out of the world for %u seconds.", step.script->id, GetId(), uint32((nowMs - holdSince) / 1000));
+            TerminateScript(step);
+            return;
+        }
+    }
+    time_t const nowSec = sWorld.GetGameTime();
+    std::vector<std::pair<time_t, ScriptAction> > held;
+    for (auto it = m_scriptSchedule.begin(); it != m_scriptSchedule.end();)
+    {
+        if (it->second.IsSameScript(step.script->id, step.sourceGuid, step.targetGuid))
+        {
+            held.push_back(*it);
+            m_scriptSchedule.erase(it++);
+        }
+        else
+            ++it;
+    }
+    if (!held.empty())
+    {
+        time_t const front = held.front().first;
+        time_t const shift = front >= nowSec + 1 ? 1 : nowSec + 1 - front;
+        for (auto& entry : held)
+        {
+            if (playerGone) { entry.second.heldSinceMs = holdSince; entry.second.heldLastMs = nowMs; }
+            m_scriptSchedule.insert(ScriptScheduleMap::value_type(entry.first + shift, entry.second));
+        }
+    }
+    std::vector<std::pair<uint64_t, ScriptAction> > heldMs;
+    for (auto it = m_scriptScheduleMs.begin(); it != m_scriptScheduleMs.end();)
+    {
+        if (it->second.IsSameScript(step.script->id, step.sourceGuid, step.targetGuid))
+        {
+            heldMs.push_back(*it);
+            m_scriptScheduleMs.erase(it++);
+        }
+        else
+            ++it;
+    }
+    if (!heldMs.empty())
+    {
+        uint64_t const front = heldMs.front().first;
+        uint64_t const shift = front >= ScriptClockMs() + 1 ? 1 : ScriptClockMs() + 1 - front;
+        for (auto& entry : heldMs)
+        {
+            if (playerGone) { entry.second.heldSinceMs = holdSince; entry.second.heldLastMs = nowMs; }
+            m_scriptScheduleMs.insert(std::make_pair(entry.first + shift, entry.second));
+        }
+    }
+}
+
+// SF_GENERAL_PAUSE_WHILE_FIGHTING: the pending ms steps that carry it do not count down while their source creature is in combat or evading
+void Map::PauseFightingScriptSteps(uint64_t elapsedMs)
+{
+    std::vector<ObjectGuid> sources;
+    {
+        std::lock_guard<std::mutex> lock(m_scriptSchedule_lock);
+        for (auto const& entry : m_scriptScheduleMs)
+            if ((entry.second.script->raw.data[4] & SF_GENERAL_PAUSE_WHILE_FIGHTING) &&
+                std::find(sources.begin(), sources.end(), entry.second.sourceGuid) == sources.end())
+                sources.push_back(entry.second.sourceGuid);
+    }
+    std::vector<ObjectGuid> fighting;
+    for (ObjectGuid const& guid : sources)
+    {
+        WorldObject* source = GetWorldObjectOrPlayer(guid);
+        if (source && source->IsCreature())
+        {
+            Creature* creature = static_cast<Creature*>(source);
+            if (creature->IsInCombat() || creature->IsInEvadeMode())
+                fighting.push_back(guid);
+        }
+    }
+    if (fighting.empty())
+        return;
+    std::lock_guard<std::mutex> lock(m_scriptSchedule_lock);
+    std::vector<std::pair<uint64_t, ScriptAction> > moved;
+    for (auto it = m_scriptScheduleMs.begin(); it != m_scriptScheduleMs.end();)
+    {
+        if ((it->second.script->raw.data[4] & SF_GENERAL_PAUSE_WHILE_FIGHTING) &&
+            std::find(fighting.begin(), fighting.end(), it->second.sourceGuid) != fighting.end())
+        {
+            moved.push_back(*it);
+            m_scriptScheduleMs.erase(it++);
+        }
+        else
+            ++it;
+    }
+    for (auto const& entry : moved)
+        m_scriptScheduleMs.insert(std::make_pair(entry.first + elapsedMs, entry.second));
 }
 
 // Process queued scripts
@@ -2730,18 +2862,30 @@ void Map::ScriptsProcess()
 {
     std::unique_lock<std::mutex> lock(m_scriptSchedule_lock);
 
+    uint64_t const nowMs = ScriptClockMs();
+    uint64_t const elapsedMs = (m_lastScriptsProcessMs && nowMs > m_lastScriptsProcessMs) ? nowMs - m_lastScriptsProcessMs : 0;
+    m_lastScriptsProcessMs = nowMs;
+    if (elapsedMs && !m_scriptScheduleMs.empty())
+    {
+        lock.unlock();
+        PauseFightingScriptSteps(elapsedMs);
+        lock.lock();
+    }
+
     // MCM: the millisecond schedule first (rows with SF_GENERAL_DELAY_MS), due at the first update at or after their time
     if (!m_scriptScheduleMs.empty())
     {
-        uint64_t const nowMs = ScriptClockMs();
         while (!m_scriptScheduleMs.empty() && m_scriptScheduleMs.begin()->first <= nowMs)
         {
             ScriptAction const step = m_scriptScheduleMs.begin()->second;
             lock.unlock();
-            bool const abortScript = RunScriptStep(step);
+            bool playerGone = false;
+            int const res = RunScriptStep(step, playerGone);
             lock.lock();
 
-            if (abortScript)
+            if (res == 2)
+                HoldScriptSteps(step, playerGone, nowMs);
+            else if (res == 1)
                 TerminateScript(step);
             else
             {
@@ -2768,12 +2912,15 @@ void Map::ScriptsProcess()
         ScriptAction const step = iter->second;
         lock.unlock();
 
-        bool scriptResultOk = RunScriptStep(step);
+        bool playerGone = false;
+        int const res = RunScriptStep(step, playerGone);
 
         lock.lock();
 
+        if (res == 2)
+            HoldScriptSteps(step, playerGone, nowMs);
         // Command returns true if we should abort script.
-        if (scriptResultOk)
+        else if (res == 1)
             TerminateScript(step);
         else
         {
