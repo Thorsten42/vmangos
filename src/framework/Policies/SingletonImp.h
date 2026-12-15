@@ -24,6 +24,10 @@
 
 #include "Singleton.h"
 
+// A dynamic module (MCM_MODULE_DLL) does not instantiate the core's singletons: Instance() of a core class is the one exported by the
+// host exe, and its si_instance / si_destroyed stay there. Core and static builds are unchanged.
+#ifndef MCM_MODULE_DLL
+
 // avoid the using namespace here cuz
 // its a .h file afterall
 
@@ -70,6 +74,8 @@ void MaNGOS::Singleton<T, ThreadingModel, CreatePolicy, LifeTimePolicy>::Destroy
     si_instance = nullptr;
     si_destroyed = true;
 }
+
+#endif // MCM_MODULE_DLL
 
 #define INSTANTIATE_SINGLETON_4(TYPE, THREADINGMODEL, CREATIONPOLICY, OBJECTLIFETIME) \
     template <> TYPE* MaNGOS::Singleton<TYPE, THREADINGMODEL, CREATIONPOLICY, OBJECTLIFETIME >::si_instance = 0; \
