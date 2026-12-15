@@ -56,8 +56,15 @@ bool WDT_file::prepareLoadedData()
     main = (wdt_MAIN*)((uint8*)mphd + mphd->size + 8);
     if (!main->prepareLoadedData())
         return false;
-    wmo = (wdt_MWMO*)((uint8*)main + main->size + 8);
-    if (!wmo->prepareLoadedData())
-        return false;
+    // A WDT patched by the Turtle client may end after MAIN (no MWMO chunk at all); the chunk is not used by the extractor
+    uint8* wmoPos = (uint8*)main + main->size + 8;
+    if (wmoPos + 8 > data + data_size)
+        wmo = 0;
+    else
+    {
+        wmo = (wdt_MWMO*)wmoPos;
+        if (!wmo->prepareLoadedData())
+            return false;
+    }
     return true;
 }
