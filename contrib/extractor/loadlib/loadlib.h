@@ -31,6 +31,7 @@ typedef std::uint16_t uint16;
 typedef std::uint8_t uint8;
 
 #define FILE_FORMAT_VERSION    18
+#define FILE_FORMAT_VERSION_TURTLE 19
 
 // Chunk magics are stored reversed, so the MVER chunk starts with the bytes "REVM".
 inline bool isChunk(char const* fcc_txt, char const* magic)

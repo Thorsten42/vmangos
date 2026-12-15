@@ -51,7 +51,8 @@ bool FileLoader::prepareLoadedData()
     version = (file_MVER*) data;
     if (!isChunk(version->fcc_txt, "MVER"))
         return false;
-    if (version->ver != FILE_FORMAT_VERSION)
+    // Eight Azeroth tiles of the Turtle client (Azeroth_28_49 .. 29_52) carry MVER 19, the chunk layout the extractor reads is the same
+    if (version->ver != FILE_FORMAT_VERSION && version->ver != FILE_FORMAT_VERSION_TURTLE)
         return false;
     return true;
 }
