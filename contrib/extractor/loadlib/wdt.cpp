@@ -58,7 +58,7 @@ bool WDT_file::prepareLoadedData()
         return false;
     // A WDT patched by the Turtle client may end after MAIN (no MWMO chunk at all); the chunk is not used by the extractor
     uint8* wmoPos = (uint8*)main + main->size + 8;
-    if (wmoPos + 8 > data + data_size)
+    if (wmoPos + 8 > GetData() + GetDataSize())
         wmo = 0;
     else
     {
