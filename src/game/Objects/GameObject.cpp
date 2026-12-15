@@ -790,6 +790,12 @@ void GameObject::AddUniqueUse(Player* player)
         }
 }
 
+std::vector<ObjectGuid> GameObject::GetUniqueUserGuids()
+{
+    std::shared_lock<nonstd::shared_mutex> guard(m_UniqueUsers_lock);
+    return std::vector<ObjectGuid>(m_UniqueUsers.begin(), m_UniqueUsers.end());
+}
+
 void GameObject::RemoveUniqueUse(Player const* player)
 {
     const std::lock_guard<nonstd::shared_mutex> guard(m_UniqueUsers_lock);

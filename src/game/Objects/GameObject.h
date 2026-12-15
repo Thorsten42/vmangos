@@ -188,6 +188,7 @@ class GameObject : public SpellCaster
         void RemoveUniqueUse(Player const* player);
         bool HasUniqueUser(Player const* player);
         uint32 GetUniqueUseCount();
+        std::vector<ObjectGuid> GetUniqueUserGuids();
 
         void AddUse() { ++m_useTimes; }
         uint32 GetUseCount() const { return m_useTimes; }
