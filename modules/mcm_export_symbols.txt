@@ -1,0 +1,17 @@
+# Free functions and variables a module may use besides the classes of mcm_export_classes.txt (see tools/mcm/gen_exports.py).
+# Adding a line publishes it (API minor bump).
+urand
+frand
+rand_norm_f
+MaNGOS::at_exit
+MaNGOS::Errors::PrintStacktraceAndThrow
+IsConditionSatisfied
+GetTargetByType
+GetCreatureListWithEntryInGrid
+DoScriptText
+DoOrSimulateScriptTextForMap
+sMapStorage
+sConditionStorage
+sGenericScripts
+# defined by the host executable itself (Main.cpp), not in a library
+=?WorldDatabase@@3VDatabaseMysql@@A DATA
