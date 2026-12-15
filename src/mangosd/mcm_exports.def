@@ -6126,6 +6126,9 @@ EXPORTS
     ?read@SpellCastTargets@@QEAAXAEAVByteBuffer@@@Z
     ?resetMarkedCells@Map@@QEAAXXZ
     ?sConditionStorage@@3VSQLStorage@@A DATA
+    ?sAreaStorage@@3VSQLStorage@@A DATA
+    ?sSkillLineStore@@3V?$DBCStorage@USkillLineEntry@@@@A DATA
+    ?Meets@ConditionEntry@@QEBA_NPEBVWorldObject@@PEBVMap@@0W4ConditionSource@@@Z
     ?sGenericScripts@@3V?$map@IV?$multimap@IUScriptInfo@@U?$less@I@std@@V?$allocator@U?$pair@$$CBIUScriptInfo@@@std@@@3@@std@@U?$less@I@2@V?$allocator@U?$pair@$$CBIV?$multimap@IUScriptInfo@@U?$less@I@std@@V?$allocator@U?$pair@$$CBIUScriptInfo@@@std@@@3@@std@@@std@@@2@@std@@A DATA
     ?sMapStorage@@3VSQLStorage@@A DATA
     ?setConfig@World@@AEAAXW4eConfigBoolValues@@PEBD_N@Z
