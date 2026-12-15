@@ -487,6 +487,60 @@ void CreatureEventAI::JustRespawned()
             ProcessEvent(i);
 }
 
+static bool IsSettableEventTimer(CreatureEventAI_Event const& e)
+{
+    return e.event_type == EVENT_T_TIMER_IN_COMBAT || e.event_type == EVENT_T_TIMER_OOC;
+}
+
+bool CreatureEventAI::SetEventTimer(uint32 eventId, uint32 ms, bool onlyIfDisarmed, bool raise)
+{
+    for (auto& holder : m_CreatureEventAIList)
+    {
+        if (holder.Event.event_id != eventId)
+            continue;
+        if (!IsSettableEventTimer(holder.Event))
+            return false;
+        if (onlyIfDisarmed && holder.Enabled)
+            return true;
+        if (raise && (!holder.Enabled || holder.Time >= ms))
+            return true;
+        holder.Time = ms;
+        holder.Enabled = true;
+        return true;
+    }
+    return false;
+}
+
+bool CreatureEventAI::DisarmEventTimer(uint32 eventId)
+{
+    for (auto& holder : m_CreatureEventAIList)
+    {
+        if (holder.Event.event_id != eventId)
+            continue;
+        if (!IsSettableEventTimer(holder.Event))
+            return false;
+        holder.Time = 0;
+        holder.Enabled = false;
+        return true;
+    }
+    return false;
+}
+
+bool CreatureEventAI::GetEventTimer(uint32 eventId, uint32& ms, bool& live) const
+{
+    for (auto const& holder : m_CreatureEventAIList)
+    {
+        if (holder.Event.event_id != eventId)
+            continue;
+        if (!IsSettableEventTimer(holder.Event))
+            return false;
+        ms = holder.Time;
+        live = holder.Enabled;
+        return true;
+    }
+    return false;
+}
+
 void CreatureEventAI::Reset()
 {
     m_EventUpdateTime = EVENT_UPDATE_TIME;

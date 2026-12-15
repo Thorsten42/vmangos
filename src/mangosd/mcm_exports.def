@@ -4367,6 +4367,9 @@ EXPORTS
     ?McmRunAreaTriggerHooks@@YAXPEAVPlayer@@I@Z
     ?McmRegisterWorldHooks@@YAXAEBUMcmWorldHooks@@@Z
     ?McmGetWorldHooks@@YAPEBUMcmWorldHooks@@XZ
+    ?SetEventTimer@CreatureEventAI@@QEAA_NII_N0@Z
+    ?DisarmEventTimer@CreatureEventAI@@QEAA_NI@Z
+    ?GetEventTimer@CreatureEventAI@@QEBA_NIAEAIAEA_N@Z
     ??0ZoneScript@@QEAA@XZ
     ??1ZoneScript@@UEAA@XZ
     ?OnPlayerEnter@ZoneScript@@UEAAXPEAVPlayer@@@Z

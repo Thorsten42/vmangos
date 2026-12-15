@@ -304,6 +304,14 @@ class CreatureEventAI : public BasicAI
 
         void GetAIInformation(ChatHandler& reader) override;
 
+        // The timer events (types 0 and 1: in combat, out of combat) of the creature by their event id, for a module's script rows.
+        // SetEventTimer: the event's wait becomes ms and it is enabled again; onlyIfDisarmed leaves a running one alone, raise only
+        // lengthens a running one. DisarmEventTimer: wait 0 and disabled. GetEventTimer: the wait left and whether it is enabled.
+        // All three return false when the creature has no timer event with that id.
+        bool SetEventTimer(uint32 eventId, uint32 ms, bool onlyIfDisarmed = false, bool raise = false);
+        bool DisarmEventTimer(uint32 eventId);
+        bool GetEventTimer(uint32 eventId, uint32& ms, bool& live) const;
+
         void JustRespawned() override;
         void Reset();
         void JustReachedHome() override;
