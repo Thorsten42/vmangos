@@ -310,6 +310,7 @@ class CreatureEventAI : public BasicAI
         // OnCombatStop's EVENT_T_LEAVE_COMBAT rows are running (the creature still reads as in combat there)
         bool IsLeavingCombat() const { return m_bLeavingCombat; }
         void AttackStart(Unit* pVictim) override;
+        bool AssistEscortPlayer(Unit* pWho);
 
         // The timer events (types 0 and 1: in combat, out of combat) of the creature by their event id, for a module's script rows.
         // SetEventTimer: the event's wait becomes ms and it is enabled again; onlyIfDisarmed leaves a running one alone, raise only

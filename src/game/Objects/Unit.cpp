@@ -6070,7 +6070,9 @@ void Unit::SetInCombatState(uint32 combatTimer, Unit* pEnemy)
     if (creatureNotInCombat)
     {
         auto pCreature = ToCreature();
-        pCreature->SetCombatStartPosition(GetPositionX(), GetPositionY(), GetPositionZ());
+        // an escort under a script that is returning to its fight start keeps it, as the escort AI does
+        if (!(pCreature->HasScriptEscort() && pCreature->GetMotionMaster()->GetCurrentMovementGeneratorType() == HOME_MOTION_TYPE))
+            pCreature->SetCombatStartPosition(GetPositionX(), GetPositionY(), GetPositionZ());
         OnEnterCombat(pEnemy, true);
 
         // Some bosses are set into combat with zone

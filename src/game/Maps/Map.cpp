@@ -1167,10 +1167,29 @@ bool ScriptedEvent::UpdateEvent()
     if (m_uiSwitchRange)
         SwitchTarget(m_uiSwitchRange, m_bSwitchFollowerOnly);
 
+    // SF_MAPEVENT_FAIL_PLAYER_GONE: the player of the event (its target, or the escort mark's player) is not in the world on this map
+    if (m_bFailWhenPlayerGone)
+    {
+        ObjectGuid const playerGuid = m_Target.IsPlayer() ? m_Target : m_EscortMarkPlayer;
+        if (!playerGuid.IsEmpty())
+        {
+            Player* pPlayer = m_Map.GetPlayer(playerGuid);
+            if (!pPlayer || !pPlayer->IsInWorld())
+            {
+                EndEvent(false);
+                return true;
+            }
+        }
+    }
+
+    // the failure conditions are read on every m_uiFailureCheckEvery-th tick only
+    ++m_uiTick;
+    bool const checkFailure = m_uiTick >= m_uiFirstFailureCheck && ((m_uiTick - m_uiFirstFailureCheck) % m_uiFailureCheckEvery) == 0;
+
     WorldObject* pSource = GetSourceObject();
     WorldObject* pTarget = GetTargetObject();
 
-    if (m_uiFailureCondition && IsConditionSatisfied(m_uiFailureCondition, pTarget, &m_Map, pSource, CONDITION_FROM_MAP_EVENT))
+    if (checkFailure && m_uiFailureCondition && IsConditionSatisfied(m_uiFailureCondition, pTarget, &m_Map, pSource, CONDITION_FROM_MAP_EVENT))
     {
         EndEvent(false);
         return true;
@@ -1188,7 +1207,7 @@ bool ScriptedEvent::UpdateEvent()
         if (!pObject || !pObject->IsInWorld())
             continue;
 
-        if (target.uiFailureCondition && IsConditionSatisfied(target.uiFailureCondition, pObject, &m_Map, pSource, CONDITION_FROM_MAP_EVENT))
+        if (checkFailure && target.uiFailureCondition && IsConditionSatisfied(target.uiFailureCondition, pObject, &m_Map, pSource, CONDITION_FROM_MAP_EVENT))
         {
             EndEvent(false);
             return true;
@@ -1206,6 +1225,23 @@ bool ScriptedEvent::UpdateEvent()
 void ScriptedEvent::EndEvent(bool bSuccess)
 {
     m_bEnded = true;
+
+    // undo the escort marks of SF_MAPEVENT_ESCORT_*, only where they still carry what this event set
+    if (!m_EscortMarkPlayer.IsEmpty())
+    {
+        Player* pMarked = m_Map.GetPlayer(m_EscortMarkPlayer);
+        if (pMarked && pMarked->IsInWorld() && pMarked->GetEscortingGuid() == m_Source)
+            pMarked->SetEscortingGuid(ObjectGuid());
+        m_EscortMarkPlayer = ObjectGuid();
+    }
+    if (!m_EscortStateCreature.IsEmpty())
+    {
+        Creature* pEscort = m_Map.GetCreature(m_EscortStateCreature);
+        if (pEscort && pEscort->IsInWorld() && pEscort->GetScriptEscort() == m_EscortStateTarget)
+            pEscort->SetScriptEscort(ObjectGuid());
+        m_EscortStateCreature = ObjectGuid();
+        m_EscortStateTarget = ObjectGuid();
+    }
 
     if (bSuccess && m_uiSuccessScript)
         m_Map.ScriptsStart(sGenericScripts, m_uiSuccessScript, m_Source, m_Target);

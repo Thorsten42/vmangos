@@ -236,6 +236,15 @@ struct ScriptedEvent
     std::vector<ScriptedEventTarget> m_vTargets;
 
     // EDIT_MAP_EVENT_STICKY: the range and the follower flag of the switch applied at the start of every tick (0 = none)
+    // The failure conditions are read every m_uiFailureCheckEvery-th tick (1 = every tick) from the tick m_uiFirstFailureCheck; expiry and success every tick.
+    uint32 m_uiFailureCheckEvery = 1;
+    uint32 m_uiFirstFailureCheck = 1;
+    uint32 m_uiTick = 0;
+    bool m_bFailWhenPlayerGone = false;                     // SF_MAPEVENT_FAIL_PLAYER_GONE
+    // The escort marks of SF_MAPEVENT_ESCORT_*: the guids they were set on, so that EndEvent only undoes what this event set.
+    ObjectGuid m_EscortMarkPlayer;                          // the Player whose escorting guid is m_Source's
+    ObjectGuid m_EscortStateCreature;                       // the Creature that carries m_EscortStateTarget as its script escort
+    ObjectGuid m_EscortStateTarget;
     uint32 m_uiSwitchRange = 0;
     bool m_bSwitchFollowerOnly = false;
 

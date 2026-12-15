@@ -155,6 +155,14 @@ class Creature : public Unit
         bool IsTotem() const { return m_subtype == CREATURE_SUBTYPE_TOTEM; }
         Totem const* ToTotem() const { return IsTotem() ? reinterpret_cast<Totem const*>(this) : nullptr; }
         Totem* ToTotem() { return IsTotem() ? reinterpret_cast<Totem*>(this) : nullptr; }
+        // A creature that escorts a player under a script (SF_MAPEVENT_ESCORT_STATE): it helps the player in a fight as npc_escortAI does
+        void SetScriptEscort(ObjectGuid const& guid) { m_scriptEscortGuid = guid; if (guid.IsEmpty()) { m_scriptEscortNoPull = false; m_scriptEscortAssistRange = 0.0f; } }
+        void SetScriptEscortAssistRange(float range) { m_scriptEscortAssistRange = range; }
+        float GetScriptEscortAssistRange() const { return m_scriptEscortAssistRange > 0.0f ? m_scriptEscortAssistRange : 40.0f; }
+        void SetScriptEscortNoPull(bool noPull) { m_scriptEscortNoPull = noPull; }
+        bool HasScriptEscortNoPull() const { return m_scriptEscortNoPull; }
+        ObjectGuid const& GetScriptEscort() const { return m_scriptEscortGuid; }
+        bool HasScriptEscort() const { return !m_scriptEscortGuid.IsEmpty(); }
         CreatureHold GetHold() const { return m_hold; }
         void SetHold(CreatureHold hold) { m_hold = hold; }
         bool IsVisibilityHold() const { return m_hold == HOLD_HIDDEN; }
@@ -647,6 +655,9 @@ class Creature : public Unit
         // Timers
         uint32 m_corpseDecayTimer;                          // (msecs)timer for death or corpse disappearance
         CreatureHold m_hold = HOLD_NONE;
+        ObjectGuid m_scriptEscortGuid;
+        bool m_scriptEscortNoPull = false;
+        float m_scriptEscortAssistRange = 0.0f;
         time_t m_respawnTime;                               // (secs) time of next respawn
         uint32 m_respawnDelay;                              // (secs) delay between corpse disappearance and respawning
         uint32 m_corpseDelay;                               // (secs) delay between death and corpse disappearance

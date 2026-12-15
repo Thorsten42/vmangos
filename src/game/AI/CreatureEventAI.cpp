@@ -788,10 +788,53 @@ void CreatureEventAI::EnterCombat(Unit* enemy)
     m_EventDiff = 0;
 }
 
+bool CreatureEventAI::AssistEscortPlayer(Unit* pWho)
+{
+    float const maxAssistDistance = m_creature->GetScriptEscortAssistRange();
+
+    if (!pWho->GetVictim())
+        return false;
+
+    // Experimental (unknown) flag not present
+    if (!m_creature->CanAssistPlayers())
+        return false;
+
+    if (m_creature->HasUnitState(UNIT_STATE_STUNNED | UNIT_STATE_FEIGN_DEATH))
+        return false;
+
+    //not a player
+    if (!pWho->GetVictim()->GetCharmerOrOwnerPlayerOrPlayerItself())
+        return false;
+
+    //never attack friendly
+    if (m_creature->IsFriendlyTo(pWho))
+        return false;
+
+    //too far away and no free sight?
+    if (m_creature->IsWithinDistInMap(pWho, maxAssistDistance) && m_creature->IsWithinLOSInMap(pWho))
+    {
+        //already fighting someone?
+        if (!m_creature->GetVictim())
+        {
+            AttackStart(pWho);
+            return true;
+        }
+
+        pWho->SetInCombatWith(m_creature);
+        m_creature->AddThreat(pWho);
+        return true;
+    }
+
+    return false;
+}
+
 void CreatureEventAI::MoveInLineOfSight(Unit* pWho)
 {
     // a hold in a fight picks no one up and fires no OOC_LOS rows
     if (IsHoldBlindInCombat())
+        return;
+
+    if (m_creature->HasScriptEscort() && pWho->IsTargetable(true, false) && pWho->IsInAccessablePlaceFor(m_creature) && AssistEscortPlayer(pWho))
         return;
 
     // Check for OOC LOS Event
@@ -880,6 +923,14 @@ void CreatureEventAI::MovementInform(uint32 type, uint32 id)
 
 void CreatureEventAI::UpdateAI(uint32 const diff)
 {
+    // An escort under a script: what is hostile in aggro range is pulled onto it, as the escort AI does for a passive escort
+    if (m_creature->HasScriptEscort() && !m_creature->HasScriptEscortNoPull() && !m_creature->IsInCombat())
+    {
+        if (Unit* pTarget = m_creature->SelectNearestHostileUnitInAggroRange(true))
+            if (pTarget->IsCreature() && pTarget->AI() && !pTarget->GetCharmInfo() && !pTarget->IsInCombat())
+                pTarget->AI()->AttackStart(m_creature);
+    }
+
     // SET_VISIBILITY with SVF_HOLD hid it, or COMBAT_HOLD stopped it: the target stays clear, no pick, no swing, no spells; timers and events run.
     // A soft hold with COMBAT_HOLD 0x10 still picks (first, as a script that picks and then clears the guid); with 0x40 it keeps its victim and swings and casts.
     CreatureHold const holdState = m_creature->GetHold();
