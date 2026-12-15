@@ -553,6 +553,12 @@ class Map : public GridRefManager<NGridType>
             std::shared_lock<nonstd::shared_mutex> lock(m_objectsStore_lock);
             return m_objectsStore.find<T>(guid, (T*)nullptr);
         }
+        // a callback per stored object of one type, under the store's read lock (the callback must not insert or erase objects)
+        template <typename T, typename FUNC> void ForEachStoredObject(FUNC&& fn)
+        {
+            std::shared_lock<nonstd::shared_mutex> lock(m_objectsStore_lock);
+            m_objectsStore.for_each<T>(fn);
+        }
         void AddUpdateObject(Object *obj);
 
         void RemoveUpdateObject(Object *obj);

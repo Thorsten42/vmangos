@@ -76,6 +76,13 @@ class TypeUnorderedMapContainer
             return TypeUnorderedMapContainer::find(i_elements, hdl, (SPECIFIC_TYPE*)nullptr);
         }
 
+        // every stored object of one type, in the container's order (a callback per object)
+        template<class SPECIFIC_TYPE, class FUNC>
+        void for_each(FUNC&& fn)
+        {
+            TypeUnorderedMapContainer::visit(i_elements, fn, (SPECIFIC_TYPE*)nullptr);
+        }
+
     private:
 
         ContainerUnorderedMap<OBJECT_TYPES, KEY_TYPE> i_elements;
@@ -145,6 +152,31 @@ class TypeUnorderedMapContainer
         {
             SPECIFIC_TYPE* ret = TypeUnorderedMapContainer::find(elements._elements, hdl, (SPECIFIC_TYPE*)nullptr);
             return ret ? ret : TypeUnorderedMapContainer::find(elements._TailElements, hdl, (SPECIFIC_TYPE*)nullptr);
+        }
+
+        // Visit helpers
+        template<class SPECIFIC_TYPE, class FUNC>
+        static void visit(ContainerUnorderedMap<SPECIFIC_TYPE, KEY_TYPE>& elements, FUNC& fn, SPECIFIC_TYPE* /*obj*/)
+        {
+            for (auto& entry : elements._element)
+                fn(entry.second);
+        }
+
+        template<class SPECIFIC_TYPE, class FUNC>
+        static void visit(ContainerUnorderedMap<TypeNull, KEY_TYPE>& /*elements*/, FUNC& /*fn*/, SPECIFIC_TYPE* /*obj*/)
+        {
+        }
+
+        template<class SPECIFIC_TYPE, class T, class FUNC>
+        static void visit(ContainerUnorderedMap<T, KEY_TYPE>& /*elements*/, FUNC& /*fn*/, SPECIFIC_TYPE* /*obj*/)
+        {
+        }
+
+        template<class SPECIFIC_TYPE, class H, class T, class FUNC>
+        static void visit(ContainerUnorderedMap< TypeList<H, T>, KEY_TYPE >& elements, FUNC& fn, SPECIFIC_TYPE* /*obj*/)
+        {
+            TypeUnorderedMapContainer::visit(elements._elements, fn, (SPECIFIC_TYPE*)nullptr);
+            TypeUnorderedMapContainer::visit(elements._TailElements, fn, (SPECIFIC_TYPE*)nullptr);
         }
 
         // Erase helpers
