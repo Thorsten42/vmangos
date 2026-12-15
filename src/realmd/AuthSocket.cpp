@@ -169,11 +169,18 @@ void AuthSocket::DoRecvIncomingData()
     });
 }
 
+// Builds above 6298 normally get the TBC reply layouts. A fork whose client presents a higher build but
+// keeps the vanilla layouts (Turtle's 7272) lists it up to VanillaLayoutMaxBuild.
+bool AuthSocket::UsesVanillaLayout() const
+{
+    return m_build < 6299 || m_build <= sConfig.GetIntDefault("VanillaLayoutMaxBuild", 0);
+}
+
 std::shared_ptr<ByteBuffer> AuthSocket::GenerateLogonProofResponse(Crypto::Hash::SHA1::Digest const& shaDigest)
 {
     auto pkt = std::make_shared<ByteBuffer>();
 
-    if (m_build < 6299)  // before version 2.0.3 (exclusive)
+    if (UsesVanillaLayout())  // before version 2.0.3 (exclusive), or a build the conf declares vanilla
     {
         AUTH_LOGON_PROOF_S proof{};
         memcpy(proof.M2, shaDigest.data(), 20);
@@ -1090,7 +1097,7 @@ void AuthSocket::_HandleRealmList()
 
 void AuthSocket::LoadRealmlistAndWriteIntoBuffer(ByteBuffer &pkt)
 {
-    if (m_build < 6299)        // before version 2.0.3 (exclusive)
+    if (UsesVanillaLayout())   // before version 2.0.3 (exclusive), or a build the conf declares vanilla
     {
         pkt << uint32(0);                               // unused value
         pkt << uint8(sRealmList.size());

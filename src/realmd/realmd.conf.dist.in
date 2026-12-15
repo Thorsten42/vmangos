@@ -140,6 +140,11 @@ ConfVersion=2026042601
 #        Blocks account logins when a change in geographical location is detected
 #        Default: 0
 #
+#    VanillaLayoutMaxBuild
+#        Client builds up to this number get the vanilla (pre-2.0.3) proof and realm list layouts,
+#        for a client that presents a higher build but speaks the vanilla protocol (Turtle: 7272).
+#        Default: 0 (only builds below 6299)
+#
 #    StrictVersionCheck
 #        Description: Prevent modified clients from connnecting
 #        Default: 1 - (Enabled)

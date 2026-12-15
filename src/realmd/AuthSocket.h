@@ -135,6 +135,7 @@ class AuthSocket : public std::enable_shared_from_this<AuthSocket>, MaNGOS::Poli
         // Since GetLocaleByName() is _NOT_ bijective, we have to store the locale as a string. Otherwise we can't differ
         // between enUS and enGB, which is important for the patch system
         std::string m_localizationName;
+        bool UsesVanillaLayout() const;
         uint16 m_build = 0;
 
         AccountTypes GetSecurityOn(uint32 realmId) const;
