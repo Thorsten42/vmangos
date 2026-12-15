@@ -20,6 +20,7 @@
  */
 
 #include "Common.h"
+#include "Mcm/McmExtensions.h"
 #include "Language.h"
 #include "Database/DatabaseEnv.h"
 #include "Database/DatabaseImpl.h"
@@ -652,6 +653,8 @@ void WorldSession::HandleAreaTriggerOpcode(WorldPackets::Misc::AreaTrigger const
         sLog.Out(LOG_BASIC, LOG_LVL_DEBUG, "Player '%s' (GUID: %u) too far, ignore Area Trigger ID: %u", pPlayer->GetName(), pPlayer->GetGUIDLow(), packet.triggerId);
         return;
     }
+
+    McmRunAreaTriggerHooks(pPlayer, packet.triggerId);
 
     if (pTrigger->script_id || pTrigger->script_name)
         pPlayer->GetMap()->StartAreaTriggerScript(pTrigger, pPlayer);

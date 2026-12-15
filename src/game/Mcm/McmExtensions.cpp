@@ -255,3 +255,21 @@ void McmRunScriptLoaders()
     for (McmScriptLoaderFn loader : Loaders())
         loader();
 }
+
+namespace
+{
+    std::vector<McmAreaTriggerFn>& AreaTriggerHooks() { static std::vector<McmAreaTriggerFn> v; return v; }
+}
+
+void McmRegisterAreaTriggerHook(McmAreaTriggerFn fn)
+{
+    if (!fn || Sealed("area trigger hook"))
+        return;
+    AreaTriggerHooks().push_back(fn);
+}
+
+void McmRunAreaTriggerHooks(Player* player, uint32 triggerId)
+{
+    for (McmAreaTriggerFn fn : AreaTriggerHooks())
+        fn(player, triggerId);
+}

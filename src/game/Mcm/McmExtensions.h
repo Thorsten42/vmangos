@@ -11,6 +11,7 @@ class WorldObject;
 class ConditionEntry;
 struct ScriptInfo;
 class SpellEntry;
+class Player;
 
 #define MCM_SCRIPT_COMMAND_BASE 1000        // script command ids >= this are MCM commands
 #define MCM_CONDITION_BASE      1000        // condition types >= this are MCM conditions
@@ -88,5 +89,13 @@ void McmRunEarlyModuleLoader();
 // ---- loaders -------------------------------------------------------------------------------------------------------------
 void McmRegisterScriptLoader(McmScriptLoaderFn loader);
 void McmRunScriptLoaders();                               // after the core's own script tables are loaded
+
+
+// ---- area triggers -------------------------------------------------------------------------------------------------------
+// Called from the area trigger packet handler for a trigger the player is inside, before the core's own script of it. A module
+// that carries its own area trigger tables starts them here. Several hooks may be registered; each runs.
+typedef void (*McmAreaTriggerFn)(Player* player, uint32 triggerId);
+void McmRegisterAreaTriggerHook(McmAreaTriggerFn fn);
+void McmRunAreaTriggerHooks(Player* player, uint32 triggerId);
 
 #endif

@@ -4363,6 +4363,8 @@ EXPORTS
     ?McmRegisterConditionRowTranslator@@YAXP6AXIAEAVConditionEntry@@@Z@Z
     ?McmRegisterScriptCommand@@YAXIP6A_NPEAVMap@@AEBUScriptInfo@@PEAVWorldObject@@2@ZP6A_N1PEBD@Z@Z
     ?McmRegisterScriptFlags@@YAXI@Z
+    ?McmRegisterAreaTriggerHook@@YAXP6AXPEAVPlayer@@I@Z@Z
+    ?McmRunAreaTriggerHooks@@YAXPEAVPlayer@@I@Z
     ?McmRegisterScriptLoader@@YAXP6AXXZ@Z
     ?McmRegisterScriptRowTranslator@@YAXP6AXPEBDAEAUScriptInfo@@@Z@Z
     ?McmRegisterTargetType@@YAXEP6APEAVWorldObject@@PEAV1@0PEAVMap@@IIPEBVSpellEntry@@@ZP6A_NIIPEBDI@Z@Z
