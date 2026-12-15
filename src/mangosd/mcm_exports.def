@@ -3233,6 +3233,7 @@ EXPORTS
     ?McmObjectDataFind@@YAPEAXPEBVWorldObject@@PEBD@Z
     ?McmObjectDataPut@@YAXPEAVWorldObject@@PEBDPEAXP6AX2@Z@Z
     ?McmRegisterCondition@@YAXHEP6A_NAEBVConditionEntry@@PEBVWorldObject@@PEBVMap@@1@ZP6A_N0@Z@Z
+    ?McmOverrideScriptCommand@@YAXIP6A_NPEAVMap@@AEBUScriptInfo@@PEAVWorldObject@@2@ZP6A_N1PEBD@Z@Z
     ?McmRegisterScriptCommand@@YAXIP6A_NPEAVMap@@AEBUScriptInfo@@PEAVWorldObject@@2@ZP6A_N1PEBD@Z@Z
     ?McmRegisterScriptLoader@@YAXP6AXXZ@Z
     ?McmRunScriptCommand@@YA_NPEAVMap@@AEBUScriptInfo@@PEAVWorldObject@@2@Z

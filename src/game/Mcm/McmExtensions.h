@@ -27,6 +27,13 @@ void McmRegisterScriptCommand(uint32 id, McmScriptCommandFn run, McmScriptComman
 bool McmScriptCommandKnown(uint32 id);
 bool McmScriptCommandCheck(ScriptInfo const& script, char const* table);
 bool McmRunScriptCommand(Map* map, ScriptInfo const& script, WorldObject* source, WorldObject* target);
+// A module that carries its own version of the core's script commands (the rows layer): replaces the handler of a core command id
+// (id < SCRIPT_COMMAND_MAX) or claims an id between SCRIPT_COMMAND_MAX and MCM_SCRIPT_COMMAND_BASE. The same rules as the registries
+// above: before the seal, the first registration of an id stands. Without a registration the core's own handler runs.
+void McmOverrideScriptCommand(uint32 id, McmScriptCommandFn run, McmScriptCommandCheckFn check = nullptr);
+
+// the override of a core command id, or nullptr (read-only after the seal; one array read on the dispatch path)
+McmScriptCommandFn McmScriptCommandOverride(uint32 id);
 
 // ---- conditions ----------------------------------------------------------------------------------------------------------
 typedef bool (*McmConditionMeetsFn)(ConditionEntry const& cond, WorldObject const* target, Map const* map, WorldObject const* source);

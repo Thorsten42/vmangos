@@ -970,6 +970,11 @@ class Map : public GridRefManager<NGridType>
 
     public:
         uint32 GetLastPlayerLeftTime() const { return m_lastPlayerLeftTime; }
+        // MCM: declaration-only extension point. A module build may define MCM_MAP_EXTRA_MEMBERS_FILE as a file of member function
+        // declarations (no virtual, no data member): the class layout does not change. Undefined in every core build.
+#ifdef MCM_MAP_EXTRA_MEMBERS_FILE
+#include MCM_MAP_EXTRA_MEMBERS_FILE
+#endif
         // MCM: one-time layout reserve, the last member (Mcm/McmReserved.h)
         MCM_RESERVED_BLOCK;
 };

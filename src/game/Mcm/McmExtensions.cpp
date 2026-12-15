@@ -1,6 +1,7 @@
 #include "McmExtensions.h"
 #include "Conditions.h"
 #include "Log.h"
+#include "Maps/ScriptCommands.h"
 #include <map>
 #include <vector>
 
@@ -12,6 +13,7 @@ namespace
     std::map<uint32, CommandEntry>& Commands() { static std::map<uint32, CommandEntry> m; return m; }
     std::map<int32, ConditionEntryReg>& Conditions() { static std::map<int32, ConditionEntryReg> m; return m; }
     std::vector<McmScriptLoaderFn>& Loaders() { static std::vector<McmScriptLoaderFn> v; return v; }
+    McmScriptCommandFn g_override[SCRIPT_COMMAND_MAX] = {};
     bool g_sealed = false;
 
     bool Sealed(char const* what)
@@ -38,6 +40,32 @@ void McmRegisterScriptCommand(uint32 id, McmScriptCommandFn run, McmScriptComman
         return;
     if (!Commands().emplace(id, CommandEntry{ run, check }).second)
         sLog.Out(LOG_BASIC, LOG_LVL_ERROR, "MCM: script command %u refused: the id is already registered (ids are claimed first come, by one module).", id);
+}
+
+void McmOverrideScriptCommand(uint32 id, McmScriptCommandFn run, McmScriptCommandCheckFn check)
+{
+    if (id >= MCM_SCRIPT_COMMAND_BASE || !run)
+    {
+        sLog.Out(LOG_BASIC, LOG_LVL_ERROR, "MCM: script command override %u refused: ids from %u are registered with McmRegisterScriptCommand.", id, (unsigned)MCM_SCRIPT_COMMAND_BASE);
+        return;
+    }
+    if (Sealed("script command override"))
+        return;
+    if (id < SCRIPT_COMMAND_MAX)
+    {
+        if (g_override[id])
+            sLog.Out(LOG_BASIC, LOG_LVL_ERROR, "MCM: script command override %u refused: the id is already overridden.", id);
+        else
+            g_override[id] = run;
+        return;
+    }
+    if (!Commands().emplace(id, CommandEntry{ run, check }).second)
+        sLog.Out(LOG_BASIC, LOG_LVL_ERROR, "MCM: script command %u refused: the id is already registered.", id);
+}
+
+McmScriptCommandFn McmScriptCommandOverride(uint32 id)
+{
+    return id < SCRIPT_COMMAND_MAX ? g_override[id] : nullptr;
 }
 
 bool McmScriptCommandKnown(uint32 id)

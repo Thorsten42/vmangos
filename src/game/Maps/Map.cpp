@@ -2568,8 +2568,16 @@ bool Map::ScriptCommandStartDirect(ScriptInfo const& script, WorldObject* source
     if ((script.command != SCRIPT_COMMAND_DISABLED) &&
         FindScriptFinalTargets(source, target, script) &&
         (!script.condition || IsConditionSatisfied(script.condition, target, this, source, CONDITION_FROM_DBSCRIPTS)))
-        return script.command < SCRIPT_COMMAND_MAX ? (this->*(m_ScriptCommands[script.command]))(script, source, target)
-                                                   : McmRunScriptCommand(this, script, source, target);
+    {
+        if (script.command < SCRIPT_COMMAND_MAX)
+        {
+            // MCM: a module's own version of a core command (McmOverrideScriptCommand) runs instead of the core's
+            if (McmScriptCommandFn const over = McmScriptCommandOverride(script.command))
+                return over(this, script, source, target);
+            return (this->*(m_ScriptCommands[script.command]))(script, source, target);
+        }
+        return McmRunScriptCommand(this, script, source, target);
+    }
 
     return (script.raw.data[4] & SF_GENERAL_ABORT_ON_FAILURE) != 0;
 }
@@ -2666,8 +2674,17 @@ void Map::ScriptsProcess()
                               (!step.script->condition || IsConditionSatisfied(step.script->condition, target, this, source, CONDITION_FROM_DBSCRIPTS));
 
         if (scriptResultOk)
-            scriptResultOk = step.script->command < SCRIPT_COMMAND_MAX ? (this->*(m_ScriptCommands[step.script->command]))(*step.script, source, target)
-                                                                        : McmRunScriptCommand(this, *step.script, source, target);
+        {
+            if (step.script->command < SCRIPT_COMMAND_MAX)
+            {
+                // MCM: a module's own version of a core command (McmOverrideScriptCommand) runs instead of the core's
+                McmScriptCommandFn const over = McmScriptCommandOverride(step.script->command);
+                scriptResultOk = over ? over(this, *step.script, source, target)
+                                      : (this->*(m_ScriptCommands[step.script->command]))(*step.script, source, target);
+            }
+            else
+                scriptResultOk = McmRunScriptCommand(this, *step.script, source, target);
+        }
         else
             scriptResultOk = (step.script->raw.data[4] & SF_GENERAL_ABORT_ON_FAILURE) != 0;
 
