@@ -972,8 +972,11 @@ void LoadCommonMPQFiles()
 {
     char filename[512];
     int count = sizeof(CONF_mpq_list) / sizeof(char*);
+    char const* skip = getenv("P5_SKIP_MPQ"); // debugging only
     for (int i = 0; i < count; ++i)
     {
+        if (skip && strstr(skip, CONF_mpq_list[i]))
+            continue;
         snprintf(filename, sizeof(filename), "%s/Data/%s", input_path, CONF_mpq_list[i]);
         if (FileExists(filename))
             new MPQArchive(filename);
