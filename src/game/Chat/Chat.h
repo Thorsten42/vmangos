@@ -260,6 +260,7 @@ class ChatHandler
         bool HandleDebugMoveToCommand(char* args);
         bool HandleDebugMoveDistanceCommand(char* args);
         bool HandleDebugFaceMeCommand(char* args);
+        bool HandleDebugSetInstanceDataCommand(char* args);
         // AHBot
         bool HandleAHBotReloadCommand(char *);
         bool HandleAHBotUpdateCommand(char *);

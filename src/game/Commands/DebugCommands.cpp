@@ -37,6 +37,7 @@
 #include "SpellModMgr.h"
 #include "World.h"
 #include "ScriptMgr.h"
+#include "InstanceData.h"
 #include "Conditions.h"
 #include "Utilities/Random.h"
 // VMAPS
@@ -2435,6 +2436,37 @@ bool ChatHandler::HandleDebugFaceMeCommand(char* args)
     }
 
     target->SetFacingTo(target->GetAngle(player));
+    return true;
+}
+
+
+bool ChatHandler::HandleDebugSetInstanceDataCommand(char* args)
+{
+    Player* player = m_session ? m_session->GetPlayer() : nullptr;
+    if (!player)
+        return false;
+
+    InstanceData* instanceData = player->GetInstanceData();
+    if (!instanceData)
+    {
+        SendSysMessage("This map has no instance data.");
+        return true;
+    }
+
+    uint32 slot;
+    if (!ExtractUInt32(&args, slot))
+        return false;
+
+    // one number reads the slot, two set it
+    uint32 value;
+    if (!ExtractUInt32(&args, value))
+    {
+        PSendSysMessage("Instance data %u = %u", slot, instanceData->GetData(slot));
+        return true;
+    }
+
+    instanceData->SetData(slot, value);
+    PSendSysMessage("Instance data %u set to %u", slot, value);
     return true;
 }
 
