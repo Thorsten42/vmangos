@@ -6177,3 +6177,4 @@ EXPORTS
     ?updateTradeSlotItem@SpellCastTargets@@QEAAXXZ
     ?urand@@YAIII@Z
     ?write@SpellCastTargets@@QEBAXAEAVByteBuffer@@@Z
+    ?GetUniqueUserGuids@GameObject@@QEAA?AV?$vector@VObjectGuid@@V?$allocator@VObjectGuid@@@std@@@std@@XZ
