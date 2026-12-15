@@ -47,6 +47,10 @@ bool GuardEventAI::IsAttackingPlayerOrFriendly(Unit const* pWho) const
 
 void GuardEventAI::MoveInLineOfSight(Unit* pWho)
 {
+    // a hold in a fight picks no one up
+    if (IsHoldBlindInCombat())
+        return;
+
     if (m_creature->GetVictim())
         return;
 

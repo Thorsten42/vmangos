@@ -11175,6 +11175,10 @@ void Unit::RestoreMovement()
 {
     if (!IsCreature())
         return;
+    // a stopped hold (SCRIPT_COMMAND_COMBAT_HOLD) keeps the idle the command pushed: without this the end of a fear, confuse, charge or
+    // effect move would put the default movement back and the held creature would walk off.
+    if (static_cast<Creature*>(this)->GetHold() == HOLD_STOPPED)
+        return;
     // Need restore previous movement since we have no proper states system
     if (IsAlive() && !HasUnitState(UNIT_STATE_CONFUSED | UNIT_STATE_FLEEING))
     {

@@ -73,6 +73,16 @@ public:
     virtual bool Process(Unit* unit) = 0;
 };
 
+// A hold of a creature set by a script (SET_VISIBILITY with SVF_HOLD, COMBAT_HOLD): CreatureEventAI then keeps its target clear and skips the
+// pick and the swing; HOLD_STOPPED also refuses AttackStart, HOLD_SOFT too unless its COMBAT_HOLD had 0x10 (pick) or 0x40 (fixate).
+enum CreatureHold : uint8
+{
+    HOLD_NONE       = 0,
+    HOLD_HIDDEN     = 1,
+    HOLD_STOPPED    = 2,
+    HOLD_SOFT       = 3
+};
+
 class Creature : public Unit
 {
     CreatureAI *m_AI;
@@ -145,6 +155,9 @@ class Creature : public Unit
         bool IsTotem() const { return m_subtype == CREATURE_SUBTYPE_TOTEM; }
         Totem const* ToTotem() const { return IsTotem() ? reinterpret_cast<Totem const*>(this) : nullptr; }
         Totem* ToTotem() { return IsTotem() ? reinterpret_cast<Totem*>(this) : nullptr; }
+        CreatureHold GetHold() const { return m_hold; }
+        void SetHold(CreatureHold hold) { m_hold = hold; }
+        bool IsVisibilityHold() const { return m_hold == HOLD_HIDDEN; }
         bool IsTemporarySummon() const { return m_subtype == CREATURE_SUBTYPE_TEMPORARY_SUMMON; }
         bool IsCorpse() const override { return GetDeathState() ==  CORPSE; }
         bool IsDespawned() const { return GetDeathState() ==  DEAD; }
@@ -633,6 +646,7 @@ class Creature : public Unit
 
         // Timers
         uint32 m_corpseDecayTimer;                          // (msecs)timer for death or corpse disappearance
+        CreatureHold m_hold = HOLD_NONE;
         time_t m_respawnTime;                               // (secs) time of next respawn
         uint32 m_respawnDelay;                              // (secs) delay between corpse disappearance and respawning
         uint32 m_corpseDelay;                               // (secs) delay between death and corpse disappearance

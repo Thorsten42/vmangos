@@ -2241,6 +2241,15 @@ float Creature::GetAttackDistance(Unit const* pTarget) const
 
 void Creature::SetDeathState(DeathState s)
 {
+    // a hold does not outlive the life it was set in; only a hidden one touched the visibility
+    if ((s == JUST_DIED || s == JUST_ALIVED) && m_hold != HOLD_NONE)
+    {
+        bool const hidden = m_hold == HOLD_HIDDEN;
+        m_hold = HOLD_NONE;
+        if (hidden)
+            SetVisibility(VISIBILITY_ON);
+    }
+
     if ((s == JUST_DIED && !IsDeadByDefault()) || (s == JUST_ALIVED && IsDeadByDefault()))
     {
         uint32 respawnDelay = m_respawnDelay;

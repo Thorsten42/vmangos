@@ -4371,6 +4371,7 @@ EXPORTS
     ?McmRegisterPatchName@@YAXIPEBD@Z
     ?McmGetPatchName@@YAPEBDI@Z
     ?SetEventTimer@CreatureEventAI@@QEAA_NII_N0@Z
+    ?SetHoldFlags@CreatureEventAI@@QEAAXI@Z
     ?DisarmEventTimer@CreatureEventAI@@QEAA_NI@Z
     ?GetEventTimer@CreatureEventAI@@QEBA_NIAEAIAEA_N@Z
     ??0ZoneScript@@QEAA@XZ

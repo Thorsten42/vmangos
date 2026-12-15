@@ -304,6 +304,13 @@ class CreatureEventAI : public BasicAI
 
         void GetAIInformation(ChatHandler& reader) override;
 
+        // The hold of SCRIPT_COMMAND_COMBAT_HOLD (Creature::GetHold). The flags (eCombatHoldFlags) are set afresh by every COMBAT_HOLD:
+        // 0x1 pauses the event pass, 0x2 keeps the target guid, 0x4 skips the self-evade, 0x10 (soft) keeps picking, 0x20 (soft) no melee, 0x40 (soft) fixates.
+        void SetHoldFlags(uint32 flags);
+        // OnCombatStop's EVENT_T_LEAVE_COMBAT rows are running (the creature still reads as in combat there)
+        bool IsLeavingCombat() const { return m_bLeavingCombat; }
+        void AttackStart(Unit* pVictim) override;
+
         // The timer events (types 0 and 1: in combat, out of combat) of the creature by their event id, for a module's script rows.
         // SetEventTimer: the event's wait becomes ms and it is enabled again; onlyIfDisarmed leaves a running one alone, raise only
         // lengthens a running one. DisarmEventTimer: wait 0 and disabled. GetEventTimer: the wait left and whether it is enabled.
@@ -351,6 +358,16 @@ class CreatureEventAI : public BasicAI
 
         void UpdateEventsOn_UpdateAI(uint32 const diff, bool Combat);
         void UpdateEventsOn_MoveInLineOfSight(Unit* pWho);
+
+        bool   m_bLeavingCombat = false;
+        bool   m_holdPausesTimers = false;
+        bool   m_holdKeepsTargetGuid = false;
+        bool   m_holdNoSelfEvade = false;
+        bool   m_holdPicks = false;
+        bool   m_holdQuietMelee = false;
+        bool   m_holdFixate = false;
+        void EndHold();
+        bool IsHoldBlindInCombat() const;
 };
 
 #endif

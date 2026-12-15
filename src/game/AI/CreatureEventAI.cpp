@@ -541,10 +541,67 @@ bool CreatureEventAI::GetEventTimer(uint32 eventId, uint32& ms, bool& live) cons
     return false;
 }
 
+// A hold ends with the fight: a reset or an evade shows a hidden creature again (SET_VISIBILITY 1 without the target, there is no victim).
+// A stopped or soft hold (SCRIPT_COMMAND_COMBAT_HOLD) only drops its mark: it never touched the visibility.
+void CreatureEventAI::EndHold()
+{
+    CreatureHold const hold = m_creature->GetHold();
+    if (hold == HOLD_NONE)
+        return;
+    m_creature->SetHold(HOLD_NONE);
+    if (hold == HOLD_HIDDEN)
+        m_creature->SetVisibility(VISIBILITY_ON);
+}
+
+// MoveInLineOfSight returns at once for a hold in a fight. A stopped hold is always in a fight with no victim; a hidden or soft hold keeps its
+// victim, so only once the victim is gone would the out-of-combat branch run (EVENT_T_OOC_LOS rows and an AttackStart the hold must not pick).
+bool CreatureEventAI::IsHoldBlindInCombat() const
+{
+    switch (m_creature->GetHold())
+    {
+        case HOLD_STOPPED:
+            return true;
+        case HOLD_HIDDEN:
+        case HOLD_SOFT:
+            return m_creature->IsInCombat() && !m_creature->GetVictim();
+        default:
+            return false;
+    }
+}
+
+void CreatureEventAI::SetHoldFlags(uint32 flags)
+{
+    m_holdPausesTimers = (flags & 0x1) != 0;
+    m_holdKeepsTargetGuid = (flags & 0x2) != 0;
+    m_holdNoSelfEvade = (flags & 0x4) != 0;
+    m_holdPicks = (flags & 0x10) != 0;
+    m_holdQuietMelee = (flags & 0x20) != 0;
+    m_holdFixate = (flags & 0x40) != 0;
+}
+
+// a stopped hold keeps the creature out of the fight, a soft one keeps its victim (unless COMBAT_HOLD 0x10 lets it pick, 0x40 fixates);
+// this one check covers AttackedBy, MoveInLineOfSight and SCRIPT_COMMAND_ATTACK_START. 0x20 under the soft hold: a new victim gets no melee.
+void CreatureEventAI::AttackStart(Unit* pVictim)
+{
+    CreatureHold const hold = m_creature->GetHold();
+    if (hold == HOLD_STOPPED || (hold == HOLD_SOFT && !m_holdPicks && !m_holdFixate))
+        return;
+
+    if (hold == HOLD_SOFT && m_holdQuietMelee && m_bMeleeAttack)
+    {
+        m_bMeleeAttack = false;
+        BasicAI::AttackStart(pVictim);
+        m_bMeleeAttack = true;
+        return;
+    }
+    BasicAI::AttackStart(pVictim);
+}
+
 void CreatureEventAI::Reset()
 {
     m_EventUpdateTime = EVENT_UPDATE_TIME;
     m_EventDiff = 0;
+    EndHold();
 
     if (m_bEmptyList)
         return;
@@ -583,6 +640,7 @@ void CreatureEventAI::JustReachedHome()
 void CreatureEventAI::EnterEvadeMode()
 {
     BasicAI::EnterEvadeMode();
+    EndHold();
 
     if (m_bEmptyList)
         return;
@@ -599,8 +657,26 @@ void CreatureEventAI::OnCombatStop()
 {
     BasicAI::OnCombatStop();
 
+    // a stopped hold lives in a fight (COMBAT_HOLD 1 is refused out of combat): a combat stop without an evade would otherwise leave a
+    // creature that refuses every AttackStart. The hidden hold keeps its own ends.
+    if (m_creature->GetHold() == HOLD_STOPPED)
+    {
+        m_creature->SetHold(HOLD_NONE);
+        // pop the idle COMBAT_HOLD pushed on top of the default movement, as the end of the walk home does; an evade's home move on top is left alone
+        if (m_creature->IsAlive() && m_creature->GetMotionMaster()->GetCurrentMovementGeneratorType() == IDLE_MOTION_TYPE)
+            m_creature->GetMotionMaster()->MovementExpired(true);
+    }
+    // a soft hold lives in a fight as well; it moved nothing, so there is nothing to pop
+    else if (m_creature->GetHold() == HOLD_SOFT)
+        m_creature->SetHold(HOLD_NONE);
+
     if (m_bEmptyList)
         return;
+
+    // Unit::CombatStop calls this before ClearInCombat, so these rows still see a creature in combat; the command reads IsLeavingCombat.
+    // A combat stop inside a row nests: keep the outer value.
+    bool const wasLeavingCombat = m_bLeavingCombat;
+    m_bLeavingCombat = true;
 
     //Handle Combat Stop events
     for (auto& i : m_CreatureEventAIList)
@@ -608,6 +684,8 @@ void CreatureEventAI::OnCombatStop()
         if (i.Event.event_type == EVENT_T_LEAVE_COMBAT)
             ProcessEvent(i);
     }
+
+    m_bLeavingCombat = wasLeavingCombat;
 }
 
 void CreatureEventAI::JustDied(Unit* killer)
@@ -712,6 +790,10 @@ void CreatureEventAI::EnterCombat(Unit* enemy)
 
 void CreatureEventAI::MoveInLineOfSight(Unit* pWho)
 {
+    // a hold in a fight picks no one up and fires no OOC_LOS rows
+    if (IsHoldBlindInCombat())
+        return;
+
     // Check for OOC LOS Event
     if (!m_creature->GetVictim() && !m_bEmptyList)
         UpdateEventsOn_MoveInLineOfSight(pWho);
@@ -798,18 +880,59 @@ void CreatureEventAI::MovementInform(uint32 type, uint32 id)
 
 void CreatureEventAI::UpdateAI(uint32 const diff)
 {
-    //Check if we are in combat (also updates calls threat update code)
-    m_creature->SelectHostileTarget();
-    bool Combat =  m_creature->GetVictim();
+    // SET_VISIBILITY with SVF_HOLD hid it, or COMBAT_HOLD stopped it: the target stays clear, no pick, no swing, no spells; timers and events run.
+    // A soft hold with COMBAT_HOLD 0x10 still picks (first, as a script that picks and then clears the guid); with 0x40 it keeps its victim and swings and casts.
+    CreatureHold const holdState = m_creature->GetHold();
+    bool const hold = holdState != HOLD_NONE;
+    bool const fixate = holdState == HOLD_SOFT && m_holdFixate;
+    bool Combat;
+    if (hold)
+    {
+        // COMBAT_HOLD datalong2 0x2 keeps the target guid, 0x4 skips the self-evade below (flags of the stopped and the soft hold, not of a hidden one)
+        bool const flagged = holdState == HOLD_STOPPED || holdState == HOLD_SOFT;
+        bool const picks = holdState == HOLD_SOFT && m_holdPicks;
+        // 0x20: the swing state is cleared each update without a packet
+        if (holdState == HOLD_SOFT && m_holdQuietMelee)
+            m_creature->ClearUnitState(UNIT_STATE_MELEE_ATTACKING);
+        if (picks && m_creature->IsAlive() && !(m_holdNoSelfEvade && !m_creature->GetTauntTarget() && m_creature->GetThreatManager().isThreatListEmpty()))
+            m_creature->SelectHostileTarget();
+        // 0x40: a fixed creature whose victim is gone takes the next one once; the hold keeps that one
+        if (fixate && m_creature->IsAlive() && m_creature->IsInCombat() && !m_creature->GetVictim())
+            m_creature->SelectHostileTarget();
+        if (m_creature->IsAlive() && !m_creature->GetTargetGuid().IsEmpty() && !fixate && !(flagged && m_holdKeepsTargetGuid))
+            m_creature->SetTargetGuid(ObjectGuid());
+        // a wipe under the hold: with no one left to pick, SelectHostileTarget takes its evade branch (EnterEvadeMode ends the hold)
+        if (!picks && m_creature->IsAlive() && m_creature->IsInCombat() && !m_creature->GetTauntTarget()
+            && m_creature->GetThreatManager().isThreatListEmpty() && !m_creature->HasExtraFlag(CREATURE_FLAG_EXTRA_NO_THREAT_LIST)
+            && !(flagged && m_holdNoSelfEvade))
+            m_creature->SelectHostileTarget();
+        Combat = m_creature->IsInCombat();
+    }
+    else
+    {
+        //Check if we are in combat (also updates calls threat update code)
+        m_creature->SelectHostileTarget();
+        Combat = m_creature->GetVictim();
+    }
 
     //Must return if creature isn't alive. Normally select hostil target and get victim prevent this
     if (!m_creature->IsAlive())
         return;
 
-    if (!m_bEmptyList)
+    // COMBAT_HOLD datalong2 0x1 -- a stopped or soft hold that pauses the event pass. A flag left from a hold that has ended is dropped here.
+    bool pauseEvents = false;
+    if (m_holdPausesTimers)
+    {
+        if (holdState == HOLD_STOPPED || holdState == HOLD_SOFT)
+            pauseEvents = true;
+        else
+            m_holdPausesTimers = false;
+    }
+
+    if (!pauseEvents && !m_bEmptyList)
         UpdateEventsOn_UpdateAI(diff, Combat);
 
-    if (Combat)
+    if (Combat && (!hold || (fixate && m_creature->GetVictim())))
     {
         if (!m_CreatureSpells.empty())
             UpdateSpellsList(diff);
