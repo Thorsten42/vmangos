@@ -179,7 +179,7 @@ struct boss_four_horsemen_shared : public ScriptedAI
             if (!pPlayer->IsVisibleForOrDetect(m_creature, m_creature, true, false, &alert))
                 return;
 
-            if (m_creature->CanInitiateAttack() && pPlayer->IsTargetable(true, false) && m_creature->IsHostileTo(pPlayer))
+            if (m_creature->CanInitiateAttack() && pPlayer->IsTargetableBy(m_creature) && m_creature->IsHostileTo(pPlayer))
             {
                 if (pPlayer->IsInAccessablePlaceFor(m_creature) && m_creature->IsWithinLOSInMap(pPlayer))
                 {
@@ -337,7 +337,7 @@ struct boss_four_horsemen_shared : public ScriptedAI
                 break;
             }
 
-            m_creature->CastCustomSpell(pTarget, SPELL_MARK, &damage, nullptr, nullptr, true, nullptr, holder->GetAuraByEffectIndex(EFFECT_INDEX_0), true, m_creature->GetObjectGuid(), pSpell);
+            m_creature->CastCustomSpell(pTarget, SPELL_MARK, &damage, nullptr, nullptr, true, nullptr, holder->GetAuraByEffectIndex(EFFECT_INDEX_0), m_creature->GetObjectGuid(), pSpell);
         }
     }
 
@@ -406,7 +406,7 @@ struct boss_four_horsemen_shared : public ScriptedAI
         }
         else if (m_bShieldWall2 && m_creature->GetHealthPercent() < 20.0f)
         {
-            if (CanCastSpell(m_creature, sSpellMgr.GetSpellEntry(SPELL_SHIELDWALL), false) == CAST_OK)
+            if (m_creature->IsSpellReady(sSpellMgr.GetSpellEntry(SPELL_SHIELDWALL)))
             {
                 if (m_bShieldWall1Cooldown <= 0)
                     DoCastSpellIfCan(m_creature, SPELL_SHIELDWALL);

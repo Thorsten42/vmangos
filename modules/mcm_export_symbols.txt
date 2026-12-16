@@ -29,3 +29,8 @@ McmSpellListTurtleTiming
 =?CharacterDatabase@@3VDatabaseMysql@@A DATA
 =?sSkillRaceClassInfoStore@@3V?$DBCStorage@USkillRaceClassInfoEntry@@@@A DATA
 =?LoginDatabase@@3VDatabaseMysql@@A DATA
+rand_norm
+randtime
+GetClosestCreatureWithEntry
+GetClosestGameObjectWithEntry
+GetGameObjectListWithEntryInGrid

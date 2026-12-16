@@ -49,3 +49,8 @@ ScriptedEscortAI
 ScriptedPetAI
 ScriptedGameObject
 Config
+EventMap
+ZoneScript
+TemporarySummon
+GossipMenu
+Scripted_NoMovementAI
