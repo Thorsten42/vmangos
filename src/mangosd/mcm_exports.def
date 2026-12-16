@@ -4424,6 +4424,7 @@ EXPORTS
     ?LoadCreatureSpells@ObjectMgr@@QEAAXXZ
     ?LoadCreatureTemplate@ObjectMgr@@QEAAXI@Z
     ?LoadCreatureTemplates@ObjectMgr@@QEAAXXZ
+    ?LoadCreatureUnitFlagResiduals@ObjectMgr@@QEAAXI@Z
     ?LoadCreatures@ObjectMgr@@QEAAX_N@Z
     ?LoadDatabase@ScriptMgr@@QEAAXXZ
     ?LoadDefaultAuras@Creature@@QEAAXPEBI@Z
@@ -4784,6 +4785,8 @@ EXPORTS
     ?OnGossipSelect@Player@@QEAAXPEAVWorldObject@@I@Z
     ?OnGossipSelect@ScriptMgr@@QEAA_NPEAVPlayer@@PEAVCreature@@IIPEBD@Z
     ?OnGossipSelect@ScriptMgr@@QEAA_NPEAVPlayer@@PEAVGameObject@@IIPEBD@Z
+    ?OnItemUse@ScriptMgr@@QEAA_NPEAVPlayer@@PEAVItem@@AEAVSpellCastTargets@@@Z
+    ?OnItemUseSpell@ScriptMgr@@QEAA_NPEAVPlayer@@PEAVItem@@AEBVSpellCastTargets@@@Z
     ?OnLeaveCombat@Creature@@UEAAXXZ
     ?OnLeaveCombat@CreatureGroup@@QEAAXPEAVCreature@@@Z
     ?OnLeaveCombat@Unit@@UEAAXXZ

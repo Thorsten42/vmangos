@@ -66,7 +66,7 @@ void CreatureEventAIMgr::LoadCreatureEventAI_Events()
 
             uint32 e_type = fields[3].GetUInt32();
             //Report any errors in event
-            if (e_type >= EVENT_T_END || e_type == 37)
+            if (e_type >= EVENT_T_END)
             {
                 sLog.Out(LOG_DBERROR, LOG_LVL_MINIMAL, "CreatureEventAI:  Event %u with wrong type (%u), skipping.", i, e_type);
                 continue;
@@ -152,6 +152,20 @@ void CreatureEventAIMgr::LoadCreatureEventAI_Events()
                         sLog.Out(LOG_DBERROR, LOG_LVL_MINIMAL, "CreatureEventAI:  Creature %u has param3 and param4=0 (RepeatMin/RepeatMax) but cannot be repeatable without timers. Removing EFLAG_REPEATABLE for event %u.", temp.creature_id, i);
                         temp.event_flags &= ~EFLAG_REPEATABLE;
                     }
+                    break;
+                case EVENT_T_DAMAGE_TAKEN:
+                    if (temp.damage_taken.percent > 100)
+                    {
+                        sLog.Out(LOG_DBERROR, LOG_LVL_MINIMAL, "CreatureEventAI:  Creature %u has health percent %u > 100 (param1) in event %u.", temp.creature_id, temp.damage_taken.percent, i);
+                        continue;
+                    }
+                    if ((temp.damage_taken.mode & ~DAMAGE_TAKEN_COUNT_SELF) >= DAMAGE_TAKEN_MODE_MAX)
+                    {
+                        sLog.Out(LOG_DBERROR, LOG_LVL_MINIMAL, "CreatureEventAI:  Creature %u has unknown damage taken mode (param2 = %u) in event %u.", temp.creature_id, temp.damage_taken.mode, i);
+                        continue;
+                    }
+                    if (temp.damage_taken.repeatMax < temp.damage_taken.repeatMin)
+                        sLog.Out(LOG_DBERROR, LOG_LVL_MINIMAL, "CreatureEventAI:  Creature %u is using repeatable event(%u) with param4 < param3 (RepeatMax < RepeatMin). Event will never repeat.", temp.creature_id, i);
                     break;
                 case EVENT_T_HIT_BY_SPELL:
                 case EVENT_T_SPELL_HIT_TARGET:

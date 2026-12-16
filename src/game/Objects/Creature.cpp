@@ -528,6 +528,10 @@ void Creature::ToggleUnitFlagsFromStaticFlags()
         SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_USE_SWIM_ANIMATION);
     else
         RemoveFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_USE_SWIM_ANIMATION);
+
+    // Turtle's template unit flags no static flag expresses, applied as Turtle does at spawn
+    if (uint32 residual = GetCreatureInfo()->unit_flags_residual)
+        SetFlag(UNIT_FIELD_FLAGS, residual);
 }
 
 void Creature::SetDefaultValuesFromStaticFlags()
@@ -1479,6 +1483,10 @@ bool Creature::IsTrainerOf(Player* pPlayer, bool msg) const
                             break;
                         case RACE_UNDEAD:
                             pPlayer->PlayerTalkClass->SendGossipMenu(624, GetObjectGuid());
+                            break;
+                        case RACE_HIGH_ELF:
+                        case RACE_GOBLIN:
+                            pPlayer->PlayerTalkClass->SendGossipMenu(5861, GetObjectGuid());
                             break;
                     }
                 }

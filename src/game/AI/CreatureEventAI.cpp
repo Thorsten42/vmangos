@@ -207,6 +207,12 @@ bool CreatureEventAI::ProcessEvent(CreatureEventAIHolder& pHolder, SpellCaster* 
             pHolder.UpdateRepeatTimer(m_creature, event.hit_by_spell.repeatMin, event.hit_by_spell.repeatMax);
             break;
         }
+        case EVENT_T_DAMAGE_TAKEN:
+        {
+            // The hit and the percent are checked in CreatureEventAI::DamageTaken.
+            pHolder.UpdateRepeatTimer(m_creature, event.damage_taken.repeatMin, event.damage_taken.repeatMax);
+            break;
+        }
         case EVENT_T_RANGE:
         {
             //Repeat Timers
@@ -810,6 +816,9 @@ void CreatureEventAI::EnterCombat(Unit* enemy)
                     break;
                 //All normal events need to be re-enabled and their time set to 0
                 default:
+                    // Not one the opening hit fired just now: a one-shot rule stays spent, a repeated one keeps its time.
+                    if (i.FiredByHit)
+                        break;
                     i.Enabled = true;
                     i.Time = 0;
                     break;
@@ -946,6 +955,66 @@ void CreatureEventAI::SpellHit(SpellCaster* pCaster, SpellEntry const* pSpellEnt
     }
 }
 
+// EVENT_T_DAMAGE_TAKEN: before the hit is cut from health -- melee, spells, periodic
+// ticks; not DEAL_DAMAGE's or an instant kill's. A rule that fired then clamps or absorbs the hit;
+// one whose action killed or despawned the creature leaves nothing to hit.
+void CreatureEventAI::DamageTaken(Unit* pDoneBy, uint32& uiDamage)
+{
+    if (m_bEmptyList || m_bInDamageTaken || !pDoneBy || !uiDamage)
+        return;
+
+    uint32 const maxHealth = m_creature->GetMaxHealth();
+    if (!maxHealth)
+        return;
+
+    m_bInDamageTaken = true;
+    for (auto& i : m_CreatureEventAIList)
+    {
+        if (i.Event.event_type != EVENT_T_DAMAGE_TAKEN)
+            continue;
+        uint32 const mode = i.Event.damage_taken.mode;
+        if (pDoneBy == m_creature && !(mode & DAMAGE_TAKEN_COUNT_SELF))
+            continue;
+
+        uint32 const percent = i.Event.damage_taken.percent;
+        uint32 const health = m_creature->GetHealth();
+        uint32 const left = uiDamage >= health ? 0 : health - uiDamage;
+        if (percent ? uint64(left) * 100 > uint64(maxHealth) * percent : left > 0)
+            continue;
+
+        if (!ProcessEvent(i, pDoneBy))
+            continue;
+        i.FiredByHit = true;
+        m_bFiredByHit = true;
+
+        if (!m_creature->IsAlive() || !m_creature->IsInWorld())
+        {
+            uiDamage = 0;
+            break;
+        }
+
+        switch (mode & ~DAMAGE_TAKEN_COUNT_SELF)
+        {
+            case DAMAGE_TAKEN_CLAMP:
+            {
+                uint32 const floor = std::max<uint32>(1, uint32(uint64(maxHealth) * percent / 100));
+                uint32 const now = m_creature->GetHealth();
+                uiDamage = now > floor ? std::min(uiDamage, now - floor) : 0;
+                break;
+            }
+            case DAMAGE_TAKEN_ABSORB:
+                uiDamage = 0;
+                break;
+            default:
+                break;
+        }
+
+        if (!uiDamage)
+            break;
+    }
+    m_bInDamageTaken = false;
+}
+
 void CreatureEventAI::SpellHitTarget(Unit* pTarget, SpellEntry const* pSpellEntry)
 {
     if (m_bEmptyList)
@@ -1022,6 +1091,14 @@ void CreatureEventAI::UpdateAI(uint32 const diff)
     //Must return if creature isn't alive. Normally select hostil target and get victim prevent this
     if (!m_creature->IsAlive())
         return;
+
+    // A hit's rules are past EnterCombat by now.
+    if (m_bFiredByHit)
+    {
+        for (auto& i : m_CreatureEventAIList)
+            i.FiredByHit = false;
+        m_bFiredByHit = false;
+    }
 
     // COMBAT_HOLD datalong2 0x1 -- a stopped or soft hold that pauses the event pass. A flag left from a hold that has ended is dropped here.
     bool pauseEvents = false;

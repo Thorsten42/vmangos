@@ -2226,6 +2226,40 @@ uint32 ScriptMgr::GetDialogStatus(Player* pPlayer, GameObject* pGameObject)
     return DIALOG_STATUS_UNDEFINED;
 }
 
+bool ScriptMgr::OnItemUse(Player* pPlayer, Item* pItem, SpellCastTargets& targets)
+{
+    uint32 const scriptId = pItem->GetProto()->ScriptId;
+    Script* pTempScript = scriptId ? m_scripts[scriptId] : nullptr;
+
+    if (ScriptRegistry<AllItemScript>::ForEachWithReturn([&](AllItemScript* script)
+    {
+        return script->CanItemUse(pPlayer, pItem, targets);
+    }))
+        return true;
+
+    if (pTempScript && pTempScript->pItemUse && pTempScript->pItemUse(pPlayer, pItem, targets))
+        return true;
+
+    if (ItemScript* script = ScriptRegistry<ItemScript>::GetScriptById(scriptId))
+        return script->OnUse(pPlayer, pItem, targets);
+
+    return false;
+}
+
+bool ScriptMgr::OnItemUseSpell(Player* pPlayer, Item* pItem, SpellCastTargets const& targets)
+{
+    uint32 const scriptId = pItem->GetProto()->ScriptId;
+    Script* pTempScript = scriptId ? m_scripts[scriptId] : nullptr;
+
+    if (pTempScript && pTempScript->pItemUseSpell && pTempScript->pItemUseSpell(pPlayer, pItem, targets))
+        return true;
+
+    if (ItemScript* script = ScriptRegistry<ItemScript>::GetScriptById(scriptId))
+        return script->OnUseSpell(pPlayer, pItem, targets);
+
+    return false;
+}
+
 bool ScriptMgr::OnGameObjectOpen(Player* pPlayer, GameObject* pGameObject)
 {
     Script* pTempScript = m_scripts[pGameObject->GetGOInfo()->ScriptId];

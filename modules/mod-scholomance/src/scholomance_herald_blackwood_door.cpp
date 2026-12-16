@@ -134,7 +134,7 @@ void AddSC_scholomance_herald_blackwood_door()
 
     newscript = new Script;
     newscript->Name = "go_brazier_herald";
-    newscript->GOOpen = &GOOpen_brazier_herald;
+    newscript->pGOOpen = &GOOpen_brazier_herald;
     newscript->RegisterSelf();
 
     newscript = new Script;

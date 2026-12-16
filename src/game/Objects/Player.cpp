@@ -7492,6 +7492,9 @@ void Player::CastItemUseSpell(Item* item, SpellCastTargets const& targets)
 
         ++count;
     }
+
+    if (count > 0)
+        sScriptMgr.OnItemUseSpell(this, item, targets);
 }
 
 ItemSetEffect* Player::GetItemSetEffect(uint32 setId)
@@ -21552,6 +21555,10 @@ uint32 GetCapitalReputationForRace(uint8 race)
             return 68; // Undercity
         case RACE_TAUREN:
             return 81; // Thunder Bluff
+        case RACE_HIGH_ELF:
+            return 269; // Silvermoon Remnants
+        case RACE_GOBLIN:
+            return 1001; // Durotar Labor Union
 
         default:
             return 0;

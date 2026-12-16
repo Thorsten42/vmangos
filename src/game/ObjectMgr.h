@@ -896,6 +896,7 @@ class ObjectMgr
         void LoadCreatureLocales();
         void LoadCreatureTemplates();
         void LoadCreatureTemplate(uint32 entry);
+        void LoadCreatureUnitFlagResiduals(uint32 entry = 0);
         void CheckCreatureTemplate(CreatureInfo* cInfo);
         CreatureInfo const* GetCreatureTemplate(uint32 id) const
         {

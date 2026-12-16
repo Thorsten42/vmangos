@@ -12,7 +12,7 @@ import argparse, hashlib, os, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FILES = ['00_schema.sql', '10_conditions.sql', '20_generic_scripts.sql', '30_hook_tables.sql', '40_references.sql',
-         '45_condition_content.sql', '46_script_tables.sql', '47_legacy_shadow_rows.sql', '48_vmangos_parity_flags.sql', '90_state.sql']
+         '45_condition_content.sql', '46_script_tables.sql', '47_legacy_shadow_rows.sql', '48_vmangos_parity_flags.sql', '53_raid_script_name_shadow.sql', '90_state.sql']
 COUNTS = [('conditions', 'SELECT COUNT(*) FROM conditions'),
           ('generic_scripts', 'SELECT COUNT(*) FROM generic_scripts'),
           ('mcm_condition_map', 'SELECT COUNT(*) FROM mcm_condition_map')]

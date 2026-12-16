@@ -1203,8 +1203,33 @@ void ObjectMgr::LoadCreatureTemplates()
 
     } while (result->NextRow());
 
+    LoadCreatureUnitFlagResiduals();
+
     sLog.Out(LOG_BASIC, LOG_LVL_MINIMAL, ">> Loaded %u creature definitions", m_creatureInfoMap.size());
     sLog.Out(LOG_BASIC, LOG_LVL_MINIMAL, "");
+}
+
+// `creature_template`.`unit_flags_residual` is an optional column (the Turtle conversion adds it): unit flags Turtle applies from the
+// template verbatim that vmangos derives from no static flag. Absent column = nothing to load.
+void ObjectMgr::LoadCreatureUnitFlagResiduals(uint32 entry)
+{
+    std::unique_ptr<QueryResult> col(WorldDatabase.Query("SELECT 1 FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'creature_template' AND COLUMN_NAME = 'unit_flags_residual'"));
+    if (!col)
+        return;
+    std::unique_ptr<QueryResult> rows(WorldDatabase.PQuery("SELECT `entry`, `unit_flags_residual` FROM `creature_template` t1 WHERE `unit_flags_residual` <> 0 && (%u = 0 || `entry`=%u) && `patch`=(SELECT max(`patch`) FROM `creature_template` t2 WHERE t1.`entry`=t2.`entry` && `patch` <= %u)", entry, entry, sWorld.GetContentPatch()));
+    if (!rows)
+        return;
+    uint32 count = 0;
+    do
+    {
+        Field* f = rows->Fetch();
+        auto itr = m_creatureInfoMap.find(f[0].GetUInt32());
+        if (itr == m_creatureInfoMap.end())
+            continue;
+        itr->second->unit_flags_residual = f[1].GetUInt32();
+        ++count;
+    } while (rows->NextRow());
+    sLog.Out(LOG_BASIC, LOG_LVL_MINIMAL, ">> Loaded %u creature unit flag residuals", count);
 }
 
 void ObjectMgr::LoadCreatureTemplate(uint32 entry)
@@ -1221,6 +1246,8 @@ void ObjectMgr::LoadCreatureTemplate(uint32 entry)
         LoadCreatureInfo(fields);
 
     } while (result->NextRow());
+
+    LoadCreatureUnitFlagResiduals(entry);
 
     sLog.Out(LOG_BASIC, LOG_LVL_MINIMAL, ">> Loaded %u creature definitions", result->GetRowCount());
     sLog.Out(LOG_BASIC, LOG_LVL_MINIMAL, "");
@@ -3922,6 +3949,29 @@ void ObjectMgr::LoadItemPrototypes()
         item.OtherTeamEntry = fields[128].GetUInt32();
     }
     while (result->NextRow());
+
+    // item scripts: `script_name` is an optional column (added by a module's SQL), absent in the stock schema
+    {
+        std::unique_ptr<QueryResult> col(WorldDatabase.Query("SELECT 1 FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'item_template' AND COLUMN_NAME = 'script_name'"));
+        if (col)
+        {
+            std::unique_ptr<QueryResult> scripts(WorldDatabase.PQuery("SELECT `entry`, `script_name` FROM `item_template` t1 WHERE `script_name` IS NOT NULL AND `script_name` <> '' AND `patch`=(SELECT max(`patch`) FROM `item_template` t2 WHERE t1.`entry`=t2.`entry` && `patch` <= %u)", sWorld.GetContentPatch()));
+            uint32 scriptCount = 0;
+            if (scripts)
+            {
+                do
+                {
+                    Field* sf = scripts->Fetch();
+                    auto itr = m_itemPrototypesMap.find(sf[0].GetUInt32());
+                    if (itr == m_itemPrototypesMap.end())
+                        continue;
+                    itr->second.ScriptId = GetScriptId(sf[1].GetString());
+                    ++scriptCount;
+                } while (scripts->NextRow());
+            }
+            sLog.Out(LOG_BASIC, LOG_LVL_MINIMAL, ">> Loaded %u item scripts", scriptCount);
+        }
+    }
 
     m_QuestStartingItemsMap.clear();
     sLog.Out(LOG_BASIC, LOG_LVL_MINIMAL, ">> Loaded %u item prototypes", (uint32)m_itemPrototypesMap.size());

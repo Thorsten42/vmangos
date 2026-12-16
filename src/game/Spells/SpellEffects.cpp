@@ -2583,6 +2583,8 @@ void Spell::EffectDispel(SpellEffectIndex effIdx)
                 bool const dispelRows = mcm && !dispelledHolder->GetAuraScript();
                 uint32 const dispelledId = dispelledHolder->GetId();
                 ObjectGuid const dispelledCaster = dispelledHolder->GetCasterGuid();
+                if (AuraScript* dispelScript = dispelledHolder->GetAuraScript())
+                    dispelScript->OnDispel(dispelledHolder, unitTarget, this, j.second);
                 if (dispelRows && mcm->auraDispel)
                     mcm->auraDispel(dispelledHolder);
                 unitTarget->RemoveAuraHolderDueToSpellByDispel(dispelledId, j.second, dispelledCaster);
@@ -3788,6 +3790,7 @@ void Spell::EffectScriptEffect(SpellEffectIndex effIdx)
                             switch (race)
                             {
                                 case RACE_HUMAN:
+                                case RACE_HIGH_ELF:
                                     spellId = 24105;
                                     break;
                                 case RACE_DWARF:
@@ -3805,6 +3808,7 @@ void Spell::EffectScriptEffect(SpellEffectIndex effIdx)
                             switch (race)
                             {
                                 case RACE_ORC:
+                                case RACE_GOBLIN:
                                     spellId = 24104;
                                     break;
                                 case RACE_UNDEAD:

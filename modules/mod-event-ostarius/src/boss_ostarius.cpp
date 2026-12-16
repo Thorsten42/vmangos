@@ -1216,7 +1216,7 @@ void AddSC_boss_ostarius()
 
     newscript = new Script;
     newscript->Name = "go_uldum_portal";
-    newscript->GOOpen = &GOOpen_go_uldum_portal;
+    newscript->pGOOpen = &GOOpen_go_uldum_portal;
     newscript->RegisterSelf();
 
     newscript = new Script;

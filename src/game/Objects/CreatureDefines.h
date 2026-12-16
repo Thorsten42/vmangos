@@ -296,6 +296,7 @@ struct CreatureInfo
     uint32  immunity_flags = 0;
     uint32  static_flags1 = 0;
     uint32  static_flags2 = 0;
+    uint32  unit_flags_residual = 0;                // Turtle's template unit_flags that no static flag expresses (SPAWNING, STUNNED, ...), set at spawn; optional column
     uint32  flags_extra = 0;
     uint32  script_id = 0;
 

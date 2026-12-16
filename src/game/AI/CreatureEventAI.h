@@ -74,10 +74,21 @@ enum EventAI_Type
     EVENT_T_HIT_BY_AURA             = 34,                   // AuraType, Unused, RepeatMin, RepeatMax
     EVENT_T_STEALTH_ALERT           = 35,                   // RepeatMin, RepeatMax
     EVENT_T_SPELL_HIT_TARGET        = 36,                   // SpellID, School, RepeatMin, RepeatMax
-    // 37 is not used by this core (Turtle's damage-taken event is not ported); the loader skips it.
+    EVENT_T_DAMAGE_TAKEN            = 37,                   // HealthPct (0 the killing blow, 100 every hit), eDamageTakenMode, RepeatMin, RepeatMax
     EVENT_T_TIMER_ALIVE             = 38,                   // 0, 0, RepeatMin, RepeatMax. Created disarmed, armed by SET_EVENT_TIMER; counts while alive, in combat or out, evading too (checked every EVENT_UPDATE_TIME)
 
     EVENT_T_END,
+};
+
+// What an EVENT_T_DAMAGE_TAKEN does to the hit once its rule has fired. It fires when a hit would leave the creature
+// at or below its percent of health, before the hit is dealt; the attacker is the rule's invoker.
+enum eDamageTakenMode
+{
+    DAMAGE_TAKEN_REACT      = 0,                            // the hit lands as it is
+    DAMAGE_TAKEN_CLAMP      = 1,                            // the hit stops at the percent (0: at 1 health)
+    DAMAGE_TAKEN_ABSORB     = 2,                            // the hit is absorbed whole
+    DAMAGE_TAKEN_MODE_MAX,
+    DAMAGE_TAKEN_COUNT_SELF = 0x100,                        // the creature's own damage counts too
 };
 
 enum EventFlags
@@ -161,6 +172,14 @@ struct CreatureEventAI_Event
             uint32 repeatMin;
             uint32 repeatMax;
         } hit_by_spell;
+        // EVENT_T_DAMAGE_TAKEN                             = 37
+        struct
+        {
+            uint32 percent;
+            uint32 mode;                                    // eDamageTakenMode, | DAMAGE_TAKEN_COUNT_SELF
+            uint32 repeatMin;
+            uint32 repeatMax;
+        } damage_taken;
         // EVENT_T_RANGE                                    = 9
         struct
         {
@@ -302,6 +321,9 @@ struct CreatureEventAIHolder
     CreatureEventAI_Event Event;
     uint32 Time;
     bool Enabled;
+    // Fired by a hit since the last update: the hit that opens a fight comes before EnterCombat, which would otherwise
+    // enable the rule again and zero its time.
+    bool FiredByHit = false;
 
     // helper
     bool UpdateRepeatTimer(Creature* creature, uint32 repeatMin, uint32 repeatMax);
@@ -348,6 +370,7 @@ class CreatureEventAI : public BasicAI
         void MoveInLineOfSight(Unit* who) override;
         void SpellHit(SpellCaster* pCaster, SpellEntry const* pSpellEntry) override;
         void SpellHitTarget(Unit* pTarget, SpellEntry const* pSpellEntry) override;
+        void DamageTaken(Unit* pDoneBy, uint32& uiDamage) override;
         void MovementInform(uint32 type, uint32 id) override;
         void UpdateAI(uint32 const diff) override;
         void ReceiveEmote(Player* pPlayer, uint32 text_emote) override;
@@ -368,6 +391,8 @@ class CreatureEventAI : public BasicAI
         uint32 m_EventUpdateTime;                           //Time between event updates
         uint32 m_EventDiff;                                 //Time between the last event call
         bool   m_bEmptyList;
+        bool   m_bInDamageTaken = false;                    // a rule's own damage does not start the rules again
+        bool   m_bFiredByHit = false;                       // a holder's FiredByHit is set, to clear at the next update
 
         //Variables used by Events themselves
         typedef std::vector<CreatureEventAIHolder> CreatureEventAIList;

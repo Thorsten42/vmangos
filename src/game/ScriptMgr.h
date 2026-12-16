@@ -212,6 +212,8 @@ struct AuraScript
     virtual void OnPeriodicTickEnd(Aura* /*aura*/) {}
     // called on AreaAura target checking
     virtual bool OnAreaAuraCheckTarget(Aura const* aura, Unit* target) { return true; }
+    // called by the dispel effect for each dispelled holder, before the holder is removed (appended last: keeps the vtable of older modules valid)
+    virtual void OnDispel(SpellAuraHolder* /*holder*/, Unit* /*target*/, Spell* /*dispelSpell*/, uint32 /*dispelCount*/) {}
 };
 
 struct Script
@@ -224,7 +226,7 @@ struct Script
         pProcessEventId(nullptr), pGOQuestAccept(nullptr),
         pEffectDummyCreature(nullptr), pEffectDummyGameObj(nullptr),
         pEffectAuraDummy(nullptr), pGOOpen(nullptr),
-        GOGetAI(nullptr), GetAI(nullptr), GetInstanceData(nullptr), GetSpellScript(nullptr), GetAuraScript(nullptr)
+        GOGetAI(nullptr), GetAI(nullptr), GetInstanceData(nullptr), GetSpellScript(nullptr), GetAuraScript(nullptr), pItemUse(nullptr), pItemUseSpell(nullptr)
     {}
 
     std::string Name;
@@ -256,6 +258,9 @@ struct Script
     InstanceData* (*GetInstanceData)(Map*);
     SpellScript* (*GetSpellScript)(SpellEntry const*);
     AuraScript* (*GetAuraScript)(SpellEntry const*);
+    // appended last (minor 14): older modules keep their field offsets
+    bool (*pItemUse                  )(Player*, Item*, SpellCastTargets&);
+    bool (*pItemUseSpell             )(Player*, Item*, SpellCastTargets const&);
 
     void RegisterSelf(bool reportUnused = true);
 };
@@ -369,6 +374,8 @@ class ScriptMgr
         uint32 GetDialogStatus(Player* pPlayer, GameObject* pGameObject);
         bool OnGameObjectUse(Player* pPlayer, GameObject* pGameObject);
         bool OnGameObjectOpen(Player* pPlayer, GameObject* pGameObject);
+        bool OnItemUse(Player* pPlayer, Item* pItem, SpellCastTargets& targets);
+        bool OnItemUseSpell(Player* pPlayer, Item* pItem, SpellCastTargets const& targets);
         bool OnAreaTrigger(Player* pPlayer, AreaTriggerEntry const* atEntry);
         bool OnProcessEvent(uint32 eventId, Object* pSource, Object* pTarget, bool isStart);
         bool OnEffectDummy(WorldObject* pCaster, uint32 spellId, SpellEffectIndex effIndex, Creature* pTarget);

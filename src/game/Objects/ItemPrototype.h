@@ -491,6 +491,7 @@ struct ItemPrototype
     uint32 Duration = 0;
     uint32 BagFamily = 0;
     uint32 DisenchantID = 0;
+    uint32 ScriptId = 0;                                    // item_template.script_name, when the column exists
     uint32 FoodType = 0;
     uint32 MinMoneyLoot = 0;
     uint32 MaxMoneyLoot = 0;

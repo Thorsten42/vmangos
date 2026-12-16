@@ -30,6 +30,7 @@
 #include "SpellAuras.h"
 #include "GameObject.h"
 #include "Map.h"
+#include "ScriptMgr.h"
 
 using namespace Spells;
 
@@ -130,7 +131,8 @@ void WorldSession::HandleUseItemOpcode(WorldPackets::Spell::UseItem const& packe
         return;
     }
 
-    _player->CastItemUseSpell(pItem, const_cast<SpellCastTargets&>(packet.targets));
+    if (!sScriptMgr.OnItemUse(_player, pItem, const_cast<SpellCastTargets&>(packet.targets)))
+        _player->CastItemUseSpell(pItem, const_cast<SpellCastTargets&>(packet.targets));
 }
 
 void WorldSession::HandleOpenItemOpcode(WorldPackets::Spell::OpenItem const& packet)
