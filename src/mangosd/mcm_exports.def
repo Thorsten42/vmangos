@@ -4627,7 +4627,10 @@ EXPORTS
     ?MonsterMoveWithSpeed@Unit@@QEAAXMMMMMI@Z
     ?MonsterSay@WorldObject@@QEBAXHIPEBVUnit@@@Z
     ?MonsterSay@WorldObject@@QEBAXPEBDIPEBVUnit@@@Z
+    ?MonsterSayToPlayer@WorldObject@@QEBAXHPEBVUnit@@@Z
+    ?MonsterSayToPlayer@WorldObject@@QEBAXPEBDPEBVUnit@@@Z
     ?MonsterScriptToZone@WorldObject@@QEBAXHW4ChatMsg@@IPEBVUnit@@@Z
+    ?MonsterSendTextToZone@WorldObject@@QEBAXPEBDW4ChatMsg@@W4Language@@PEAVUnit@@0@Z
     ?MonsterTextEmote@WorldObject@@QEBAXHPEBVUnit@@_N@Z
     ?MonsterTextEmote@WorldObject@@QEBAXPEBDPEBVUnit@@_N@Z
     ?MonsterWhisper@WorldObject@@QEBAXHPEBVUnit@@_N@Z
@@ -4743,6 +4746,8 @@ EXPORTS
     ?PExecute@Database@@QEAA_NW4DbExecMode@@PEBDZZ
     ?PExecuteLog@Database@@QEAA_NPEBDZZ
     ?PGetParseString@ChatHandler@@QEAA?AV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@HZZ
+    ?PMonsterEmote@WorldObject@@QEBAXHPEBVUnit@@_NZZ
+    ?PMonsterEmote@WorldObject@@QEBAXPEBDPEBVUnit@@_NZZ
     ?PMonsterSay@WorldObject@@QEBAXHZZ
     ?PMonsterSay@WorldObject@@QEBAXPEBDZZ
     ?PMonsterYell@WorldObject@@QEBAXHZZ

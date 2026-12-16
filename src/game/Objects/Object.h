@@ -704,6 +704,11 @@ class WorldObject : public Object
         void MonsterWhisper(int32 textId, Unit const* receiver, bool IsBossWhisper = false) const;
         void MonsterYellToZone(int32 textId, uint32 language = 0, Unit const* target = nullptr) const;
         void MonsterScriptToZone(int32 textId, ChatMsg type, uint32 language = 0, Unit const* target = nullptr) const;
+        void MonsterSayToPlayer(char const* text, Unit const* target) const;
+        void MonsterSayToPlayer(int32 textId, Unit const* target) const;
+        void MonsterSendTextToZone(char const* text, ChatMsg messageType, Language language = LANG_UNIVERSAL, Unit* target = nullptr, char const* senderName = nullptr) const;
+        void PMonsterEmote(char const* text, Unit const* target = nullptr, bool IsBossEmote = false, ...) const;
+        void PMonsterEmote(int32 text, Unit const* target = nullptr, bool IsBossEmote = false, ...) const;
 
         void SendObjectSpawnAnim() const;
         void SendObjectDeSpawnAnim() const;

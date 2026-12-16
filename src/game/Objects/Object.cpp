@@ -3542,6 +3542,62 @@ void WorldObject::MonsterWhisper(int32 textId, Unit const* target, bool IsBossWh
     ((Player*)target)->GetSession()->SendPacket(&data);
 }
 
+void WorldObject::MonsterSayToPlayer(char const* text, Unit const* target) const
+{
+    if (!target || target->GetTypeId() != TYPEID_PLAYER)
+        return;
+
+    WorldPacket data;
+    ChatHandler::BuildChatPacket(data, CHAT_MSG_MONSTER_SAY, text, LANG_UNIVERSAL, CHAT_TAG_NONE, GetObjectGuid(), GetName(),
+        target->GetObjectGuid(), target->GetName());
+    ((Player*)target)->GetSession()->SendPacket(&data);
+}
+
+void WorldObject::MonsterSayToPlayer(int32 textId, Unit const* target) const
+{
+    if (!target || target->GetTypeId() != TYPEID_PLAYER)
+        return;
+
+    uint32 loc_idx = ((Player*)target)->GetSession()->GetSessionDbLocaleIndex();
+    char const* text = textId > 0 ? sObjectMgr.GetBroadcastText(textId, loc_idx, GetGender()) : sObjectMgr.GetMangosString(textId, loc_idx);
+
+    WorldPacket data;
+    ChatHandler::BuildChatPacket(data, CHAT_MSG_MONSTER_SAY, text, LANG_UNIVERSAL, CHAT_TAG_NONE, GetObjectGuid(), GetName(),
+        target->GetObjectGuid(), target->GetName());
+    ((Player*)target)->GetSession()->SendPacket(&data);
+}
+
+void WorldObject::MonsterSendTextToZone(char const* text, ChatMsg messageType, Language language, Unit* target, char const* senderName) const
+{
+    WorldPacket data;
+    ChatHandler::BuildChatPacket(data, messageType, text, language, CHAT_TAG_NONE, GetObjectGuid(),
+        senderName == nullptr ? GetName() : senderName,
+        target ? target->GetObjectGuid() : ObjectGuid(), target ? target->GetName() : "");
+    GetMap()->SendToPlayersInZone(&data, GetZoneId());
+}
+
+void WorldObject::PMonsterEmote(char const* text, Unit const* target, bool IsBossEmote, ...) const
+{
+    va_list ap;
+    char str[2048];
+    va_start(ap, IsBossEmote);
+    vsnprintf(str, 2048, text, ap);
+    va_end(ap);
+    MonsterTextEmote(str, target, IsBossEmote);
+}
+
+void WorldObject::PMonsterEmote(int32 textId, Unit const* target, bool IsBossEmote, ...) const
+{
+    va_list ap;
+    va_start(ap, IsBossEmote);
+    float range = sWorld.getConfig(IsBossEmote ? CONFIG_FLOAT_LISTEN_RANGE_YELL : CONFIG_FLOAT_LISTEN_RANGE_TEXTEMOTE);
+    MaNGOS::MonsterChatBuilderFormat emote_build(*this, IsBossEmote ? CHAT_MSG_RAID_BOSS_EMOTE : CHAT_MSG_MONSTER_EMOTE, textId, LANG_UNIVERSAL, target, &ap);
+    MaNGOS::LocalizedPacketDo<MaNGOS::MonsterChatBuilderFormat> emote_do(emote_build);
+    MaNGOS::CameraDistWorker<MaNGOS::LocalizedPacketDo<MaNGOS::MonsterChatBuilderFormat> > emote_worker(this, range, emote_do);
+    Cell::VisitWorldObjects(this, emote_worker, range);
+    va_end(ap);
+}
+
 void WorldObject::GetPosition(float &x, float &y, float &z, GenericTransport const* t) const
 {
     if (t && m_movementInfo.t_guid == t->GetObjectGuid())
