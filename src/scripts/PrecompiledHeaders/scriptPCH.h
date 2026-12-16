@@ -31,5 +31,6 @@
 #include "Weather.h"
 #include "TotemAI.h"
 #include "Utilities/Random.h"
+#include "Utilities/EventMap.h"
 
 #endif

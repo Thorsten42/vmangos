@@ -171,6 +171,17 @@ class Log : public MaNGOS::Singleton<Log, MaNGOS::ClassLevelLockable<Log, std::m
 
         // for general server messages
         void Out(LogType logType, LogLevel logLevel, char const* format, ...) ATTR_PRINTF(4,5);
+        // Turtle-style per-level helpers, so code written against them builds unchanged (no behaviour of its own)
+        void outString(char const* text) { Out(LOG_BASIC, LOG_LVL_BASIC, "%s", text); }
+        template <typename... Args> void outString(char const* format, Args... args) { Out(LOG_BASIC, LOG_LVL_BASIC, format, args...); }
+        void outBasic(char const* text) { Out(LOG_BASIC, LOG_LVL_BASIC, "%s", text); }
+        template <typename... Args> void outBasic(char const* format, Args... args) { Out(LOG_BASIC, LOG_LVL_BASIC, format, args...); }
+        void outInfo(char const* text) { Out(LOG_BASIC, LOG_LVL_MINIMAL, "%s", text); }
+        template <typename... Args> void outInfo(char const* format, Args... args) { Out(LOG_BASIC, LOG_LVL_MINIMAL, format, args...); }
+        void outError(char const* text) { Out(LOG_BASIC, LOG_LVL_ERROR, "%s", text); }
+        template <typename... Args> void outError(char const* format, Args... args) { Out(LOG_BASIC, LOG_LVL_ERROR, format, args...); }
+        void outDebug(char const* text) { Out(LOG_BASIC, LOG_LVL_DEBUG, "%s", text); }
+        template <typename... Args> void outDebug(char const* format, Args... args) { Out(LOG_BASIC, LOG_LVL_DEBUG, format, args...); }
 
         // for player-specific messages
         void Player(WorldSession const* session, LogType logType, LogLevel logLevel, char const* format, ...) ATTR_PRINTF(5, 6);

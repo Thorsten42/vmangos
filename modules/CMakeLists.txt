@@ -54,7 +54,6 @@ set(MODULES_COMMON_INCLUDES
   ${CMAKE_SOURCE_DIR}/src/game/PacketBroadcast
   ${CMAKE_SOURCE_DIR}/src/game/PlayerBots
   ${CMAKE_SOURCE_DIR}/src/game/Server
-  ${CMAKE_SOURCE_DIR}/src/game/Server/Packets
   ${CMAKE_SOURCE_DIR}/src/game/Server/Protocol
   ${CMAKE_SOURCE_DIR}/src/game/Spells
   ${CMAKE_SOURCE_DIR}/src/game/Threat
@@ -217,6 +216,8 @@ foreach(SOURCE_MODULE ${MODULES_MODULE_LIST})
         ${MODULES_COMMON_INCLUDES}
         ${MODULE_INCLUDE_DIRS}
         ${MODULE_EXTRA_SCRIPT_INCLUDE_DIRS})
+
+    target_compile_features(${MODULE_PROJECT_NAME} PUBLIC cxx_std_17)
 
     if(WIN32)
       # A dynamic module resolves every engine symbol out of the executable's import library;
