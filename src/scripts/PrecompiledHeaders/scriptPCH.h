@@ -32,11 +32,15 @@
 #include "TotemAI.h"
 #include "Utilities/Random.h"
 #include "Utilities/EventMap.h"
+#include "Chat.h"
+#include "Group.h"
 
 // Tortoise module compatibility: names the Tortoise core spells differently (shared, so the 105 modules stay untouched).
 using CanCastResult = SpellCastResult;
 #define UNIT_STAT_STUNNED UNIT_STATE_STUNNED
 #define UNIT_STAT_ROOT UNIT_STATE_ROOT
+#define UNIT_FLAG_DISABLE_MOVE UNIT_FLAG_REMOVE_CLIENT_CONTROL
+#define UNIT_VIRTUAL_ITEM_DISPLAY UNIT_VIRTUAL_ITEM_SLOT_DISPLAY
 #define UNIT_STAT_ISOLATED UNIT_STATE_ISOLATED
 #define UNIT_STAT_POSSESSED UNIT_STATE_POSSESSED
 #define UNIT_STAT_DISTRACTED UNIT_STATE_DISTRACTED

@@ -4625,6 +4625,7 @@ EXPORTS
     ?MoneyChanged@Player@@QEAAXI@Z
     ?MonsterMove@Unit@@QEAAXMMM@Z
     ?MonsterMoveWithSpeed@Unit@@QEAAXMMMMMI@Z
+    ?MonsterSay@WorldObject@@QEBAXAEBV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@IPEBVUnit@@@Z
     ?MonsterSay@WorldObject@@QEBAXHIPEBVUnit@@@Z
     ?MonsterSay@WorldObject@@QEBAXPEBDIPEBVUnit@@@Z
     ?MonsterSayToPlayer@WorldObject@@QEBAXHPEBVUnit@@@Z
@@ -4635,6 +4636,7 @@ EXPORTS
     ?MonsterTextEmote@WorldObject@@QEBAXPEBDPEBVUnit@@_N@Z
     ?MonsterWhisper@WorldObject@@QEBAXHPEBVUnit@@_N@Z
     ?MonsterWhisper@WorldObject@@QEBAXPEBDPEBVUnit@@_N@Z
+    ?MonsterYell@WorldObject@@QEBAXAEBV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@IPEBVUnit@@@Z
     ?MonsterYell@WorldObject@@QEBAXHIPEBVUnit@@@Z
     ?MonsterYell@WorldObject@@QEBAXPEBDIPEBVUnit@@@Z
     ?MonsterYellToZone@WorldObject@@QEBAXHIPEBVUnit@@@Z

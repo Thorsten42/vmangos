@@ -625,6 +625,13 @@ struct TrainerSpellData
 
 #define MAX_VIRTUAL_ITEM_SLOT 3
 
+enum VirtualItemSlot
+{
+    VIRTUAL_ITEM_SLOT_0 = 0,
+    VIRTUAL_ITEM_SLOT_1 = 1,
+    VIRTUAL_ITEM_SLOT_2 = 2,
+};
+
 enum VirtualItemInfoByteOffset
 {
     VIRTUAL_ITEM_INFO_0_OFFSET_CLASS         = 0,

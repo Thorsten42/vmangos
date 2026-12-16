@@ -3542,6 +3542,16 @@ void WorldObject::MonsterWhisper(int32 textId, Unit const* target, bool IsBossWh
     ((Player*)target)->GetSession()->SendPacket(&data);
 }
 
+void WorldObject::MonsterSay(std::string const& text, uint32 language, Unit const* target) const
+{
+    MonsterSay(text.c_str(), language, target);
+}
+
+void WorldObject::MonsterYell(std::string const& text, uint32 language, Unit const* target) const
+{
+    MonsterYell(text.c_str(), language, target);
+}
+
 void WorldObject::MonsterSayToPlayer(char const* text, Unit const* target) const
 {
     if (!target || target->GetTypeId() != TYPEID_PLAYER)
