@@ -3,7 +3,6 @@
 #include "AI/ScriptedInstance.h"
 #include <string>
 #include <vector>
-static constexpr char const* INSTANCE_SAVE_TYPED_MARK = "T";
 
 class McmGenericInstanceData : public ScriptedInstance
 {

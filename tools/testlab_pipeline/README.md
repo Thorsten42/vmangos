@@ -5,7 +5,7 @@ This folder contains the MCM-1327 testlab installer deliverables:
 - `selection.contract.md` — authoritative selection/config contract.
 - `testlab.config.example.json` — example config file.
 - `Install-Testlab.ps1` — Windows installer (PowerShell 5.1 compatible; the tested path).
-- `setup-testlab.sh` — Linux parity twin, **written but NOT RUN**.
+- `setup-testlab.sh` — Linux parity twin (first real run PASS on lab-dev 2026-12-16: mcm and rows).
 - `account_srp6.py` — pure Python 3 stdlib helper for the core's SRP6 `v`/`s` account-row formula.
 - `README.md` — this file.
 
@@ -206,7 +206,7 @@ Windows installer flow:
   file. Only processes started by this installer are stopped on failure; unrelated processes
   are never killed.
 
-## Linux status (written for parity, NOT RUN)
+## Linux status (first real run PASS on lab-dev, 2026-12-16)
 
 `setup-testlab.sh` implements the same selection contract and config schema in Bash, reading
 the JSON config through one `python3` helper. **It is written for parity and has NOT been
@@ -220,6 +220,32 @@ live under `<build_dir>` (for example `<build_dir>/src/...` and `<build_dir>/mod
 data layout, uses the Linux `mysql`/`mysqldump`/`cmake`/`git`/`python3` tools, and does not
 stage the Windows-only `libeay32.dll`/`libmySQL.dll`. Validate the Linux script in a
 disposable environment before relying on it.
+
+First real run on `lab-dev` (Ubuntu 26.04, gcc 15, MariaDB 11.8, Ninja, pwsh 7.7.1,
+`libfmt-dev`, `libboost-dev`, `libreadline-dev`), core main `97841e060`, DB prefix `vmlin_`,
+ports world 8095 / realm 3735 / SOAP 7890, data copied from the Windows extraction
+(`p5-extract-20261216-script`: dbc, maps, vmaps, mmaps; Linux extraction itself was NOT run
+because `extract_all.ps1` is Windows-only):
+
+- `selection: mcm` — configure/build, fresh database setup, first account, start: **PASS**;
+  boot log reached `World initialized.` (after the core migration sync fix below).
+- `selection: rows` — fresh `--force-db` run: **PASS**; rows package `PACKAGE PASS`
+  (conditions 6704, generic_scripts 99588, mcm_condition_map 267); boot log shows
+  `MCM ABI ... api=1.12`, `Loaded dynamic module mod-tortoise-db-scripts` and
+  `World initialized.`; world stayed up after the installer/SSH exit and answered `.server info`
+  on the console FIFO; account `ADMIN` (gmlevel 3) and `allowed_clients` 1.18.1/7272 seeded.
+  The installer creates the account only; the characters table is empty (0 rows).
+- No Linux game client or `trt` Linux binary is available on lab-dev, so no boss card was run
+  (NOT RUN: no Linux client path).
+
+Fixes made during the first run: LF line endings (the Windows-exported copy arrived CRLF, so it was normalized to LF on Linux), MariaDB 11.8 client warning broke the `SELECT 1` check (added
+`--skip-ssl-verify-server-cert` to `mysql_run`), rows boot check hardcoded `api=1.8` (now accepts
+any `api=X.Y`), core `sql/migrations/*_world.sql` not present in the db repo are now applied by
+`sync_core_migrations`, and mangosd gets a FIFO stdin so it stays alive after the installer/SSH
+session exits. Two core source compile fixes were needed on Linux and are now in core main: `stricmp` in `src/game/Chat/Chat.cpp` (`strcasecmp` + `<strings.h>`) and the duplicate
+`INSTANCE_SAVE_TYPED_MARK` in `modules/mod-tortoise-db-scripts/src/McmTwGenericInstance.h`
+(already defined by `ScriptedInstance.h`). Fresh Linux installs also require the core
+migration `20261216120000_world.sql` to be present in the db repo or applied by the sync step.
 
 ## Acceptance checks
 

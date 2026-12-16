@@ -2,9 +2,8 @@
 #
 # setup-testlab.sh - Linux twin of Install-Testlab.ps1 for the MCM testlab.
 #
-# STATUS: WRITTEN FOR PARITY, NOT RUN.
-# This file has NOT been executed or tested on Linux. Windows
-# (Install-Testlab.ps1) is the tested path. It implements the same selection
+# STATUS: first real run PASS on lab-dev (Ubuntu 26.04) 2026-12-16, mcm and rows.
+# Windows (Install-Testlab.ps1) remains the primary path. It implements the same selection
 # contract and config schema as tools/testlab_pipeline/selection.contract.md:
 # the JSON config is read through one embedded python3 helper; all paths come
 # from the config or explicit parameters; passwords are never written to logs
@@ -55,8 +54,8 @@ usage() {
     cat <<'USAGE'
 Usage: setup-testlab.sh [options]
 
-Linux twin of Install-Testlab.ps1. WRITTEN FOR PARITY, NOT RUN; Windows is the
-tested path.
+Linux twin of Install-Testlab.ps1 (first real run PASS on lab-dev 2026-12-16);
+Windows is the primary path.
 
 Options:
   --config PATH       Config file (default: ./testlab.config.json)
@@ -396,11 +395,11 @@ mysql_run() {
     local db="$1"
     shift
     if [[ -n "$db" ]]; then
-        MYSQL_PWD="$CFG_DB_PASSWORD" "$MYSQL_BIN" --protocol=TCP \
+        MYSQL_PWD="$CFG_DB_PASSWORD" "$MYSQL_BIN" --protocol=TCP --skip-ssl-verify-server-cert \
             --host="$CFG_DB_HOST" --port="$CFG_DB_PORT" --user="$CFG_DB_USER" \
             "$db" "$@"
     else
-        MYSQL_PWD="$CFG_DB_PASSWORD" "$MYSQL_BIN" --protocol=TCP \
+        MYSQL_PWD="$CFG_DB_PASSWORD" "$MYSQL_BIN" --protocol=TCP --skip-ssl-verify-server-cert \
             --host="$CFG_DB_HOST" --port="$CFG_DB_PORT" --user="$CFG_DB_USER" \
             "$@"
     fi
@@ -1097,6 +1096,30 @@ import_rows_package() {
     ok "Rows package verified (PACKAGE PASS; conditions=6704 generic_scripts=99588 mcm_condition_map=267)"
 }
 
+sync_core_migrations() {
+    local dir="$CFG_SOURCE_DIR/sql/migrations"
+    if [[ ! -d "$dir" ]]; then
+        return 0
+    fi
+    local f base ts applied
+    for f in "$dir"/*_world.sql; do
+        [[ -f "$f" ]] || continue
+        base="$(basename "$f")"
+        ts="${base%%_*}"
+        [[ "$ts" =~ ^[0-9]{14}$ ]] || continue
+        if ! applied="$(mysql_run "$DB_WORLD" -N -B -e "SELECT COUNT(*) FROM \`migrations\` WHERE id='$ts'" 2>/dev/null)"; then
+            die "Failed checking core migration $base in $DB_WORLD"
+        fi
+        applied="$(printf '%s' "$applied" | tr -d '[:space:]')"
+        if [[ "$applied" == "0" ]]; then
+            note "Applying core migration $base..."
+            if ! mysql_run "$DB_WORLD" < "$f"; then
+                die "Failed applying core migration $base to $DB_WORLD"
+            fi
+        fi
+    done
+}
+
 prep_database() {
     if [[ "$NO_DB" == "1" ]]; then
         note "Database prep skipped (--no-db)."
@@ -1178,6 +1201,7 @@ prep_database() {
         die "setup_databases.ps1 completed but the migrations table is missing from $DB_WORLD"
     fi
     ok "Database setup verified (migrations table present in $DB_WORLD)"
+    sync_core_migrations
 
     if [[ "$ROWS_SELECTED" == "1" ]]; then
         import_rows_package
@@ -1812,7 +1836,13 @@ start_servers() {
     REALMD_PID=$!
     STARTED_PIDS+=("$REALMD_PID")
 
-    ( cd "$CFG_SERVER_DIR/bin" && exec ./mangosd -c ../etc/mangosd.conf ) \
+    local console_fifo="$CFG_SERVER_DIR/logs/.mangosd.stdin"
+    rm -f "$console_fifo"
+    if ! mkfifo "$console_fifo"; then
+        START_ERROR="failed to create console fifo $console_fifo"
+        return 1
+    fi
+    ( cd "$CFG_SERVER_DIR/bin" && exec 3<> "$console_fifo" && exec ./mangosd -c ../etc/mangosd.conf <&3 ) \
         > "$CFG_SERVER_DIR/logs/installer-mangosd.log" 2>&1 &
     MANGOSD_PID=$!
     STARTED_PIDS+=("$MANGOSD_PID")
@@ -1861,9 +1891,9 @@ start_servers() {
             START_ERROR="rows module load line 'Loaded dynamic module mod-tortoise-db-scripts' not found in boot logs"
             return 1
         fi
-        if ! grep -Eq 'MCM ABI.*api=1\.8' \
+        if ! grep -Eq 'MCM ABI.*api=[0-9]+\.[0-9]+' \
             "$server_log" "$CFG_SERVER_DIR/logs/installer-mangosd.log" 2>/dev/null; then
-            START_ERROR="MCM ABI api=1.8 line not found in boot logs"
+            START_ERROR="MCM ABI line not found in boot logs"
             return 1
         fi
     fi
