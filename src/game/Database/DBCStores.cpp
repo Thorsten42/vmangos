@@ -25,6 +25,7 @@
 #include "DBCfmt.h"
 #include "SpellMgr.h"
 #include "ObjectMgr.h"
+#include "Mcm/McmExtensions.h"
 
 #include <map>
 #include <vector>
@@ -524,6 +525,8 @@ void GetAllValidCharSectionVariationAndColorPairs(uint8 race, CharSectionType ge
 
 ChatChannelsEntry const* GetChannelEntryFor(uint32 channel_id)
 {
+    if (ChatChannelsEntry const* modEntry = McmChannelLookupById(channel_id))
+        return modEntry;
     // not sorted, numbering index from 0
     for (uint32 i = 0; i < sChatChannelsStore.GetNumRows(); ++i)
     {
@@ -536,6 +539,8 @@ ChatChannelsEntry const* GetChannelEntryFor(uint32 channel_id)
 
 ChatChannelsEntry const* GetChannelEntryFor(std::string const& name)
 {
+    if (ChatChannelsEntry const* modEntry = McmChannelLookupByName(name))
+        return modEntry;
     // not sorted, numbering index from 0
     for (uint32 i = 0; i < sChatChannelsStore.GetNumRows(); ++i)
     {

@@ -828,6 +828,7 @@ EXPORTS
     ?ChangeRace@Player@@QEAA_NE@Z
     ?ChangeReputationsForRace@Player@@QEAA_NEE@Z
     ?ChangeSpellsForRace@Player@@QEAA_NEE@Z
+    ?CharacterDatabase@@3VDatabaseMysql@@A DATA
     ?CharacterScreenIdleKick@WorldSession@@QEAA_NI@Z
     ?CharmSpellInitialize@Player@@QEBAXXZ
     ?ChatCooldown@WorldSession@@QEAAIXZ
@@ -4439,6 +4440,8 @@ EXPORTS
     ?MasterLoot@Group@@QEAAXPEAVCreature@@PEAULoot@@PEAVPlayer@@@Z
     ?McmAbiLayout@@YAPEBDXZ
     ?McmApiVersion@@YAIXZ
+    ?McmChannelLookupById@@YAPEBUChatChannelsEntry@@I@Z
+    ?McmChannelLookupByName@@YAPEBUChatChannelsEntry@@AEBV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@Z
     ?McmConditionKnown@@YA_NH@Z
     ?McmConditionMeets@@YA_NAEBVConditionEntry@@PEBVWorldObject@@PEBVMap@@1@Z
     ?McmConditionTargetRequirement@@YAEH@Z
@@ -4464,6 +4467,7 @@ EXPORTS
     ?McmObjectDataPut@@YAXPEAVWorldObject@@PEBDPEAXP6AX2@Z@Z
     ?McmOverrideScriptCommand@@YAXIP6A_NPEAVMap@@AEBUScriptInfo@@PEAVWorldObject@@2@ZP6A_N1PEBD@Z@Z
     ?McmRegisterAreaTriggerHook@@YAXP6AXPEAVPlayer@@I@Z@Z
+    ?McmRegisterChannelLookup@@YAXP6APEBUChatChannelsEntry@@I@ZP6APEBU1@AEBV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@Z@Z
     ?McmRegisterCondition@@YAXHEP6A_NAEBVConditionEntry@@PEBVWorldObject@@PEBVMap@@1@ZP6A_N0@Z@Z
     ?McmRegisterConditionRowTranslator@@YAXP6AXIAEAVConditionEntry@@@Z@Z
     ?McmRegisterPatchName@@YAXIPEBD@Z

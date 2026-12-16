@@ -26,3 +26,4 @@ McmSetSpellListTurtleTiming
 McmSpellListTurtleTiming
 # defined by the host executable itself (Main.cpp), not in a library
 =?WorldDatabase@@3VDatabaseMysql@@A DATA
+=?CharacterDatabase@@3VDatabaseMysql@@A DATA

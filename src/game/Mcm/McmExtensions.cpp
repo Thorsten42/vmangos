@@ -268,6 +268,23 @@ void McmRegisterAreaTriggerHook(McmAreaTriggerFn fn)
     AreaTriggerHooks().push_back(fn);
 }
 
+namespace
+{
+    McmChannelLookupByIdFn g_channelById = nullptr;
+    McmChannelLookupByNameFn g_channelByName = nullptr;
+}
+
+void McmRegisterChannelLookup(McmChannelLookupByIdFn byId, McmChannelLookupByNameFn byName)
+{
+    if (g_channelById || g_channelByName || Sealed("channel lookup"))
+        return;
+    g_channelById = byId;
+    g_channelByName = byName;
+}
+
+ChatChannelsEntry const* McmChannelLookupById(uint32 channelId) { return g_channelById ? g_channelById(channelId) : nullptr; }
+ChatChannelsEntry const* McmChannelLookupByName(std::string const& name) { return g_channelByName ? g_channelByName(name) : nullptr; }
+
 void McmRunAreaTriggerHooks(Player* player, uint32 triggerId)
 {
     for (McmAreaTriggerFn fn : AreaTriggerHooks())

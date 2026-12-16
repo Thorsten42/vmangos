@@ -526,6 +526,10 @@ void WorldSession::HandleChatMessageOpcode(WorldPackets::Chat::ChatMessage const
         break;
         case CHAT_MSG_GUILD: // Master side
         {
+            // MCM: the addon bus runs on guild chat; a player without a guild (a GM) must reach the addon handlers too
+            if (packet.lang == LANG_ADDON && _player && !GetMasterPlayer()->GetGuildId() && sScriptMgr.OnAddonMessage(_player, packet.message))
+                return;
+
             if (GetMasterPlayer()->GetGuildId())
             {
                 if (Guild* guild = sGuildMgr.GetGuildById(GetMasterPlayer()->GetGuildId()))

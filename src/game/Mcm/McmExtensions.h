@@ -99,6 +99,16 @@ void McmRunScriptLoaders();                               // after the core's ow
 // ---- area triggers -------------------------------------------------------------------------------------------------------
 // Called from the area trigger packet handler for a trigger the player is inside, before the core's own script of it. A module
 // that carries its own area trigger tables starts them here. Several hooks may be registered; each runs.
+// ---- chat channels ---------------------------------------------------------------------------------------------------------
+// A module that keeps its own channel table (instead of ChatChannels.dbc) answers the core's lookups first; null = ask the dbc.
+// The returned entry must stay valid for the life of the process.
+struct ChatChannelsEntry;
+typedef ChatChannelsEntry const* (*McmChannelLookupByIdFn)(uint32 channelId);
+typedef ChatChannelsEntry const* (*McmChannelLookupByNameFn)(std::string const& name);
+void McmRegisterChannelLookup(McmChannelLookupByIdFn byId, McmChannelLookupByNameFn byName);
+ChatChannelsEntry const* McmChannelLookupById(uint32 channelId);
+ChatChannelsEntry const* McmChannelLookupByName(std::string const& name);
+
 typedef void (*McmAreaTriggerFn)(Player* player, uint32 triggerId);
 void McmRegisterAreaTriggerHook(McmAreaTriggerFn fn);
 void McmRunAreaTriggerHooks(Player* player, uint32 triggerId);

@@ -32,6 +32,9 @@
 #include "SpellMgr.h"
 #include "World.h"
 #include "WorldPacket.h"
+#include "ScriptMgr.h"
+#include "ScriptObjects.h"
+#include "Mcm/McmHooks.h"
 #include "WorldSession.h"
 #include "UpdateMask.h"
 #include "QuestDef.h"
@@ -6257,6 +6260,15 @@ void Player::CheckAreaExploreAndOutdoor()
 
             // Exploration packet should be sent even if no XP is gained.
             SendExplorationExperience(area, xp);
+
+            // MCM: a new area was uncovered (MCM_HOOK_PLAYER_EXPLORE_AREA, Mcm/McmHooks.h)
+            McmHookPlayerExploreArea hookArgs;
+            hookArgs.size = sizeof(hookArgs);
+            hookArgs.id = MCM_HOOK_PLAYER_EXPLORE_AREA;
+            hookArgs.player = this;
+            hookArgs.area_id = area;
+            hookArgs.explore_flag = areaFlag;
+            ScriptRegistry<WorldScript>::ForEach([&](WorldScript* script) { script->OnMcmHook(hookArgs.id, &hookArgs); });
             sLog.Out(LOG_BASIC, LOG_LVL_DETAIL, "PLAYER: Player %u discovered a new area: %u", GetGUIDLow(), area);
         }
     }

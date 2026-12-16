@@ -24,7 +24,15 @@ enum McmHookId : std::uint32_t
     MCM_HOOK_NONE = 0,
     MCM_HOOK_WORLD_STARTED = 1,     // to every WorldScript after OnStartup; return value only counted (logged)
     MCM_HOOK_SPELL_HIT_UNIT = 2,    // to every WorldScript when a spell cast by a Player hits another Player (no miss); return value ignored
+    MCM_HOOK_PLAYER_EXPLORE_AREA = 3, // to every WorldScript when a Player uncovers a new area (McmHookPlayerExploreArea); return value ignored
     MCM_HOOK_COUNT
+};
+
+struct McmHookPlayerExploreArea : McmHookArgs
+{
+    void* player;                   // Player*
+    std::uint32_t area_id;          // AreaEntry::Id
+    std::uint32_t explore_flag;     // AreaEntry::ExploreFlag (bit in PLAYER_EXPLORED_ZONES_1..)
 };
 
 struct McmHookWorldStarted : McmHookArgs
