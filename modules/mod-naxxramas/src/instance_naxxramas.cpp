@@ -762,6 +762,13 @@ void instance_naxxramas::SetData(uint32 uiType, uint32 uiData)
 {
     ASSERT(this);
 
+    if (uiType >= MAX_ENCOUNTER)
+    {
+        if (uiType < 64)
+            m_rowsSlots[uiType] = uiData;
+        return;
+    }
+
     bool sameStateAsLast = false;
     if (uiType < MAX_ENCOUNTER)
         sameStateAsLast = (m_auiEncounter[uiType] == uiData);
@@ -1083,7 +1090,10 @@ uint32 instance_naxxramas::GetData(uint32 uiType)
     if (uiType < MAX_ENCOUNTER)
         return m_auiEncounter[uiType];
 
-    sLog.outError("instance_naxxramas::GetData() called with %d as param. %d is MAX_ENCOUNTERS", uiType, MAX_ENCOUNTER);
+    if (uiType < 64)
+        return m_rowsSlots[uiType];
+
+    sLog.outError("instance_naxxramas::GetData() called with %d as param. 64 is the last slot", uiType);
     return 0;
 }
 

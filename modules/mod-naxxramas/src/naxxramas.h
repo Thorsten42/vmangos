@@ -370,6 +370,8 @@ private:
 
 protected:
     uint32 m_auiEncounter[MAX_ENCOUNTER];
+    // Slots past the C++ encounters (15..63): the rows' counters and transients (instance_data_slot), kept as plain values.
+    uint32 m_rowsSlots[64] = {};
     std::string strInstData;
 
     std::list<uint64> m_lGothTriggerList;
