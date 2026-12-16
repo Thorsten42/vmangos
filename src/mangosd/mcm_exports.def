@@ -6184,3 +6184,15 @@ EXPORTS
     ?urand@@YAIII@Z
     ?write@SpellCastTargets@@QEBAXAEAVByteBuffer@@@Z
     ?GetUniqueUserGuids@GameObject@@QEAA?AV?$vector@VObjectGuid@@V?$allocator@VObjectGuid@@@std@@@std@@XZ
+    ??0McmLabRollScope@@QEAA@I@Z
+    ??1McmLabRollScope@@QEAA@XZ
+    ?McmLabClockOffset@@YAHXZ
+    ?McmLabLocalTime@@YA?AUtm@@_J@Z
+    ?McmLabRollEntry@@YAIXZ
+    ?McmLabScale@@YAMXZ
+    ?McmLabScaled@@YAII@Z
+    ?McmLabSetClockOffset@@YA_NH@Z
+    ?McmLabSetPickHook@@YAXP6APEAVUnit@@AEBV?$vector@PEAVUnit@@V?$allocator@PEAVUnit@@@std@@@std@@@Z@Z
+    ?McmLabSetRangeHook@@YAXP6A_NIIAEAI@Z@Z
+    ?McmLabSetScale@@YA_NM@Z
+    ?McmLabTryForcePick@@YAPEAVUnit@@AEBV?$vector@PEAVUnit@@V?$allocator@PEAVUnit@@@std@@@std@@@Z
