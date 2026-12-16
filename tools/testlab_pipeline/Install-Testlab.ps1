@@ -599,6 +599,13 @@ function Test-TableExists {
     return ($result.StdOut.Trim() -eq "1")
 }
 
+function Get-TableCount {
+    param($Context, [string]$Database)
+    $sql = "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA='" + (ConvertTo-SqlString $Database) + "';"
+    $result = Invoke-MySql -Context $Context -Sql $sql
+    return [int]($result.StdOut.Trim())
+}
+
 function Get-DataLayoutIssues {
     param([string]$DataDir)
     $issues = New-Object System.Collections.ArrayList
@@ -1060,9 +1067,17 @@ function Invoke-Preflight {
         }
     }
 
-    $runtime = Resolve-RuntimeDlls -RuntimeDir $ctx.RuntimeDllDir -MysqlPathHint $mysqlPathHint -SourceDir $ctx.SourceDir
-    $ctx.RuntimeLibeay = $runtime.Libeay32
-    $ctx.RuntimeLibmysql = $runtime.Libmysql
+    # On a clean machine the DLLs may live inside the source tree that is cloned later:
+    # defer the lookup (repeated in Invoke-RepoPrep) instead of aborting here.
+    try {
+        $runtime = Resolve-RuntimeDlls -RuntimeDir $ctx.RuntimeDllDir -MysqlPathHint $mysqlPathHint -SourceDir $ctx.SourceDir
+        $ctx.RuntimeLibeay = $runtime.Libeay32
+        $ctx.RuntimeLibmysql = $runtime.Libmysql
+    } catch {
+        $sourceNotCloned = (-not (Test-Path -LiteralPath $ctx.SourceDir -PathType Container)) -and (-not [string]::IsNullOrWhiteSpace($ctx.SourceRepoUrl)) -and [string]::IsNullOrWhiteSpace($ctx.RuntimeDllDir)
+        if (-not $sourceNotCloned) { throw }
+        Write-Host "Runtime DLLs not found yet; the lookup is repeated after the source is cloned."
+    }
 
     $generatorInfo = Get-CmakeGeneratorInfo -CmakeExe $ctx.CmakeExe -ConfiguredGenerator $cmakeGeneratorCfg -ConfiguredArch $cmakeArchCfg
     $ctx.CmakeGenerator = $generatorInfo.Generator
@@ -1168,6 +1183,11 @@ function Invoke-RepoPrep {
     $setupScript = Join-Path $Context.DbRepoDir "sql\setup_databases.ps1"
     if (-not (Test-Path -LiteralPath $setupScript -PathType Leaf)) {
         throw ("Database repository is missing required file: {0}" -f $setupScript)
+    }
+    if ([string]::IsNullOrWhiteSpace($Context.RuntimeLibeay) -or [string]::IsNullOrWhiteSpace($Context.RuntimeLibmysql)) {
+        $runtime = Resolve-RuntimeDlls -RuntimeDir $Context.RuntimeDllDir -MysqlPathHint $Context.MysqlExe -SourceDir $Context.SourceDir
+        $Context.RuntimeLibeay = $runtime.Libeay32
+        $Context.RuntimeLibmysql = $runtime.Libmysql
     }
 
     if ($Context.Selection -ceq "cpp" -or $Context.Selection -ceq "both") {
@@ -1359,9 +1379,11 @@ function Invoke-DatabasePrep {
         Write-Host "backup.enabled is false; existing target databases were not backed up."
     }
 
+    # Guard: any target database that holds at least one table is protected, not only
+    # those with a migrations table (a hand-made or half-imported database has none).
     $migrationDbs = New-Object System.Collections.ArrayList
     foreach ($dbName in @($existing)) {
-        if (Test-TableExists -Context $Context -Database $dbName -Table "migrations") {
+        if ((Get-TableCount -Context $Context -Database $dbName) -gt 0) {
             [void]$migrationDbs.Add($dbName)
         }
     }
@@ -1370,7 +1392,7 @@ function Invoke-DatabasePrep {
         if ($backupDirUsed -ne "") {
             $backupNote = "Backups are in " + $backupDirUsed
         }
-        throw ("Target database(s) already contain a migrations table: {0}. Refusing to drop/rebuild without -ForceDb. {1}" -f (@($migrationDbs) -join ", "), $backupNote)
+        throw ("Target database(s) already contain tables: {0}. Refusing to drop/rebuild without -ForceDb. {1}" -f (@($migrationDbs) -join ", "), $backupNote)
     }
 
     if ($Context.ForceDb) {
@@ -1391,11 +1413,12 @@ function Invoke-DatabasePrep {
         "-DbHost", $Context.DbHost,
         "-Port", [string]$Context.DbPort,
         "-User", $Context.DbUser,
-        "-Password", $Context.DbPassword,
         "-Prefix", $Context.DbPrefix,
         "-MySQL", $Context.MysqlExe
     )
-    Invoke-CommandChecked -FilePath $Context.PowershellExe -ArgumentItems $setupArgs -WorkingDirectory $Context.DbRepoDir -Label "setup_databases.ps1" -SuppressOutput | Out-Null
+    # The password goes in the environment (setup_databases.ps1 reads MYSQL_PASSWORD), not on the command line.
+    $setupEnv = @{ MYSQL_PASSWORD = [string]$Context.DbPassword }
+    Invoke-CommandChecked -FilePath $Context.PowershellExe -ArgumentItems $setupArgs -WorkingDirectory $Context.DbRepoDir -Environment $setupEnv -Label "setup_databases.ps1" -SuppressOutput | Out-Null
 
     if (-not (Test-TableExists -Context $Context -Database $Context.DbNames[0] -Table "migrations")) {
         throw ("World database '{0}' does not contain a migrations table after setup_databases.ps1." -f $Context.DbNames[0])
@@ -1420,10 +1443,10 @@ function Invoke-DatabasePrep {
             "--host", $Context.DbHost,
             "--port", [string]$Context.DbPort,
             "--user", $Context.DbUser,
-            "--password", $Context.DbPassword,
             "--mysql", $Context.MysqlExe
         )
-        $applyResult = Invoke-CommandChecked -FilePath $Context.PythonExe -ArgumentItems $applyArgs -Label "rows import apply.py" -SuppressOutput
+        $applyEnv = @{ TW_DB_PASSWORD = [string]$Context.DbPassword }
+        $applyResult = Invoke-CommandChecked -FilePath $Context.PythonExe -ArgumentItems $applyArgs -Environment $applyEnv -Label "rows import apply.py" -SuppressOutput
         $applyOutput = $applyResult.StdOut + "`n" + $applyResult.StdErr
         if ($applyOutput -notmatch 'PACKAGE PASS') {
             throw ("Rows import did not report PACKAGE PASS.`n" + $applyOutput.Trim())

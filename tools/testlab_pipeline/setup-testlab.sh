@@ -262,9 +262,9 @@ acct_gmlevel = integer(first_account, "gmlevel", 0)
 
 selection = text(cfg, "selection", "").strip()
 bots = text(cfg, "bots", "off").strip() or "off"
-extract_enabled = boolean(extract, "enabled", False)
-backup_enabled = boolean(backup, "enabled", False)
-start_cfg = boolean(cfg, "start", False)
+extract_enabled = boolean(extract, "enabled", True)
+backup_enabled = boolean(backup, "enabled", True)
+start_cfg = boolean(cfg, "start", True)
 
 values = {
     "CFG_CONFIG_ABS": config_abs,
@@ -414,6 +414,16 @@ db_exists() {
         return 0
     fi
     return 1
+}
+
+table_count() {
+    local db="$1"
+    local out
+    if ! out="$(mysql_run "" -N -B -e "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA='$db'" 2>/dev/null)"; then
+        die "Failed counting tables in database $db"
+    fi
+    out="$(printf '%s' "$out" | tr -d '[:space:]')"
+    printf '%s' "${out:-0}"
 }
 
 table_exists() {
@@ -833,6 +843,9 @@ compute_build_targets() {
             BUILD_TARGETS+=("$(module_target_for "$entry")")
         done
     fi
+    if [[ "$CFG_BOTS" == "dynamic" ]]; then
+        BUILD_TARGETS+=(mod_tortoisebots)
+    fi
     if [[ "$CFG_EXTRACT_ENABLED" == "1" ]]; then
         BUILD_TARGETS+=(MapExtractor VMapExtractor VMapAssembler MoveMapGenerator)
     fi
@@ -1023,12 +1036,11 @@ import_rows_package() {
     fi
     note "Applying rows import package..."
     local apply_out=""
-    if ! apply_out="$("$PYTHON_BIN" "$apply_py" \
+    if ! apply_out="$(TW_DB_PASSWORD="$CFG_DB_PASSWORD" "$PYTHON_BIN" "$apply_py" \
         --db "$DB_WORLD" \
         --host "$CFG_DB_HOST" \
         --port "$CFG_DB_PORT" \
         --user "$CFG_DB_USER" \
-        --password "$CFG_DB_PASSWORD" \
         --mysql "$MYSQL_BIN" 2>&1)"; then
         printf '%s\n' "$apply_out" | redact_stream >&2
         die "Rows package apply.py failed"
@@ -1088,19 +1100,21 @@ prep_database() {
         note "Existing target databases found; backup.enabled is false, continuing without backup."
     fi
 
-    local has_migrations=0 migrations_db=""
+    # Guard: any target database that holds at least one table is protected (a hand-made or
+    # half-imported database has no migrations table), same rule as Install-Testlab.ps1.
+    local has_tables=0 tables_db=""
     for db in "${all_dbs[@]}"; do
         if db_exists "$db"; then
-            if table_exists "$db" "migrations"; then
-                has_migrations=1
-                migrations_db="$db"
+            if [[ "$(table_count "$db")" != "0" ]]; then
+                has_tables=1
+                tables_db="$db"
             fi
         fi
     done
-    if [[ "$has_migrations" == "1" ]]; then
-        if [[ "$FORCE_DB" != "1" ]]; then
-            die "Database $migrations_db already has a migrations table; refusing to overwrite. Backup (if enabled) has completed. Re-run with --force-db to drop and rebuild all four databases."
-        fi
+    if [[ "$has_tables" == "1" && "$FORCE_DB" != "1" ]]; then
+        die "Database $tables_db already contains tables; refusing to overwrite. Backup (if enabled) has completed. Re-run with --force-db to drop and rebuild all four databases."
+    fi
+    if [[ "$FORCE_DB" == "1" ]]; then
         note "Dropping all four target databases for rebuild (--force-db)."
         for db in "${all_dbs[@]}"; do
             if ! mysql_run "" -e "DROP DATABASE IF EXISTS $db"; then
@@ -1111,12 +1125,11 @@ prep_database() {
 
     note "Running companion sql/setup_databases.ps1..."
     local setup_out=""
-    if ! setup_out="$(pwsh -NoLogo -NoProfile -NonInteractive \
+    if ! setup_out="$(MYSQL_PASSWORD="$CFG_DB_PASSWORD" pwsh -NoLogo -NoProfile -NonInteractive \
         -File "$CFG_DB_DIR/sql/setup_databases.ps1" \
         -DbHost "$CFG_DB_HOST" \
         -Port "$CFG_DB_PORT" \
         -User "$CFG_DB_USER" \
-        -Password "$CFG_DB_PASSWORD" \
         -Prefix "$CFG_DB_PREFIX" \
         -MySQL "$MYSQL_BIN" 2>&1)"; then
         printf '%s\n' "$setup_out" | redact_stream >&2
