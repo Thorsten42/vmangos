@@ -155,9 +155,10 @@ struct boss_majordomoAI : public ScriptedAI
                     {
                         if (pAdd->IsAlive())
                         {
-                            CreatureInfo const* cinfo = pAdd->GetCreatureInfo();
-                            pAdd->SetBaseWeaponDamage(BASE_ATTACK, MINDAMAGE, cinfo->dmg_min + cinfo->dmg_min / AddVivant);
-                            pAdd->SetBaseWeaponDamage(BASE_ATTACK, MAXDAMAGE, cinfo->dmg_max + cinfo->dmg_max / AddVivant);
+                            float dmgMin, dmgMax; // this core derives the range from the level stats
+                            pAdd->GetDefaultDamageRange(dmgMin, dmgMax);
+                            pAdd->SetBaseWeaponDamage(BASE_ATTACK, MINDAMAGE, dmgMin + dmgMin / AddVivant);
+                            pAdd->SetBaseWeaponDamage(BASE_ATTACK, MAXDAMAGE, dmgMax + dmgMax / AddVivant);
                         }
                     }
                 }
