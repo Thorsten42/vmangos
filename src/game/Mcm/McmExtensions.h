@@ -15,6 +15,7 @@ class Player;
 class Aura;
 class SpellAuraHolder;
 class Unit;
+class Spell;
 class Creature;
 class InstanceData;
 
@@ -112,6 +113,14 @@ ChatChannelsEntry const* McmChannelLookupByName(std::string const& name);
 // ---- visibility distance ---------------------------------------------------------------------------------------------------
 // A module that gives areas their own visibility distance answers here: it gets the object and the map's distance and returns the
 // distance to use. One function, registered at start-up; without one the map's distance stands.
+// Spell hooks for the rows of a module, asked only where no spell script is bound to the spell (a script's own hook stands).
+typedef bool (*McmSpellTargetFilterFn)(Spell const* spell, Unit const* target, uint32 effIndex);   // false: the effect skips this target
+typedef float (*McmSpellDamageFn)(Spell const* spell, Unit const* target, uint32 effIndex, float damage); // the school damage of the effect
+void McmRegisterSpellTargetFilter(McmSpellTargetFilterFn fn);
+void McmRegisterSpellDamage(McmSpellDamageFn fn);
+bool McmSpellTargetAllowed(Spell const* spell, Unit const* target, uint32 effIndex);
+float McmSpellDamage(Spell const* spell, Unit const* target, uint32 effIndex, float damage);
+
 typedef bool (*McmVisibilityFilterFn)(WorldObject const* object, Player const* viewer);
 // A module may hide a Creature / GameObject from a (non-GM) player: the filter returns false to hide. One filter, registered at startup.
 void McmRegisterVisibilityFilter(McmVisibilityFilterFn fn);

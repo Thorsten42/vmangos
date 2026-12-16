@@ -20,6 +20,7 @@
  */
 
 #include "Spell.h"
+#include "Mcm/McmExtensions.h"
 #include "Log.h"
 #include "Opcodes.h"
 #include "CharacterDatabaseCache.h"
@@ -7730,7 +7731,8 @@ bool Spell::CheckTarget(Unit* target, SpellEffectIndex eff)
     if (m_spellScript)
         return m_spellScript->OnCheckTarget(this, target, eff);
 
-    return true;
+    // MCM: rows of a module (spell_target_condition) filter the targets of a spell without a script (Mcm/McmExtensions.h)
+    return McmSpellTargetAllowed(this, target, eff);
 }
 
 bool Spell::IsNeedSendToClient() const

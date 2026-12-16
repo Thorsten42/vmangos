@@ -4477,6 +4477,8 @@ EXPORTS
     ?McmRegisterScriptLoader@@YAXP6AXXZ@Z
     ?McmRegisterScriptRowTranslator@@YAXP6AXPEBDAEAUScriptInfo@@@Z@Z
     ?McmRegisterSkillRaceClassLookup@@YAXP6APEBUSkillRaceClassInfoEntry@@IEE@Z@Z
+    ?McmRegisterSpellDamage@@YAXP6AMPEBVSpell@@PEBVUnit@@IM@Z@Z
+    ?McmRegisterSpellTargetFilter@@YAXP6A_NPEBVSpell@@PEBVUnit@@I@Z@Z
     ?McmRegisterTargetType@@YAXEP6APEAVWorldObject@@PEAV1@0PEAVMap@@IIPEBVSpellEntry@@@ZP6A_NIIPEBDI@Z@Z
     ?McmRegisterTargetTypeStep@@YAXEP6APEAVWorldObject@@PEAV1@0PEAVMap@@IIPEBVSpellEntry@@PEBUScriptInfo@@@ZP6A_NIIPEBDI@Z@Z
     ?McmRegisterVisibilityDistance@@YAXP6AMPEBVWorldObject@@M@Z@Z
@@ -4496,7 +4498,9 @@ EXPORTS
     ?McmSetSpellListTurtleTiming@@YAX_N@Z
     ?McmSetTargetStep@@YAXPEBUScriptInfo@@@Z
     ?McmSkillRaceClassLookup@@YAPEBUSkillRaceClassInfoEntry@@IEE@Z
+    ?McmSpellDamage@@YAMPEBVSpell@@PEBVUnit@@IM@Z
     ?McmSpellListTurtleTiming@@YA_NXZ
+    ?McmSpellTargetAllowed@@YA_NPEBVSpell@@PEBVUnit@@I@Z
     ?McmStoreRelease@@YAXAEAPEAX@Z
     ?McmTargetTypeCheck@@YA_NEIIPEBDI@Z
     ?McmTargetTypeKnown@@YA_NE@Z

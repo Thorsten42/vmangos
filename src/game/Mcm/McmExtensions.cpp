@@ -289,7 +289,33 @@ namespace
 {
     McmVisibilityDistanceFn g_visibilityDistance = nullptr;
     McmVisibilityFilterFn g_visibilityFilter = nullptr;
+    McmSpellTargetFilterFn g_spellTargetFilter = nullptr;
+    McmSpellDamageFn g_spellDamage = nullptr;
     McmSkillRaceClassLookupFn g_skillRaceClassLookup = nullptr;
+}
+
+void McmRegisterSpellTargetFilter(McmSpellTargetFilterFn fn)
+{
+    if (!fn || g_spellTargetFilter || Sealed("spell target filter"))
+        return;
+    g_spellTargetFilter = fn;
+}
+
+void McmRegisterSpellDamage(McmSpellDamageFn fn)
+{
+    if (!fn || g_spellDamage || Sealed("spell damage"))
+        return;
+    g_spellDamage = fn;
+}
+
+bool McmSpellTargetAllowed(Spell const* spell, Unit const* target, uint32 effIndex)
+{
+    return !g_spellTargetFilter || g_spellTargetFilter(spell, target, effIndex);
+}
+
+float McmSpellDamage(Spell const* spell, Unit const* target, uint32 effIndex, float damage)
+{
+    return g_spellDamage ? g_spellDamage(spell, target, effIndex, damage) : damage;
 }
 
 void McmRegisterVisibilityFilter(McmVisibilityFilterFn fn)

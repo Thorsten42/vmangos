@@ -309,6 +309,10 @@ void Spell::EffectSchoolDMG(SpellEffectIndex effect_idx)
 {
     if (unitTarget && unitTarget->IsAlive())
     {
+        // MCM: rows of a module (spell_damage_falloff) change the damage of a spell without a script (Mcm/McmExtensions.h)
+        if (!m_spellScript)
+            damage = int32(McmSpellDamage(this, unitTarget, effect_idx, float(damage)));
+
         if (damage >= 0)
             m_damage += damage;
     }
