@@ -288,7 +288,20 @@ ChatChannelsEntry const* McmChannelLookupByName(std::string const& name) { retur
 namespace
 {
     McmVisibilityDistanceFn g_visibilityDistance = nullptr;
+    McmVisibilityFilterFn g_visibilityFilter = nullptr;
     McmSkillRaceClassLookupFn g_skillRaceClassLookup = nullptr;
+}
+
+void McmRegisterVisibilityFilter(McmVisibilityFilterFn fn)
+{
+    if (!fn || g_visibilityFilter || Sealed("visibility filter"))
+        return;
+    g_visibilityFilter = fn;
+}
+
+bool McmVisibleTo(WorldObject const* object, Player const* viewer)
+{
+    return !g_visibilityFilter || g_visibilityFilter(object, viewer);
 }
 
 void McmRegisterVisibilityDistance(McmVisibilityDistanceFn fn)

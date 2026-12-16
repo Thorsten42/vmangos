@@ -112,6 +112,11 @@ ChatChannelsEntry const* McmChannelLookupByName(std::string const& name);
 // ---- visibility distance ---------------------------------------------------------------------------------------------------
 // A module that gives areas their own visibility distance answers here: it gets the object and the map's distance and returns the
 // distance to use. One function, registered at start-up; without one the map's distance stands.
+typedef bool (*McmVisibilityFilterFn)(WorldObject const* object, Player const* viewer);
+// A module may hide a Creature / GameObject from a (non-GM) player: the filter returns false to hide. One filter, registered at startup.
+void McmRegisterVisibilityFilter(McmVisibilityFilterFn fn);
+bool McmVisibleTo(WorldObject const* object, Player const* viewer);
+
 typedef float (*McmVisibilityDistanceFn)(WorldObject const* object, float mapDistance);
 void McmRegisterVisibilityDistance(McmVisibilityDistanceFn fn);
 float McmVisibilityDistance(WorldObject const* object, float mapDistance);

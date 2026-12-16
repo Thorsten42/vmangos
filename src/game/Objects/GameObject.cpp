@@ -20,6 +20,7 @@
  */
 
 #include "GameObject.h"
+#include "Mcm/McmExtensions.h"
 #include "QuestDef.h"
 #include "ObjectMgr.h"
 #include "PoolManager.h"
@@ -1188,6 +1189,10 @@ bool GameObject::IsVisibleForInState(WorldObject const* pDetector, WorldObject c
             return false;
 
         if (GetGOInfo()->IsServerOnly())
+            return false;
+
+        // MCM: a module may hide the object from this player (Mcm/McmExtensions.h)
+        if (pDetector->IsPlayer() && !McmVisibleTo(this, static_cast<Player const*>(pDetector)))
             return false;
 
         if (Unit const* pDetectorUnit = pDetector->ToUnit())

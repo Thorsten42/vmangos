@@ -56,6 +56,7 @@
 #include "GuardMgr.h"
 #include "Utilities/Random.h"
 #include "Mcm/McmLab.h"
+#include "Mcm/McmExtensions.h"
 
 uint32 CreatureData::GetRandomRespawnTime() const
 {
@@ -2509,6 +2510,10 @@ bool Creature::IsVisibleInGridForPlayer(Player const* pl) const
         return true;
 
     if (HasExtraFlag(CREATURE_FLAG_EXTRA_INVISIBLE))
+        return false;
+
+    // MCM: a module may hide the creature from this player (Mcm/McmExtensions.h)
+    if (!McmVisibleTo(this, pl))
         return false;
 
     // Live player (or with not release body see live creatures or death creatures with corpse disappearing time > 0

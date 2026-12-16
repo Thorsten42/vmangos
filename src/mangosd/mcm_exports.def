@@ -4480,6 +4480,7 @@ EXPORTS
     ?McmRegisterTargetType@@YAXEP6APEAVWorldObject@@PEAV1@0PEAVMap@@IIPEBVSpellEntry@@@ZP6A_NIIPEBDI@Z@Z
     ?McmRegisterTargetTypeStep@@YAXEP6APEAVWorldObject@@PEAV1@0PEAVMap@@IIPEBVSpellEntry@@PEBUScriptInfo@@@ZP6A_NIIPEBDI@Z@Z
     ?McmRegisterVisibilityDistance@@YAXP6AMPEBVWorldObject@@M@Z@Z
+    ?McmRegisterVisibilityFilter@@YAXP6A_NPEBVWorldObject@@PEBVPlayer@@@Z@Z
     ?McmRegisterWorldHooks@@YAXAEBUMcmWorldHooks@@@Z
     ?McmResolveTargetType@@YAPEAVWorldObject@@EPEAV1@0PEAVMap@@IIPEBVSpellEntry@@@Z
     ?McmRunAreaTriggerHooks@@YAXPEAVPlayer@@I@Z
@@ -4502,6 +4503,7 @@ EXPORTS
     ?McmTranslateConditionRow@@YAXIAEAVConditionEntry@@@Z
     ?McmTranslateScriptRow@@YAXPEBDAEAUScriptInfo@@@Z
     ?McmVisibilityDistance@@YAMPEBVWorldObject@@M@Z
+    ?McmVisibleTo@@YA_NPEBVWorldObject@@PEBVPlayer@@@Z
     ?MeetsSelectAttackingRequirement@Creature@@IEBA_NPEBVUnit@@PEBVSpellEntry@@I@Z
     ?MeleeDamageBonusDone@SpellCaster@@QEAAMPEBVUnit@@MW4WeaponAttackType@@PEBVSpellEntry@@W4SpellEffectIndex@@W4DamageEffectType@@IPEAVSpell@@_N@Z
     ?MeleeDamageBonusTaken@Unit@@QEAAMPEBVSpellCaster@@MW4WeaponAttackType@@PEBVSpellEntry@@W4SpellEffectIndex@@W4DamageEffectType@@IPEAVSpell@@_N@Z
