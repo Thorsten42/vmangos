@@ -62,8 +62,9 @@ The client-data extractors live in `contrib/`: `extractor` (`MapExtractor`), `vm
     -ClientDir C:\WOW\1.18.1-7272-Hotfix-2026-04-12 `
     -OutputDir C:\WOW\mcm\p5-extract-<date> `
     -Flags "-f 1 -h 1" -Threads 14 `
-    -ExtractorDir C:\WOW\source\mcm-tortoise-vmangos-core\bin\Release
+    -ExtractorDir <path-to-this-repo>\bin\Release
   ```
+  Build the four extractor targets (`MapExtractor VMapExtractor VMapAssembler MoveMapGenerator`) with `BUILD_EXTRACTORS=ON` first; they are written to `bin/Release`.
   Stage A runs MapExtractor and VMapExtractor in parallel; stage C runs MoveMapGenerator with all threads. Fresh timing on the lab (14 threads): A ~1 min, B ~50 s, C ~29 min, total ~31 min.
 - **Expected fresh-run folders and counts** (`1.18.1-7272`, `-f 1 -h 1`): `dbc/` **158** files; `maps/` **2805** files (`MAPSz1.4`); `Cameras/` **13** files; `vmaps/` **6940** files (57 `.vmtree`, 1573 `.vmtile`, 5309 `.vmo`, `temp_gameobject_models`; format `VMAP_7.0`); `mmaps/` **2029** files (56 `.mmap` map headers, 1973 `.mmtile`, including transport `go*.mmtile`). `work/` keeps stage logs and `mmapwork/` the stage-C junctions.
 - **Core `DataDir` layout:** `mangosd` appends the client build folder (`5875/`) to `DataDir`. Expose the extracted sets as `<DataDir>/5875/{dbc,maps,vmaps,mmaps}` (directory junctions are fine; the lab clean world uses `C:/WOW/mcm/p5-extract-20261216-script` with junctions under `5875/`).
@@ -73,6 +74,25 @@ The client-data extractors live in `contrib/`: `extractor` (`MapExtractor`), `vm
   ```
   Expected gate: `[gate] PASS`; DBC 158/158 identical; maps 2805 names, old-only 0, new-only 0, identical 1877, differ 928 (liquid block only: 640 `liquid:size`, 288 `liquid:data`, 0 real-diff); vmaps 6940 (57 vmtrees present; `VMAP_6.0` -> `VMAP_7.0` format change; 19 new-only names); mmaps 2029 (56/56 map headers present; transport names `go*.mmtile` instead of old `go*.mmap`; old-only regular tiles reported).
 - **Known issue — 5 encrypted blocks:** the 1.18.1 archives carry 5 MPQ blocks flagged `0x30000` (`ENCRYPTED | FIX_KEY`): one in `patch-4`, two in `patch-8`, two in `patch-9`. They are probably `(listfile)`/`attributes`, not payload used by extraction; libmpq decrypts with the filename key if read. The data check does not cover them and they are not a blocker (fresh extraction yields all 2805 maps and 158 DBC).
+
+## Running a world from a fresh clone (plain or rows)
+
+1. **Create the databases** from the companion repository:
+   ```powershell
+   powershell -File ..\mcm-tortoise-vmangos-db\sql\setup_databases.ps1 `
+     -DbHost 127.0.0.1 -Port 3306 -User <privileged-user> -Password <password> `
+     -Prefix <prefix> -MySQL C:\path\to\mysql.exe
+   ```
+   The user must have server-level `CREATE`/`DROP` and database `ALTER`/`INDEX`/`INSERT` privileges (the lab `mangos` user on port 3306 only has per-prefix `tw_*`/`w1_*`/`w2_*`/`t1_*` grants; `root` was used for the clean pass). The result is `<prefix>` (world), `<prefix>_characters`, `<prefix>_logon`, `<prefix>_logs`. `-MySQL` is needed when the MariaDB client is not on `PATH`. Some tools accept only certain prefixes (the test runner accepts `vm*` for clean worlds).
+2. **Rows layer (rows/both selections):** apply the module hook tables, then the import package:
+   ```powershell
+   mysql -h127.0.0.1 -P3306 -u<user> -p<password> <prefix> < modules\mod-tortoise-db-scripts\sql\module_tables.sql
+   python modules\mod-tortoise-db-scripts\sql\import\apply.py --db <prefix> --host 127.0.0.1 --port 3306 --user <user> --password <password> --mysql C:\path\to\mysql.exe
+   ```
+   Expected: `PACKAGE PASS` with `conditions 6704`, `generic_scripts 99588`, `mcm_condition_map 267`. The plain (MCM-only) selection does not need this step.
+3. **World folder:** create `<server>/{bin,etc,logs}`; copy `bin/Release/mangosd.exe` and `realmd.exe` (plus `modules/mod-tortoise-db-scripts.dll` under `bin/modules/` for rows) into `bin/`. CMake does not package the runtime DLLs: copy `libeay32.dll` and `libmySQL.dll` next to the exes (the lab took them from an existing server `bin`). Copy `build/src/mangosd/mangosd.conf.dist` to `etc/mangosd.conf` and `src/realmd/realmd.conf.dist.in` to `etc/realmd.conf`; edit both `LogsDir` to `<server>/logs`, `DataDir` to the extraction root from the section above (the core appends `5875/`), the database connection lines to `<host>;<port>;<user>;<password>;<prefix[_logon]>`, `WorldServerPort`, and `RealmServerPort` to free ports, and set `SkipCinematics = 1` in `mangosd.conf`. In `realmd.conf` add `VanillaLayoutMaxBuild = 7272` for the 1.18.1 (build 7272) client.
+4. **Logon rows:** insert the `realmlist` row (`address=127.0.0.1`, `port=<world port>`, `icon=1`, `realmflags=0`, `timezone=1`, `allowedSecurityLevel=0`, `realmbuilds='5875 6005 6141  7272'`) and the build 7272 `allowed_clients` row (`major_version=1`, `minor_version=18`, `bugfix_version=1`, `hotfix_version=''`, `build=7272`, `os='Win'`, `platform='x86'`, integrity hash `95EDB27C7823B363CBDDAB56A392E7CB73FCCA20`). **First account and character creation is not shipped yet (MCM-1320 content gap):** the clean acceptance pass seeded `VM10_01`/`One` by copying the account and character rows from the existing clean lab database.
+5. **Start** from `bin/` with `mangosd.exe -c ..\etc\mangosd.conf` and `realmd.exe -c ..\etc\realmd.conf` (or a small wrapper that sets logs/PATH). Expected boot log: `MCM ABI ... api=1.8`, `Loaded dynamic module mod-tortoise-db-scripts` (rows), and `World initialized.`.
 
 ## Companion repositories
 
