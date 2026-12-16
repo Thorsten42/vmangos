@@ -25,6 +25,7 @@
 #include "World.h"
 #include "ObjectMgr.h"
 #include "ScriptMgr.h"
+#include "ScriptObjects.h"
 #include "ObjectGuid.h"
 #include "SpellMgr.h"
 #include "GossipDef.h"
@@ -397,6 +398,16 @@ bool Creature::InitEntry(uint32 entry, GameEventCreatureData const* eventData /*
 
     displayId = minfo->display_id;                          // it can be different (for another gender)
 
+    {
+        // MCM: a module may override the scale (MCM_HOOK_OBJECT_SCALE, Mcm/McmHooks.h)
+        McmHookObjectScale hookArgs;
+        hookArgs.size = sizeof(hookArgs);
+        hookArgs.id = MCM_HOOK_OBJECT_SCALE;
+        hookArgs.object = this;
+        hookArgs.scale = scale;
+        ScriptRegistry<WorldScript>::ForEach([&](WorldScript* script) { script->OnMcmHook(hookArgs.id, &hookArgs); });
+        scale = hookArgs.scale;
+    }
     SetObjectScale(scale);
     // Reset native scale before we apply creature info multiplier, otherwise we are
     // stuck at 1 from the previous m_nativeScaleOverride if the unit's entry is

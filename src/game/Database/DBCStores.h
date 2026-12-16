@@ -83,7 +83,7 @@ extern DBCStorage <ItemSetEntry>                 sItemSetStore;
 extern DBCStorage <LockEntry>                    sLockStore;
 extern DBCStorage <QuestSortEntry>               sQuestSortStore;
 extern MCM_CORE_API DBCStorage <SkillLineEntry> sSkillLineStore;
-extern DBCStorage <SkillRaceClassInfoEntry>      sSkillRaceClassInfoStore;
+extern MCM_CORE_API DBCStorage <SkillRaceClassInfoEntry> sSkillRaceClassInfoStore;
 extern DBCStorage <SkillTiersEntry>              sSkillTiersStore;
 extern DBCStorage <SpellCastTimesEntry>          sSpellCastTimesStore;
 extern DBCStorage <SpellDurationEntry>           sSpellDurationStore;

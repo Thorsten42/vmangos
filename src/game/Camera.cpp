@@ -19,6 +19,7 @@
  * Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
  */
 
+#include "Mcm/McmExtensions.h"
 #include "Camera.h"
 #include "GridNotifiersImpl.h"
 #include "CellImpl.h"
@@ -160,7 +161,7 @@ void Camera::UpdateVisibilityForOwner()
     std::shared_lock<nonstd::shared_mutex> lock(GetOwner()->m_visibleGUIDs_lock);
     MaNGOS::VisibleNotifier notifier(*this); // Will copy m_clientGUIDs
     lock.unlock();
-    Cell::VisitAllObjects(m_source, notifier, m_source->GetMap()->GetVisibilityDistance());
+    Cell::VisitAllObjects(m_source, notifier, McmVisibilityDistance(m_source, m_source->GetMap()->GetVisibilityDistance()));
     notifier.Notify();
 }
 

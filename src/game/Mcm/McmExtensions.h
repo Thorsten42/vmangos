@@ -109,6 +109,20 @@ void McmRegisterChannelLookup(McmChannelLookupByIdFn byId, McmChannelLookupByNam
 ChatChannelsEntry const* McmChannelLookupById(uint32 channelId);
 ChatChannelsEntry const* McmChannelLookupByName(std::string const& name);
 
+// ---- visibility distance ---------------------------------------------------------------------------------------------------
+// A module that gives areas their own visibility distance answers here: it gets the object and the map's distance and returns the
+// distance to use. One function, registered at start-up; without one the map's distance stands.
+typedef float (*McmVisibilityDistanceFn)(WorldObject const* object, float mapDistance);
+void McmRegisterVisibilityDistance(McmVisibilityDistanceFn fn);
+float McmVisibilityDistance(WorldObject const* object, float mapDistance);
+
+// ---- skill / race / class rows -----------------------------------------------------------------------------------------------
+// A module that keeps its own (merged) SkillRaceClassInfo rows answers the core's GetSkillRaceClassInfo first; null = ask the dbc.
+struct SkillRaceClassInfoEntry;
+typedef SkillRaceClassInfoEntry const* (*McmSkillRaceClassLookupFn)(uint32 skill, uint8 race, uint8 classId);
+void McmRegisterSkillRaceClassLookup(McmSkillRaceClassLookupFn fn);
+SkillRaceClassInfoEntry const* McmSkillRaceClassLookup(uint32 skill, uint8 race, uint8 classId);
+
 typedef void (*McmAreaTriggerFn)(Player* player, uint32 triggerId);
 void McmRegisterAreaTriggerHook(McmAreaTriggerFn fn);
 void McmRunAreaTriggerHooks(Player* player, uint32 triggerId);

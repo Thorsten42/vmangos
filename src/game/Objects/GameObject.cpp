@@ -41,6 +41,7 @@
 #include "Util.h"
 #include "GameObjectAI.h"
 #include "ScriptMgr.h"
+#include "ScriptObjects.h"
 #include "ZoneScript.h"
 #include "DynamicTree.h"
 #include "vmap/GameObjectModel.h"
@@ -206,7 +207,18 @@ bool GameObject::Create(uint32 guidlow, uint32 name_id, Map* map, float x, float
         return false;
     }
 
-    SetObjectScale(goinfo->size);
+    float objectScale = goinfo->size;
+    {
+        // MCM: a module may override the scale (MCM_HOOK_OBJECT_SCALE, Mcm/McmHooks.h)
+        McmHookObjectScale hookArgs;
+        hookArgs.size = sizeof(hookArgs);
+        hookArgs.id = MCM_HOOK_OBJECT_SCALE;
+        hookArgs.object = this;
+        hookArgs.scale = objectScale;
+        ScriptRegistry<WorldScript>::ForEach([&](WorldScript* script) { script->OnMcmHook(hookArgs.id, &hookArgs); });
+        objectScale = hookArgs.scale;
+    }
+    SetObjectScale(objectScale);
 
 #if SUPPORTED_CLIENT_BUILD < CLIENT_BUILD_1_12_1
     SetUInt32Value(GAMEOBJECT_TIMESTAMP, (uint32)time(nullptr));

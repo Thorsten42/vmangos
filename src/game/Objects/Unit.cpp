@@ -18,6 +18,7 @@
  * Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
  */
 
+#include "Mcm/McmExtensions.h"
 #include "Unit.h"
 #include "Creature.h"
 #include "Pet.h"
@@ -10409,7 +10410,7 @@ void Unit::InterruptSpellsCastedOnMe(bool killDelayed, bool interruptPositiveSpe
     MaNGOS::AnyUnitInObjectRangeCheck u_check(this, 100.0f);
     MaNGOS::UnitListSearcher<MaNGOS::AnyUnitInObjectRangeCheck> searcher(targets, u_check);
     // Don't need to use visibility modifier, units won't be able to cast outside of draw distance
-    Cell::VisitAllObjects(this, searcher, GetMap()->GetVisibilityDistance());
+    Cell::VisitAllObjects(this, searcher, McmVisibilityDistance(this, GetMap()->GetVisibilityDistance()));
 
     for (const auto& iter : targets)
     {
@@ -10441,7 +10442,7 @@ void Unit::InterruptSpellsCastedOnMe(bool killDelayed, bool interruptPositiveSpe
 void Unit::InterruptAttacksOnMe(float dist, bool guard_check)
 {
     if (dist == 0.0f)
-        dist = GetMap()->GetVisibilityDistance();
+        dist = McmVisibilityDistance(this, GetMap()->GetVisibilityDistance());
 
     // Must use modifier, otherwise long range auto attacks will not toggle
     dist = std::max(dist, GetVisibilityModifier());
@@ -10465,7 +10466,7 @@ void Unit::InterruptAttacksOnMe(float dist, bool guard_check)
 void Unit::CombatStopInRange(float dist)
 {
     if (dist == 0.0f)
-        dist = GetMap()->GetVisibilityDistance();
+        dist = McmVisibilityDistance(this, GetMap()->GetVisibilityDistance());
 
     // must check with modifier, otherwise we could combat bug
     dist = std::max(dist, GetVisibilityModifier());

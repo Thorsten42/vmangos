@@ -4475,8 +4475,10 @@ EXPORTS
     ?McmRegisterScriptFlags@@YAXI@Z
     ?McmRegisterScriptLoader@@YAXP6AXXZ@Z
     ?McmRegisterScriptRowTranslator@@YAXP6AXPEBDAEAUScriptInfo@@@Z@Z
+    ?McmRegisterSkillRaceClassLookup@@YAXP6APEBUSkillRaceClassInfoEntry@@IEE@Z@Z
     ?McmRegisterTargetType@@YAXEP6APEAVWorldObject@@PEAV1@0PEAVMap@@IIPEBVSpellEntry@@@ZP6A_NIIPEBDI@Z@Z
     ?McmRegisterTargetTypeStep@@YAXEP6APEAVWorldObject@@PEAV1@0PEAVMap@@IIPEBVSpellEntry@@PEBUScriptInfo@@@ZP6A_NIIPEBDI@Z@Z
+    ?McmRegisterVisibilityDistance@@YAXP6AMPEBVWorldObject@@M@Z@Z
     ?McmRegisterWorldHooks@@YAXAEBUMcmWorldHooks@@@Z
     ?McmResolveTargetType@@YAPEAVWorldObject@@EPEAV1@0PEAVMap@@IIPEBVSpellEntry@@@Z
     ?McmRunAreaTriggerHooks@@YAXPEAVPlayer@@I@Z
@@ -4491,12 +4493,14 @@ EXPORTS
     ?McmSetEarlyModuleLoader@@YAXP6AXXZ@Z
     ?McmSetSpellListTurtleTiming@@YAX_N@Z
     ?McmSetTargetStep@@YAXPEBUScriptInfo@@@Z
+    ?McmSkillRaceClassLookup@@YAPEBUSkillRaceClassInfoEntry@@IEE@Z
     ?McmSpellListTurtleTiming@@YA_NXZ
     ?McmStoreRelease@@YAXAEAPEAX@Z
     ?McmTargetTypeCheck@@YA_NEIIPEBDI@Z
     ?McmTargetTypeKnown@@YA_NE@Z
     ?McmTranslateConditionRow@@YAXIAEAVConditionEntry@@@Z
     ?McmTranslateScriptRow@@YAXPEBDAEAUScriptInfo@@@Z
+    ?McmVisibilityDistance@@YAMPEBVWorldObject@@M@Z
     ?MeetsSelectAttackingRequirement@Creature@@IEBA_NPEBVUnit@@PEBVSpellEntry@@I@Z
     ?MeleeDamageBonusDone@SpellCaster@@QEAAMPEBVUnit@@MW4WeaponAttackType@@PEBVSpellEntry@@W4SpellEffectIndex@@W4DamageEffectType@@IPEAVSpell@@_N@Z
     ?MeleeDamageBonusTaken@Unit@@QEAAMPEBVSpellCaster@@MW4WeaponAttackType@@PEBVSpellEntry@@W4SpellEffectIndex@@W4DamageEffectType@@IPEAVSpell@@_N@Z
@@ -6258,6 +6262,7 @@ EXPORTS
     ?sConditionStorage@@3VSQLStorage@@A DATA
     ?sGenericScripts@@3V?$map@IV?$multimap@IUScriptInfo@@U?$less@I@std@@V?$allocator@U?$pair@$$CBIUScriptInfo@@@std@@@3@@std@@U?$less@I@2@V?$allocator@U?$pair@$$CBIV?$multimap@IUScriptInfo@@U?$less@I@std@@V?$allocator@U?$pair@$$CBIUScriptInfo@@@std@@@3@@std@@@std@@@2@@std@@A DATA
     ?sMapStorage@@3VSQLStorage@@A DATA
+    ?sSkillRaceClassInfoStore@@3V?$DBCStorage@USkillRaceClassInfoEntry@@@@A DATA
     ?setConfig@World@@AEAAXW4eConfigBoolValues@@PEBD_N@Z
     ?setConfig@World@@AEAAXW4eConfigFloatValues@@PEBDM@Z
     ?setConfig@World@@AEAAXW4eConfigInt32Values@@PEBDH@Z

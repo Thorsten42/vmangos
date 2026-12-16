@@ -599,6 +599,8 @@ bool Map2ZoneCoordinates(float& x, float& y, uint32 zone)
 
 SkillRaceClassInfoEntry const* GetSkillRaceClassInfo(uint32 skill, uint8 race, uint8 class_)
 {
+    if (SkillRaceClassInfoEntry const* modEntry = McmSkillRaceClassLookup(skill, race, class_))
+        return modEntry;
     SkillRaceClassInfoBounds bounds = SkillRaceClassInfoBySkill.equal_range(skill);
     for (SkillRaceClassInfoMap::iterator itr = bounds.first; itr != bounds.second; ++itr)
     {

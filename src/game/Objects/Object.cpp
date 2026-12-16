@@ -19,6 +19,7 @@
  * Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
  */
 
+#include "Mcm/McmExtensions.h"
 #include "Object.h"
 #include "SharedDefines.h"
 #include "WorldPacket.h"
@@ -2294,7 +2295,7 @@ void WorldObject::SendObjectMessageToSetImpl(WorldPacket* data, bool self, World
 
     DelivererType post_man(this, data, except);
     TypeContainerVisitor<DelivererType, WorldTypeMapContainer> message(post_man);
-    cell.Visit(p, message, *GetMap(), *this, std::max(GetMap()->GetVisibilityDistance(), GetVisibilityModifier()));
+    cell.Visit(p, message, *GetMap(), *this, std::max(McmVisibilityDistance(this, GetMap()->GetVisibilityDistance()), GetVisibilityModifier()));
 }
 
 void WorldObject::SendObjectMessageToSet(std::unique_ptr<ServerPacket const> packet, bool self, WorldObject const* except) const
@@ -2345,7 +2346,7 @@ void WorldObject::SendMessageToSetExcept(WorldPacket* data, Player const* skippe
     if (IsInWorld())
     {
         MaNGOS::MessageDelivererExcept notifier(data, skipped_receiver);
-        Cell::VisitWorldObjects(this, notifier, std::max(GetMap()->GetVisibilityDistance(), GetVisibilityModifier()));
+        Cell::VisitWorldObjects(this, notifier, std::max(McmVisibilityDistance(this, GetMap()->GetVisibilityDistance()), GetVisibilityModifier()));
     }
 }
 
@@ -2375,7 +2376,7 @@ bool WorldObject::IsWithinVisibilityDistanceOf(Unit const* viewer, WorldObject c
     }
     else if (!GetTransport() || GetTransport() != viewer->GetTransport())
     {
-        float distance = std::max(GetMap()->GetVisibilityDistance() + (inVisibleList ? World::GetVisibleUnitGreyDistance() : 0.0f), GetVisibilityModifier());
+        float distance = std::max(McmVisibilityDistance(this, GetMap()->GetVisibilityDistance()) + (inVisibleList ? World::GetVisibleUnitGreyDistance() : 0.0f), GetVisibilityModifier());
 
         // Any units far than max visible distance for viewer or not in our map are not visible too
         if (!IsWithinDistInMap(viewPoint, distance, false))
@@ -2970,7 +2971,7 @@ void WorldObject::BuildUpdateData(UpdateDataMapType & update_players)
 {
     WorldObjectChangeAccumulator notifier(*this, update_players);
     // Update with modifier for long range players
-    Cell::VisitWorldObjects(this, notifier, std::max(GetMap()->GetVisibilityDistance(), GetVisibilityModifier()));
+    Cell::VisitWorldObjects(this, notifier, std::max(McmVisibilityDistance(this, GetMap()->GetVisibilityDistance()), GetVisibilityModifier()));
 
     ClearUpdateMask(false);
 }
@@ -3038,9 +3039,9 @@ void WorldObject::DestroyForNearbyPlayers()
 
     std::list<Player*> targets;
     // Use visibility modifier for long range players
-    MaNGOS::AnyPlayerInObjectRangeCheck check(this, std::max(GetMap()->GetVisibilityDistance(), GetVisibilityModifier()));
+    MaNGOS::AnyPlayerInObjectRangeCheck check(this, std::max(McmVisibilityDistance(this, GetMap()->GetVisibilityDistance()), GetVisibilityModifier()));
     MaNGOS::PlayerListSearcher<MaNGOS::AnyPlayerInObjectRangeCheck> searcher(targets, check);
-    Cell::VisitWorldObjects(this, searcher, std::max(GetMap()->GetVisibilityDistance(), GetVisibilityModifier()));
+    Cell::VisitWorldObjects(this, searcher, std::max(McmVisibilityDistance(this, GetMap()->GetVisibilityDistance()), GetVisibilityModifier()));
     for (const auto plr : targets)
     {
         if (plr == this)
@@ -3242,7 +3243,7 @@ uint32 WorldObject::DespawnNearCreaturesByEntry(uint32 entry, float range)
 uint32 WorldObject::RespawnNearCreaturesByEntry(uint32 entry, float range)
 {
     if (range == 0.0f)
-        range = GetMap()->GetVisibilityDistance();
+        range = McmVisibilityDistance(this, GetMap()->GetVisibilityDistance());
     uint32 count = 0;
     std::list<Creature*> lList;
     GetCreatureListWithEntryInGrid(lList, entry, range);

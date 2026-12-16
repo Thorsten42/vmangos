@@ -24,6 +24,7 @@
 #include "WaypointManager.h"
 #include "WorldPacket.h"
 #include "ScriptMgr.h"
+#include "ScriptObjects.h"
 #include "MoveSplineInit.h"
 #include "MoveSpline.h"
 #include "CreatureGroups.h"
@@ -234,7 +235,19 @@ void WaypointMovementGenerator<Creature>::StartMove(Creature &creature)
         init.MovebyPath(genPath);
     }
     else
-        init.MoveTo(nextNode.x, nextNode.y, nextNode.z, (m_PathOrigin == PATH_FROM_SPECIAL) ? MOVE_STRAIGHT_PATH : MOVE_PATHFINDING);
+    {
+        uint32 moveOptions = (m_PathOrigin == PATH_FROM_SPECIAL) ? MOVE_STRAIGHT_PATH : MOVE_PATHFINDING;
+        // MCM: a module may add move options to a node (MCM_HOOK_WAYPOINT_MOVE_OPTIONS, Mcm/McmHooks.h)
+        McmHookWaypointMoveOptions hookArgs;
+        hookArgs.size = sizeof(hookArgs);
+        hookArgs.id = MCM_HOOK_WAYPOINT_MOVE_OPTIONS;
+        hookArgs.creature = &creature;
+        hookArgs.path_origin = uint32(m_PathOrigin);
+        hookArgs.point_id = i_currentNode;
+        hookArgs.move_options = moveOptions;
+        ScriptRegistry<WorldScript>::ForEach([&](WorldScript* script) { script->OnMcmHook(hookArgs.id, &hookArgs); });
+        init.MoveTo(nextNode.x, nextNode.y, nextNode.z, hookArgs.move_options);
+    }
 
     if (nextNode.orientation != 100 && nextNode.delay != 0)
         init.SetFacing(nextNode.orientation);

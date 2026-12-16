@@ -285,6 +285,36 @@ void McmRegisterChannelLookup(McmChannelLookupByIdFn byId, McmChannelLookupByNam
 ChatChannelsEntry const* McmChannelLookupById(uint32 channelId) { return g_channelById ? g_channelById(channelId) : nullptr; }
 ChatChannelsEntry const* McmChannelLookupByName(std::string const& name) { return g_channelByName ? g_channelByName(name) : nullptr; }
 
+namespace
+{
+    McmVisibilityDistanceFn g_visibilityDistance = nullptr;
+    McmSkillRaceClassLookupFn g_skillRaceClassLookup = nullptr;
+}
+
+void McmRegisterVisibilityDistance(McmVisibilityDistanceFn fn)
+{
+    if (!fn || g_visibilityDistance || Sealed("visibility distance"))
+        return;
+    g_visibilityDistance = fn;
+}
+
+float McmVisibilityDistance(WorldObject const* object, float mapDistance)
+{
+    return g_visibilityDistance ? g_visibilityDistance(object, mapDistance) : mapDistance;
+}
+
+void McmRegisterSkillRaceClassLookup(McmSkillRaceClassLookupFn fn)
+{
+    if (!fn || g_skillRaceClassLookup || Sealed("skill race class lookup"))
+        return;
+    g_skillRaceClassLookup = fn;
+}
+
+SkillRaceClassInfoEntry const* McmSkillRaceClassLookup(uint32 skill, uint8 race, uint8 classId)
+{
+    return g_skillRaceClassLookup ? g_skillRaceClassLookup(skill, race, classId) : nullptr;
+}
+
 void McmRunAreaTriggerHooks(Player* player, uint32 triggerId)
 {
     for (McmAreaTriggerFn fn : AreaTriggerHooks())

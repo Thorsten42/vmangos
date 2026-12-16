@@ -25,6 +25,8 @@ enum McmHookId : std::uint32_t
     MCM_HOOK_WORLD_STARTED = 1,     // to every WorldScript after OnStartup; return value only counted (logged)
     MCM_HOOK_SPELL_HIT_UNIT = 2,    // to every WorldScript when a spell cast by a Player hits another Player (no miss); return value ignored
     MCM_HOOK_PLAYER_EXPLORE_AREA = 3, // to every WorldScript when a Player uncovers a new area (McmHookPlayerExploreArea); return value ignored
+    MCM_HOOK_OBJECT_SCALE = 4,      // to every WorldScript before a Creature / GameObject takes its scale (McmHookObjectScale); a module may change scale
+    MCM_HOOK_WAYPOINT_MOVE_OPTIONS = 5, // to every WorldScript before a waypoint move is launched (McmHookWaypointMoveOptions); a module may change move_options
     MCM_HOOK_COUNT
 };
 
@@ -33,6 +35,20 @@ struct McmHookPlayerExploreArea : McmHookArgs
     void* player;                   // Player*
     std::uint32_t area_id;          // AreaEntry::Id
     std::uint32_t explore_flag;     // AreaEntry::ExploreFlag (bit in PLAYER_EXPLORED_ZONES_1..)
+};
+
+struct McmHookObjectScale : McmHookArgs
+{
+    void* object;                   // WorldObject* (Creature or GameObject), not yet in the world
+    float scale;                    // in: the template scale; out: the scale to use
+};
+
+struct McmHookWaypointMoveOptions : McmHookArgs
+{
+    void* creature;                 // Creature*
+    std::uint32_t path_origin;      // WaypointPathOrigin
+    std::uint32_t point_id;         // key of the node moved to (creature_movement.point - 1)
+    std::uint32_t move_options;     // in: the options of the move (MOVE_* bits); out: the options to use
 };
 
 struct McmHookWorldStarted : McmHookArgs
