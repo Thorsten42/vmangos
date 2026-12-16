@@ -9,6 +9,13 @@
 #include "Map.h"
 #include "ScriptMgr.h"
 
+#include <string>
+#include <utility>
+#include <vector>
+
+// Ends the typed part of a save string (see ScriptedInstance::GenSaveDataByType).
+static constexpr char const* INSTANCE_SAVE_TYPED_MARK = "T";
+
 class GameObject;
 class Creature;
 
@@ -50,6 +57,14 @@ class ScriptedInstance : public InstanceData
         void DoUpdateWorldState(uint32 uiStateId, uint32 uiStateData);
         std::string GenSaveData(uint32* encounters, uint32 maxIndex);
         void LoadSaveData(char const* pStr, uint32* encounters, uint32 maxIndex);
+
+        // The generic store's layout: token k is type k's value (0 where a type is not saved), then the
+        // mark, then the script's own values. For a script whose array positions are not its SetData types.
+        static std::string GenSaveDataByType(std::vector<std::pair<uint32, uint32>> const& typeValue,
+                                             std::vector<uint64> const& tail = {});
+        // True when pStr carries the mark: byType[k] = token k, tail = the numbers after it. False (outputs
+        // untouched) for a string without it: the caller's legacy Load runs.
+        static bool LoadSaveDataByType(char const* pStr, std::vector<uint32>& byType, std::vector<uint64>& tail);
 
         // Get a Player from map
         Player* GetPlayerInMap(bool bOnlyAlive = false, bool bCanBeGamemaster = true);

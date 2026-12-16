@@ -3,6 +3,7 @@
  * Please see the included DOCS/LICENSE.TXT for more information */
 
 #include "ScriptedInstance.h"
+#include <sstream>
 #include "Player.h"
 #include "GameObject.h"
 
@@ -120,6 +121,65 @@ void ScriptedInstance::LoadSaveData(char const* pStr, uint32* encounters, uint32
         loadStream >> encounters[i];
         sLog.Out(LOG_BASIC, LOG_LVL_DEBUG, "* %u = %u", i, encounters[i]);
     }
+}
+
+std::string ScriptedInstance::GenSaveDataByType(std::vector<std::pair<uint32, uint32>> const& typeValue,
+                                                std::vector<uint64> const& tail)
+{
+    uint32 size = 0;
+    for (auto const& tv : typeValue)
+        if (tv.first + 1 > size)
+            size = tv.first + 1;
+    std::vector<uint32> byType(size, 0);
+    for (auto const& tv : typeValue)
+        byType[tv.first] = tv.second;
+
+    std::ostringstream saveStream;
+    for (uint32 i = 0; i < size; ++i)
+        saveStream << byType[i] << " ";
+    saveStream << INSTANCE_SAVE_TYPED_MARK;
+    for (uint64 value : tail)
+        saveStream << " " << value;
+    return saveStream.str();
+}
+
+bool ScriptedInstance::LoadSaveDataByType(char const* pStr, std::vector<uint32>& byType, std::vector<uint64>& tail)
+{
+    if (!pStr)
+        return false;
+    std::istringstream loadStream(pStr);
+    std::vector<uint32> types;
+    std::string token;
+    bool marked = false;
+    while (loadStream >> token)
+    {
+        if (token == INSTANCE_SAVE_TYPED_MARK)
+        {
+            marked = true;
+            break;
+        }
+        char* end = nullptr;
+        unsigned long value = strtoul(token.c_str(), &end, 10);
+        if (end == token.c_str() || *end != '\0')
+            return false;                                   // text before any mark: not a typed string
+        types.push_back(static_cast<uint32>(value));
+    }
+    if (!marked)
+        return false;
+
+    std::vector<uint64> after;
+    while (loadStream >> token)
+    {
+        char* end = nullptr;
+        unsigned long long value = strtoull(token.c_str(), &end, 10);
+        if (end == token.c_str() || *end != '\0')
+            break;
+        after.push_back(static_cast<uint64>(value));
+    }
+
+    byType.swap(types);
+    tail.swap(after);
+    return true;
 }
 
 
