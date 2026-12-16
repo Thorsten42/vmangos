@@ -9807,6 +9807,11 @@ Unit* Unit::FindLowestHpHostileUnit(float fRange, uint32 uiMinHPDiff, bool bPerc
     return nullptr;
 }
 
+void Unit::CastStop(uint32 except_spellid)
+{
+    InterruptNonMeleeSpells(false, 0);
+}
+
 void Unit::ApplyCastTimePercentMod(float val, bool apply)
 {
     if (val > 0)

@@ -352,6 +352,8 @@ EXPORTS
     ??$doForHighRanks@UDoSpellProcEvent@@@SpellMgr@@QEAAXIAEAUDoSpellProcEvent@@@Z
     ??$doForHighRanks@UDoSpellProcItemEnchant@@@SpellMgr@@QEAAXIAEAUDoSpellProcItemEnchant@@@Z
     ??$doForHighRanks@UDoSpellThreat@@@SpellMgr@@QEAAXIAEAUDoSpellThreat@@@Z
+    ??0AbilityTimer@@QEAA@III@Z
+    ??0AbilityTimer@@QEAA@IIII@Z
     ??0Aura@@IEAA@PEBVSpellEntry@@W4SpellEffectIndex@@PEAHPEAVSpellAuraHolder@@PEAVUnit@@4PEAVItem@@@Z
     ??0BasicAI@@QEAA@PEAVCreature@@@Z
     ??0ByteBuffer@@QEAA@$$QEAV0@@Z
@@ -875,6 +877,7 @@ EXPORTS
     ?CastSpellOnFarthestVictim@Creature@@QEAA_NIMM_N@Z
     ?CastSpellOnHostileCasterInRange@Creature@@QEAA_NIMM_N@Z
     ?CastSpellOnNearestVictim@Creature@@QEAA_NIMM_N@Z
+    ?CastStop@Unit@@QEAAXI@Z
     ?CastedCreatureOrGO@Player@@QEAAXIVObjectGuid@@I_N@Z
     ?ChangeEntry@Item@@QEAA_NPEBUItemPrototype@@@Z
     ?ChangeItemsForRace@Player@@QEAA_NEE@Z
@@ -2176,6 +2179,7 @@ EXPORTS
     ?GetRadius@DynamicObject@@QEBAMXZ
     ?GetRandomAttackPoint@Unit@@QEBA_NPEBV1@AEAM11@Z
     ?GetRandomMountForRace@ObjectMgr@@QEBAIW4Races@@@Z
+    ?GetRandomPlayerInRange@ScriptedAI@@QEBAPEAVPlayer@@M_NPEBV?$list@PEAVPlayer@@V?$allocator@PEAVPlayer@@@std@@@std@@@Z
     ?GetRandomPoint@WorldObject@@QEBA_NMMMMAEAM00@Z
     ?GetRandomRespawnTime@GameObjectData@@QEBAIXZ
     ?GetRank@Player@@QEBAIXZ
@@ -4214,6 +4218,7 @@ EXPORTS
     ?IsRacialLeader@Creature@@QEBA_NXZ
     ?IsRaid@Map@@QEBA_NXZ
     ?IsRankSpellDueToSpell@SpellMgr@@QEBA_NPEBVSpellEntry@@I@Z
+    ?IsReady@AbilityTimer@@QEBA_NXZ
     ?IsReflected@SpellAuraHolder@@QEBA_NXZ
     ?IsRegeneratingHealth@Creature@@QEBA_NXZ
     ?IsRegeneratingMana@Creature@@QEBA_NXZ
@@ -5076,6 +5081,7 @@ EXPORTS
     ?RescheduleEvent@EventMap@@QEAAXIAEBV?$duration@_JU?$ratio@$00$0DOI@@std@@@chrono@std@@0II@Z
     ?RescheduleEvent@EventMap@@QEAAXIAEBV?$duration@_JU?$ratio@$00$0DOI@@std@@@chrono@std@@IE@Z
     ?RescheduleEvent@EventMap@@QEAAXIIIE@Z
+    ?Reset@AbilityTimer@@QEAAXXZ
     ?Reset@EventMap@@QEAAXXZ
     ?Reset@ScriptedPetAI@@UEAAXXZ
     ?ResetAttackTimer@Unit@@QEAAXW4WeaponAttackType@@@Z
@@ -5648,6 +5654,7 @@ EXPORTS
     ?SetConsoleLevel@Log@@QEAAXW4LogLevel@@@Z
     ?SetContainer@Item@@QEAAXPEAVBag@@@Z
     ?SetControlledBy@Player@@QEAAXPEAVUnit@@@Z
+    ?SetCooldown@AbilityTimer@@QEAAXI@Z
     ?SetCooldownTime@GameObject@@QEAAX_J@Z
     ?SetCorpseDelay@Creature@@QEAAXI@Z
     ?SetCount@Item@@QEAAXI@Z
@@ -6022,6 +6029,7 @@ EXPORTS
     ?SpellHit@CreatureAI@@UEAAXPEAVSpellCaster@@PEBVSpellEntry@@@Z
     ?SpellHitResult@SpellCaster@@QEAA?AW4SpellMissInfo@@PEAVUnit@@PEBVSpellEntry@@W4SpellEffectIndex@@_NPEAVSpell@@PEAV?$optional@_N@nonstd@@PEAI@Z
     ?SpellHitTarget@CreatureAI@@UEAAXPEAVUnit@@PEBVSpellEntry@@@Z
+    ?SpellID@AbilityTimer@@QEBAIXZ
     ?SplitItem@Player@@QEAAXGGI@Z
     ?Start@npc_escortAI@@QEAAX_N_KPEBVQuest@@00@Z
     ?StartAreaTriggerScript@Map@@QEAAXPEBUAreaTriggerEntry@@PEAVPlayer@@@Z
@@ -6147,6 +6155,7 @@ EXPORTS
     ?UnsummonOldPetBeforeNewSummon@Unit@@QEAA_NI_N@Z
     ?UnsummonPetTemporaryIfAny@Player@@QEAAXXZ
     ?UnsummonPossessedMinion@Player@@QEAAXXZ
+    ?Update@AbilityTimer@@QEAAXI@Z
     ?Update@Aura@@MEAAXI@Z
     ?Update@Creature@@UEAAXII@Z
     ?Update@DynamicObject@@UEAAXII@Z

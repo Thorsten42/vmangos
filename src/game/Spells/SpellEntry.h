@@ -717,7 +717,15 @@ class SpellEntry
             return !!(SpellFamilyFlags & BitMask<uint64, Args...>::value);
         }
 
-        uint32 GetAllSpellMechanicMask() const
+        bool IsAuraAddedBySpell(uint32 auraType) const
+    {
+        for (int i = 0; i < MAX_EFFECT_INDEX; i++)
+            if (EffectApplyAuraName[i] == auraType)
+                return true;
+        return false;
+    }
+
+    uint32 GetAllSpellMechanicMask() const
         {
             uint32 mask = 0;
             if (Mechanic)

@@ -90,6 +90,9 @@ struct ScriptedAI : BasicAI
     // Get a list of all players within range of m_creature
     void GetPlayersWithinRange(std::list<Player*>& players, float range);
 
+    // Tortoise helper: a random player within range of m_creature; dead ones are skipped when mustBeAlive, and so are the excluded ones
+    Player* GetRandomPlayerInRange(float radius, bool mustBeAlive = true, const std::list<Player*>* excludedPlayers = nullptr) const;
+
     // Spawns a creature relative to m_creature
     Creature* DoSpawnCreature(uint32 uiId, float fX, float fY, float fZ, float fAngle, uint32 uiType, uint32 uiDespawntime);
 

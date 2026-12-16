@@ -63,3 +63,4 @@ FollowerAI
 WorldTimer
 HostileReference
 GameObjectData
+AbilityTimer

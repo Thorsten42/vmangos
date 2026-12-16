@@ -1118,6 +1118,8 @@ class Unit : public SpellCaster
         Unit* FindLowestHpFriendlyUnit(float fRange, uint32 uiMinHPDiff = 1, bool bPercent = false, Unit* except = nullptr) const;
         Unit* FindLowestHpHostileUnit(float fRange, uint32 uiMinHPDiff = 1, bool bPercent = false, Unit* except = nullptr) const;
         void ApplyCastTimePercentMod(float val, bool apply);
+        // Tortoise: interrupt the spell being cast (not the channel); except_spellid is accepted for signature compatibility
+        void CastStop(uint32 except_spellid = 0);
         Unit* FindFriendlyUnitMissingBuff(float range, uint32 spellid, Unit const* except = nullptr) const;
         Unit* FindFriendlyUnitCC(float range) const;
         Unit* SummonCreatureAndAttack(uint32 creatureEntry, Unit* pVictim = nullptr);

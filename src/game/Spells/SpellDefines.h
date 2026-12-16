@@ -595,6 +595,7 @@ enum SpellAuraInterruptFlags
     AURA_INTERRUPT_STANDING_CANCELS                 = 0x00040000,   // 18   used by food and drink mostly and sleep/Fake Death like
     AURA_INTERRUPT_LEAVE_WORLD_CANCELS              = 0x00080000,   // 19
     AURA_INTERRUPT_STEALTH_INVIS_CANCELS            = 0x00100000,   // 20
+    AURA_INTERRUPT_FLAG_IMMUNE_OR_LOST_SELECTION    = 0x00100000,   // Tortoise name of bit 20
     AURA_INTERRUPT_INVULNERABILITY_BUFF_CANCELS     = 0x00200000,   // 21
     AURA_INTERRUPT_ENTER_WORLD_CANCELS              = 0x00400000,   // 22
 };

@@ -5,6 +5,7 @@
 #include "WorldPacket.h"
 #include "ScriptedAI.h"
 #include "GridSearchers.h"
+#include "Utilities/Random.h"
 
 ScriptedAI::ScriptedAI(Creature* pCreature) : BasicAI(pCreature),
     me(pCreature),
@@ -161,6 +162,26 @@ Player* ScriptedAI::GetPlayerAtMinimumRange(float fMinimumRange)
     Cell::VisitWorldObjects(m_creature, searcher, fMinimumRange);
 
     return pPlayer;
+}
+
+Player* ScriptedAI::GetRandomPlayerInRange(float radius, bool mustBeAlive, const std::list<Player*>* excludedPlayers) const
+{
+    std::list<Player*> players;
+    MaNGOS::AnyPlayerInObjectRangeCheck check(m_creature, radius);
+    MaNGOS::PlayerListSearcher<MaNGOS::AnyPlayerInObjectRangeCheck> searcher(players, check);
+    Cell::VisitWorldObjects(m_creature, searcher, radius);
+
+    players.remove_if([excludedPlayers, mustBeAlive](Player* player)
+    {
+        if (mustBeAlive && player->IsDead())
+            return true;
+        return excludedPlayers && std::find(excludedPlayers->begin(), excludedPlayers->end(), player) != excludedPlayers->end();
+    });
+    if (players.empty())
+        return nullptr;
+    auto it = players.begin();
+    std::advance(it, urand(0, players.size() - 1));
+    return *it;
 }
 
 void ScriptedAI::GetPlayersWithinRange(std::list<Player*>& players, float range)

@@ -253,6 +253,12 @@ class Log : public MaNGOS::Singleton<Log, MaNGOS::ClassLevelLockable<Log, std::m
             sLog.Out(LOG_BASIC, LOG_LVL_DETAIL, __VA_ARGS__);                \
     } while(0)
 
+#define DEBUG_LOG(...)                                  \
+    do {                                                \
+        if (sLog.HasLogLevelOrHigher(LOG_LVL_DEBUG))    \
+            sLog.outDebug(__VA_ARGS__);                 \
+    } while(0)
+
 #define DEBUG_FILTER_LOG(F,...)                         \
     do {                                                \
         if (sLog.HasLogLevelOrHigher(LOG_LVL_DEBUG) && !sLog.HasLogFilter(F)) \

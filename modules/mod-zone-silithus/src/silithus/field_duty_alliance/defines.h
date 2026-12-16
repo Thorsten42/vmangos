@@ -1,6 +1,7 @@
 #pragma once
 
 #include "scriptPCH.h"
+#include "Movement/spline/MoveSpline.h"
 
 namespace mod_zone_silithus
 {
