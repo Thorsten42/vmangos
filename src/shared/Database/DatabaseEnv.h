@@ -34,7 +34,7 @@ typedef DatabaseMysql DatabaseType;
 
 extern MCM_CORE_API DatabaseType WorldDatabase;
 extern MCM_CORE_API DatabaseType CharacterDatabase;
-extern DatabaseType LoginDatabase;
+extern MCM_CORE_API DatabaseType LoginDatabase;
 extern DatabaseType LogsDatabase;
 
 #endif

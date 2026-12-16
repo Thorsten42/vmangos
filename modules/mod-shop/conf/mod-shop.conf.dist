@@ -1,0 +1,5 @@
+[worldserver]
+# mod-shop: the cash shop over the TW_SHOP addon bus.
+mod-shop.Enable = 1
+# Shop items with region_locked != 0 are offered only when it equals this value.
+mod-shop.Region = 0

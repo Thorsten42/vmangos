@@ -4424,6 +4424,7 @@ EXPORTS
     ?LogMoneyTrade@World@@QEAAXVObjectGuid@@0IPEBDI@Z
     ?LogTransaction@World@@QEAAXAEBUPlayerTransactionData@@@Z
     ?LogUnexpectedOpcode@WorldSession@@AEAAXAEBVClientPacket@@AEBV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@Z
+    ?LoginDatabase@@3VDatabaseMysql@@A DATA
     ?LoginPlayer@WorldSession@@QEAAXVObjectGuid@@@Z
     ?LogoutPlayer@WorldSession@@QEAAX_N@Z
     ?LogoutRequest@WorldSession@@QEAAX_J@Z
