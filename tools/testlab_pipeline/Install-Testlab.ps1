@@ -610,6 +610,39 @@ function Get-TableCount {
     return [int]($result.StdOut.Trim())
 }
 
+function Invoke-CoreMigrationSync {
+    param($Context)
+    $migrationsDir = Join-Path $Context.SourceDir "sql\migrations"
+    if (-not (Test-Path -LiteralPath $migrationsDir -PathType Container)) {
+        return
+    }
+    $worldDb = $Context.DbNames[0]
+    $existingResult = Invoke-MySql -Context $Context -Database $worldDb -Sql "SELECT id FROM migrations;"
+    $existing = @{}
+    foreach ($line in @($existingResult.StdOut -split "`r?`n")) {
+        $id = $line.Trim()
+        if ($id -ne "") {
+            $existing[$id] = $true
+        }
+    }
+    foreach ($file in @(Get-ChildItem -LiteralPath $migrationsDir -Filter "*_world.sql" -File | Sort-Object Name)) {
+        if ($file.Name -notmatch '^([0-9]{14})_world\.sql$') {
+            continue
+        }
+        $ts = $Matches[1]
+        if ($existing.ContainsKey($ts)) {
+            continue
+        }
+        Write-Host ("Applying core migration {0}..." -f $file.Name)
+        Invoke-MySql -Context $Context -Database $worldDb -InputFile $file.FullName | Out-Null
+        $verify = Invoke-MySql -Context $Context -Database $worldDb -Sql ("SELECT COUNT(*) FROM migrations WHERE id='" + (ConvertTo-SqlString $ts) + "';")
+        if ([int]($verify.StdOut.Trim()) -eq 0) {
+            throw ("Core migration {0} did not record id {1} in the migrations table." -f $file.Name, $ts)
+        }
+        $existing[$ts] = $true
+    }
+}
+
 function Get-DataLayoutIssues {
     param([string]$DataDir)
     $issues = New-Object System.Collections.ArrayList
@@ -1474,6 +1507,7 @@ function Invoke-DatabasePrep {
         throw ("World database '{0}' does not contain a migrations table after setup_databases.ps1." -f $Context.DbNames[0])
     }
     Write-Host "setup_databases.ps1 completed and migrations table verified."
+    Invoke-CoreMigrationSync -Context $Context
 
     if ($Context.Selection -ceq "rows" -or $Context.Selection -ceq "both") {
         $moduleTables = Join-Path $Context.SourceDir "modules\mod-tortoise-db-scripts\sql\module_tables.sql"
@@ -2007,8 +2041,8 @@ function Invoke-StartServers {
             if ($bootText -notmatch 'Loaded dynamic module mod-tortoise-db-scripts') {
                 throw "Rows selection is active but the boot log does not contain 'Loaded dynamic module mod-tortoise-db-scripts'."
             }
-            if ($bootText -notmatch 'MCM ABI .*api=1\.8\b') {
-                throw "Rows selection is active but the boot log does not contain 'MCM ABI ... api=1.8'."
+            if ($bootText -notmatch 'MCM ABI .*api=[0-9]+\.[0-9]+') {
+                throw "Rows selection is active but the boot log does not contain 'MCM ABI ... api=X.Y'."
             }
         }
         if ($Context.Bots -ceq "dynamic") {

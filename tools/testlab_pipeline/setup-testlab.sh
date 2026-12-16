@@ -1101,22 +1101,23 @@ sync_core_migrations() {
     if [[ ! -d "$dir" ]]; then
         return 0
     fi
-    local f base ts applied
+    local applied_ids f base ts
+    if ! applied_ids="$(mysql_run "$DB_WORLD" -N -B -e "SELECT id FROM \`migrations\`" 2>/dev/null)"; then
+        die "Failed checking core migrations in $DB_WORLD"
+    fi
     for f in "$dir"/*_world.sql; do
         [[ -f "$f" ]] || continue
         base="$(basename "$f")"
         ts="${base%%_*}"
         [[ "$ts" =~ ^[0-9]{14}$ ]] || continue
-        if ! applied="$(mysql_run "$DB_WORLD" -N -B -e "SELECT COUNT(*) FROM \`migrations\` WHERE id='$ts'" 2>/dev/null)"; then
-            die "Failed checking core migration $base in $DB_WORLD"
+        if printf '%s\n' "$applied_ids" | grep -qx "$ts"; then
+            continue
         fi
-        applied="$(printf '%s' "$applied" | tr -d '[:space:]')"
-        if [[ "$applied" == "0" ]]; then
-            note "Applying core migration $base..."
-            if ! mysql_run "$DB_WORLD" < "$f"; then
-                die "Failed applying core migration $base to $DB_WORLD"
-            fi
+        note "Applying core migration $base..."
+        if ! mysql_run "$DB_WORLD" < "$f"; then
+            die "Failed applying core migration $base to $DB_WORLD"
         fi
+        applied_ids="$applied_ids"$'\n'"$ts"
     done
 }
 

@@ -157,6 +157,8 @@ Windows installer flow:
   `<source>/bin/Release` and `<source>/bin/modules/Release`.
 - Backup dumps under `<backup.dir>/<yyyyMMdd-HHmmss>/<db>.sql` for existing target DBs.
 - Four databases: `<prefix>`, `<prefix>_characters`, `<prefix>_logon`, `<prefix>_logs`.
+- The first account; the character database schema is created empty. The installer does not
+  create a character — a player creates his own character in the client.
 - Rows tables/package in the world database for `rows`/`both`.
 - `<server_dir>/bin/` (executables, runtime DLLs), `<server_dir>/bin/modules/` (dynamic
   module DLLs), `<server_dir>/etc/modules/<name>.conf` (from selected modules'
