@@ -51,6 +51,29 @@ Requires a matching 64-bit Windows toolchain/dependencies of the vmangos core an
 
 Built binaries go to `bin/Release/` (`mangosd.exe`, `realmd.exe`, dynamic modules in `bin/modules/Release/`). Module identity/ABI is checked at load time (`MCM-ADAPTER.md`); the core refuses a module built against a different API major/toolchain fingerprint.
 
+## Client data extraction
+
+The client-data extractors live in `contrib/`: `extractor` (`MapExtractor`), `vmap_extractor` (`VMapExtractor`), `vmap_assembler` (`VMapAssembler`), and `mmap` (`MoveMapGenerator`). Configure with `-DBUILD_EXTRACTORS=ON` (default OFF) and build those targets; they output to `bin/Release/` alongside the server. The MCM series commits include the Turtle patch archive list (`patch.MPQ`, `patch-2..9.MPQ`, highest patch wins) and the MVER 19 acceptance for the eight Azeroth ADTs (`0dcea6abb`, patch-identical to `7cf38f1c`).
+
+- **Client folder:** `C:/WOW/1.18.1-7272-Hotfix-2026-04-12` (Turtle 1.18.1, build 7272; `Data/` holds `patch.MPQ` + `patch-2..9.MPQ`). Read-only: the extractor only reads the client and writes the output folder.
+- **Run all stages (A maps/DBC/cameras + raw vmaps, B vmap assembly, C mmaps):**
+  ```powershell
+  powershell -NoProfile -ExecutionPolicy Bypass -File tools\extract_all.ps1 `
+    -ClientDir C:\WOW\1.18.1-7272-Hotfix-2026-04-12 `
+    -OutputDir C:\WOW\mcm\p5-extract-<date> `
+    -Flags "-f 1 -h 1" -Threads 14 `
+    -ExtractorDir C:\WOW\source\mcm-tortoise-vmangos-core\bin\Release
+  ```
+  Stage A runs MapExtractor and VMapExtractor in parallel; stage C runs MoveMapGenerator with all threads. Fresh timing on the lab (14 threads): A ~1 min, B ~50 s, C ~29 min, total ~31 min.
+- **Expected fresh-run folders and counts** (`1.18.1-7272`, `-f 1 -h 1`): `dbc/` **158** files; `maps/` **2805** files (`MAPSz1.4`); `Cameras/` **13** files; `vmaps/` **6940** files (57 `.vmtree`, 1573 `.vmtile`, 5309 `.vmo`, `temp_gameobject_models`; format `VMAP_7.0`); `mmaps/` **2029** files (56 `.mmap` map headers, 1973 `.mmtile`, including transport `go*.mmtile`). `work/` keeps stage logs and `mmapwork/` the stage-C junctions.
+- **Core `DataDir` layout:** `mangosd` appends the client build folder (`5875/`) to `DataDir`. Expose the extracted sets as `<DataDir>/5875/{dbc,maps,vmaps,mmaps}` (directory junctions are fine; the lab clean world uses `C:/WOW/mcm/p5-extract-20261216-script` with junctions under `5875/`).
+- **Data check:** compare the fresh output with the old Turtle reference (`C:/WOW/data - pro 1.18.2_7272` by default):
+  ```powershell
+  python tools\vmangos_data_check.py --new C:\WOW\mcm\p5-extract-<date> --old "C:\WOW\data - pro 1.18.2_7272"
+  ```
+  Expected gate: `[gate] PASS`; DBC 158/158 identical; maps 2805 names, old-only 0, new-only 0, identical 1877, differ 928 (liquid block only: 640 `liquid:size`, 288 `liquid:data`, 0 real-diff); vmaps 6940 (57 vmtrees present; `VMAP_6.0` -> `VMAP_7.0` format change; 19 new-only names); mmaps 2029 (56/56 map headers present; transport names `go*.mmtile` instead of old `go*.mmap`; old-only regular tiles reported).
+- **Known issue — 5 encrypted blocks:** the 1.18.1 archives carry 5 MPQ blocks flagged `0x30000` (`ENCRYPTED | FIX_KEY`): one in `patch-4`, two in `patch-8`, two in `patch-9`. They are probably `(listfile)`/`attributes`, not payload used by extraction; libmpq decrypts with the filename key if read. The data check does not cover them and they are not a blocker (fresh extraction yields all 2805 maps and 158 DBC).
+
 ## Companion repositories
 
 - `../mcm-tortoise-vmangos-db` - the database repository (`sql/setup_databases.*`, `sql/create_databases.sql`, dated `sql/database_updates/`, `sql/wip_updates/`).
