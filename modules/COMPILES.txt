@@ -1,0 +1,5 @@
+# C++ modules that compile on the MCM core.
+# One module directory name per line; blank lines and lines starting with # are ignored.
+# The C++ selection (CMake option -DMCM_CPP_COMPILES=ON) enables only the modules listed here.
+# 2026-12-16 (MCM-1336): tested all 105 copied Tortoise modules; 0 of 105 compile on the vmangos MCM core
+# (they target the Tortoise core API; not ported yet). The list is intentionally empty.
