@@ -54,3 +54,5 @@ ZoneScript
 TemporarySummon
 GossipMenu
 Scripted_NoMovementAI
+CharmInfo
+DialogueHelper

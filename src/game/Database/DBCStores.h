@@ -93,7 +93,7 @@ extern DBCStorage <SpellCategoryEntry>           sSpellCategoryStore;
 extern SpellCategoriesStore                      sSpellCategoriesStore;
 extern PetFamilySpellsStore                      sPetFamilySpellsStore;
 extern DBCStorage <SpellRadiusEntry>             sSpellRadiusStore;
-extern DBCStorage <SpellRangeEntry>              sSpellRangeStore;
+extern MCM_CORE_API DBCStorage <SpellRangeEntry> sSpellRangeStore;
 extern DBCStorage <SpellShapeshiftFormEntry>     sSpellShapeshiftFormStore;
 extern DBCStorage <SpellVisualEntry>             sSpellVisualStore;
 extern DBCStorage <StableSlotPricesEntry>        sStableSlotPricesStore;

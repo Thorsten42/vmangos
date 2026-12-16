@@ -154,7 +154,7 @@ struct boss_buruAI : public ScriptedAI
 
     void LockTarget(Unit* pWho, bool resetAggro = true)
     {
-        DoScriptText(BossBuru::EMOTE_TARGET, m_creature, pWho, -1, 300.f);
+        DoScriptText(BossBuru::EMOTE_TARGET, m_creature, pWho);
 
         // Reset aggro
         if (resetAggro)

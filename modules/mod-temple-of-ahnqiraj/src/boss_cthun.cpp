@@ -438,7 +438,7 @@ struct cthunTentacle : public ScriptedAI
             if (!caster)
                 continue;
 
-            if (caster->IsInMap(m_creature) && caster->IsTargetable(true, false) && m_creature->CanReachWithMeleeAutoAttack(caster))
+            if (caster->IsInMap(m_creature) && caster->IsTargetableBy(m_creature) && m_creature->CanReachWithMeleeAutoAttack(caster))
             {
                 target = caster;
                 break;
@@ -928,7 +928,7 @@ struct giant_eye_tentacleAI : public cthunPortalTentacle
                 if (Player* target = SelectRandomAliveNotStomach(m_pInstance)) {
                     // need to check if we can cast before doing so, because if we update target
                     // after initiating the cast, the cast animation dissapear for some reason
-                    if (CanCastSpell(target, sSpellMgr.GetSpellEntry(SPELL_GREEN_EYE_BEAM), false) == CanCastResult::CAST_OK) {
+                    if (m_creature->IsSpellReady(sSpellMgr.GetSpellEntry(SPELL_GREEN_EYE_BEAM))) {
                         beamTargetGuid = target->GetObjectGuid();
                         m_creature->SetTargetGuid(target->GetObjectGuid());
                         m_creature->SetFacingToObject(target);

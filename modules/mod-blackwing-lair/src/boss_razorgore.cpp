@@ -15,6 +15,7 @@
  */
 
 #include "scriptPCH.h"
+#include "Chat.h"
 #include "blackwing_lair.h"
 
 namespace mod_blackwing_lair
