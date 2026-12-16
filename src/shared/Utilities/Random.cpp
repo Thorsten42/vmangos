@@ -16,6 +16,7 @@
 
 #include "Random.h"
 #include "Errors.h"
+#include "LabRollHook.h"
 
 #include "mersennetwister/MersenneTwister.h"
 
@@ -24,13 +25,38 @@
 
 thread_local MTRand mtRand;
 
+// Seam, null by default: the lab's force table (a module, through game/Mcm/McmLab) registers here; the draws consult it first.
+static LabRollForceRangeFn g_labRollForceRange = nullptr;
+
+void LabRollSetForceRangeHook(LabRollForceRangeFn fn)
+{
+    g_labRollForceRange = fn;
+}
+
+bool LabRollHookTryForceRange(uint32 lo, uint32 hi, uint32& out)
+{
+    return g_labRollForceRange && g_labRollForceRange(lo, hi, out);
+}
+
 int32 irand(int32 minInclusive, int32 maxInclusive)
 {
+    uint32 forced = 0;
+    if (LabRollHookTryForceRange(uint32(minInclusive), uint32(maxInclusive), forced))
+    {
+        mtRand.randInt(maxInclusive - minInclusive);        // the unforced draws keep the same sequence
+        return int32(forced);
+    }
     return static_cast<int32>(mtRand.randInt(maxInclusive - minInclusive)) + minInclusive;
 }
 
 uint32 urand(uint32 minInclusive, uint32 maxInclusive)
 {
+    uint32 forced = 0;
+    if (LabRollHookTryForceRange(minInclusive, maxInclusive, forced))
+    {
+        mtRand.randInt(maxInclusive - minInclusive);        // the unforced draws keep the same sequence
+        return forced;
+    }
     return mtRand.randInt(maxInclusive - minInclusive) + minInclusive;
 }
 

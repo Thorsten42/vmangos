@@ -39,3 +39,4 @@ NullCreatureAI
 PlayerMenu
 TargetedEmoteEvent
 TargetedEmoteCleanupEvent
+McmLabRollScope

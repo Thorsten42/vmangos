@@ -59,6 +59,7 @@
 #include "Geometry.h"
 #include "ScriptObjects.h"
 #include "Mcm/McmExtensions.h"
+#include "Mcm/McmLab.h"
 
 Map::~Map()
 {
@@ -2618,6 +2619,7 @@ uint64_t Map::ScriptKeyMs(ScriptInfo const& script, uint32 delay) const
 {
     uint64_t const nowMs = ScriptClockMs();
     uint32 const flags = script.raw.data[4];
+    delay = McmLabScaled(delay);                            // the lab scale (.debug timescale): 1.0 outside a lab
     if (flags & SF_GENERAL_NEXT_UPDATE)
         return nowMs + std::max<uint32>(delay, 1);
     if (flags & SF_GENERAL_DELAY_FROM_PREVIOUS_UPDATE)
@@ -2654,6 +2656,13 @@ void Map::ScriptsStart(ScriptMapMap const& scripts, uint32 id, ObjectGuid source
         sa.targetGuid = targetGuid;
 
         sa.script = &iter->second;
+        if (iter->first && McmLabScale() != 1.0f && !(iter->second.raw.data[4] & SF_GENERAL_DELAY_MS))
+        {
+            // a step in seconds under a lab scale is keyed in ms of its scaled length
+            m_scriptScheduleMs.insert(std::make_pair(ScriptClockMs() + McmLabScaled(iter->first * 1000u), sa));
+            sScriptMgr.IncreaseScheduledScriptsCount();
+            continue;
+        }
         if (iter->second.raw.data[4] & SF_GENERAL_DELAY_MS)
         {
             m_scriptScheduleMs.insert(std::make_pair(ScriptKeyMs(iter->second, iter->first), sa));
@@ -2681,6 +2690,12 @@ void Map::ScriptCommandStart(ScriptInfo const& script, uint32 delay, ObjectGuid 
     if (script.raw.data[4] & SF_GENERAL_DELAY_MS)           // MCM: delay in ms
     {
         m_scriptScheduleMs.insert(std::make_pair(ScriptKeyMs(script, delay), sa));
+        sScriptMgr.IncreaseScheduledScriptsCount();
+        return;
+    }
+    if (delay && McmLabScale() != 1.0f)
+    {
+        m_scriptScheduleMs.insert(std::make_pair(ScriptClockMs() + McmLabScaled(delay * 1000u), sa));
         sScriptMgr.IncreaseScheduledScriptsCount();
         return;
     }
@@ -2828,6 +2843,7 @@ int Map::RunScriptStep(ScriptAction const& step, bool& playerGone)
 
     if (scriptResultOk)
     {
+        McmLabRollScope labScope(source && source->IsCreature() ? static_cast<Creature*>(source)->GetEntry() : 0);
         if (step.script->command < SCRIPT_COMMAND_MAX)
         {
             // MCM: a module's own version of a core command (McmOverrideScriptCommand) runs instead of the core's

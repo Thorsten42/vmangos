@@ -69,6 +69,8 @@ public:
         uint8              SecurityLevel = 0;               // function pointer required correct align (use uint32)
         bool               AllowConsole = false;
         ChatCommandHandler Handler = nullptr;
+        // A module's handler: a free function, since a member pointer of ChatHandler cannot be made outside the core.
+        bool             (*ModuleHandler)(ChatHandler* handler, char* args) = nullptr;
         std::string        Help;
         ChatCommand *      ChildCommands = nullptr;
         uint8              Flags = 0;
@@ -102,6 +104,7 @@ class BattleBotAI;
 
 class ChatHandler
 {
+    friend struct LabCommandAccess;   // mod-lab's handlers name the protected members
     friend class CombatBotBaseAI;
     friend class PartyBotAI;
     friend class BattleBotAI;

@@ -28,6 +28,7 @@
 #include "CreatureGroups.h"
 #include "ScriptObjects.h"
 #include "Mcm/McmExtensions.h"
+#include "Mcm/McmLab.h"
 
 char const* conditionSourceToStr[] =
 {
@@ -610,8 +611,8 @@ bool inline ConditionEntry::Evaluate(WorldObject const* target, Map const* map, 
             time_t rawtime;
             time(&rawtime);
 
-            struct tm* timeinfo;
-            timeinfo = localtime(&rawtime);
+            std::tm tmv = McmLabLocalTime(rawtime);
+            struct tm* timeinfo = &tmv;
 
             return (timeinfo->tm_hour >= m_value1) &&
                    ((timeinfo->tm_hour > m_value1) || (timeinfo->tm_min >= m_value2)) &&

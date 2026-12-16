@@ -54,6 +54,7 @@
 #include "TemporarySummon.h"
 #include "GuardMgr.h"
 #include "Utilities/Random.h"
+#include "Mcm/McmLab.h"
 
 uint32 CreatureData::GetRandomRespawnTime() const
 {
@@ -1039,7 +1040,10 @@ void Creature::Update(uint32 update_diff, uint32 diff)
                     if (leash || (m_targetNotReachableTimer > 24000))
                         AI()->EnterEvadeMode();
                     else if (!IsEvadeBecauseTargetNotReachable())
-                        AI()->UpdateAI(diff);   // AI not react good at real update delays (while freeze in non-active part of map)
+                    {
+                        McmLabRollScope labScope(GetEntry());
+                        AI()->UpdateAI(diff);
+                    }   // AI not react good at real update delays (while freeze in non-active part of map)
                 }
                 catch (std::runtime_error& e)
                 {
@@ -3172,7 +3176,11 @@ Unit* Creature::SelectAttackingTarget(AttackingTarget target, uint32 position, S
                         suitableUnits.push_back(pTarget);
 
             if (!suitableUnits.empty())
+            {
+                if (Unit* forced = McmLabTryForcePick(suitableUnits))
+                    return forced;
                 return suitableUnits[urand(0, suitableUnits.size() - 1)];
+            }
 
             break;
         }

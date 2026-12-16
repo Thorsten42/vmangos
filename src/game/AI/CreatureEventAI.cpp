@@ -31,6 +31,7 @@
 #include "Conditions.h"
 #include "Map.h"
 #include "Utilities/Random.h"
+#include "Mcm/McmLab.h"
 
 bool CreatureEventAIHolder::UpdateRepeatTimer(Creature* creature, uint32 repeatMin, uint32 repeatMax)
 {
@@ -45,6 +46,8 @@ bool CreatureEventAIHolder::UpdateRepeatTimer(Creature* creature, uint32 repeatM
         return false;
     }
 
+    // the lab scale (.debug timescale), 1.0 outside a lab
+    Time = McmLabScaled(Time);
     return true;
 }
 

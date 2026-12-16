@@ -13,5 +13,14 @@ DoOrSimulateScriptTextForMap
 sMapStorage
 sConditionStorage
 sGenericScripts
+McmLabScale
+McmLabSetScale
+McmLabClockOffset
+McmLabSetClockOffset
+McmLabLocalTime
+McmLabRollEntry
+McmLabSetRangeHook
+McmLabSetPickHook
+McmLabTryForcePick
 # defined by the host executable itself (Main.cpp), not in a library
 =?WorldDatabase@@3VDatabaseMysql@@A DATA

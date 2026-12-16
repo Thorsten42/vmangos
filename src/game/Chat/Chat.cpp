@@ -20,6 +20,7 @@
  */
 
 #include "Chat.h"
+#include <deque>
 #include "Language.h"
 #include "Database/DatabaseEnv.h"
 #include "WorldPacket.h"
@@ -1342,7 +1343,39 @@ ChatCommand * ChatHandler::getCommandTable()
 
             for (ChatCommand& command : commands)
             {
-                if (command.Name)
+                if (!command.Name)
+                    continue;
+                // a module parent that only carries subcommands (`debug`) joins the core command of that name
+                bool merged = false;
+                if (command.ChildCommands && !command.Handler && !command.ModuleHandler)
+                {
+                    for (ChatCommand& core : scriptCommandTable)
+                    {
+                        if (core.ChildCommands && !core.Handler && !core.ModuleHandler && !stricmp(core.Name, command.Name))
+                        {
+                            static std::deque<std::vector<ChatCommand>> mergedChildren;
+                            mergedChildren.emplace_back();
+                            std::vector<ChatCommand>& out = mergedChildren.back();
+                            for (ChatCommand* e = core.ChildCommands; e->Name; ++e)
+                                out.push_back(*e);
+                            for (ChatCommand* e = command.ChildCommands; e->Name; ++e)
+                            {
+                                bool taken = false;
+                                for (ChatCommand const& o : out)
+                                    taken = taken || !stricmp(o.Name, e->Name);
+                                if (taken)
+                                    sLog.Out(LOG_BASIC, LOG_LVL_ERROR, "Module command '.%s %s' is refused, the name is taken", command.Name, e->Name);
+                                else
+                                    out.push_back(*e);
+                            }
+                            out.push_back(ChatCommand(nullptr, 0, false, nullptr, "", nullptr));
+                            core.ChildCommands = out.data();
+                            merged = true;
+                            break;
+                        }
+                    }
+                }
+                if (!merged)
                     scriptCommandTable.push_back(command);
             }
         });
@@ -1727,7 +1760,7 @@ void ChatHandler::CheckIntegrity(ChatCommand *table, ChatCommand *parentCommand)
 
         if (command->ChildCommands)
         {
-            if (command->Handler)
+            if (command->Handler || command->ModuleHandler)
             {
                 if (parentCommand)
                     sLog.Out(LOG_BASIC, LOG_LVL_ERROR, "Subcommand '%s' of command '%s' have handler and subcommands in same time, must be used '' subcommand for handler instead.",
@@ -1742,7 +1775,7 @@ void ChatHandler::CheckIntegrity(ChatCommand *table, ChatCommand *parentCommand)
 
             CheckIntegrity(command->ChildCommands, command);
         }
-        else if (!command->Handler)
+        else if (!command->Handler && !command->ModuleHandler)
         {
             if (parentCommand)
                 sLog.Out(LOG_BASIC, LOG_LVL_ERROR, "Subcommand '%s' of command '%s' not have handler and subcommands in same time. Must have some from its!",
@@ -1869,7 +1902,7 @@ ChatCommandSearchResult ChatHandler::FindCommand(ChatCommand* table, char const*
         }
 
         // must be have handler is explicitly selected
-        if (!table[i].Handler)
+        if (!table[i].Handler && !table[i].ModuleHandler)
             continue;
 
         // command found directly in to table
@@ -1977,7 +2010,10 @@ void ChatHandler::ExecuteCommand(char const* text)
                 }
             }
 
-            if ((this->*(command->Handler))((char*)text))   // text content destroyed at call
+            bool const handled = command->ModuleHandler
+                ? command->ModuleHandler(this, (char*)text)
+                : (this->*(command->Handler))((char*)text);   // text content destroyed at call
+            if (handled)
             {
                 if (m_session && command->Flags & COMMAND_FLAGS_CRITICAL)
                 {
