@@ -16,7 +16,7 @@ param(
 
     [string]$Flags = "-f 1 -h 1",
 
-    [int]$Threads = 14,
+    [int]$Threads = 4,
 
     [string]$ExtractorDir = "",
 

@@ -848,7 +848,7 @@ function Invoke-Preflight {
     $extractSection = Get-JsonValue $config "extract" $null
     $extractEnabled = ConvertTo-ConfigBool -Value (Get-JsonValue $extractSection "enabled" $null) -Default $true -Name "extract.enabled"
     $extractThreadsRaw = Get-JsonValue $extractSection "threads" $null
-    $extractThreads = 14
+    $extractThreads = 4
     if ($null -ne $extractThreadsRaw) {
         try {
             $extractThreads = [int]$extractThreadsRaw
