@@ -349,6 +349,7 @@ namespace MMAP
         int tTriCount = 4;
         bool useTerrain = false;
         bool useLiquid = false;
+        bool deepWater = false;
 
         float* lverts = meshData.liquidVerts.getCArray();
         int* ltris = ltriangles.getCArray();
@@ -376,6 +377,7 @@ namespace MMAP
                 // default is true, will change to false if needed
                 useTerrain = true;
                 useLiquid = true;
+                deepWater = false;
                 uint8 liquidType = AREA_NONE;
 
                 // if there is no liquid, don't use liquid
@@ -390,8 +392,10 @@ namespace MMAP
 
                     if (liquidType & MAP_LIQUID_TYPE_DEEP_WATER)
                     {
-                        // players should not be here, so logically neither should creatures
-                        useTerrain = false;
+                        // players should not be here, so logically neither should creatures;
+                        // the terrain is dropped only where it lies under the water surface (see below),
+                        // a tile-wide deep-water flag must not remove coast land
+                        deepWater = true;
                         useLiquid = false;
                     }
                     else if ((liquidType & (MAP_LIQUID_TYPE_WATER | MAP_LIQUID_TYPE_OCEAN)) != 0)
@@ -444,6 +448,29 @@ namespace MMAP
                 // if there is a hole here, don't use the terrain
                 if (useTerrain)
                     useTerrain = !isHole(i, holes);
+
+                // deep water: drop the terrain only when no vertex of the quad rises above the water surface
+                if (useTerrain && deepWater)
+                {
+                    float maxLLevel = INVALID_MAP_LIQ_HEIGHT;
+                    for (uint32 x = 0; x < 3; x++)
+                    {
+                        float h = lverts_copy[ltris[x] * 3 + 1];
+                        if (h != INVALID_MAP_LIQ_HEIGHT && h < INVALID_MAP_LIQ_HEIGHT_MAX && maxLLevel < h)
+                            maxLLevel = h;
+                    }
+
+                    float maxTLevel = INVALID_MAP_LIQ_HEIGHT;
+                    for (uint32 x = 0; x < 6; x++)
+                    {
+                        float h = tverts[ttris[x] * 3 + 1];
+                        if (maxTLevel < h)
+                            maxTLevel = h;
+                    }
+
+                    if (maxTLevel <= maxLLevel)
+                        useTerrain = false;
+                }
 
                 // we use only one terrain kind per quad - pick higher one
                 if (useTerrain && useLiquid)
