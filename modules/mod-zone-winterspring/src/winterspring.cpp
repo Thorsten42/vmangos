@@ -278,7 +278,7 @@ struct npc_artoriusAI : public ScriptedAI
         m_creature->ForcedDespawn();
     }
     
-    void SpellHit(WorldObject* pCaster, const SpellEntry* pSpell) override
+    void SpellHit(SpellCaster* pCaster, const SpellEntry* pSpell) override
     {
         if (pSpell->Id == 13555 || pSpell->Id == 25295)             // Serpent Sting (Rank 8 or Rank 9)
         {
@@ -396,7 +396,7 @@ struct npc_umi_yetiAI : public ScriptedAI
     {
     }
 
-    void SpellHit(WorldObject* pCaster, const SpellEntry* pSpell) override
+    void SpellHit(SpellCaster* pCaster, const SpellEntry* pSpell) override
     {
         if (pSpell->Id == SPELL_UNSUMMON_YETI)
         {

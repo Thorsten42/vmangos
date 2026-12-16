@@ -142,7 +142,7 @@ struct boss_ossirianAI : public ScriptedAI
         }
     }
 
-    void SpellHit(WorldObject* pUnit, const SpellEntry* pSpell) override
+    void SpellHit(SpellCaster* pUnit, const SpellEntry* pSpell) override
     {
         for (uint32 i : SpellWeakness)
         {

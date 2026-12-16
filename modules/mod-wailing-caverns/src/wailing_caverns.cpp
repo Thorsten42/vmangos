@@ -59,7 +59,7 @@ struct EvolvingEctoplasmAI : public ScriptedAI
         isImmune = false;
     }
 
-    void SpellHit(WorldObject* pCaster, const SpellEntry* pSpell) override
+    void SpellHit(SpellCaster* pCaster, const SpellEntry* pSpell) override
     {
         if (!isImmune)
         {

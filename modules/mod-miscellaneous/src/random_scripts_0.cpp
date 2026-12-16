@@ -308,7 +308,7 @@ struct npc_injured_patientAI : public ScriptedAI
         }
     }
 
-    void SpellHit(WorldObject* pCaster, const SpellEntry* pSpell) override
+    void SpellHit(SpellCaster* pCaster, const SpellEntry* pSpell) override
     {
         if (pCaster->GetTypeId() == TYPEID_PLAYER && m_creature->IsAlive() && pSpell->Id == 20804)
         {
@@ -925,7 +925,7 @@ struct rat_des_profondeursAI : public ScriptedAI
             QuestFinishCheck_Timer -= uiDiff;
     }
 
-    void SpellHit(WorldObject* pCaster, SpellEntry const* pSpellInfo) override
+    void SpellHit(SpellCaster* pCaster, SpellEntry const* pSpellInfo) override
     {
         Player* pPlayerCaster = ToPlayer(pCaster);
         if (!pPlayerCaster)
@@ -2054,7 +2054,7 @@ struct npc_sickly_critterAI : CritterAI
         m_uiTimer = 1500;
     }
 
-    void SpellHit(WorldObject* pCaster, const SpellEntry* pSpell) override
+    void SpellHit(SpellCaster* pCaster, const SpellEntry* pSpell) override
     {
         if (pSpell->Id != SPELL_APPLY_SALVE)
         {
@@ -2523,7 +2523,7 @@ struct npc_oozeling_jubjubAI : public ScriptedPetAI
         m_uiReturnTimer = 0;
     }
 
-    void SpellHit(WorldObject* pUnit, const SpellEntry* pSpell) override
+    void SpellHit(SpellCaster* pUnit, const SpellEntry* pSpell) override
     {
         if (pSpell->Id == SPELL_DARK_IRON_MUG)
             m_uiReturnTimer = 10000;
@@ -2612,7 +2612,7 @@ struct npc_training_dummyAI : ScriptedAI
             AddAttackerToList(pWho);
     }
 
-    void SpellHit(WorldObject* pCaster, const SpellEntry* /*pSpell*/) override
+    void SpellHit(SpellCaster* pCaster, const SpellEntry* /*pSpell*/) override
     {
         Unit* pUnitCaster = ToUnit(pCaster);
         if (!pUnitCaster)

@@ -157,7 +157,7 @@ struct npc_spectral_projectionAI : public ScriptedAI
 
     }
 
-    void SpellHit(WorldObject* pCaster, const SpellEntry* pSpell) override
+    void SpellHit(SpellCaster* pCaster, const SpellEntry* pSpell) override
     {
         Unit* pUnitCaster = ToUnit(pCaster);
         if (!pUnitCaster)

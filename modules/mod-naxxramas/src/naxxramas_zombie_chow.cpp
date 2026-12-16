@@ -80,7 +80,7 @@ struct mob_zombieChow : public ScriptedAI
         return false;
     }
 
-    void SpellHit(WorldObject* pWho, SpellEntry const* pSpell) override
+    void SpellHit(SpellCaster* pWho, SpellEntry const* pSpell) override
     {
         ScriptedAI::SpellHit(pWho, pSpell);
         if (pWho->GetEntry() == NPC_GLUTH && pSpell->Id == SPELL_DECIMATE)

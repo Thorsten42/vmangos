@@ -68,7 +68,7 @@ struct npc_henze_faulkAI : public ScriptedAI
         }
     }
 
-    void SpellHit(WorldObject* pCaster, const SpellEntry *Spellkind) override
+    void SpellHit(SpellCaster* pCaster, const SpellEntry *Spellkind) override
     {
         Unit* pUnitCaster = ToUnit(pCaster);
         if (!pUnitCaster)

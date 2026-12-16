@@ -278,7 +278,7 @@ struct kt_p1AddAI : public ScriptedAI
         }
     }
 
-    void SpellHit(WorldObject* pCaster, const SpellEntry*) override
+    void SpellHit(SpellCaster* pCaster, const SpellEntry*) override
     {
         Unit* pUnitCaster = ToUnit(pCaster);
         if (!pUnitCaster)
@@ -1139,7 +1139,7 @@ struct mob_guardian_icecrownAI : public ScriptedAI
             pC->RemoveAurasDueToSpell(10955);
     }
 
-    void SpellHit(WorldObject*, const SpellEntry* spell) override 
+    void SpellHit(SpellCaster*, const SpellEntry* spell) override 
     {
         // if hit by any shackle spell we check how many other guardians are shackled.
         // If more than 3, we release everyone.

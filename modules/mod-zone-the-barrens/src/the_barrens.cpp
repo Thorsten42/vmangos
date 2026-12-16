@@ -229,7 +229,7 @@ struct npc_taskmaster_fizzuleAI : public ScriptedAI
         m_creature->HandleEmoteCommand(EMOTE_ONESHOT_SALUTE);
     }
 
-    void SpellHit(WorldObject* caster, const SpellEntry *spell) override
+    void SpellHit(SpellCaster* caster, const SpellEntry *spell) override
     {
         if (spell->Id == SPELL_FLARE || spell->Id == SPELL_FOLLY)
         {
@@ -1355,7 +1355,7 @@ struct npc_mission_possible_but_not_probableAI : ScriptedAI
 
     }
 
-    void SpellHit(WorldObject* /*caster*/, const SpellEntry* pSpell) override
+    void SpellHit(SpellCaster* /*caster*/, const SpellEntry* pSpell) override
     {
         uint32 spellId = 0;
 

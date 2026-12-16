@@ -439,7 +439,7 @@ struct npc_solenorAI : public ScriptedAI
         m_creature->ForcedDespawn();
     }
 
-    void SpellHit(WorldObject* pCaster, const SpellEntry* pSpell) override
+    void SpellHit(SpellCaster* pCaster, const SpellEntry* pSpell) override
     {
         if (pSpell)
         {

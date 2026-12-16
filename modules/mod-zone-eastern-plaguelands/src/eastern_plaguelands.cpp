@@ -694,7 +694,7 @@ struct npc_eris_havenfire_peasantAI : public ScriptedAI
             damage = urand(80, 105);
     }
 
-    void SpellHit(WorldObject* pCaster, const SpellEntry* pSpell) override
+    void SpellHit(SpellCaster* pCaster, const SpellEntry* pSpell) override
     {
         if (pSpell->Id == SPELL_TIR_FLECHE)
         {

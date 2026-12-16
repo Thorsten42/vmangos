@@ -67,7 +67,7 @@ struct NecropolisProxyAI : public ScriptedAI
         _necropolisGuid = necropolis;
     }
 
-    void SpellHit(WorldObject* caster, const SpellEntry* spell) override
+    void SpellHit(SpellCaster* caster, const SpellEntry* spell) override
     {
         if (spell->Id == SPELL_COMMUNICATION_TRIGGER && caster != m_creature)
             DoCastSpellIfCan(m_creature, SPELL_COMMUNICATION_TRIGGER);
@@ -133,7 +133,7 @@ struct NecropolisRelayAI : public ScriptedAI
         }
     }
     
-    void SpellHit(WorldObject* caster, const SpellEntry* spell) override
+    void SpellHit(SpellCaster* caster, const SpellEntry* spell) override
     {
         if (spell->Id == SPELL_COMMUNICATION_CAMP_RELAY)
         {
@@ -321,7 +321,7 @@ struct npc_necrotic_shard : public ScriptedAI
         DespawnAdds();
     }
 
-    void SpellHit(WorldObject* pCaster, const SpellEntry* pSpell) override
+    void SpellHit(SpellCaster* pCaster, const SpellEntry* pSpell) override
     {
         if (pSpell->Id == SPELL_COMMUNICATION_TRIGGER || pSpell->Id == SPELL_ZAP_CRYSTAL)
             DoCastSpellIfCan(m_creature, SPELL_CAMP_RECEIVES_COMMUNIQUE);
@@ -617,7 +617,7 @@ struct GhoulBerserker : public ScriptedAI
     {
     }
 
-    void SpellHit(WorldObject* pCaster, const SpellEntry* pSpell) override
+    void SpellHit(SpellCaster* pCaster, const SpellEntry* pSpell) override
     {
     }
 

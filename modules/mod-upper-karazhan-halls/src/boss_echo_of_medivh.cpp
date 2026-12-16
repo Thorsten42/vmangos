@@ -48,7 +48,7 @@ struct npc_echo_of_medivhAI : public ScriptedAI
         m_gazeOftheGuardianTimer = urand(20000, 25000);
     }
 
-    void SpellHit(WorldObject* pCaster, SpellEntry const* pSpellEntry) override
+    void SpellHit(SpellCaster* pCaster, SpellEntry const* pSpellEntry) override
     {
         if (pSpellEntry->HasEffect(SPELL_EFFECT_INTERRUPT_CAST))
         {

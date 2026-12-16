@@ -45,7 +45,7 @@ struct npc_narm_faulkAI : ScriptedAI
         }
     }
 
-    void SpellHit(WorldObject* pCaster, SpellEntry const* Spellkind) override
+    void SpellHit(SpellCaster* pCaster, SpellEntry const* Spellkind) override
     {
         Unit* pUnitCaster = ToUnit(pCaster);
         if (!pUnitCaster)

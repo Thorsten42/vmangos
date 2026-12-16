@@ -549,7 +549,7 @@ struct npc_klinfranAI : public ScriptedAI
         m_creature->ForcedDespawn();
     }
     
-    void SpellHit(WorldObject* /*pCaster*/, const SpellEntry* pSpell) override
+    void SpellHit(SpellCaster* /*pCaster*/, const SpellEntry* pSpell) override
     {
         if (pSpell && pSpell->Id == 14277)   // Scorpid Sting (Rank 4)
         {

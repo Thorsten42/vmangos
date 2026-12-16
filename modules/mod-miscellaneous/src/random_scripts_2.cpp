@@ -462,7 +462,7 @@ struct TotemGlebeAI : public TotemAI
 {
     TotemGlebeAI(Creature* pCreature) : TotemAI(pCreature) {}
 
-    void SpellHit(WorldObject* /*u*/, const SpellEntry* pSpell) override
+    void SpellHit(SpellCaster* /*u*/, const SpellEntry* pSpell) override
     {
         if (pSpell->Id != SPELL_BUFF_GLEBE_PASSIVE && pSpell->Id != SPELL_BUFF_GLEBE)
         {

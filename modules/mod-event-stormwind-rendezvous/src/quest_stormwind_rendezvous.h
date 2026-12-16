@@ -199,7 +199,7 @@ struct npc_reginald_windsorAI : ScriptedAI
     void EndScene();
     void UpdateAI_corpse(uint32 const uiDiff) override;
     void MoveInLineOfSight(Unit* Victim) override;
-    void SpellHit(WorldObject* /*pCaster*/, SpellEntry const* pSpellEntry) override;
+    void SpellHit(SpellCaster* /*pCaster*/, SpellEntry const* pSpellEntry) override;
     void UpdateAI(uint32 const uiDiff) override;
     void MovementInform(uint32 uiType, uint32 uiPointId) override;
 };

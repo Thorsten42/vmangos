@@ -47,7 +47,7 @@ struct boss_omenAI : ScriptedAI
 
     void Reset() override;
     void UpdateAI(const uint32 uiDiff) override;
-    void SpellHit(WorldObject* pCaster, const SpellEntry* pSpell) override;
+    void SpellHit(SpellCaster* pCaster, const SpellEntry* pSpell) override;
     void JustDied(Unit* pKiller) override;
     
     static void OnFireworkLaunch(Unit* pSummoner);

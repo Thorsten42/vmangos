@@ -54,7 +54,7 @@ struct mobs_spitelashesAI : public ScriptedAI
         spellhit = false;
     }
 
-    void SpellHit(WorldObject* Hitter, const SpellEntry *Spellkind) override
+    void SpellHit(SpellCaster* Hitter, const SpellEntry *Spellkind) override
     {
         if (!spellhit && Hitter->GetTypeId() == TYPEID_PLAYER)
         {

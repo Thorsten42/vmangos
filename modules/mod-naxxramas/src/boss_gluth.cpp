@@ -133,7 +133,7 @@ struct boss_gluthAI : public ScriptedAI
             m_pInstance->SetData(TYPE_GLUTH, FAIL);
     }
 
-    void SpellHit(WorldObject*, SpellEntry const* pSpell) override
+    void SpellHit(SpellCaster*, SpellEntry const* pSpell) override
     {
         // Only want to do these calculations inside naxx
         if (m_pInstance->GetMap()->GetId() != 533)

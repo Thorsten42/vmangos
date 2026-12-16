@@ -65,7 +65,7 @@ struct boss_high_inquisitor_fairbanksAI : public ScriptedAI
         bAshbringer = false;
     }
 
-    void SpellHit(WorldObject* pCaster, const SpellEntry* pSpell) override
+    void SpellHit(SpellCaster* pCaster, const SpellEntry* pSpell) override
     {
         if (pSpell->Id == 28441 && !bAshbringer && pCaster && me->IsWithinLOSInMap(pCaster))
         {
