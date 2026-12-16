@@ -31,6 +31,8 @@
 #include "Player.h"
 #include "GossipDef.h"
 #include "ScriptMgr.h"
+#include "ScriptObjects.h"
+#include "Mcm/McmHooks.h"
 #include "Creature.h"
 #include "Pet.h"
 #include "Spell.h"
@@ -359,6 +361,14 @@ void WorldSession::HandleGossipHelloOpcode(WorldPackets::Npc::GossipHello const&
 
     if (pCreature->IsSpiritGuide())
         pCreature->SendAreaSpiritHealerQueryOpcode(_player);
+
+    // MCM: modules learn which creature a player talks to (MCM_HOOK_PLAYER_GOSSIP_HELLO, Mcm/McmHooks.h)
+    McmHookPlayerGossipHello mcmHook;
+    mcmHook.size = sizeof(mcmHook);
+    mcmHook.id = MCM_HOOK_PLAYER_GOSSIP_HELLO;
+    mcmHook.player = _player;
+    mcmHook.creature = pCreature;
+    ScriptRegistry<WorldScript>::ForEach([&](WorldScript* script) { script->OnMcmHook(mcmHook.id, &mcmHook); });
 
     if (!sScriptMgr.OnGossipHello(_player, pCreature))
     {
