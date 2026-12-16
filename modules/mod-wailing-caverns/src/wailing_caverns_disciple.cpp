@@ -1,0 +1,625 @@
+// The Disciple of Naralex's escort and the awakening, taken out of wailing_caverns.cpp: an escort
+// that summons its waves, waits on Mutanus and flies off with Naralex. AM1 kept it in the core
+// (trt A36); AM2 moved it into mod-wailing-caverns with the rest of map 43. It reads and writes the
+// encounters through the map's data -- the instance script's or the rows' generic store (AC7), the
+// types the same slots -- and finds Naralex and its summons itself.
+#include "scriptPCH.h"
+#include "def_wailing_caverns.h"
+
+namespace mod_wailing_caverns
+{
+
+
+/*######
+##npc_disciple_of_naralex
+######*/
+
+enum
+{
+    SPELL_MARK = 5232,
+    SPELL_SLEEP = 1090,
+    SPELL_POTION = 8141,
+    SPELL_CLEANSING = 6270,
+    SPELL_AWAKENING = 6271,
+    SPELL_SHAPESHIFT = 8153,
+
+    SAY_CAST_MARK = -1614998,
+    SAY_1ST_WP = -1614997,
+    SAY_AFTER_1ST_TRASH = -1614996,
+    SAY_BEFORE_CIRCLE = -1614995,
+    SAY_AFTER_CIRCLE = -1614994,
+    SAY_BEFORE_CHAMBER = -1614993,
+    SAY_BEFORE_RITUAL = -1614992,
+    EMOTE_DISCIPLE_1 = -1614991,
+    EMOTE_NARALEX_1 = -1614990,
+    SAY_ATTACKED = -1614989,
+    EMOTE_NARALEX_2 = -1614987,
+    SAY_BEFORE_MUTANUS = -1614986,
+    SAY_NARALEX_AWAKEN = -1614985,
+    SAY_DISCIPLE_FINAL = -1614984,
+    SAY_NARALEX_FINAL1 = -1614983,
+    SAY_NARALEX_FINAL2 = -1614982,
+
+    MOB_DEVIATE_RAPTOR = 3636,
+    MOB_DEVIATE_VIPER = 5755,
+    MOB_DEVIATE_MOCCASIN = 5762,
+    MOB_NIGHTMARE_ECTOPLASM = 5763,
+    MOB_MUTANUS_DEVOURER = 3654,
+    NPC_NARALEX = 3679,
+
+    POINT_LAST_POINT = 0xFFFFFF
+};
+
+// The Disciple's spawn is some 280 yd from Naralex's.
+static constexpr float NARALEX_SEARCH_RANGE = 350.0f;
+
+float Position [10][3] =
+{
+    {-52.9f, 269.8f, -92.8f},
+    {-58.5f, 279.8f, -92.8f},
+    {-49.6f, 278.2f, -92.8f},
+    {142.7f, 254.0f, -102.2f},
+    {140.5f, 219.8f, -102.4f},
+    {92.2f, 261.9f, -101.5f},
+    {100.3f, 268.6f, -102.2f},
+    {123.8f, 271.9f, -102.4f},
+    {151.9f, 234.3f, -102.5f},
+    {127.6f, 200.8f, -101.8f}
+};
+
+struct npc_disciple_of_naralexAI : public npc_escortAI
+{
+    npc_disciple_of_naralexAI(Creature* pCreature) : npc_escortAI(pCreature)
+    {
+        m_pInstance = (ScriptedInstance*)pCreature->GetInstanceData();
+        Reset();
+    }
+
+    ScriptedInstance* m_pInstance;
+    ObjectGuid m_playerGuid;
+    ObjectGuid m_naralexGuid;
+    uint32 m_naralexSearchTimer = 0;
+    std::vector<ObjectGuid> vSummoned;
+
+    uint32 Event_Timer;
+    uint32 Sleep_Timer;
+    uint32 Potion_Timer;
+    uint32 Cleansing_Timer;
+
+    int32 Point;
+    int8 Subevent_Phase;
+
+    bool Yelled;
+    bool isAggro;
+
+    // Naralex as the Disciple finds him -- not through the instance script, which went to
+    // mod-wailing-caverns: his last guid, else the nearest within his chamber's reach, sought once
+    // a second until found (his cell may not be loaded yet).
+    Creature* GetNaralex(uint32 const diff = 0)
+    {
+        if (Creature* pNaralex = m_creature->GetMap()->GetCreature(m_naralexGuid))
+            return pNaralex;
+        if (m_naralexSearchTimer > diff)
+        {
+            m_naralexSearchTimer -= diff;
+            return nullptr;
+        }
+        m_naralexSearchTimer = 1000;
+        Creature* pNaralex = GetClosestCreatureWithEntry(m_creature, NPC_NARALEX, NARALEX_SEARCH_RANGE);
+        m_naralexGuid = pNaralex ? pNaralex->GetObjectGuid() : ObjectGuid();
+        return pNaralex;
+    }
+
+    void Reset() override
+    {
+        Event_Timer = 0;
+        Sleep_Timer = 5000;
+        Potion_Timer = 5000;
+        Cleansing_Timer = 0;
+
+        Point = 0;
+        Subevent_Phase = 0;
+
+        Yelled = false;
+        isAggro = false;
+    }
+
+    void EnterEvadeMode() override
+    {
+        m_creature->DeleteThreatList();
+        m_creature->CombatStop(true);
+        if (isAggro)
+        {
+            ReturnToCombatStartPosition();
+            isAggro = false;
+            Yelled = false;
+        }
+        if (OnCastWaypoint() || OnFightWaypoint())
+            return;
+        SetEscortPaused(false);
+    }
+
+    void Aggro(Unit* pWho) override
+    {
+        isAggro = true;
+        if (OnCastWaypoint() || OnFightWaypoint())
+            return;
+        SetEscortPaused(true);
+    }
+
+    // no escort resume on evade
+    bool OnFightWaypoint()
+    {
+        return Point == 7; // first turn
+    }
+
+    // no attack, no escort resume on evade
+    bool OnCastWaypoint()
+    {
+        return Point == 30 || // awakening
+            (Point == 15 && (Subevent_Phase == 2 || Subevent_Phase == 3)); // cleansing
+    }
+
+    void WaypointReached(uint32 i) override
+    {
+        switch (i)
+        {
+            case 0:
+                DoScriptText(SAY_CAST_MARK, m_creature);
+                m_creature->HandleEmoteCommand(EMOTE_ONESHOT_TALK);
+                SetEscortPaused(true);
+                Event_Timer = 5000;
+                Point = i;
+                break;
+            case 7:
+                DoScriptText(SAY_1ST_WP, m_creature);
+                m_creature->HandleEmoteCommand(EMOTE_ONESHOT_TALK);
+                Event_Timer = 6000;
+                Point = i;
+                Subevent_Phase = 0;
+                SetEscortPaused(true);
+                break;
+            case 15:
+                Subevent_Phase = 0;
+                Event_Timer = 2000;
+                Point = i;
+                SetEscortPaused(true);
+                break;
+            case 26:
+                Event_Timer = 2000;
+                Point = i;
+                SetEscortPaused(true);
+                m_creature->SetFacingTo(6.24f);
+                DoScriptText(SAY_BEFORE_CHAMBER, m_creature);
+                m_creature->HandleEmoteCommand(EMOTE_ONESHOT_POINT);
+                break;
+            case 30:
+                if (Creature* Naralex = GetNaralex())
+                    m_creature->SetFacingToObject(Naralex);
+                if (m_pInstance)
+                    m_pInstance->SetData(TYPE_DISCIPLE, IN_PROGRESS);
+                Event_Timer = 1000;
+                Subevent_Phase = 0;
+                Point = i;
+                SetEscortPaused(true);
+                break;
+            default:
+                Point = i;
+                break;
+        }
+    }
+
+    void MovementInform(uint32 uiMoveType, uint32 uiPointId) override
+    {
+        npc_escortAI::MovementInform(uiMoveType, uiPointId);
+
+        if (uiMoveType != POINT_MOTION_TYPE)
+            return;
+
+        Creature* Naralex = GetNaralex();
+
+        switch (uiPointId)
+        {
+            case 33:
+                m_creature->GetMotionMaster()->MovePoint(34, 91.9f, 233.6f, -88.7f, MOVE_FLY_MODE, 35.0f, 3.8f);
+                if (Naralex)
+                    Naralex->GetMotionMaster()->MovePoint(34, 91.9f, 233.6f, -85.2f, MOVE_FLY_MODE, 35.0f, 3.8f);
+                break;
+            case 34:
+                m_creature->GetMotionMaster()->MovePoint(35, 84.4f, 218.1f, -85.3f, MOVE_FLY_MODE, 35.0f, 4.2f);
+                if (Naralex)
+                    Naralex->GetMotionMaster()->MovePoint(35, 84.4f, 218.1f, -80.8f, MOVE_FLY_MODE, 35.0f, 4.2f);
+                break;
+            case 35:
+                m_creature->GetMotionMaster()->MovePoint(36, 77.4f, 208.2f, -83.1f, MOVE_FLY_MODE, 35.0f, 3.9f);
+                if (Naralex)
+                    Naralex->GetMotionMaster()->MovePoint(36, 77.4f, 208.2f, -77.6f, MOVE_FLY_MODE, 35.0f, 3.9f);
+                break;
+            case 36:
+                m_creature->GetMotionMaster()->MovePoint(37, 63.3f, 205.4f, -79.9f, MOVE_FLY_MODE, 35.0f, 3.3f);
+                if (Naralex)
+                    Naralex->GetMotionMaster()->MovePoint(37, 63.3f, 205.4f, -74.4f, MOVE_FLY_MODE, 35.0f, 3.3f);
+                break;
+            case 37:
+                m_creature->GetMotionMaster()->MovePoint(38, 33.3f, 201.4f, -70.3f, MOVE_FLY_MODE, 35.0f, 3.3f);
+                if (Naralex)
+                    Naralex->GetMotionMaster()->MovePoint(38, 33.3f, 201.4f, -65.8f, MOVE_FLY_MODE, 35.0f, 3.3f);
+                break;
+            case 38:
+                m_creature->SetRespawnTime(12 * HOUR);
+                m_creature->SetVisibility(VISIBILITY_OFF);
+                m_creature->ForcedDespawn();
+                if (Naralex)
+                {
+                    Naralex->SetRespawnTime(12 * HOUR);
+                    Naralex->SetVisibility(VISIBILITY_OFF);
+                    Naralex->ForcedDespawn();
+                }
+                break;
+            default:
+                break;
+        }
+    }
+
+    void JustSummoned(Creature* pSummoned) override
+    {
+        if (!pSummoned)
+            return;
+        pSummoned->GetMotionMaster()->MoveIdle();
+        vSummoned.push_back(pSummoned->GetObjectGuid());
+    }
+
+    // if the disciple dies his alive summons disappear
+    void JustDied(Unit* pVictim) override
+    {
+        auto it = vSummoned.begin();
+        while (it != vSummoned.end())
+        {
+            if (Creature* pSummon = m_creature->GetMap()->GetCreature(*it))
+                if (pSummon->IsAlive())
+                    pSummon->ForcedDespawn();
+            it = vSummoned.erase(it);
+        }
+    }
+
+    // keep only alive summon in vSummoned
+    void SummonedCreatureJustDied(Creature* pCreature) override
+    {
+        if (!pCreature)
+            return;
+        auto it = std::find(vSummoned.begin(), vSummoned.end(), pCreature->GetObjectGuid());
+        if (it != vSummoned.end())
+            vSummoned.erase(it);
+    }
+
+    void SummonAttacker(uint32 entry, float x, float y, float z)
+    {
+        m_creature->SummonCreature(entry, x, y, z, 0, TEMPSUMMON_DEAD_DESPAWN);
+    }
+
+    void SendAttackerToMe(Creature* pCreature)
+    {
+        if (!pCreature)
+            return;
+
+        // Only the last summons are slow
+        uint32 moveMode = MOVE_PATHFINDING;
+        if (pCreature->GetEntry() == MOB_DEVIATE_RAPTOR ||
+            pCreature->GetEntry() == MOB_DEVIATE_VIPER)
+            moveMode |= MOVE_RUN_MODE;
+        else
+            moveMode |= MOVE_WALK_MODE;
+
+        pCreature->GetMotionMaster()->MovePoint(0, m_creature->GetPositionX(), m_creature->GetPositionY(), m_creature->GetPositionZ(), moveMode);
+    }
+
+    void AttackedBy(Unit* attacker) override
+    {
+        // Prevent reaction while casting the cleansing spell
+        Spell* spell = m_creature->GetCurrentSpell(CURRENT_GENERIC_SPELL);
+        if (! spell || spell->m_spellInfo->Id != SPELL_CLEANSING)
+            CreatureAI::AttackedBy(attacker);
+
+        if (Point == 30)
+            return;
+        if (!Yelled)
+        {
+            m_creature->MonsterYell(SAY_ATTACKED, LANG_UNIVERSAL, attacker);
+            Yelled = true;
+        }
+    }
+
+    void UpdateEscortAI(const uint32 diff) override
+    {
+        if (!m_pInstance)
+            return;
+
+        Creature* Naralex = GetNaralex(diff);
+        if (!Naralex)
+            return;
+
+        for (const auto& guid : vSummoned)
+        {
+            if (Creature* pSummon = m_creature->GetMap()->GetCreature(guid))
+            {
+                if (!pSummon->GetVictim() && m_creature->IsAlive())
+                {
+                    //the summon has reached the disciple, attack him
+                    if (pSummon->GetDistance2d(m_creature) < ATTACK_DISTANCE)
+                        pSummon->AI()->AttackStart(m_creature);
+                    // the summon is not fighting nor moving, send it to the disciple
+                    else if (!pSummon->HasUnitMovementFlag(MOVEFLAG_MASK_MOVING_OR_TURN))
+                        SendAttackerToMe(pSummon);
+                }
+            }
+        }
+
+        if (Event_Timer && Event_Timer <= diff)
+        {
+            if (!m_creature->IsWalking())
+            {
+                SetRun(false);
+                m_creature->SetWalk(true);
+            }
+            switch (Point)
+            {
+                case 0:
+                {
+                    Map *map = m_creature->GetMap();
+                    if (map && map->IsDungeon())
+                    {
+                        Map::PlayerList const &PlayerList = map->GetPlayers();
+                        if (!PlayerList.isEmpty())
+                        {
+                            for (const auto& i : PlayerList)
+                            {
+                                if (i.getSource()->IsAlive() && (i.getSource()->GetDistance(m_creature) < 30))
+                                    m_creature->CastSpell(i.getSource(), SPELL_MARK, false);
+                            }
+                        }
+                    }
+                    SetEscortPaused(false);
+                    Event_Timer = 0;
+                    break;
+                }
+                case 7:
+                    switch (Subevent_Phase)
+                    {
+                        case 0:
+                            m_creature->SetFacingTo(5.86f);
+                            SummonAttacker(MOB_DEVIATE_RAPTOR, -67.851196f, 214.383102f, -93.499001f);
+                            SummonAttacker(MOB_DEVIATE_RAPTOR, -69.769707f, 211.342804f, -93.450737f);
+                            Subevent_Phase = 1;
+                            Event_Timer = 2000;
+                            break;
+                        case 1:
+                            if (vSummoned.empty()) // raptors are dead
+                            {
+                                DoScriptText(SAY_AFTER_1ST_TRASH, m_creature);
+                                m_creature->HandleEmoteCommand(EMOTE_ONESHOT_POINT);
+                                Subevent_Phase = 2;
+                                Event_Timer = 5000;
+                            }
+                            else Event_Timer = 1000;
+                            break;
+                        case 2:
+                            SetEscortPaused(false);
+                            Event_Timer = 0;
+                            break;
+                    }
+                    break;
+                case 15:
+                    switch (Subevent_Phase)
+                    {
+                        case 0:
+                            DoScriptText(SAY_BEFORE_CIRCLE, m_creature);
+                            m_creature->HandleEmoteCommand(EMOTE_ONESHOT_TALK);
+                            Subevent_Phase = 1;
+                            Event_Timer = 2000;
+                            break;
+                        case 1:
+                            m_creature->CastSpell(m_creature, SPELL_CLEANSING, false);
+                            m_creature->AddUnitState(UNIT_STAT_ROOT);
+                            Subevent_Phase = 2;
+                            Event_Timer = 15000;
+                            break;
+                        case 2:
+                            for (int i = 0; i < 3; ++i)
+                                SummonAttacker(MOB_DEVIATE_VIPER, Position[i][0], Position[i][1], Position[i][2]);
+                            Subevent_Phase = 3;
+                            Event_Timer = 1000;
+                            break;
+                        case 3:
+                            if (!m_creature->GetCurrentSpell(CURRENT_GENERIC_SPELL))
+                            {
+                                m_creature->ClearUnitState(UNIT_STAT_ROOT);
+                                Subevent_Phase = 4;
+                            }
+                            Event_Timer = 1000;
+                            break;
+                        case 4:
+                        {
+                            Player* eventStarter = m_creature->GetMap()->GetPlayer(m_playerGuid);
+                            if (!m_creature->IsInCombat() && eventStarter && !eventStarter->IsInCombat())
+                            {
+                                DoScriptText(SAY_AFTER_CIRCLE, m_creature);
+                                m_creature->HandleEmoteCommand(EMOTE_ONESHOT_TALK);
+                                Event_Timer = 2000;
+                                Subevent_Phase = 5;
+                            }
+                            Event_Timer = 2000;
+                            break;
+                        }
+                        case 5:
+                            SetEscortPaused(false);
+                            Event_Timer = 0;
+                            break;
+                    }
+                    break;
+                case 26:
+                    SetEscortPaused(false);
+                    Event_Timer = 0;
+                    break;
+                case 30:
+                    SetEscortPaused(true);
+                    switch (Subevent_Phase)
+                    {
+                        case 0:
+                            m_creature->SetFacingToObject(Naralex);
+                            DoScriptText(SAY_BEFORE_RITUAL, m_creature);
+                            m_creature->HandleEmoteCommand(EMOTE_ONESHOT_TALK);
+                            Subevent_Phase = 1;
+                            Event_Timer = 2000;
+                            break;
+                        case 1:
+                            // SPELL_AWAKENING has a self stun effect
+                            m_creature->CastSpell(m_creature, SPELL_AWAKENING, false);
+                            DoScriptText(EMOTE_DISCIPLE_1, m_creature);
+                            m_creature->HandleEmoteCommand(EMOTE_ONESHOT_TALK);
+                            Subevent_Phase = 2;
+                            Event_Timer = 4000;
+                            break;
+                        case 2:
+                            DoScriptText(EMOTE_NARALEX_1, Naralex);
+                            Naralex->HandleEmoteCommand(EMOTE_ONESHOT_TALK);
+                            Subevent_Phase = 3;
+                            Event_Timer = 5000;
+                            break;
+                        case 3:
+                            for (int i = 7; i < 10; ++i)
+                                SummonAttacker(MOB_DEVIATE_MOCCASIN, Position[i][0], Position[i][1], Position[i][2]);
+                            Event_Timer = 40000;
+                            Subevent_Phase = 4;
+                            break;
+                        case 4:
+                            for (int i = 3; i < 10; ++i)
+                                SummonAttacker(MOB_NIGHTMARE_ECTOPLASM, Position[i][0], Position[i][1], Position[i][2]);
+                            Event_Timer = 40000;
+                            Subevent_Phase = 5;
+                            break;
+                        case 5:
+                            Subevent_Phase = 6;
+                            Event_Timer = 10000;
+                            DoScriptText(EMOTE_NARALEX_2, Naralex);
+                            Naralex->HandleEmoteCommand(EMOTE_ONESHOT_TALK);
+                            DoScriptText(SAY_BEFORE_MUTANUS, m_creature);
+                            m_creature->HandleEmoteCommand(EMOTE_ONESHOT_TALK);
+                            break;
+                        case 6:
+                            SummonAttacker(MOB_MUTANUS_DEVOURER, Position[3][0], Position[3][1], Position[3][2]);
+                            Subevent_Phase = 7;
+                            Event_Timer = 2000;
+                            break;
+                        case 7:
+                            if (m_pInstance->GetData(TYPE_MUTANUS) == DONE)
+                            {
+                                Naralex->SetByteValue(UNIT_FIELD_BYTES_1, 0, UNIT_STAND_STATE_SIT);
+                                DoScriptText(SAY_NARALEX_AWAKEN, Naralex);
+                                Naralex->HandleEmoteCommand(EMOTE_ONESHOT_TALK);
+                                m_creature->InterruptNonMeleeSpells(false, SPELL_AWAKENING);
+                                m_creature->RemoveAurasDueToSpell(SPELL_AWAKENING);
+                                m_pInstance->SetData(TYPE_DISCIPLE, DONE);
+                                Event_Timer = 2000;
+                                Subevent_Phase = 8;
+                            }
+                            else Event_Timer = 2000;
+                            break;
+                        case 8:
+                            if (m_creature->IsAlive() &&
+                                !m_creature->GetVictim())
+                            {
+                                m_creature->DeleteThreatList();
+                                m_creature->CombatStop(true);
+                                DoScriptText(SAY_DISCIPLE_FINAL, m_creature);
+                                m_creature->HandleEmoteCommand(EMOTE_ONESHOT_TALK);
+                                Subevent_Phase = 9;
+                                Event_Timer = 5000;
+                            }
+                            else Event_Timer = 2000;
+                            break;
+                        case 9:
+                            DoScriptText(SAY_NARALEX_FINAL1, Naralex);
+                            Naralex->HandleEmoteCommand(EMOTE_ONESHOT_TALK);
+                            Naralex->SetByteValue(UNIT_FIELD_BYTES_1, 0, UNIT_STAND_STATE_STAND);
+                            Event_Timer = 8000;
+                            Subevent_Phase = 10;
+                            break;
+                        case 10:
+                            DoScriptText(SAY_NARALEX_FINAL2, Naralex);
+                            Naralex->HandleEmoteCommand(EMOTE_ONESHOT_TALK);
+                            m_creature->CastSpell(m_creature, SPELL_SHAPESHIFT, false);
+                            Naralex->CastSpell(Naralex, SPELL_SHAPESHIFT, false);
+                            Event_Timer = 8000;
+                            Subevent_Phase = 11;
+                            break;
+                        case 11:
+                            m_creature->SetFly(true);
+                            Naralex->SetFly(true);
+                            m_creature->GetMotionMaster()->MovePoint(33, 101.0f, 239.2f, -91.2f, MOVE_FLY_MODE, 35.0f, 3.5f);
+                            Naralex->GetMotionMaster()->MovePoint(0, 101.0f, 239.2f, -90.7f, MOVE_FLY_MODE, 35.0f, 3.5f);
+                            Stop();
+                            Event_Timer = 0;
+                            break;
+                    }
+                    break;
+                default:
+                    break;
+            }
+        }
+        else Event_Timer -= diff;
+
+        if (Potion_Timer < diff)
+        {
+            if ((static_cast<double>(m_creature->GetHealth()) / m_creature->GetMaxHealth()) < 0.8)
+                m_creature->CastSpell(m_creature, SPELL_POTION, false);
+            Potion_Timer = 45000;
+        }
+        else Potion_Timer -= diff;
+
+        if (OnCastWaypoint())
+            return;
+
+        if (m_creature->SelectHostileTarget() && m_creature->GetVictim())
+        {
+            if (Sleep_Timer < diff)
+            {
+                if (Unit* target = m_creature->SelectAttackingTarget(ATTACKING_TARGET_RANDOM, 1))
+                    m_creature->CastSpell(target, SPELL_SLEEP, false);
+                Sleep_Timer = 30000;
+            }
+            else Sleep_Timer -= diff;
+
+            DoMeleeAttackIfReady();
+        }
+    }
+
+    void OnScriptEventHappened(uint32 uiEvent, uint32 uiData, WorldObject* pInvoker) override
+    {
+        if (!m_pInstance)
+            return;
+
+        if (m_pInstance->GetData(TYPE_DISCIPLE) == SPECIAL)
+        {
+            Start(false, /*pInvoker->GetGUID()*/ 0); // we don't want the out of range check.
+            m_playerGuid = pInvoker->GetObjectGuid();
+            m_creature->SetFactionTemplateId(FACTION_ESCORT_N_NEUTRAL_ACTIVE);
+        }
+    }
+};
+
+CreatureAI* GetAI_npc_disciple_of_naralex(Creature* pCreature)
+{
+    return new npc_disciple_of_naralexAI(pCreature);
+}
+
+void AddSC_wailing_caverns_disciple()
+{
+    Script* newscript;
+
+    newscript = new Script;
+    newscript->Name = "npc_disciple_of_naralex";
+    newscript->GetAI = &GetAI_npc_disciple_of_naralex;
+    newscript->RegisterSelf();
+}
+
+} // namespace mod_wailing_caverns

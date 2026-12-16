@@ -1,0 +1,11 @@
+###################################################################################################
+# mod-lab module configuration
+###################################################################################################
+
+[ModuleConf]
+
+# mod-lab.Enable
+#     Register the lab's chat commands (.lab, .trace, .debug clock, .debug timescale). When 0 the
+#     module registers nothing. A lab world loads this module; a release world does not carry it.
+#     Default: 1
+mod-lab.Enable = 1

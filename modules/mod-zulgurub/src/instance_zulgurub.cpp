@@ -1,0 +1,507 @@
+/* Copyright (C) 2006 - 2009 ScriptDev2 <https://scriptdev2.svn.sourceforge.net/>
+ * This program is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation; either version 2 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program; if not, write to the Free Software
+ * Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
+ */
+
+/* ScriptData
+SDName: Instance_ZulGurub
+SD%Complete: 80
+SDComment: Missing reset function after killing a boss for Ohgan, Thekal.
+SDCategory: Zul'Gurub
+EndScriptData */
+
+#include "scriptPCH.h"
+#include "zulgurub.h"
+
+namespace mod_zulgurub
+{
+
+#define ZG_LOG sLog.outDebug
+//#define ZG_LOG sLog.outError(
+
+#define BOSS_GRILEK                     15082
+#define BOSS_HAZZARAH                   15083
+#define BOSS_RENATAKI                   15084
+#define BOSS_WUSHOOLAY                  15085
+
+
+void instance_zulgurub::Initialize()
+{
+    memset(&m_auiEncounter, 0, sizeof(m_auiEncounter));
+
+    m_uiLorKhanGUID   = 0;
+    m_uiZathGUID      = 0;
+    m_uiThekalGUID    = 0;
+    m_uiJindoGUID     = 0;
+    m_uiHakkarGUID    = 0;
+    m_uiMarliGUID     = 0;
+    m_uiGahzrankaGUID = 0;
+
+    m_hexGuid.Clear();
+    m_hexThreat = 0.0f;
+    
+    if (!sGameEventMgr.IsActiveEvent(EVENT_MADNESS_GRILEK) &&
+        !sGameEventMgr.IsActiveEvent(EVENT_MADNESS_HAZZARAH) &&
+        !sGameEventMgr.IsActiveEvent(EVENT_MADNESS_RENATAKI) &&
+        !sGameEventMgr.IsActiveEvent(EVENT_MADNESS_WUSHOOLAY))
+    {
+        sLog.outError("No madness event active! Force starting it.");
+        sGameEventMgr.StartEvent(EVENT_MADNESS_GRILEK, true);
+        sGameEventMgr.EnableEvent(EVENT_MADNESS_HAZZARAH, false, false);
+        sGameEventMgr.EnableEvent(EVENT_MADNESS_RENATAKI, false, false);
+        sGameEventMgr.EnableEvent(EVENT_MADNESS_WUSHOOLAY, false, false);
+    }
+}
+
+// trt B221: the save is "token k = type k" (GenSaveDataByType): m_auiEncounter's positions are not the
+// SetData types (Thekal/Lor'Khan/Zath/Ohgan sit in another order), so each goes to its own type.
+static std::string ZgSaveByType(uint32 const* e)
+{
+    return ScriptedInstance::GenSaveDataByType({
+        { TYPE_ARLOKK, e[0] }, { TYPE_JEKLIK, e[1] }, { TYPE_VENOXIS, e[2] }, { TYPE_MARLI, e[3] },
+        { TYPE_OHGAN, e[7] }, { TYPE_THEKAL, e[4] }, { TYPE_ZATH, e[6] }, { TYPE_LORKHAN, e[5] },
+        { TYPE_HAKKAR, e[8] }, { TYPE_RANDOM_BOSS, e[9] }, { TYPE_JINDO, e[10] }, { TYPE_GAHZRANKA, e[11] } });
+}
+
+void instance_zulgurub::UpdateHakkarPowerStacks()
+{
+    if (Creature* pHakkar = instance->GetCreature(m_uiHakkarGUID))
+    {
+        if (pHakkar->IsAlive())
+        {
+            uint32 neededStacks = 0;
+            for (uint8 i = 0; i < 5; ++i)
+            {
+                if (m_auiEncounter[i] != DONE)
+                    neededStacks++;
+            }
+
+            uint32 currentStacks = 0;
+            if (SpellAuraHolder* pAura = pHakkar->GetSpellAuraHolder(SPELL_HAKKAR_POWER))
+                currentStacks = pAura->GetStackAmount();
+
+            if (neededStacks == currentStacks)
+                return;
+
+            if (neededStacks == 0)
+            {
+                pHakkar->RemoveAurasDueToSpell(SPELL_HAKKAR_POWER);
+                return;
+            }
+
+            if (currentStacks == 0)
+            {
+                for (uint8 i = 0; i < neededStacks; ++i)
+                    pHakkar->CastSpell(pHakkar, SPELL_HAKKAR_POWER, true);
+            }
+            else
+            {
+                if (SpellAuraHolder* pAura = pHakkar->GetSpellAuraHolder(SPELL_HAKKAR_POWER))
+                    pAura->SetStackAmount(neededStacks);
+            }
+        }
+    }
+}
+
+bool instance_zulgurub::IsEncounterInProgress() const
+{
+    for (uint32 i : m_auiEncounter)
+        if (i == IN_PROGRESS || i == SPECIAL)
+            return true;
+    return false;
+}
+
+void instance_zulgurub::OnCreatureCreate(Creature* pCreature)
+{
+    uint64 nullGuid = 0;
+    switch (pCreature->GetEntry())
+    {
+        case NPC_LORKHAN:
+            HandleLoadCreature(TYPE_LORKHAN, m_uiLorKhanGUID, pCreature);
+            break;
+        case NPC_ZATH:
+            m_uiZathGUID = pCreature->GetGUID();
+            break;
+        case NPC_THEKAL:
+            HandleLoadCreature(TYPE_THEKAL, m_uiThekalGUID, pCreature);
+            UpdateHakkarPowerStacks();
+            break;
+        case NPC_JINDO:
+            m_uiJindoGUID = pCreature->GetGUID();
+            break;
+        case NPC_HAKKAR:
+            HandleLoadCreature(TYPE_HAKKAR, m_uiHakkarGUID, pCreature);
+            UpdateHakkarPowerStacks();
+            break;
+        case NPC_VENOXIS:
+            HandleLoadCreature(TYPE_VENOXIS, nullGuid, pCreature);
+            UpdateHakkarPowerStacks();
+            break;
+        case NPC_ARLOKK:
+            HandleLoadCreature(TYPE_ARLOKK, nullGuid, pCreature);
+            UpdateHakkarPowerStacks();
+            break;
+        case NPC_MARLI:
+            HandleLoadCreature(TYPE_MARLI, nullGuid, pCreature);
+            m_uiMarliGUID = pCreature->GetGUID();
+            UpdateHakkarPowerStacks();
+            break;
+        case NPC_JEKLIK:
+            UpdateHakkarPowerStacks();
+            break;
+        case NPC_RAZZASHI_SKITTERER:
+        case NPC_RAZZASHI_VENOMBROOD:
+        case NPC_HAKARI_SHADOWCASTER:
+        case NPC_RAZZASHI_BROODWIDOW:
+            m_lMarliTrashGUIDList.push_back(pCreature->GetGUID());
+            break;
+        case NPC_GAHZRANKA:
+            m_uiGahzrankaGUID = pCreature->GetGUID();
+            break;
+    }
+}
+
+void instance_zulgurub::HandleLoadCreature(uint32 dataType, uint64 &storeGuid, Creature* pCrea)
+{
+    if (GetData(dataType) == DONE)
+    {
+        storeGuid = 0;
+        pCrea->AddObjectToRemoveList();
+        return;
+    }
+    storeGuid = pCrea->GetGUID();
+}
+
+void instance_zulgurub::SetData(uint32 uiType, uint32 uiData)
+{
+    switch (uiType)
+    {
+        case TYPE_HAKKAR_POWER:
+            UpdateHakkarPowerStacks();
+            break;
+        case TYPE_ARLOKK:
+            m_auiEncounter[0] = uiData;
+            break;
+        case TYPE_JEKLIK:
+            m_auiEncounter[1] = uiData;
+            break;
+        case TYPE_VENOXIS:
+            m_auiEncounter[2] = uiData;
+            break;
+        case TYPE_MARLI:
+            m_auiEncounter[3] = uiData;
+            if (uiData == IN_PROGRESS)
+            {
+                Creature *Marli = instance->GetCreature(m_uiMarliGUID);
+                Unit* pVictim = Marli->GetVictim();
+                for (const auto& guid : m_lMarliTrashGUIDList)
+                {
+                    if (Creature* MarliTrash = instance->GetCreature(guid))
+                        if (MarliTrash->IsAlive() && !MarliTrash->IsInCombat())
+                            if (MarliTrash->GetMapId() == 309 && MarliTrash->GetZoneId() == 1977 && MarliTrash->GetAreaId() == 3379)
+                                MarliTrash->AI()->AttackStart(pVictim);
+                }
+            }
+            break;
+        case TYPE_THEKAL:
+            m_auiEncounter[4] = uiData;
+            break;
+        case TYPE_LORKHAN:
+            m_auiEncounter[5] = uiData;
+            break;
+        case TYPE_ZATH:
+            m_auiEncounter[6] = uiData;
+            break;
+        case TYPE_OHGAN:
+            m_auiEncounter[7] = uiData;
+            break;
+        case TYPE_HAKKAR:
+            m_auiEncounter[8] = uiData;
+            break;
+        case TYPE_RANDOM_BOSS:
+            if (uiData == 0)
+//                m_auiEncounter[9] = GenerateRandomBoss();
+            {
+                if (sGameEventMgr.IsActiveEvent(29))
+                    m_auiEncounter[9] = BOSS_GRILEK;
+                else if (sGameEventMgr.IsActiveEvent(30))
+                    m_auiEncounter[9] = BOSS_HAZZARAH;
+                else if (sGameEventMgr.IsActiveEvent(31))
+                    m_auiEncounter[9] = BOSS_RENATAKI;
+                else if (sGameEventMgr.IsActiveEvent(32))
+                    m_auiEncounter[9] = BOSS_WUSHOOLAY;
+            }
+            else
+                m_auiEncounter[9] = uiData;
+            break;
+        case TYPE_JINDO:
+            m_auiEncounter[10] = uiData;
+            if (uiData != IN_PROGRESS)
+            {
+                // Jin'do reset or died: a Hex threat still waiting belongs to a fight that is over.
+                m_hexGuid.Clear();
+                m_hexThreat = 0.0f;
+            }
+            break;
+        case TYPE_GAHZRANKA:
+            m_auiEncounter[11] = uiData;
+            break;
+    }
+
+    if (uiData == DONE)
+    {
+        OUT_SAVE_INST_DATA;
+        strInstData = ZgSaveByType(m_auiEncounter);
+        SaveToDB();
+        OUT_SAVE_INST_DATA_COMPLETE;
+    }
+}
+
+const char* instance_zulgurub::Save()
+{
+    return strInstData.c_str();
+}
+
+void instance_zulgurub::Load(const char* chrIn)
+{
+    if (!chrIn)
+    {
+        OUT_LOAD_INST_DATA_FAIL;
+        return;
+    }
+
+    OUT_LOAD_INST_DATA(chrIn);
+
+    // trt B221: a marked string is read by type (token k = type k); an unmarked one is the legacy
+    // C++ layout, read by position as before.
+    std::vector<uint32> t;
+    std::vector<uint64> tail;
+    if (LoadSaveDataByType(chrIn, t, tail))
+    {
+        auto at = [&t](uint32 type) -> uint32 { return type < t.size() ? t[type] : 0; };
+        m_auiEncounter[0] = at(TYPE_ARLOKK);
+        m_auiEncounter[1] = at(TYPE_JEKLIK);
+        m_auiEncounter[2] = at(TYPE_VENOXIS);
+        m_auiEncounter[3] = at(TYPE_MARLI);
+        m_auiEncounter[4] = at(TYPE_THEKAL);
+        m_auiEncounter[5] = at(TYPE_LORKHAN);
+        m_auiEncounter[6] = at(TYPE_ZATH);
+        m_auiEncounter[7] = at(TYPE_OHGAN);
+        m_auiEncounter[8] = at(TYPE_HAKKAR);
+        m_auiEncounter[9] = at(TYPE_RANDOM_BOSS);
+        m_auiEncounter[10] = at(TYPE_JINDO);
+        m_auiEncounter[11] = at(TYPE_GAHZRANKA);
+    }
+    else
+        LoadSaveData(chrIn, m_auiEncounter, 11);
+
+    for (uint32 & i : m_auiEncounter)
+    {
+        if (i == IN_PROGRESS)
+            i = NOT_STARTED;
+    }
+
+    if (!m_randomBossSpawned)
+        SpawnRandomBoss();
+
+    OUT_LOAD_INST_DATA_COMPLETE;
+}
+
+uint32 instance_zulgurub::GetData(uint32 uiType)
+{
+    switch (uiType)
+    {
+        case TYPE_ARLOKK:
+            return m_auiEncounter[0];
+        case TYPE_JEKLIK:
+            return m_auiEncounter[1];
+        case TYPE_VENOXIS:
+            return m_auiEncounter[2];
+        case TYPE_MARLI:
+            return m_auiEncounter[3];
+        case TYPE_THEKAL:
+            return m_auiEncounter[4];
+        case TYPE_LORKHAN:
+            return m_auiEncounter[5];
+        case TYPE_ZATH:
+            return m_auiEncounter[6];
+        case TYPE_OHGAN:
+            return m_auiEncounter[7];
+        case TYPE_HAKKAR:
+            return m_auiEncounter[8];
+        case TYPE_RANDOM_BOSS:
+            if (m_auiEncounter[9] >= 15080 && m_auiEncounter[9] <= 15085)
+                return m_auiEncounter[9];
+            return 0;
+        case TYPE_JINDO:
+            return m_auiEncounter[10];
+        case TYPE_GAHZRANKA:
+            return m_auiEncounter[11];
+    }
+    return 0;
+}
+
+void instance_zulgurub::StoreHexThreat(ObjectGuid playerGuid, float threat)
+{
+    m_hexGuid = playerGuid;
+    m_hexThreat = threat;
+}
+
+void instance_zulgurub::Update(uint32 /*diff*/)
+{
+    if (!m_hexGuid)
+        return;
+
+    Player* player = instance->GetPlayer(m_hexGuid);
+    if (player && player->HasAura(SPELL_JINDO_HEX))
+        return;
+
+    Creature* jindo = instance->GetCreature(m_uiJindoGUID);
+    if (player && player->IsAlive() && jindo && jindo->IsAlive() && jindo->IsInCombat())
+        jindo->GetThreatManager().addThreatDirectly(player, m_hexThreat);
+
+    m_hexGuid.Clear();
+    m_hexThreat = 0.0f;
+}
+
+uint64 instance_zulgurub::GetData64(uint32 uiData)
+{
+    switch (uiData)
+    {
+        case DATA_LORKHAN:
+            return m_uiLorKhanGUID;
+        case DATA_ZATH:
+            return m_uiZathGUID;
+        case DATA_THEKAL:
+            return m_uiThekalGUID;
+        case DATA_JINDO:
+            return m_uiJindoGUID;
+        case DATA_HAKKAR:
+            return m_uiHakkarGUID;
+        case DATA_GAHZRANKA:
+            return m_uiGahzrankaGUID;
+    }
+    return 0;
+}
+
+void instance_zulgurub::Create()
+{
+    m_auiEncounter[9] = GenerateRandomBoss();
+    strInstData = ZgSaveByType(m_auiEncounter);
+    SaveToDB();
+    if (!m_randomBossSpawned)
+        SpawnRandomBoss();
+}
+
+void instance_zulgurub::OnCreatureDeath(Creature * pCreature)
+{
+    ZG_LOG("OnCreatureDeath %u", pCreature->GetEntry());
+    if (pCreature->GetEntry() >= 15082 && pCreature->GetEntry() <= 15085)
+        SetData(TYPE_RANDOM_BOSS, DONE);
+
+    if (pCreature->GetEntry() ==  15163)
+    {
+        pCreature->ForcedDespawn(3000);
+        pCreature->SetRespawnTime(345600000);
+    }
+
+}
+
+uint32 instance_zulgurub::GenerateRandomBoss()
+{
+    uint32 dayCount = sWorld.GetGameDay();
+    uint32 weekmod = ((dayCount - (dayCount % 14)) / 14) % 3;
+    uint32 bossId = 15082 + weekmod;
+    randomBossEntry = bossId;
+    ZG_LOG("GenerateRandomBoss %u -> %u", weekmod, bossId);
+    return bossId;
+}
+
+void instance_zulgurub::SpawnRandomBoss()
+{
+    m_randomBossSpawned = true;
+    return; // function deactivated
+    if (m_auiEncounter[9] < 15082 || m_auiEncounter[9] > 15085)
+        return;
+    Creature* pCrea = instance->SummonCreature(m_auiEncounter[9], -11901.45f, -1906.337f, 65.37f, TEMPSUMMON_DEAD_DESPAWN);
+    if (!pCrea)
+        return;
+    pCrea->SetOrientation(M_PI_F / 4.0f);
+    pCrea->GetMotionMaster()->MoveIdle();
+    pCrea->CastSpell(pCrea, 25039, true); // Visuel de fantome vert
+    m_randomBossSpawned = true;
+}
+
+Unit* instance_zulgurub::Thekal_GetUnitThatCanRez()
+{
+    if (Unit *pLorKhan = instance->GetUnit(GetData64(DATA_LORKHAN)))
+        if (pLorKhan->IsAlive())
+            return pLorKhan;
+    if (Unit *pZath = instance->GetUnit(GetData64(DATA_ZATH)))
+        if (pZath->IsAlive())
+            return pZath;
+    if (Unit *pThekal = instance->GetUnit(GetData64(DATA_THEKAL)))
+        if (pThekal->IsAlive())
+            return pThekal;
+    return nullptr;
+}
+
+InstanceData* GetInstanceData_instance_zulgurub(Map* pMap)
+{
+    return new instance_zulgurub(pMap);
+}
+
+bool ProcessEventId_event_summon_gahzranka(uint32 uiEventId, Object* pSource, Object* pTarget, bool bIsStart)
+{
+    // No target or source, block event
+    if (!pSource)
+        return true;
+
+    Player* pPlayer = pSource->ToPlayer();
+    if (!pPlayer)
+        return false;
+
+    if (ScriptedInstance* m_pInstance = dynamic_cast<ScriptedInstance*>(pPlayer->GetInstanceData()))
+    {
+        // return if already summoned
+        if (m_pInstance->GetData(TYPE_GAHZRANKA) != NOT_STARTED)
+            return false;
+
+        pPlayer->CastSpell(pPlayer, 12816, true);
+
+        if (Creature* pCreature = m_pInstance->instance->GetCreature(m_pInstance->GetData64(DATA_GAHZRANKA)))
+        {
+            m_pInstance->SetData(TYPE_GAHZRANKA, IN_PROGRESS);
+            pCreature->Respawn();
+            return true;
+        }
+    }
+    return false;
+}
+
+void AddSC_instance_zulgurub()
+{
+    Script* newscript;
+    newscript = new Script;
+    newscript->Name = "instance_zulgurub";
+    newscript->GetInstanceData = &GetInstanceData_instance_zulgurub;
+    newscript->RegisterSelf();
+
+    newscript = new Script;
+    newscript->Name = "event_summon_gahzranka";
+    newscript->pProcessEventId = &ProcessEventId_event_summon_gahzranka;
+    newscript->RegisterSelf();
+}
+
+} // namespace mod_zulgurub

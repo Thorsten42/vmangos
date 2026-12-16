@@ -1,0 +1,20 @@
+-- mod-dire-maul: Cho'Rush the Observer's weapon by his class variant (trt B112).
+--
+-- boss_gordok_king.cpp has Cho'Rush (14324) LoadEquipment 12070 (priest), 12071 (shaman) or
+-- 12072 (mage), by the variant he rolled. No database carried those three rows, and LoadEquipment
+-- does nothing when GetEquipmentInfo finds none, so he held his template's mage staff (14618)
+-- whatever he cast.
+--
+-- The items, from the vmangos world DB (release db_latest, db-4641790, read as reference only):
+-- vmangos gives 14324 two staves by probability, 14618 "Jeweled Red Staff Low Red Flame"
+-- (display 25197) and 2176 "Ornate Priest Staff" (display 1926); its migration 20180709164623
+-- removed equip 12071 beside Amberseal Keeper 17113 (display 29703), the shaman's. Here each
+-- variant gets its own: the priest the priest staff, the shaman Amberseal Keeper, the mage the
+-- red staff he holds today.
+--
+-- Idempotent: each row is set by its entry, and set again on a re-run.
+
+REPLACE INTO `creature_equip_template` (`entry`, `equipentry1`, `equipentry2`, `equipentry3`) VALUES
+(12070, 2176, 0, 0),   -- priest: Monster - Staff, Ornate Priest Staff
+(12071, 17113, 0, 0),  -- shaman: Amberseal Keeper
+(12072, 14618, 0, 0);  -- mage: Monster - Staff, Jeweled Red Staff Low Red Flame

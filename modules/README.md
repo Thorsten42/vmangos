@@ -121,3 +121,7 @@ Use `sObjectMgr.GetModuleString("mod-example", id, localeIndex)` from C++.
 - Module SQL folders use this project's DB folder names: usually `auth`, `character`, and `world`.
 - Module strings use `content_default` and `content`, matching this project's string naming style.
 - WotLK-only AzerothCore script APIs are not available unless this Vanilla core has an equivalent system.
+
+## Imported modules and origins
+
+All module folders present in this repository and their source are listed one per line in [ORIGINS.md](ORIGINS.md).
