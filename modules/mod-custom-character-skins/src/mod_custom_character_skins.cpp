@@ -30,7 +30,9 @@ namespace
         SpellCastResult OnCheckCast(Spell* spell, bool /*strict*/) const override
         {
             Player* player = spell->GetCaster() ? spell->GetCaster()->ToPlayer() : nullptr;
-            if (!player || (!player->IsInCombat() && !player->IsTaxiFlying()))
+            if (!player)
+                return SPELL_FAILED_BAD_TARGETS;
+            if (!player->IsInCombat() && !player->IsTaxiFlying())
                 return SPELL_CAST_OK;
             player->GetSession()->SendNotification("You cannot use this right now.");
             return SPELL_FAILED_DONT_REPORT;

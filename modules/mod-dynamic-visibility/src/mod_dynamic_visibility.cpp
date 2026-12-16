@@ -5,6 +5,7 @@
 #include "ScriptObjects.h"
 #include "Mcm/McmExtensions.h"
 
+#include <atomic>
 #include <unordered_map>
 
 namespace
@@ -15,7 +16,7 @@ namespace
         uint32 maxDistance;
         uint32 decreaseTickDiff;
         uint32 increaseTickDiff;
-        float current;
+        std::atomic<float> current{ 0.0f }; // written by the world update, read by map threads
     };
     std::unordered_map<uint32, AreaVisibility> g_areas;
 
@@ -24,7 +25,7 @@ namespace
         if (!object || g_areas.empty())
             return mapDistance;
         auto itr = g_areas.find(object->GetAreaId());
-        return itr != g_areas.end() ? itr->second.current : mapDistance;
+        return itr != g_areas.end() ? itr->second.current.load(std::memory_order_relaxed) : mapDistance;
     }
 
     void Load()
@@ -41,7 +42,7 @@ namespace
             a.maxDistance = fields[2].GetUInt32();
             a.decreaseTickDiff = fields[3].GetUInt32();
             a.increaseTickDiff = fields[4].GetUInt32();
-            a.current = float(a.maxDistance);
+            a.current.store(float(a.maxDistance));
         } while (result->NextRow());
         sLog.outString("Loaded %u dynamic visibility areas.", uint32(g_areas.size()));
         if (!g_areas.empty())
@@ -61,9 +62,9 @@ namespace
             {
                 AreaVisibility& a = itr.second;
                 if (diff > a.decreaseTickDiff)
-                    a.current = std::max(float(a.minDistance), a.current - 1.0f);
+                    a.current.store(std::max(float(a.minDistance), a.current.load() - 1.0f));
                 else if (diff < a.increaseTickDiff)
-                    a.current = std::min(float(a.maxDistance), a.current + 1.0f);
+                    a.current.store(std::min(float(a.maxDistance), a.current.load() + 1.0f));
             }
         }
     };

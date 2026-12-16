@@ -45,7 +45,7 @@ namespace
             if (hook->path_origin != PATH_FROM_GUID)
                 return false;
             Creature* creature = static_cast<Creature*>(hook->creature);
-            if (!creature || !g_nodes.count({ creature->GetGUIDLow(), hook->point_id }))
+            if (!creature || !g_nodes.count({ creature->GetDBTableGUIDLow(), hook->point_id }))
                 return false;
             hook->move_options |= MOVE_STRAIGHT_PATH;
             hook->move_options &= ~uint32(MOVE_PATHFINDING);

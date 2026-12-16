@@ -74,7 +74,26 @@ namespace
             char buffer[256] = {};
             char const* text = fields[5].GetString();
             if (text && *text)
-                snprintf(buffer, sizeof(buffer) - 1, text, playerName.c_str());
+            {
+                // objective_text comes from the database: only %s (the player name) and %% are honoured, never other printf conversions.
+                std::size_t used = 0;
+                for (char const* c = text; *c && used < sizeof(buffer) - 1; ++c)
+                {
+                    if (*c == '%' && c[1] == 's')
+                    {
+                        for (char const* n = playerName.c_str(); *n && used < sizeof(buffer) - 1; ++n)
+                            buffer[used++] = *n;
+                        ++c;
+                    }
+                    else if (*c == '%' && c[1] == '%')
+                    {
+                        buffer[used++] = '%';
+                        ++c;
+                    }
+                    else
+                        buffer[used++] = *c;
+                }
+            }
             else
                 snprintf(buffer, sizeof(buffer) - 1, "Cast %s on %s", spell->SpellName[0].c_str(), playerName.c_str());
 

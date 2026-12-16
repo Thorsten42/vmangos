@@ -175,6 +175,8 @@ namespace
     // 0 ok, 1 no item, 2 bad slot, 3 not learned, 4 no source, 5 not valid, 11 no coin
     uint8 Apply(Player* p, uint8 slot, uint32 sourceEntry)
     {
+        if (slot >= EQUIPMENT_SLOT_END)
+            return 2;
         Item* dest = p->GetItemByPos(INVENTORY_SLOT_BAG_0, slot);
         if (!dest || !dest->GetProto())
             return 1;
@@ -182,8 +184,6 @@ namespace
         {
             if (!p->HasItemCount(FASHION_COIN, 1))
                 return 11;
-            if (slot >= EQUIPMENT_SLOT_END)
-                return 2;
             if (!Has(p, sourceEntry))
                 return 3;
             ItemPrototype const* src = sObjectMgr.GetItemPrototype(sourceEntry);
@@ -236,9 +236,10 @@ namespace
         for (uint32 id : g_collection[p->GetGUIDLow()])
             if (ValidFor(sObjectMgr.GetItemPrototype(id), dest))
                 list.push_back(id);
+        uint32 const total = uint32(list.size());
         if (list.empty())
             list.push_back(0);
-        std::string head = "AvailableTransmogs:" + std::to_string(clientSlot) + ":" + std::to_string(list.size()) + ":";
+        std::string head = "AvailableTransmogs:" + std::to_string(clientSlot) + ":" + std::to_string(total) + ":";
         Send(p, head + "start");
         std::string msg = head;
         bool any = false;

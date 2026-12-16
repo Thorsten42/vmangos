@@ -15,6 +15,8 @@ namespace
 
     SkillRaceClassInfoEntry const* Lookup(uint32 skill, uint8 race, uint8 classId)
     {
+        if (race == 0 || race > 32 || classId == 0 || classId > 32)
+            return nullptr;
         auto bounds = g_bySkill.equal_range(skill);
         for (auto itr = bounds.first; itr != bounds.second; ++itr)
         {

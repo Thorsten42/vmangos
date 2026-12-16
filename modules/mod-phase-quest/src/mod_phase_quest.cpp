@@ -28,6 +28,8 @@ namespace
 
     bool Visible(WorldObject const* object, Player const* viewer)
     {
+        if (!object || !viewer || viewer->IsGameMaster())
+            return true;
         std::unordered_map<uint32, uint32> const& map = object->IsCreature() ? g_creatures : g_objects;
         uint32 entry = object->GetEntry();
         auto itr = map.find(entry);

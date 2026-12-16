@@ -62,6 +62,8 @@ namespace
             return damage;
         Falloff const& row = itr->second;
         WorldObject const* caster = spell->GetCaster();
+        if (!caster)
+            return damage;
         if (row.skipCaster && static_cast<WorldObject const*>(target) == caster)
             return 0.0f;
         float const distance = caster->GetDistance3dToCenter(target);

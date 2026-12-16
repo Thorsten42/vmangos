@@ -29,11 +29,11 @@ namespace
         {
             Player* player = spell->GetCaster() ? spell->GetCaster()->ToPlayer() : nullptr;
             if (!player || !spell->m_CastItem)
-                return SPELL_CAST_OK;
+                return SPELL_FAILED_BAD_TARGETS;
             auto itr = g_spells.find(spell->m_CastItem->GetEntry());
             if (itr != g_spells.end() && player->HasSpell(itr->second))
             {
-                player->GetSession()->SendNotification("You already know this toy.");
+                if (player->GetSession()) player->GetSession()->SendNotification("You already know this toy.");
                 return SPELL_FAILED_DONT_REPORT;
             }
             return SPELL_CAST_OK;

@@ -43,7 +43,8 @@ namespace
                 continue;
             for (uint32 questId : g_dailies)
             {
-                if (player->GetQuestStatus(questId) != QUEST_STATUS_COMPLETE)
+                // Only turned-in dailies reset: a quest finished but not handed in must stay in the log, and repeatable dailies are rewarded with status NONE.
+                if (!player->GetQuestRewardStatus(questId))
                     continue;
                 player->RemoveQuest(questId);
                 player->SetQuestStatus(questId, QUEST_STATUS_NONE);
@@ -59,7 +60,7 @@ namespace
             std::string ids;
             for (uint32 questId : g_dailies)
                 ids += (ids.empty() ? "" : ",") + std::to_string(questId);
-            CharacterDatabase.PExecute("DELETE FROM `character_queststatus` WHERE `status` = %u AND `quest` IN (%s)", uint32(QUEST_STATUS_COMPLETE), ids.c_str());
+            CharacterDatabase.PExecute("DELETE FROM `character_queststatus` WHERE `rewarded` = 1 AND `quest` IN (%s)", ids.c_str());
         }
         WorldDatabase.DirectExecute("UPDATE `daily_quest_timer` SET `nextResetTime` = UNIX_TIMESTAMP(CURDATE() + INTERVAL 1 DAY)");
         std::unique_ptr<QueryResult> result(WorldDatabase.Query("SELECT `nextResetTime` FROM `daily_quest_timer` LIMIT 1"));

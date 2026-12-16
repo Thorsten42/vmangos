@@ -56,7 +56,7 @@ namespace
             e.x = f[7].GetFloat(); e.y = f[8].GetFloat(); e.z = f[9].GetFloat(); e.rotation = f[10].GetFloat();
             if (!e.price || (regionLocked && regionLocked != g_region) || !g_categories.count(e.category) || !sObjectMgr.GetItemPrototype(e.item))
             {
-                sLog.outErrorDb("mod-shop: shop item %%u skipped (no price, other region, unknown category or item).", e.id);
+                sLog.outErrorDb("mod-shop: shop item %u skipped (no price, other region, unknown category or item).", e.id);
                 continue;
             }
             all.push_back(e);
@@ -68,7 +68,7 @@ namespace
                 continue;
             ItemPrototype const* proto = sObjectMgr.GetItemPrototype(e.item);
             char buffer[1024];
-            snprintf(buffer, sizeof(buffer), "Entries:%%u=%%u=%%s=%%u=%%s=%%u=%%u=%%u=%%.02f=%%.02f=%%.02f=%%.02f=%%u=%%s=%%u",
+            snprintf(buffer, sizeof(buffer), "Entries:%u=%u=%s=%u=%s=%u=%u=%u=%.02f=%.02f=%.02f=%.02f=%u=%s=%u",
                 e.category, 0, proto->Name1 ? proto->Name1 : "", e.price, proto->Description ? proto->Description : "", e.item, e.modelId, e.displayId,
                 e.x, e.y, e.z, e.rotation, 0, "", 0);
             e.cached = buffer;
@@ -78,7 +78,7 @@ namespace
         for (auto& c : g_categories)
             for (Entry const& e : c.second.items)
                 g_byItem[e.item] = &e;
-        sLog.outString("Loaded %%u shop categories, %%u shop items.", uint32(g_categories.size()), uint32(g_byItem.size()));
+        sLog.outString("Loaded %u shop categories, %u shop items.", uint32(g_categories.size()), uint32(g_byItem.size()));
     }
 
     void Send(Player* player, std::string const& message)
@@ -91,7 +91,7 @@ namespace
 
     int64 Coins(uint32 account)
     {
-        std::unique_ptr<QueryResult> result(LoginDatabase.PQuery("SELECT `coins` FROM `shop_coins` WHERE `id` = %%u", account));
+        std::unique_ptr<QueryResult> result(LoginDatabase.PQuery("SELECT `coins` FROM `shop_coins` WHERE `id` = %u", account));
         return result ? result->Fetch()[0].GetInt32() : 0;
     }
 
@@ -123,13 +123,20 @@ namespace
             Send(player, "BuyResult:bagsfulloralreadyhaveitem");
             return;
         }
-        if (Coins(account) < int64(price))
+        int64 const before = Coins(account);
+        if (before < int64(price))
         {
             Send(player, "BuyResult:notenoughtokens");
             return;
         }
-        LoginDatabase.PExecute("UPDATE `shop_coins` SET `coins` = `coins` - %%u WHERE `id` = %%u AND `coins` >= %%u", price, account, price);
-        LoginDatabase.PExecute("INSERT INTO `shop_logs` (`time`, `guid`, `account`, `item`, `price`, `refunded`, `realm_id`) VALUES (UNIX_TIMESTAMP(), %%u, %%u, %%u, %%u, 0, %%u)",
+        // Direct execution: the balance is settled before the item is granted, so two quick Buy messages cannot both pass.
+        LoginDatabase.DirectPExecute("UPDATE `shop_coins` SET `coins` = `coins` - %u WHERE `id` = %u AND `coins` >= %u", price, account, price);
+        if (Coins(account) != before - int64(price))
+        {
+            Send(player, "BuyResult:notenoughtokens");
+            return;
+        }
+        LoginDatabase.PExecute("INSERT INTO `shop_logs` (`time`, `guid`, `account`, `item`, `price`, `refunded`, `realm_id`) VALUES (UNIX_TIMESTAMP(), %u, %u, %u, %u, 0, %u)",
             player->GetGUIDLow(), account, itemId, price, uint32(sConfig.GetIntDefault("RealmID", 1)));
         Item* item = player->StoreNewItem(dest, itemId, true);
         if (!item)
@@ -145,7 +152,7 @@ namespace
     bool HandleReload(ChatHandler* handler, char* /*args*/)
     {
         Load();
-        handler->PSendSysMessage("Shop reloaded: %%u items.", uint32(g_byItem.size()));
+        handler->PSendSysMessage("Shop reloaded: %u items.", uint32(g_byItem.size()));
         return true;
     }
 

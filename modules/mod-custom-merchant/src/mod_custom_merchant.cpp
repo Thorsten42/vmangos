@@ -47,7 +47,7 @@ namespace
             for (uint32 i = 0; i < 5; ++i) { r.costs[i].item = f[7 + i].GetUInt32(); r.costs[i].count = f[12 + i].GetUInt32(); }
             if (!r.id || !r.entry || !r.count || !sObjectMgr.GetCreatureTemplate(r.entry) || !sObjectMgr.GetItemPrototype(r.item) || g_byId.count(r.id))
             {
-                sLog.outErrorDb("custom_merchant: row %%u ignored (bad entry, item, count or duplicate id).", r.id);
+                sLog.outErrorDb("custom_merchant: row %u ignored (bad entry, item, count or duplicate id).", r.id);
                 continue;
             }
             g_byEntry[r.entry].push_back(r);
@@ -56,13 +56,13 @@ namespace
         for (auto& e : g_byEntry)
             for (Row const& r : e.second)
                 g_byId[r.id] = &r;
-        sLog.outString("Loaded %%u custom merchant items.", count);
+        sLog.outString("Loaded %u custom merchant items.", count);
     }
 
     void Currency(Player* player, uint32& honor, uint32& conquest)
     {
         honor = conquest = 0;
-        std::unique_ptr<QueryResult> r(CharacterDatabase.PQuery("SELECT `honor`, `conquest` FROM `character_merchant_currency` WHERE `guid` = %%u", player->GetGUIDLow()));
+        std::unique_ptr<QueryResult> r(CharacterDatabase.PQuery("SELECT `honor`, `conquest` FROM `character_merchant_currency` WHERE `guid` = %u", player->GetGUIDLow()));
         if (r) { honor = r->Fetch()[0].GetUInt32(); conquest = r->Fetch()[1].GetUInt32(); }
     }
 
@@ -171,11 +171,22 @@ namespace
             player->SendEquipError(msg, nullptr, nullptr, r.item);
             return;
         }
+        if (r.honor || r.conquest)
+        {
+            // Direct execution with a balance guard: the currency is settled before anything is granted or taken.
+            CharacterDatabase.DirectPExecute("UPDATE `character_merchant_currency` SET `honor` = `honor` - %u, `conquest` = `conquest` - %u WHERE `guid` = %u AND `honor` >= %u AND `conquest` >= %u",
+                r.honor, r.conquest, player->GetGUIDLow(), r.honor, r.conquest);
+            uint32 honorAfter, conquestAfter;
+            Currency(player, honorAfter, conquestAfter);
+            if (honorAfter != honor - r.honor || conquestAfter != conquest - r.conquest)
+            {
+                player->SendBuyError(BUY_ERR_NOT_ENOUGHT_MONEY, creature, r.item, 0);
+                return;
+            }
+        }
         for (Cost const& c : r.costs)
             if (c.item && c.count)
                 player->DestroyItemCount(c.item, c.count, true);
-        if (r.honor || r.conquest)
-            CharacterDatabase.PExecute("UPDATE `character_merchant_currency` SET `honor` = `honor` - %%u, `conquest` = `conquest` - %%u WHERE `guid` = %%u", r.honor, r.conquest, player->GetGUIDLow());
         Item* item = player->StoreNewItem(dest, r.item, true);
         if (!item)
             return;
@@ -195,14 +206,14 @@ namespace
         Player* me = handler->GetSession() ? handler->GetSession()->GetPlayer() : nullptr;
         Player* target = me ? ObjectAccessor::FindPlayer(me->GetSelectionGuid()) : nullptr;
         uint32 honor = 0, conquest = 0;
-        if (!target || !args || sscanf(args, "%%u %%u", &honor, &conquest) < 1)
+        if (!target || !args || sscanf(args, "%u %u", &honor, &conquest) < 1)
         {
             handler->SendSysMessage("Syntax: .merchantcurrency <honor> [conquest] (on the selected player)");
             return true;
         }
-        CharacterDatabase.PExecute("INSERT INTO `character_merchant_currency` (`guid`, `honor`, `conquest`) VALUES (%%u, %%u, %%u) ON DUPLICATE KEY UPDATE `honor` = `honor` + %%u, `conquest` = `conquest` + %%u",
+        CharacterDatabase.PExecute("INSERT INTO `character_merchant_currency` (`guid`, `honor`, `conquest`) VALUES (%u, %u, %u) ON DUPLICATE KEY UPDATE `honor` = `honor` + %u, `conquest` = `conquest` + %u",
             target->GetGUIDLow(), honor, conquest, honor, conquest);
-        handler->PSendSysMessage("Granted %%u honor and %%u conquest points.", honor, conquest);
+        handler->PSendSysMessage("Granted %u honor and %u conquest points.", honor, conquest);
         return true;
     }
 
@@ -253,7 +264,13 @@ namespace
             {
                 std::size_t pos = payload.find("\"idx\"");
                 if (pos != std::string::npos && (pos = payload.find(':', pos)) != std::string::npos)
-                    Buy(from, creature, uint32(strtoul(payload.c_str() + pos + 1, nullptr, 10)));
+                {
+                    char const* digits = payload.c_str() + pos + 1;
+                    while (*digits == ' ')
+                        ++digits;
+                    if (*digits >= '0' && *digits <= '9')
+                        Buy(from, creature, uint32(strtoul(digits, nullptr, 10)));
+                }
             }
             return true;
         }
