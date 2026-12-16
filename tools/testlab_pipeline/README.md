@@ -1,0 +1,199 @@
+# MCM testlab pipeline installer
+
+This folder contains the MCM-1327 testlab installer deliverables:
+
+- `selection.contract.md` — authoritative selection/config contract.
+- `testlab.config.example.json` — example config file.
+- `Install-Testlab.ps1` — Windows installer (PowerShell 5.1 compatible; the tested path).
+- `setup-testlab.sh` — Linux parity twin, **written but NOT RUN**.
+- `account_srp6.py` — pure Python 3 stdlib helper for the core's SRP6 `v`/`s` account-row formula.
+- `README.md` — this file.
+
+The installer is self-contained inside the core checkout. It reads one JSON config, derives
+CMake flags from `selection` and `bots`, and records resolved non-secret values in
+`<server_dir>/etc/testlab.resolved.json`. No lab path, port, or database is hard-coded; every
+path comes from the config file or a script parameter.
+
+## Configure
+
+Copy `testlab.config.example.json` next to your working area as `testlab.config.json` and edit
+the paths for your machine. Relative paths resolve against `testlab_root` (which defaults to
+the folder containing the config file).
+
+Key config sections (full schema in `selection.contract.md`):
+
+| Key | Meaning |
+|---|---|
+| `testlab_root` | Base folder for relative config paths; defaults to the config file's folder. |
+| `source` | `{ "dir", "repo_url", "ref" }` for the core checkout. `repo_url` enables clone/fetch; never force/reset. |
+| `db_repo` | `{ "dir", "repo_url", "ref" }` for the companion database repo containing `sql/setup_databases.ps1`. |
+| `client_dir` | Client root containing `Data/` (required when `extract.enabled` is true). |
+| `data_dir`, `build_dir`, `server_dir` | Extraction output, CMake build directory, and staged server directory. |
+| `selection` | Exactly one of `mcm`, `rows`, `cpp`, `both`. |
+| `bots` | `off` (default), `static`, or `dynamic`. When not `off`, `bots_dir` must be a TortoiseBots checkout containing `src/`. |
+| `extract` | `{ "enabled", "threads", "flags", "extractor_dir" }`; when enabled the installer configures `-DBUILD_EXTRACTORS=ON` and builds the extractor targets. |
+| `database` | MySQL connection (`host`, `port`, `user`, `password`, `prefix`) and optional `mysql`/`mysqldump` paths. |
+| `backup` | `{ "enabled", "dir" }`; existing target databases are dumped before any rebuild. |
+| `ports` | `{ "world", "realm", "soap" }`, each 1–65535. |
+| `realm_name` | Name written to `realmlist` id 1. |
+| `first_account` | `{ "username", "password", "gmlevel" }`. `username` defaults to `ADMIN`; explicitly empty skips account creation. |
+| `runtime_dll_dir` | Optional folder containing `libeay32.dll` and `libmySQL.dll`; if empty, the installer searches `<source>/dep/windows/lib/x64_release` (the core's CMake install source), the MySQL/MariaDB `bin` folder next to `database.mysql`, and `PATH`. |
+| `start` | If true, start `realmd.exe` and `mangosd.exe` after staging and wait for readiness. |
+
+Optional overrides: `cmake_generator` and `cmake_arch`. On Windows the default generator is
+`Visual Studio 18 2026` with `-A x64` when CMake reports it available, otherwise
+`Visual Studio 17 2022` with `-A x64`.
+
+Selections:
+
+| selection | CMake configure flags | built content |
+|---|---|---|
+| `mcm` | `-DMODULES=disabled` | core only (`mangosd`, `realmd`) |
+| `rows` | `-DMODULES=disabled -DMODULE_MOD_TORTOISE_DB_SCRIPTS=dynamic` | core + `mod-tortoise-db-scripts.dll` |
+| `cpp` | `-DMODULES=disabled -DMCM_CPP_COMPILES=ON` | core + only C++ modules listed in `modules/COMPILES.txt` (currently empty, so core only) |
+| `both` | `-DMODULES=disabled -DMCM_CPP_COMPILES=ON -DMODULE_MOD_TORTOISE_DB_SCRIPTS=dynamic` | rows DLL + the C++ list |
+
+`-DCMAKE_BUILD_TYPE=Release` is always added. When `bots` is not `off`,
+`-DMODULE_TORTOISEBOTS=<static|dynamic>` is added. When `extract.enabled` is true,
+`-DBUILD_EXTRACTORS=ON` is added.
+
+## Run on Windows
+
+From the core repo root:
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\testlab_pipeline\Install-Testlab.ps1 `
+  -ConfigPath .\testlab.config.json
+```
+
+First validate config/tools/paths and print the derived CMake flags without writing anything:
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\testlab_pipeline\Install-Testlab.ps1 `
+  -ConfigPath .\testlab.config.json -CheckOnly
+```
+
+Parameters:
+
+- `-ConfigPath <path>` — defaults to `.\testlab.config.json`.
+- `-CheckOnly` — validate config/tools/paths, print resolved CMake flags, write nothing.
+- `-NoExtract`, `-NoBuild`, `-NoDb`, `-NoStart` — skip the named stage for partial runs.
+- `-ForceDb` — required to drop/rebuild the four configured DBs when any target DB already
+  has a `migrations` table. Without it the installer backs up existing DBs and stops clearly
+  (never drops silently).
+
+Windows installer flow:
+
+1. **Preflight** — parses/validates the JSON config, selection, bots, ports, paths, tools
+   (`git` only when repo operations are configured, `cmake`, `powershell`, `python` when
+   needed for rows import/first account, configured/PATH `mysql` and `mysqldump`), client
+   `Data/` when extraction is enabled, existing data layout when extraction is disabled,
+   runtime DLLs, and MySQL connectivity with `SELECT 1`. Stops before any write on a missing
+   input.
+2. **Repos** — clones `repo_url` when a repo folder is absent, or fetches + checks out + fast
+   forwards an existing repo (`--ff-only`; never force/reset). Verifies required core/db files.
+3. **Build** — links `bots_dir` as `<source>/modules/TortoiseBots` when bots are enabled,
+   configures CMake in `build_dir`, builds Release targets (core, rows target, selected C++
+   targets, dynamic bots target, extractor targets when enabled), and verifies
+   `bin/Release/mangosd.exe`/`realmd.exe` under the source tree.
+4. **Extraction** — skips only when `<data_dir>` already has exact counts `dbc`=158,
+   `maps`=2805, `vmaps`=6940, `mmaps`=2029; otherwise runs `tools/extract_all.ps1` with the
+   configured flags/threads/extractor dir. Ensures `<data_dir>/5875/{dbc,maps,vmaps,mmaps}`
+   are junctions to the top-level folders (the core appends `5875/`). Prints final counts.
+5. **Database prep** — detects existing target DBs, backs up each existing one with
+   `mysqldump` when `backup.enabled` is true (fails on dump failure), checks `migrations`,
+   stops unless `-ForceDb` is given, optionally drops the four configured DBs, runs
+   `<db_repo>/sql/setup_databases.ps1`, verifies `migrations`, and for `rows`/`both` imports
+   `module_tables.sql` plus runs `apply.py`, requiring `PACKAGE PASS` and counts
+   `6704`/`99588`/`267`. `mcm`/`cpp` skip the rows import.
+6. **Server layout/templates** — creates `<server_dir>/{bin,etc,logs,bin/modules}`, copies
+   `mangosd.exe`/`realmd.exe`, selected dynamic module DLLs into `bin/modules/`, runtime
+   DLLs next to the executables, generates `etc/mangosd.conf` and `etc/realmd.conf` from the
+   build/source templates with the configured DB/DataDir/LogsDir/ports/BindIP/SkipCinematics/
+   SOAP values and `VanillaLayoutMaxBuild = 7272`, and writes `etc/testlab.resolved.json`
+   without secrets.
+7. **Logon rows** — `REPLACE`s `realmlist` id 1 and ensures the 1.18.1/7272 Win x86
+   `allowed_clients` row (`integrity_hash=95EDB27C7823B363CBDDAB56A392E7CB73FCCA20`).
+8. **First account** — creates the account in `<prefix>_logon` using `account_srp6.py`
+   (core SRP6 `v`/`s` via upper-ASCII normalization, SHA1 of `USER:PASSWORD`, little-endian
+   salt hashing, little-endian SHA1 for `x`, verifier `7^x mod N`), ensures `account_access`
+   rows idempotently, leaves an existing account/password unchanged and says so. If the
+   configured password is empty and a new account is created, generates a random 16-character
+   password, prints it only in the final summary, and stores it only in
+   `<server_dir>/testlab.account.txt`.
+9. **Start** — when `start` is true and `-NoStart` is not set, starts `realmd.exe -c
+   ..\etc\realmd.conf` and `mangosd.exe -c ..\etc\mangosd.conf` from `bin/`, captures
+   stdout/stderr to `logs/installer-realmd.log`/`logs/installer-mangosd.log` (and
+   `*.err.log` for stderr), waits up to 120 s for `World initialized.` in
+   `<server_dir>/logs/Server.log` and for the world/realm TCP ports to accept, verifies rows
+   module boot lines (`Loaded dynamic module mod-tortoise-db-scripts`, `MCM ABI ... api=1.8`)
+   when `rows`/`both` is active, prints a PASS/FAIL summary, and on failure stops only the
+   processes this installer started.
+
+### What the installer creates
+
+- `<data_dir>/5875/{dbc,maps,vmaps,mmaps}` junctions (when extraction is enabled and runs).
+- CMake build outputs under `<build_dir>` and core binaries/module DLLs under
+  `<source>/bin/Release` and `<source>/bin/modules/Release`.
+- Backup dumps under `<backup.dir>/<yyyyMMdd-HHmmss>/<db>.sql` for existing target DBs.
+- Four databases: `<prefix>`, `<prefix>_characters`, `<prefix>_logon`, `<prefix>_logs`.
+- Rows tables/package in the world database for `rows`/`both`.
+- `<server_dir>/bin/` (executables, runtime DLLs), `<server_dir>/bin/modules/` (dynamic
+  module DLLs), `<server_dir>/logs/`, `<server_dir>/etc/mangosd.conf`,
+  `<server_dir>/etc/realmd.conf`, `<server_dir>/etc/testlab.resolved.json` (no secrets), and
+  `<server_dir>/testlab.account.txt` only when a new account's password was auto-generated.
+- Server stdout/stderr capture logs under `<server_dir>/logs/` when the server is started.
+- `realmlist` id 1, the 1.18.1/7272 `allowed_clients` row, the configured first account and
+  its `account_access` rows.
+
+### Findings and gaps intentionally handled
+
+- The core appends the client build folder (`5875/`) to `DataDir`, so extraction output at
+  `<data_dir>/{dbc,maps,vmaps,mmaps}` is exposed through `5875/` directory junctions.
+- The Turtle 1.18.1 client build 7272 needs `VanillaLayoutMaxBuild = 7272` in `realmd.conf`
+  and the 1.18.1/7272 Win x86 `allowed_clients` row with its integrity hash.
+- The core uses SRP6 verifier math with specific salt/digest byte order and ASCII-only
+  upper-case normalization; `account_srp6.py` mirrors `SRP6.cpp`/`AccountMgr.cpp` and carries
+  a deterministic self-test against the `Check_SRP6()` vector.
+- CMake does not package `libeay32.dll` or `libmySQL.dll` in a plain build; the installer
+  locates both (from `runtime_dll_dir`, `<source>/dep/windows/lib/x64_release`, the configured
+  MySQL/MariaDB `bin` folder, or `PATH`) and stops with a clear error naming both if either is
+  missing.
+- Existing target databases are backed up before any rebuild, and the installer refuses to
+  drop a prefix that already contains a `migrations` table unless `-ForceDb` is given.
+- The C++ compatibility list is currently empty (`modules/COMPILES.txt`), so `cpp` and `both`
+  do not require a C++ module target; module targets are built only when listed.
+- A bots checkout is linked into `<source>/modules/TortoiseBots` without modifying the
+  external repository (junction on Windows, symlink on Linux).
+- Secrets never appear in `testlab.resolved.json` or installer log lines: DB passwords use
+  `MYSQL_PWD` for mysql/mysqldump and are passed only as the required companion-script
+  arguments; the account password is passed to `account_srp6.py` through
+  `TESTLAB_ACCOUNT_PASSWORD`; only an auto-generated account password is printed once in the
+  final summary and stored in `testlab.account.txt`.
+- On Windows startup, stdout and stderr are captured separately (`installer-<name>.log` and
+  `installer-<name>.err.log`) because `Start-Process` cannot redirect both streams to one
+  file. Only processes started by this installer are stopped on failure; unrelated processes
+  are never killed.
+
+## Linux status (written for parity, NOT RUN)
+
+`setup-testlab.sh` implements the same selection contract and config schema in Bash, reading
+the JSON config through one `python3` helper. **It is written for parity and has NOT been
+run; Windows is the tested path.** It uses `symlink` for `modules/TortoiseBots` and for the
+`5875/` data layout, uses the Linux `mysql`/`mysqldump`/`cmake`/`git`/`python3` tools, and does
+not stage the Windows-only `libeay32.dll`/`libmySQL.dll`. The Linux script is provided for
+review/parity; validate it in a disposable environment before relying on it.
+
+## Acceptance checks
+
+The manager/worker verification checklist for these deliverables:
+
+- `bash -n tools/testlab_pipeline/setup-testlab.sh` — Bash syntax parse of the Linux twin.
+- PowerShell parser check on `tools/testlab_pipeline/Install-Testlab.ps1`
+  (for example `powershell -NoProfile -Command "[System.Management.Automation.Language.Parser]::ParseFile('tools/testlab_pipeline/Install-Testlab.ps1', [ref]$null, [ref]$null)"`)
+  — PowerShell 5.1 syntax parse (no `??`, ternary, or `&&`).
+- JSON parse on `tools/testlab_pipeline/testlab.config.example.json`.
+- `python tools/testlab_pipeline/account_srp6.py --self-test` — deterministic vector matching
+  the core `SRP6.cpp`/`InitializeCrypto.cpp Check_SRP6()` check.
+- Review the diff for scope: changes only under `tools/testlab_pipeline/`, no hardcoded lab
+  paths/ports/databases, no secrets in logs/resolved JSON.

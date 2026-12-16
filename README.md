@@ -77,6 +77,8 @@ The client-data extractors live in `contrib/`: `extractor` (`MapExtractor`), `vm
 
 ## Running a world from a fresh clone (plain or rows)
 
+`tools/testlab_pipeline/Install-Testlab.ps1 -ConfigPath <testlab.config.json>` automates the steps below on Windows (selection contract, clone/build, extraction, database setup/backup, templates, first account, start; `setup-testlab.sh` is the Linux twin, written NOT RUN; see `tools/testlab_pipeline/README.md` and `selection.contract.md`). The manual steps remain:
+
 1. **Create the databases** from the companion repository:
    ```powershell
    powershell -File ..\mcm-tortoise-vmangos-db\sql\setup_databases.ps1 `

@@ -1,0 +1,23 @@
+{
+  "testlab_root": "C:/WOW/testlab",
+  "source": { "dir": "C:/WOW/testlab/core", "repo_url": "", "ref": "main" },
+  "db_repo": { "dir": "C:/WOW/testlab/db", "repo_url": "", "ref": "main" },
+  "client_dir": "C:/path/to/client",
+  "data_dir": "C:/WOW/testlab/server/data",
+  "build_dir": "C:/WOW/testlab/build",
+  "server_dir": "C:/WOW/testlab/server",
+  "selection": "rows",
+  "bots": "off",
+  "bots_dir": "",
+  "extract": { "enabled": true, "threads": 14, "flags": "-f 1 -h 1", "extractor_dir": "" },
+  "database": {
+    "host": "127.0.0.1", "port": 3306, "user": "root", "password": "",
+    "prefix": "vmtest", "mysql": "C:/path/to/mysql.exe", "mysqldump": "C:/path/to/mysqldump.exe"
+  },
+  "backup": { "enabled": true, "dir": "C:/WOW/testlab/backups" },
+  "ports": { "world": 8090, "realm": 3724, "soap": 7878 },
+  "realm_name": "vmtest",
+  "first_account": { "username": "ADMIN", "password": "", "gmlevel": 6 },
+  "runtime_dll_dir": "",
+  "start": true
+}
