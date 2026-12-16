@@ -159,6 +159,14 @@ class CreatureAI
         // Called at World update tick
         virtual void UpdateAI(uint32 const /*diff*/) {}
 
+        // Script-side notifications some ported scripts override (no-ops by default).
+        virtual void InformGuid(ObjectGuid /*guid*/, uint32 /*type*/ = 0) {}
+        virtual void DoAction(uint32 /*type*/ = 0) {}
+        virtual void DoAction(Unit* /*unit*/, uint32 /*type*/) {}
+
+        // Keeps the current victim up to date; false when there is none (evades when passive and the threat list is empty).
+        bool UpdateVictim();
+
         // Like UpdateAI, but only when the creature is a dead corpse
         virtual void UpdateAI_corpse(uint32 const /*uiDiff*/) {}
 

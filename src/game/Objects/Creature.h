@@ -552,6 +552,8 @@ class Creature : public Unit
         void RegenerateMana();
 
         void SetVirtualItem(WeaponAttackType slot, uint32 item_id);
+        void SetVirtualItem(VirtualItemSlot slot, uint32 item_id) { SetVirtualItem(static_cast<WeaponAttackType>(slot), item_id); }
+        uint32 GetEquipmentId() const { return m_equipmentId; }
         uint32 GetVirtualItemDisplayId(WeaponAttackType slot) const;
         uint32 GetVirtualItemClass(WeaponAttackType slot) const;
         uint32 GetVirtualItemSubclass(WeaponAttackType slot) const;

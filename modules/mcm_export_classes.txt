@@ -56,3 +56,5 @@ GossipMenu
 Scripted_NoMovementAI
 CharmInfo
 DialogueHelper
+ByteBuffer
+CreatureGroup

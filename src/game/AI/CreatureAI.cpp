@@ -261,6 +261,28 @@ void CreatureAI::DoCastAOE(uint32 spellId, bool triggered)
     m_creature->CastSpell((Unit*)nullptr, spellId, triggered);
 }
 
+bool CreatureAI::UpdateVictim()
+{
+    if (!m_creature->IsInCombat())
+        return false;
+
+    if (!m_creature->HasReactState(REACT_PASSIVE))
+    {
+        if (m_creature->SelectHostileTarget())
+            if (Unit* victim = m_creature->GetVictim())
+                AttackStart(victim);
+        return m_creature->GetVictim() != nullptr;
+    }
+
+    if (m_creature->GetThreatManager().isThreatListEmpty())
+    {
+        EnterEvadeMode();
+        return false;
+    }
+
+    return true;
+}
+
 bool CreatureAI::DoMeleeAttackIfReady()
 {
     return m_bMeleeAttack ? m_creature->UpdateMeleeAttackingState() : false;

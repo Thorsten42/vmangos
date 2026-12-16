@@ -659,3 +659,10 @@ GameObject* ZoneScript::GetGameObject(ObjectGuid guid)
     ASSERT(m_pMap);
     return m_pMap->GetGameObject(guid);
 }
+
+void ZoneScript::OnCreatureSpellHit(SpellCaster* caster, Creature* receiver, SpellEntry const* spell)
+{
+    // Scripts written against a unit caster override the Unit overload; spells cast by units reach them through here.
+    if (Unit* unit = caster ? caster->ToUnit() : nullptr)
+        OnCreatureSpellHit(unit, receiver, spell);
+}
