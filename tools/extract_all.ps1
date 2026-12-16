@@ -18,7 +18,7 @@ param(
 
     [int]$Threads = 14,
 
-    [string]$ExtractorDir = "C:\WOW\mcm\mcm-wt\bin\Release",
+    [string]$ExtractorDir = "",
 
     [string]$OffMeshFile = "",
 
@@ -197,6 +197,9 @@ if (-not (Test-Path -LiteralPath $dataDir -PathType Container)) {
     Stop-WithError ("Client Data directory not found: {0}" -f $dataDir)
 }
 
+if ([string]::IsNullOrWhiteSpace($ExtractorDir)) {
+    Stop-WithError "ExtractorDir is required: pass -ExtractorDir <folder with the extractor executables>"
+}
 if (-not (Test-Path -LiteralPath $ExtractorDir -PathType Container)) {
     Stop-WithError ("ExtractorDir not found or not a directory: {0}" -f $ExtractorDir)
 }

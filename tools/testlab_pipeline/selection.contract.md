@@ -57,7 +57,8 @@ reports it available, otherwise `Visual Studio 17 2022` with `-A x64`. Optional
 
 The build uses `ALL_BUILD` in the selected CMake configuration (Release), or the
 explicit core/rows/selected-module targets, and never requires a C++ module target when
-the C++ list is empty. When extraction is enabled the extractor targets are
+the C++ list is empty. The installer passes multiple targets to `cmake --build --target`,
+so CMake 3.15 or newer is required. When extraction is enabled the extractor targets are
 `MapExtractor`, `VMapExtractor`, `VMapAssembler`, `MoveMapGenerator`. Core outputs on
 Windows are `<source>/bin/Release/mangosd.exe`, `<source>/bin/Release/realmd.exe`, and
 module DLLs under `<source>/bin/modules/Release/`.
@@ -114,34 +115,44 @@ module DLLs under `<source>/bin/modules/Release/`.
 - `database.mysql` / `database.mysqldump` are required when `mysql` / `mysqldump` are
   not on `PATH` (detected with `Get-Command` on Windows; `command -v` on Linux). A
   configured path must exist.
-- Preflight connectivity is a simple `SELECT 1`. Password values are passed through the
-  child-process environment (`MYSQL_PWD`) or the required companion script argument, and
-  are never written to logs or to `testlab.resolved.json`.
+- Preflight connectivity is a simple `SELECT 1`. Password values are passed through
+  child-process environment variables (`MYSQL_PWD` for mysql/mysqldump, `MYSQL_PASSWORD`
+  for `setup_databases.ps1`, `TW_DB_PASSWORD` for `apply.py`), never on command lines,
+  and are never written to logs or to `testlab.resolved.json`.
 - If any target database exists and `backup.enabled` is true, dump each existing target
   with `mysqldump` to `<backup.dir>/<yyyyMMdd-HHmmss>/<db>.sql`; fail clearly if a dump
   fails.
-- If any target database has a `migrations` table and `-ForceDb` is not given, stop
-  after backup with a clear message (never drop silently). With `-ForceDb`, drop the
-  four target databases before setup.
-- Run `<db_repo>/sql/setup_databases.ps1 -DbHost ... -Port ... -User ... -Password ...
-  -Prefix ... -MySQL <mysql>`, verify exit code 0 and a `migrations` table in the world
+- If any existing target database is non-empty (contains at least one table in
+  `information_schema.tables`) and `-ForceDb`/`--force-db` is not given, stop after
+  backup with a clear message naming the non-empty DBs and backup dir (never drop
+  silently). With `-ForceDb`, drop all four configured target databases (existing or
+  not) before setup.
+- Run `<db_repo>/sql/setup_databases.ps1 -DbHost ... -Port ... -User ... -Prefix ...
+  -MySQL <mysql>` (no `-Password` argument; pass the password in the child
+  `MYSQL_PASSWORD` environment), verify exit code 0 and a `migrations` table in the world
   database.
 - Rows SQL import is required only for `selection` = `rows` or `both`:
   1. Import `<source>/modules/mod-tortoise-db-scripts/sql/module_tables.sql` into
      `<prefix>`.
   2. Run `python <source>/modules/mod-tortoise-db-scripts/sql/import/apply.py --db
-     <prefix> --host ... --port ... --user ... --password ... --mysql <mysql>`.
+     <prefix> --host ... --port ... --user ... --mysql <mysql>` (no `--password`
+     argument; pass the password in the child `TW_DB_PASSWORD` environment).
   3. Require `PACKAGE PASS` and counts 6704 (`conditions`), 99588
      (`generic_scripts`), and 267 (`mcm_condition_map`).
   `mcm` and `cpp` do not import the rows package.
 
 ### Runtime DLL rules
 
-`runtime_dll_dir` is a Windows option. If empty, search the MariaDB/MySQL `bin` folder
-next to `database.mysql` and `PATH` for both `libeay32.dll` and `libmySQL.dll`. If either
-is not found, stop with a clear error naming both files (CMake does not package them).
-Both DLLs are copied next to the server executables. The Linux twin notes that these
-Windows DLLs are not staged on Linux.
+`runtime_dll_dir` is a Windows option. If empty, search `<source>/dep/windows/lib/x64_release`,
+the MariaDB/MySQL `bin` folder next to `database.mysql`, and `PATH` for both
+`libeay32.dll` and `libmySQL.dll`. If either is not found, stop with a clear error naming
+both files (CMake does not package them). Both DLLs are copied next to the server
+executables. The Linux twin notes that these Windows DLLs are not staged on Linux.
+
+If `source.dir` does not exist yet and `source.repo_url` is set (fresh checkout) with no
+`runtime_dll_dir`, runtime DLL resolution is deferred until after the source clone and
+before build/staging; `-CheckOnly` reports it as deferred instead of failing before the
+checkout exists. If `runtime_dll_dir` is configured it is validated immediately.
 
 ### First account and secrets
 
@@ -157,25 +168,37 @@ Windows DLLs are not staged on Linux.
 ## Windows installer steps
 
 1. **Preflight:** load/validate the JSON config, selection, bots, ports (1-65535),
-   paths, tools, client `Data/` when extraction is enabled, data layout when extraction
-   is disabled, runtime DLLs, and DB connectivity (`SELECT 1`). Print the selected mode,
-   bots linkage, and derived CMake flags. Stop before any write when an input is missing.
-   `-CheckOnly` performs validation and prints resolved flags without writing.
-2. **Source/db repos:** resolve/clone/fetch as above and verify required files.
-3. **Build:** stage the bots junction when enabled; configure and build Release; verify
-   `bin/Release/mangosd.exe` and `bin/Release/realmd.exe`.
+   paths, tools, client `Data/` when extraction is enabled and `-NoExtract` is not set,
+   data layout when extraction is disabled, runtime DLLs (deferred after clone on a
+   fresh checkout with no `runtime_dll_dir`, reported clearly by `-CheckOnly`), and DB
+   connectivity (`SELECT 1`). Print the selected mode, bots linkage, and derived CMake
+   flags. Stop before any write when an input is missing (except deferred runtime DLL
+   lookup). `-CheckOnly` performs validation and prints resolved flags without writing.
+2. **Source/db repos:** resolve/clone/fetch as above and verify required files. Resolve
+   deferred runtime DLLs after the source checkout and before build/staging.
+3. **Build:** stage the bots junction when enabled and remove a stale
+   `modules/TortoiseBots` junction/symlink when `bots=off` (never delete a real
+   directory); configure and build Release; verify `bin/Release/mangosd.exe` and
+   `bin/Release/realmd.exe`.
 4. **Extraction:** when `extract.enabled` and not `-NoExtract`, skip only when `<data_dir>`
    has exact counts `dbc/`=158, `maps/`=2805, `vmaps/`=6940, `mmaps/`=2029; otherwise run
    `<source>/tools/extract_all.ps1 -ClientDir ... -OutputDir ... -Flags ... -Threads ...
    -ExtractorDir <extractor_dir or source/bin/Release>`. Ensure
    `<data_dir>/5875/{dbc,maps,vmaps,mmaps}` are directory junctions to the top-level
-   folders (the core appends `5875/`). Print final counts.
-5. **DB prep:** perform existence/backup/`migrations`/`-ForceDb` handling, run
-   `setup_databases.ps1`, verify `migrations`, and for `rows`/`both` import the rows
-   tables/package and verify `PACKAGE PASS` plus 6704/99588/267.
-6. **Server layout/templates:** create `<server_dir>/{bin,etc,logs,bin/modules}`; copy
-   `mangosd.exe`, `realmd.exe`, the rows DLL (`rows`/`both`), selected C++ DLLs, bots DLL
-   when dynamic, and the runtime DLLs next to the executables. Copy
+   folders (the core appends `5875/`). With `-NoExtract` and `extract.enabled`, still
+   ensure/verify those `5875/` links when `<data_dir>` exists. Print final counts.
+5. **DB prep:** perform existence/backup/non-empty guard/`-ForceDb` handling (backup
+   existing target DBs first; refuse any non-empty target DB without `-ForceDb`; drop
+   all four configured DBs with `-ForceDb`), run `setup_databases.ps1` without a
+   command-line password (child `MYSQL_PASSWORD`), verify `migrations`, and for
+   `rows`/`both` import the rows tables/package and verify `PACKAGE PASS` plus
+   6704/99588/267 (password via child `TW_DB_PASSWORD`).
+6. **Server layout/templates:** create
+   `<server_dir>/{bin,etc,etc/modules,logs,bin/modules}`; copy `mangosd.exe`,
+   `realmd.exe`, the rows DLL (`rows`/`both`), selected C++ DLLs, bots DLL when dynamic,
+   and the runtime DLLs next to the executables. Copy selected modules'
+   `conf/*.conf.dist` to `<server_dir>/etc/modules/<basename>.conf` (the core config
+   loader reads `etc/modules/` relative to `mangosd.conf`). Copy
    `<build_dir>/src/mangosd/mangosd.conf.dist` and
    `<source>/src/realmd/realmd.conf.dist.in` to `etc/mangosd.conf` and
    `etc/realmd.conf`, replacing DB connection lines, `DataDir`, `LogsDir`,
@@ -199,13 +222,20 @@ Windows DLLs are not staged on Linux.
    `logs/installer-mangosd.log`. Wait up to 120 s for `World initialized.` in
    `<server_dir>/logs/Server.log` and for the world/realm TCP ports to accept. For
    `rows`/`both`, verify `Loaded dynamic module mod-tortoise-db-scripts` and
-   `MCM ABI ... api=1.8`. Print a PASS/FAIL summary (ports, DB names, account username,
-   generated password only if generated) and next steps. On failure stop only the
-   processes this installer started and exit non-zero.
+   `MCM ABI ... api=1.8`. For `bots=dynamic`, verify `Loaded dynamic module
+   TortoiseBots`. For `cpp`/`both` with entries in `modules/COMPILES.txt`, verify
+   `Loaded dynamic module <module>` for each selected C++ module. Print a PASS/FAIL
+   summary (ports, DB names, account username, generated password only if generated)
+   and next steps. On failure stop only the processes this installer started and exit
+   non-zero.
 
 ## Linux twin status
 
 `setup-testlab.sh` implements the same selection contract and config schema in Bash,
 reading the JSON config through one `python3` helper. **It is written for parity and has
-NOT been run; Windows is the tested path.** It must never include secrets in logs and
-must not run destructive commands outside the configured paths/prefix.
+NOT been run; Windows is the tested path.** It requires `pwsh` for the Windows PowerShell
+companion scripts. `tools/extract_all.ps1` is Windows-only, so client extraction on Linux
+is NOT RUN/blocked (use `extract.enabled=false` with pre-extracted data). Linux
+`Unix Makefiles` build outputs live under `<build_dir>`, not `<source>/bin/Release`. It
+must never include secrets in logs and must not run destructive commands outside the
+configured paths/prefix.

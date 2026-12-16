@@ -16,9 +16,12 @@
 #                      [--no-build] [--no-db] [--no-start] [--force-db]
 #
 # Linux notes:
-#   - The companion database repo script sql/setup_databases.ps1 and the
-#     extractor driver tools/extract_all.ps1 are Windows PowerShell scripts;
-#     this twin invokes them with pwsh when that step is active.
+#   - pwsh is required on Linux for the companion sql/setup_databases.ps1
+#     step. The extractor driver tools/extract_all.ps1 is Windows-only
+#     (hardcoded .exe names and cmd.exe mklink /J in its driver); extraction
+#     on Linux is NOT RUN / blocked.
+#   - Linux build outputs live under <build_dir>, not <source>/bin/Release.
+#   - Requires CMake >= 3.15 for multi-target `cmake --build --target`.
 #   - Windows runtime DLLs (libeay32.dll, libmySQL.dll) are NOT staged on
 #     Linux. The Linux binaries are staged without .exe suffixes.
 #
@@ -64,7 +67,7 @@ Options:
   --no-db             Skip database prep, logon rows, and first account writes.
   --no-start          Do not start realmd/mangosd.
   --force-db          Allow dropping/rebuilding all four target databases when
-                      an existing target has a migrations table.
+                      any existing target database is non-empty.
   -h, --help          Show this help.
 
 Windows-style switch names (-CheckOnly, -NoExtract, -NoBuild, -NoDb, -NoStart,
@@ -767,12 +770,17 @@ ensure_repo() {
     if [[ -z "$url" ]]; then
         return 0
     fi
+    if [[ ! -e "$dir/.git" ]]; then
+        die "$label directory exists but is not a git repository: $dir"
+    fi
 
     note "Fetching $label updates in $dir"
-    if [[ -n "$ref" ]]; then
-        if ! git -C "$dir" fetch "$url" "$ref"; then
+    local used_origin=0
+    if git -C "$dir" remote get-url origin >/dev/null 2>&1; then
+        if ! git -C "$dir" fetch origin; then
             die "git fetch failed for $label"
         fi
+        used_origin=1
     else
         if ! git -C "$dir" fetch "$url"; then
             die "git fetch failed for $label"
@@ -780,17 +788,25 @@ ensure_repo() {
     fi
     if [[ -n "$ref" ]]; then
         if ! git -C "$dir" checkout "$ref"; then
-            if ! git -C "$dir" checkout -b "$ref" FETCH_HEAD; then
-                die "git checkout '$ref' failed for $label"
+            if ! git -C "$dir" checkout -b "$ref" --track "origin/$ref"; then
+                if ! git -C "$dir" checkout -b "$ref" FETCH_HEAD; then
+                    die "git checkout '$ref' failed for $label"
+                fi
             fi
         fi
-    fi
-    local head_sha fetch_sha
-    head_sha="$(git -C "$dir" rev-parse HEAD 2>/dev/null || true)"
-    fetch_sha="$(git -C "$dir" rev-parse FETCH_HEAD 2>/dev/null || true)"
-    if [[ -n "$fetch_sha" && "$head_sha" != "$fetch_sha" ]]; then
-        if ! git -C "$dir" merge --ff-only FETCH_HEAD; then
-            die "Refusing non-fast-forward update for $label; checkout '$ref' was left untouched"
+        if git -C "$dir" rev-parse --verify --quiet "refs/remotes/origin/$ref" >/dev/null 2>&1; then
+            if ! git -C "$dir" merge --ff-only "origin/$ref"; then
+                die "Refusing non-fast-forward update for $label; checkout '$ref' was left untouched"
+            fi
+        elif [[ "$used_origin" == "0" ]]; then
+            local head_sha fetch_sha
+            head_sha="$(git -C "$dir" rev-parse HEAD 2>/dev/null || true)"
+            fetch_sha="$(git -C "$dir" rev-parse FETCH_HEAD 2>/dev/null || true)"
+            if [[ -n "$fetch_sha" && "$head_sha" != "$fetch_sha" ]]; then
+                if ! git -C "$dir" merge --ff-only FETCH_HEAD; then
+                    die "Refusing non-fast-forward update for $label; checkout '$ref' was left untouched"
+                fi
+            fi
         fi
     fi
 }
@@ -852,10 +868,16 @@ compute_build_targets() {
 }
 
 stage_bots_link() {
+    local link="$CFG_SOURCE_DIR/modules/TortoiseBots"
     if [[ "$CFG_BOTS" == "off" ]]; then
+        if [[ -L "$link" ]]; then
+            if ! rm -f "$link"; then
+                die "Failed to remove stale bots symlink: $link"
+            fi
+            note "Removed stale bots symlink (bots=off): $link"
+        fi
         return 0
     fi
-    local link="$CFG_SOURCE_DIR/modules/TortoiseBots"
     local target="$CFG_BOTS_DIR"
     if [[ -L "$link" ]]; then
         local existing wanted
@@ -899,6 +921,9 @@ find_binary() {
 
 run_build() {
     if [[ "$NO_BUILD" == "1" ]]; then
+        if [[ "$CFG_BOTS" == "off" ]]; then
+            stage_bots_link
+        fi
         note "Build skipped (--no-build)."
         return 0
     fi
@@ -987,6 +1012,10 @@ run_extraction() {
     fi
     if [[ "$NO_EXTRACT" == "1" ]]; then
         note "Extraction skipped (--no-extract)."
+        if [[ -d "$CFG_DATA_DIR" ]]; then
+            ensure_data_layout
+            note "Verified 5875 data layout under $CFG_DATA_DIR."
+        fi
         return 0
     fi
     if data_counts_exact; then
@@ -1049,15 +1078,23 @@ import_rows_package() {
     if ! grep -q 'PACKAGE PASS' <<<"$apply_out"; then
         die "Rows package did not report PACKAGE PASS"
     fi
-    local spec name expected
+    local spec name expected actual
     for spec in conditions:6704 generic_scripts:99588 mcm_condition_map:267; do
         name="${spec%%:*}"
         expected="${spec##*:}"
         if ! grep -Eq "${name}[[:space:]]+${expected}([[:space:]]|$)" <<<"$apply_out"; then
             die "Rows package count check failed for $name (expected $expected)"
         fi
+        if ! actual="$(mysql_run "$DB_WORLD" -N -B -e "SELECT COUNT(*) FROM $name" 2>&1)"; then
+            printf '%s\n' "$actual" | redact_stream >&2
+            die "Rows import count query failed for $name"
+        fi
+        actual="$(printf '%s' "$actual" | tr -d '[:space:]')"
+        if [[ "$actual" != "$expected" ]]; then
+            die "Rows import count mismatch for $name: got '$actual' expected '$expected'"
+        fi
     done
-    ok "Rows package verified (PACKAGE PASS, counts 6704/99588/267)"
+    ok "Rows package verified (PACKAGE PASS; conditions=6704 generic_scripts=99588 mcm_condition_map=267)"
 }
 
 prep_database() {
@@ -1074,8 +1111,9 @@ prep_database() {
         fi
     done
 
+    local backup_sub=""
     if [[ ${#existing[@]} -gt 0 && "$CFG_BACKUP_ENABLED" == "1" ]]; then
-        local stamp backup_sub out
+        local stamp out
         stamp="$(date +%Y%m%d-%H%M%S)"
         backup_sub="$CFG_BACKUP_DIR/$stamp"
         if ! mkdir -p "$backup_sub"; then
@@ -1097,7 +1135,7 @@ prep_database() {
             fi
         done
     elif [[ ${#existing[@]} -gt 0 ]]; then
-        note "Existing target databases found; backup.enabled is false, continuing without backup."
+        note "Existing target databases found; backup.enabled is false, no backup will be created."
     fi
 
     # Guard: any target database that holds at least one table is protected (a hand-made or
@@ -1194,6 +1232,30 @@ stage_module() {
     note "Staged module $(basename "$lib") into bin/modules/"
 }
 
+stage_module_configs() {
+    local label="$1"
+    local module_root="$2"
+    local conf_dir="$module_root/conf"
+    if [[ ! -d "$conf_dir" ]]; then
+        return 0
+    fi
+    if ! mkdir -p "$CFG_SERVER_DIR/etc/modules"; then
+        die "Failed to create module config directory: $CFG_SERVER_DIR/etc/modules"
+    fi
+    local dist base dest
+    for dist in "$conf_dir"/*.conf.dist; do
+        if [[ ! -e "$dist" ]]; then
+            continue
+        fi
+        base="$(basename "$dist")"
+        dest="$CFG_SERVER_DIR/etc/modules/${base%.dist}"
+        if ! cp -f "$dist" "$dest"; then
+            die "Failed to stage module config from $dist"
+        fi
+        note "Staged $label module config: etc/modules/${base%.dist}"
+    done
+}
+
 stage_bots_dynamic_module() {
     local lib=""
     if ! lib="$(find_module_library "TortoiseBots")"; then
@@ -1204,10 +1266,10 @@ stage_bots_dynamic_module() {
     if [[ -z "$lib" ]]; then
         die "Bots is dynamic, but no TortoiseBots shared library was found under build/source bin"
     fi
-    if ! cp -f "$lib" "$CFG_SERVER_DIR/bin/modules/$(basename "$lib")"; then
+    if ! cp -f "$lib" "$CFG_SERVER_DIR/bin/modules/libTortoiseBots.so"; then
         die "Failed to copy bots module library: $lib"
     fi
-    note "Staged bots module $(basename "$lib") into bin/modules/"
+    note "Staged bots module $(basename "$lib") as bin/modules/libTortoiseBots.so"
 }
 
 render_conf() {
@@ -1470,28 +1532,30 @@ layout_server() {
 
     if [[ "$ROWS_SELECTED" == "1" ]]; then
         stage_module "mod-tortoise-db-scripts"
+        stage_module_configs "mod-tortoise-db-scripts" "$CFG_SOURCE_DIR/modules/mod-tortoise-db-scripts"
     fi
     if [[ "$CFG_SELECTION" == "cpp" || "$CFG_SELECTION" == "both" ]]; then
         if [[ ${#CPP_MODULES[@]} -gt 0 ]]; then
             local entry
             for entry in "${CPP_MODULES[@]}"; do
                 stage_module "$entry"
+                stage_module_configs "$entry" "$CFG_SOURCE_DIR/modules/$entry"
             done
         fi
     fi
     if [[ "$CFG_BOTS" == "dynamic" ]]; then
         stage_bots_dynamic_module
     fi
+    if [[ "$CFG_BOTS" != "off" ]]; then
+        stage_module_configs "TortoiseBots" "$CFG_BOTS_DIR"
+    fi
 
     note "Note: Windows runtime DLLs (libeay32.dll, libmySQL.dll) are not staged on Linux."
 
     local mangosd_template="$CFG_BUILD_DIR/src/mangosd/mangosd.conf.dist"
-    if [[ ! -f "$mangosd_template" && -f "$CFG_SOURCE_DIR/src/mangosd/mangosd.conf.dist.in" ]]; then
-        mangosd_template="$CFG_SOURCE_DIR/src/mangosd/mangosd.conf.dist.in"
-    fi
     local realmd_template="$CFG_SOURCE_DIR/src/realmd/realmd.conf.dist.in"
     if [[ ! -f "$mangosd_template" ]]; then
-        die "mangosd config template not found: $CFG_BUILD_DIR/src/mangosd/mangosd.conf.dist"
+        die "mangosd config template not found in build tree: $mangosd_template (run CMake configure without --no-build)."
     fi
     if [[ ! -f "$realmd_template" ]]; then
         die "realmd config template not found: $realmd_template"
@@ -1734,6 +1798,14 @@ start_servers() {
         START_ERROR="failed to create logs directory $CFG_SERVER_DIR/logs"
         return 1
     fi
+    if tcp_ready "$CFG_PORT_WORLD"; then
+        START_ERROR="World TCP port $CFG_PORT_WORLD is already in use; refusing to start"
+        return 1
+    fi
+    if tcp_ready "$CFG_PORT_REALM"; then
+        START_ERROR="Realm TCP port $CFG_PORT_REALM is already in use; refusing to start"
+        return 1
+    fi
 
     ( cd "$CFG_SERVER_DIR/bin" && exec ./realmd -c ../etc/realmd.conf ) \
         > "$CFG_SERVER_DIR/logs/installer-realmd.log" 2>&1 &
@@ -1794,6 +1866,26 @@ start_servers() {
             START_ERROR="MCM ABI api=1.8 line not found in boot logs"
             return 1
         fi
+    fi
+    if [[ "$CFG_BOTS" == "dynamic" ]]; then
+        if ! grep -qF "Loaded dynamic module TortoiseBots from" \
+            "$server_log" "$CFG_SERVER_DIR/logs/installer-mangosd.log" 2>/dev/null; then
+            START_ERROR="bots module load line 'Loaded dynamic module TortoiseBots from' not found in boot logs"
+            return 1
+        fi
+    fi
+    if [[ "$CFG_SELECTION" == "cpp" || "$CFG_SELECTION" == "both" ]] && [[ ${#CPP_MODULES[@]} -gt 0 ]]; then
+        local entry
+        for entry in "${CPP_MODULES[@]}"; do
+            if [[ -z "$entry" ]]; then
+                continue
+            fi
+            if ! grep -qF "Loaded dynamic module $entry from" \
+                "$server_log" "$CFG_SERVER_DIR/logs/installer-mangosd.log" 2>/dev/null; then
+                START_ERROR="module load line 'Loaded dynamic module $entry from' not found in boot logs"
+                return 1
+            fi
+        done
     fi
 
     START_STATUS="started (realmd pid $REALMD_PID, mangosd pid $MANGOSD_PID)"

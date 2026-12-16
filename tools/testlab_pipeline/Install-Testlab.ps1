@@ -19,9 +19,12 @@ Path to testlab.config.json (default: .\testlab.config.json).
 
 .PARAMETER CheckOnly
 Validate config/tools/paths and print the resolved CMake flags without writing.
+When source.dir does not exist yet and source.repo_url is set, runtime DLL
+resolution is reported as deferred until after the source checkout.
 
 .PARAMETER NoExtract
-Skip the client-data extraction step.
+Skip the client-data extraction step (existing 5875 data layout links are still
+ensured when data_dir exists).
 
 .PARAMETER NoBuild
 Skip CMake configure/build (existing build outputs are still staged).
@@ -34,7 +37,8 @@ Skip starting realmd/mangosd.
 
 .PARAMETER ForceDb
 Allow dropping/rebuilding the four configured databases when any target
-database already contains a migrations table. Never drops silently.
+database is non-empty (contains at least one table). The installer backs up
+existing target databases first and never drops silently.
 #>
 [CmdletBinding()]
 param(
@@ -637,6 +641,26 @@ function Get-DataLayoutIssues {
     return $issues.ToArray()
 }
 
+function Complete-DataLayout {
+    param($Context)
+    if (-not (Test-Path -LiteralPath $Context.DataDir -PathType Container)) {
+        throw ("Data directory not found while ensuring 5875 data layout: {0}" -f $Context.DataDir)
+    }
+    $buildFolder = Join-Path $Context.DataDir "5875"
+    if (-not (Test-Path -LiteralPath $buildFolder -PathType Container)) {
+        New-Item -ItemType Directory -Force -Path $buildFolder | Out-Null
+    }
+    foreach ($name in @("dbc", "maps", "vmaps", "mmaps")) {
+        $targetPath = Join-Path $Context.DataDir $name
+        if (-not (Test-Path -LiteralPath $targetPath -PathType Container)) {
+            throw ("Required data folder missing while ensuring 5875 data layout: {0}" -f $targetPath)
+        }
+        $linkPath = Join-Path $buildFolder $name
+        Ensure-Junction -LinkPath $linkPath -TargetPath $targetPath
+    }
+    Write-Host ("Data layout ready: 5875/{{dbc,maps,vmaps,mmaps}} -> top-level folders under {0}" -f $Context.DataDir)
+}
+
 function Get-CppModules {
     param([string]$SourceDir)
     $modules = New-Object System.Collections.ArrayList
@@ -1012,18 +1036,22 @@ function Invoke-Preflight {
     }
 
     if ($extractEnabled) {
-        if ([string]::IsNullOrWhiteSpace($clientDir)) {
-            throw "client_dir is required when extract.enabled is true."
-        }
-        if (-not (Test-Path -LiteralPath $clientDir -PathType Container)) {
-            throw ("Client directory not found: {0}" -f $clientDir)
-        }
-        $clientDataDir = Join-Path $clientDir "Data"
-        if (-not (Test-Path -LiteralPath $clientDataDir -PathType Container)) {
-            throw ("Client Data folder not found: {0}" -f $clientDataDir)
-        }
-        if (-not [string]::IsNullOrWhiteSpace($extractorDir) -and -not (Test-Path -LiteralPath $extractorDir -PathType Container)) {
-            throw ("extract.extractor_dir does not exist or is not a directory: {0}" -f $extractorDir)
+        if ($ctx.NoExtract) {
+            Write-Host "Client-data extraction will be skipped (-NoExtract); client_dir/Data check skipped."
+        } else {
+            if ([string]::IsNullOrWhiteSpace($clientDir)) {
+                throw "client_dir is required when extract.enabled is true."
+            }
+            if (-not (Test-Path -LiteralPath $clientDir -PathType Container)) {
+                throw ("Client directory not found: {0}" -f $clientDir)
+            }
+            $clientDataDir = Join-Path $clientDir "Data"
+            if (-not (Test-Path -LiteralPath $clientDataDir -PathType Container)) {
+                throw ("Client Data folder not found: {0}" -f $clientDataDir)
+            }
+            if (-not [string]::IsNullOrWhiteSpace($extractorDir) -and -not (Test-Path -LiteralPath $extractorDir -PathType Container)) {
+                throw ("extract.extractor_dir does not exist or is not a directory: {0}" -f $extractorDir)
+            }
         }
     } else {
         $issues = @(Get-DataLayoutIssues -DataDir $dataDir)
@@ -1048,6 +1076,7 @@ function Invoke-Preflight {
             $mysqlPathHint = $mysqlCmd.Source
         }
     }
+
 
     if (-not $ctx.NoDb) {
         $ctx.MysqlExe = Resolve-ExePath -ConfiguredPath $mysqlCfgResolved -CommandName "mysql" -Label "MySQL client (database.mysql)"
@@ -1202,8 +1231,35 @@ function Invoke-RepoPrep {
     }
 }
 
+function Remove-StaleBotsLink {
+    param($Context)
+    if ($Context.Bots -cne "off") {
+        return
+    }
+    $linkPath = $Context.BotsLink
+    if (-not (Test-Path -LiteralPath $linkPath)) {
+        return
+    }
+    $item = Get-Item -LiteralPath $linkPath -Force
+    if (($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -eq 0) {
+        Write-Host ("Bots is off; leaving existing non-link path in place: {0}" -f $linkPath)
+        return
+    }
+    try {
+        [System.IO.Directory]::Delete($linkPath, $false)
+    } catch {
+        $cmdLine = 'rmdir "' + $linkPath + '"'
+        $null = & cmd.exe /c $cmdLine
+    }
+    if (Test-Path -LiteralPath $linkPath) {
+        throw ("Bots is off but could not remove stale link: {0}" -f $linkPath)
+    }
+    Write-Host ("Removed stale bots link (bots=off): {0}" -f $linkPath)
+}
+
 function Invoke-Build {
     param($Context)
+    Remove-StaleBotsLink -Context $Context
     if ($Context.NoBuild) {
         Write-Step "Build skipped (-NoBuild)."
         return
@@ -1267,6 +1323,11 @@ function Invoke-Extraction {
     }
     if ($Context.NoExtract) {
         Write-Step "Client-data extraction skipped (-NoExtract)."
+        if (Test-Path -LiteralPath $Context.DataDir -PathType Container) {
+            Complete-DataLayout -Context $Context
+        } else {
+            Write-Host ("Data directory not found; skipping 5875 data layout links: {0}" -f $Context.DataDir)
+        }
         return
     }
     Write-Step "Preparing client data in $($Context.DataDir)"
@@ -1310,18 +1371,7 @@ function Invoke-Extraction {
         }
     }
 
-    $buildFolder = Join-Path $Context.DataDir "5875"
-    if (-not (Test-Path -LiteralPath $buildFolder -PathType Container)) {
-        New-Item -ItemType Directory -Force -Path $buildFolder | Out-Null
-    }
-    foreach ($name in @("dbc", "maps", "vmaps", "mmaps")) {
-        $targetPath = Join-Path $Context.DataDir $name
-        if (-not (Test-Path -LiteralPath $targetPath -PathType Container)) {
-            throw ("Extraction did not produce required data folder: {0}" -f $targetPath)
-        }
-        $linkPath = Join-Path $buildFolder $name
-        Ensure-Junction -LinkPath $linkPath -TargetPath $targetPath
-    }
+    Complete-DataLayout -Context $Context
     $counts = @{}
     foreach ($name in @("dbc", "maps", "vmaps", "mmaps")) {
         $counts[$name] = Get-FileCount -Path (Join-Path $Context.DataDir $name)
@@ -1527,6 +1577,40 @@ function Find-BotsDll {
     throw ("Bots dynamic DLL not found in '{0}' (expected TortoiseBots.dll)." -f $releaseModulesDir)
 }
 
+function Copy-ModuleConfigs {
+    param($Context)
+    $serverEtcModules = Join-Path $Context.ServerDir "etc\modules"
+    $moduleDirs = New-Object System.Collections.ArrayList
+    if ($Context.Selection -ceq "rows" -or $Context.Selection -ceq "both") {
+        [void]$moduleDirs.Add((Join-Path $Context.SourceDir "modules\mod-tortoise-db-scripts"))
+    }
+    if ($Context.Selection -ceq "cpp" -or $Context.Selection -ceq "both") {
+        foreach ($moduleName in @($Context.CppModules)) {
+            [void]$moduleDirs.Add((Join-Path $Context.SourceDir ("modules\" + $moduleName)))
+        }
+    }
+    if ($Context.Bots -cne "off") {
+        [void]$moduleDirs.Add($Context.BotsDir)
+    }
+    $copied = 0
+    foreach ($moduleDir in @($moduleDirs)) {
+        if ([string]::IsNullOrWhiteSpace($moduleDir)) { continue }
+        $confDir = Join-Path $moduleDir "conf"
+        if (-not (Test-Path -LiteralPath $confDir -PathType Container)) { continue }
+        $confFiles = @(Get-ChildItem -LiteralPath $confDir -Filter "*.conf.dist" -File -ErrorAction SilentlyContinue)
+        foreach ($confFile in $confFiles) {
+            $destName = $confFile.Name
+            if ($destName.EndsWith(".dist")) {
+                $destName = $destName.Substring(0, $destName.Length - 5)
+            }
+            Copy-Item -LiteralPath $confFile.FullName -Destination (Join-Path $serverEtcModules $destName) -Force
+            $copied++
+            Write-Host ("Copied module config: {0} -> etc/modules/{1}" -f $confFile.Name, $destName)
+        }
+    }
+    Write-Host ("Module config files copied: {0}" -f $copied)
+}
+
 function Invoke-ServerLayout {
     param($Context)
     Write-Step "Staging server layout and generated configs"
@@ -1534,6 +1618,7 @@ function Invoke-ServerLayout {
         $Context.ServerDir,
         (Join-Path $Context.ServerDir "bin"),
         (Join-Path $Context.ServerDir "etc"),
+        (Join-Path $Context.ServerDir "etc\modules"),
         (Join-Path $Context.ServerDir "logs"),
         (Join-Path $Context.ServerDir "bin\modules")
     )) {
@@ -1591,6 +1676,8 @@ function Invoke-ServerLayout {
         }
         Copy-Item -LiteralPath $runtimeDll -Destination $serverBin -Force
     }
+
+    Copy-ModuleConfigs -Context $Context
 
     $mangosdTemplate = Join-Path $Context.BuildDir "src\mangosd\mangosd.conf.dist"
     if (-not (Test-Path -LiteralPath $mangosdTemplate -PathType Leaf)) {
@@ -1912,16 +1999,29 @@ function Invoke-StartServers {
             throw ("Timed out after 120 s waiting for: {0}. Logs: {1}, {2}, {3}" -f (@($missing) -join ", "), $serverLogPath, $mangosdLog, $realmdLog)
         }
 
+        $bootText = ""
+        foreach ($logPath in @($serverLogPath, $mangosdLog)) {
+            $bootText = $bootText + "`n" + (Read-TextShared -Path $logPath)
+        }
         if ($Context.Selection -ceq "rows" -or $Context.Selection -ceq "both") {
-            $bootText = ""
-            foreach ($logPath in @($serverLogPath, $mangosdLog)) {
-                $bootText = $bootText + "`n" + (Read-TextShared -Path $logPath)
-            }
             if ($bootText -notmatch 'Loaded dynamic module mod-tortoise-db-scripts') {
                 throw "Rows selection is active but the boot log does not contain 'Loaded dynamic module mod-tortoise-db-scripts'."
             }
             if ($bootText -notmatch 'MCM ABI .*api=1\.8\b') {
                 throw "Rows selection is active but the boot log does not contain 'MCM ABI ... api=1.8'."
+            }
+        }
+        if ($Context.Bots -ceq "dynamic") {
+            if ($bootText -notmatch 'Loaded dynamic module TortoiseBots(?=\s|$)') {
+                throw "Bots selection is dynamic but the boot log does not contain 'Loaded dynamic module TortoiseBots'."
+            }
+        }
+        if ($Context.Selection -ceq "cpp" -or $Context.Selection -ceq "both") {
+            foreach ($moduleName in @($Context.CppModules)) {
+                $modulePattern = 'Loaded dynamic module ' + [regex]::Escape([string]$moduleName) + '(?=\s|$)'
+                if ($bootText -notmatch $modulePattern) {
+                    throw ("C++ module '{0}' is selected but the boot log does not contain 'Loaded dynamic module {0}'." -f $moduleName)
+                }
             }
         }
 
@@ -1934,6 +2034,7 @@ function Invoke-StartServers {
         throw
     }
 }
+
 
 function Invoke-Install {
     param($Context)
