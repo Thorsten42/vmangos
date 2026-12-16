@@ -290,6 +290,8 @@ public:
     SpellCastResult CastSpell(SpellCaster* pTarget, uint32 spellId, bool triggered, Item* castItem = nullptr, Aura* triggeredByAura = nullptr, ObjectGuid originalCaster = ObjectGuid(), SpellEntry const* triggeredBy = nullptr, SpellEntry const* triggeredByParent = nullptr);
     SpellCastResult CastSpell(SpellCaster* pTarget, SpellEntry const* spellInfo, bool triggered, Item* castItem = nullptr, Aura* triggeredByAura = nullptr, ObjectGuid originalCaster = ObjectGuid(), SpellEntry const* triggeredBy = nullptr, SpellEntry const* triggeredByParent = nullptr);
     void CastCustomSpell(Unit* pTarget, uint32 spellId, optional<int32> bp0, optional<int32> bp1, optional<int32> bp2, bool triggered, Item* castItem = nullptr, Aura* triggeredByAura = nullptr, ObjectGuid originalCaster = ObjectGuid(), SpellEntry const* triggeredBy = nullptr);
+    // Tortoise form: cast a caller-built SpellEntry (SPELL_INTERNAL_CUSTOM) with its own values.
+    void CastCustomSpell(Unit* pTarget, SpellEntry const* customInfo, bool triggered = false);
     void CastCustomSpell(Unit* pTarget, SpellEntry const* spellInfo, optional<int32> bp0, optional<int32> bp1, optional<int32> bp2, bool triggered, Item* castItem = nullptr, Aura* triggeredByAura = nullptr, ObjectGuid originalCaster = ObjectGuid(), SpellEntry const* triggeredBy = nullptr);
     // The pointer form (a null pointer = no override for that effect) the Tortoise modules call.
     static optional<int32> BpOf(int32 const* bp) { return bp ? optional<int32>(*bp) : optional<int32>(); }

@@ -2285,6 +2285,11 @@ SpellCastResult SpellCaster::CastSpell(SpellCaster* pTarget, SpellEntry const* s
     return spell->prepare(std::move(targets), triggeredByAura);
 }
 
+void SpellCaster::CastCustomSpell(Unit* pTarget, SpellEntry const* customInfo, bool triggered)
+{
+    CastSpell(pTarget, customInfo, triggered);
+}
+
 void SpellCaster::CastCustomSpell(Unit* pTarget, uint32 spellId, optional<int32> bp0, optional<int32> bp1, optional<int32> bp2, bool triggered, Item* castItem, Aura* triggeredByAura, ObjectGuid originalCaster, SpellEntry const* triggeredBy)
 {
     SpellEntry const* spellInfo = sSpellMgr.GetSpellEntry(spellId);

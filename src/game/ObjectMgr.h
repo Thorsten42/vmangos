@@ -640,6 +640,7 @@ class ObjectMgr
         void LoadGameObjectTemplates();
         void LoadGameObjectTemplate(uint32 entry);
         void CheckGameObjectTemplate(GameObjectInfo* goInfo);
+        GameObjectInfo const* GetGameObjectInfo(uint32 id) const { return GetGameObjectTemplate(id); }
         GameObjectInfo const* GetGameObjectTemplate(uint32 id) const
         {
             auto itr = m_gameObjectInfoMap.find(id);

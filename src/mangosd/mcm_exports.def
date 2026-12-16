@@ -861,6 +861,7 @@ EXPORTS
     ?CantPathToVictim@Unit@@QEBA_NXZ
     ?CastCustomSpell@SpellCaster@@QEAAXPEAVUnit@@IV?$optional@H@nonstd@@11_NPEAVItem@@PEAVAura@@VObjectGuid@@PEBVSpellEntry@@@Z
     ?CastCustomSpell@SpellCaster@@QEAAXPEAVUnit@@PEBVSpellEntry@@V?$optional@H@nonstd@@22_NPEAVItem@@PEAVAura@@VObjectGuid@@1@Z
+    ?CastCustomSpell@SpellCaster@@QEAAXPEAVUnit@@PEBVSpellEntry@@_N@Z
     ?CastHighestStealthRank@Player@@QEAAXXZ
     ?CastItemCombatSpell@Player@@QEAAXPEAVUnit@@W4WeaponAttackType@@@Z
     ?CastItemUseSpell@Player@@QEAAXPEAVItem@@AEBVSpellCastTargets@@@Z
@@ -1744,7 +1745,7 @@ EXPORTS
     ?GetFactionTemplateId@GameObject@@UEBAIXZ
     ?GetFactionTemplateId@Unit@@UEBAIXZ
     ?GetFarSightGuid@Player@@QEBAAEBVObjectGuid@@XZ
-    ?GetFarthestVictimInRange@Creature@@QEAAPEAVUnit@@MM@Z
+    ?GetFarthestVictimInRange@Creature@@QEAAPEAVUnit@@MM_N@Z
     ?GetFileLevel@Log@@QEBAIXZ
     ?GetFilename@Config@@QEBA?AV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@XZ
     ?GetFirstCollision@WorldObject@@QEBAXMMAEAM00@Z
@@ -2033,7 +2034,7 @@ EXPORTS
     ?GetNearPointAroundPosition@WorldObject@@QEBAXPEBV1@AEAM11MMM@Z
     ?GetNearRandomPositions@WorldObject@@QEBAXMAEAM00@Z
     ?GetNearestTaxiNode@ObjectMgr@@QEAAIMMMIW4Team@@@Z
-    ?GetNearestVictimInRange@Creature@@QEAAPEAVUnit@@MM@Z
+    ?GetNearestVictimInRange@Creature@@QEAAPEAVUnit@@MM_N@Z
     ?GetNegStat@Player@@QEBAMW4Stats@@@Z
     ?GetNegativeAuraApplicationMask@Unit@@QEBA_KXZ
     ?GetNextDelayAtDamageMsTime@Spell@@IEAAHXZ

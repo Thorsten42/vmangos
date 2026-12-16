@@ -3785,7 +3785,7 @@ int32 Creature::GetDefaultArmor() const
     return pCLS->agility + pCLS->armor * m_creatureInfo->armor_multiplier;
 }
 
-Unit* Creature::GetNearestVictimInRange(float min, float max)
+Unit* Creature::GetNearestVictimInRange(float min, float max, bool includeCreatures)
 {
     if (!CanHaveThreatList())
         return nullptr;
@@ -3797,7 +3797,7 @@ Unit* Creature::GetNearestVictimInRange(float min, float max)
     for (const auto i : tList)
     {
         Unit* pTarget = i->getTarget();
-        if (!pTarget)
+        if (!pTarget || (!pTarget->IsPlayer() && !includeCreatures))
             continue;
 
         float currRange = GetDistance(pTarget);
@@ -3810,7 +3810,7 @@ Unit* Creature::GetNearestVictimInRange(float min, float max)
     return pUnit;
 }
 
-Unit* Creature::GetFarthestVictimInRange(float min, float max)
+Unit* Creature::GetFarthestVictimInRange(float min, float max, bool includeCreatures)
 {
     if (!CanHaveThreatList())
         return nullptr;
@@ -3822,7 +3822,7 @@ Unit* Creature::GetFarthestVictimInRange(float min, float max)
     for (const auto i : tList)
     {
         Unit* pTarget = i->getTarget();
-        if (!pTarget)
+        if (!pTarget || (!pTarget->IsPlayer() && !includeCreatures))
             continue;
 
         float currRange = GetDistance(pTarget);
