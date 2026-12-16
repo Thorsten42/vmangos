@@ -300,6 +300,19 @@ class Quest
 
         uint32 GetReqItemsCount() const { return m_reqitemscount; }
         uint32 GetReqCreatureOrGOcount() const { return m_reqCreatureOrGOcount; }
+
+        // A module adds a creature/GO objective to a loaded quest (the quest-cast objectives of a module): slot idx, target id, count, text.
+        void SetModuleObjective(uint8 idx, int32 targetId, uint32 count, std::string const& text)
+        {
+            if (idx >= QUEST_OBJECTIVES_COUNT)
+                return;
+            if (!ReqCreatureOrGOId[idx] && count)
+                ++m_reqCreatureOrGOcount;
+            ReqCreatureOrGOId[idx] = targetId;
+            ReqCreatureOrGOCount[idx] = count;
+            ObjectiveText[idx] = text;
+            SetSpecialFlag(QUEST_SPECIAL_FLAG_KILL_OR_CAST);
+        }
         uint32 GetRewChoiceItemsCount() const { return m_rewchoiceitemscount; }
         uint32 GetRewItemsCount() const { return m_rewitemscount; }
 

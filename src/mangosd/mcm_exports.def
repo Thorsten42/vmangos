@@ -356,6 +356,7 @@ EXPORTS
     ??0ChatHandler@@IEAA@XZ
     ??0ChatHandler@@QEAA@PEAVPlayer@@@Z
     ??0ChatHandler@@QEAA@PEAVWorldSession@@@Z
+    ??0Config@@QEAA@XZ
     ??0Creature@@QEAA@W4CreatureSubtype@@@Z
     ??0CreatureAI@@QEAA@PEAVCreature@@@Z
     ??0Database@@IEAA@XZ
@@ -407,6 +408,7 @@ EXPORTS
     ??1Aura@@UEAA@XZ
     ??1BasicAI@@UEAA@XZ
     ??1ChatHandler@@UEAA@XZ
+    ??1Config@@QEAA@XZ
     ??1Creature@@UEAA@XZ
     ??1CreatureAI@@UEAA@XZ
     ??1Database@@UEAA@XZ
@@ -1314,6 +1316,7 @@ EXPORTS
     ?GameEventSpawn@GameEventMgr@@AEAAXF@Z
     ?GameEventUnspawn@GameEventMgr@@AEAAXF@Z
     ?GenSaveData@ScriptedInstance@@QEAA?AV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@PEAII@Z
+    ?GenSaveDataByType@ScriptedInstance@@SA?AV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AEBV?$vector@U?$pair@II@std@@V?$allocator@U?$pair@II@std@@@2@@3@AEBV?$vector@_KV?$allocator@_K@std@@@3@@Z
     ?GenerateAuctionID@ObjectMgr@@QEAAIXZ
     ?GenerateCorpseLowGuid@ObjectMgr@@QEAAIXZ
     ?GenerateFreePlayerName@ObjectMgr@@QEAA?AV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@XZ
@@ -1419,6 +1422,7 @@ EXPORTS
     ?GetBattleGroundTypeId@Player@@QEBA?AW4BattleGroundTypeId@@XZ
     ?GetBattlegroundEntranceTrigger@ObjectMgr@@QEBAPEBUBattlegroundEntranceTrigger@@I@Z
     ?GetBonusDamage@Pet@@QEBAHXZ
+    ?GetBoolDefault@Config@@QEBA_NPEBD_N@Z
     ?GetBot@WorldSession@@QEBAPEAUPlayerBotEntry@@XZ
     ?GetBoundInstance@Group@@QEAAPEAUInstanceGroupBind@@I@Z
     ?GetBoundInstance@Player@@QEAAPEAUInstancePlayerBind@@I@Z
@@ -1489,6 +1493,7 @@ EXPORTS
     ?GetCombatTimer@Unit@@QEBAIXZ
     ?GetComboPoints@Player@@QEBAEXZ
     ?GetComboTargetGuid@Player@@QEBAAEBVObjectGuid@@XZ
+    ?GetConfigDirectory@Config@@AEBA?AV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@XZ
     ?GetConfigMaxSkillValue@World@@QEBAGXZ
     ?GetConfirmedMover@Player@@QEBAPEAVUnit@@XZ
     ?GetConnectTimeoutSecs@Database@@QEBAIXZ
@@ -1651,6 +1656,7 @@ EXPORTS
     ?GetFarSightGuid@Player@@QEBAAEBVObjectGuid@@XZ
     ?GetFarthestVictimInRange@Creature@@QEAAPEAVUnit@@MM@Z
     ?GetFileLevel@Log@@QEBAIXZ
+    ?GetFilename@Config@@QEBA?AV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@XZ
     ?GetFirstCollision@WorldObject@@QEBAXMMAEAM00@Z
     ?GetFirstCollisionPosition@WorldObject@@QEAAXAEAUPosition@@MM@Z
     ?GetFirstMember@Group@@QEAAPEAVGroupReference@@XZ
@@ -1659,6 +1665,7 @@ EXPORTS
     ?GetFirstTemporaryGameObjectLowGuid@ObjectMgr@@QEBAIXZ
     ?GetFishingBaseSkillLevel@ObjectMgr@@QEBAHI@Z
     ?GetFleeingSpeed@Creature@@QEBAMXZ
+    ?GetFloatDefault@Config@@QEBAMPEBDM@Z
     ?GetFloatValue@Object@@QEBAAEBMG@Z
     ?GetFollowAngle@Creature@@UEBAMXZ
     ?GetFollowAngle@Pet@@UEBAMXZ
@@ -1769,6 +1776,7 @@ EXPORTS
     ?GetInstanceId@WorldObject@@QEBAIXZ
     ?GetInt16Value@Object@@QEBAFGE@Z
     ?GetInt32Value@Object@@QEBAAEBHG@Z
+    ?GetIntDefault@Config@@QEBAHPEBDH@Z
     ?GetInvincibilityHpThreshold@Unit@@QEBAIXZ
     ?GetInvited@Group@@QEBAPEAVPlayer@@AEBV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@Z
     ?GetInvited@Group@@QEBAPEAVPlayer@@VObjectGuid@@@Z
@@ -1888,6 +1896,8 @@ EXPORTS
     ?GetModifier@Aura@@QEAAPEAUModifier@@XZ
     ?GetModifier@Aura@@QEBAPEBUModifier@@XZ
     ?GetModifierValue@Unit@@QEBAMW4UnitMods@@W4UnitModifierType@@@Z
+    ?GetModuleConfigFiles@Config@@AEBA?AV?$vector@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@V?$allocator@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@2@@std@@XZ
+    ?GetModuleString@ObjectMgr@@QEBAPEBDAEBV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@IH@Z
     ?GetMoney@Player@@QEBAIXZ
     ?GetMostImportantAuraAfter@Unit@@QEBAPEAVAura@@PEBV2@0@Z
     ?GetMotd@World@@QEBAPEBDXZ
@@ -2246,6 +2256,7 @@ EXPORTS
     ?GetStationaryZ@GameObject@@QEBAMXZ
     ?GetStmtString@Database@@QEBA?AV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@H@Z
     ?GetString@ObjectGuid@@QEBA?AV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@XZ
+    ?GetStringDefault@Config@@QEBA?AV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@PEBD0@Z
     ?GetSubGroup@Player@@QEBAEXZ
     ?GetSubtype@Creature@@QEBA?AW4CreatureSubtype@@XZ
     ?GetSummonCountForObject@Map@@QEBAI_K@Z
@@ -2339,6 +2350,7 @@ EXPORTS
     ?GetUseCount@GameObject@@QEBAIXZ
     ?GetUsedMovementGeneratorsList@MotionMaster@@QEBAXAEAV?$vector@W4MovementGeneratorType@@V?$allocator@W4MovementGeneratorType@@@std@@@std@@@Z
     ?GetUsername@WorldSession@@QEBA?AV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@XZ
+    ?GetValueHelper@Config@@QEBA_NPEBDAEAV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@Z
     ?GetValuesCount@Object@@QEBAGXZ
     ?GetVendorItemCurrentCount@Creature@@QEAAIPEBUVendorItem@@@Z
     ?GetVendorItems@Creature@@QEBAPEBUVendorItemData@@XZ
@@ -3392,6 +3404,7 @@ EXPORTS
     ?HandleReloadMangosStringCommand@ChatHandler@@IEAA_NPEAD@Z
     ?HandleReloadMapLootDisabledCommand@ChatHandler@@IEAA_NPEAD@Z
     ?HandleReloadMapTemplate@ChatHandler@@IEAA_NPEAD@Z
+    ?HandleReloadModuleStringCommand@ChatHandler@@IEAA_NPEAD@Z
     ?HandleReloadNpcGossipCommand@ChatHandler@@IEAA_NPEAD@Z
     ?HandleReloadNpcTextCommand@ChatHandler@@IEAA_NPEAD@Z
     ?HandleReloadNpcTrainerCommand@ChatHandler@@IEAA_NPEAD@Z
@@ -3782,6 +3795,7 @@ EXPORTS
     ?InsertLog@World@@QEAAIAEBV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@W4AccountTypes@@@Z
     ?InsertPlayerInCache@ObjectMgr@@QEAAPEAUPlayerCacheData@@IIIIIAEBV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@II@Z
     ?InsertPlayerInCache@ObjectMgr@@QEAAPEAUPlayerCacheData@@PEAVPlayer@@@Z
+    ?Instance@?$Singleton@VConfig@@V?$ClassLevelLockable@VConfig@@Vshared_mutex@std@@@MaNGOS@@V?$OperatorNew@VConfig@@@3@V?$ObjectLifeTime@VConfig@@@3@@MaNGOS@@SAAEAVConfig@@XZ
     ?Instance@?$Singleton@VGameEventMgr@@V?$SingleThreaded@VGameEventMgr@@@MaNGOS@@V?$OperatorNew@VGameEventMgr@@@3@V?$ObjectLifeTime@VGameEventMgr@@@3@@MaNGOS@@SAAEAVGameEventMgr@@XZ
     ?Instance@?$Singleton@VLFGMgr@@V?$SingleThreaded@VLFGMgr@@@MaNGOS@@V?$OperatorNew@VLFGMgr@@@3@V?$ObjectLifeTime@VLFGMgr@@@3@@MaNGOS@@SAAEAVLFGMgr@@XZ
     ?Instance@?$Singleton@VLog@@V?$SingleThreaded@VLog@@@MaNGOS@@V?$OperatorNew@VLog@@@3@V?$ObjectLifeTime@VLog@@@3@@MaNGOS@@SAAEAVLog@@XZ
@@ -4070,6 +4084,7 @@ EXPORTS
     ?IsSavingDisabled@Player@@QEBA_NXZ
     ?IsScriptScheduled@ScriptMgr@@QEBA_NXZ
     ?IsSecondaryThreatTarget@Unit@@QEBA_NXZ
+    ?IsSet@Config@@QEBA_NPEBD@Z
     ?IsShapeShifted@Unit@@QEBA_NXZ
     ?IsShutdowning@World@@QEBA_NXZ
     ?IsSingleTarget@SpellAuraHolder@@QEBA_NXZ
@@ -4280,6 +4295,7 @@ EXPORTS
     ?LoadFromDB@Item@@UEAA_NIVObjectGuid@@PEAVField@@I@Z
     ?LoadFromDB@Player@@QEAA_NVObjectGuid@@PEAVSqlQueryHolder@@@Z
     ?LoadFromDB@ReputationMgr@@QEAAXV?$unique_ptr@VQueryResult@@U?$default_delete@VQueryResult@@@std@@@std@@@Z
+    ?LoadFromFile@Config@@QEAA_NAEBV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@Z
     ?LoadGameObjectDisplayInfoAddon@ObjectMgr@@QEAAXXZ
     ?LoadGameObjectForQuests@ObjectMgr@@QEAAXXZ
     ?LoadGameObjectInfo@ObjectMgr@@AEAAXPEAVField@@@Z
@@ -4318,6 +4334,8 @@ EXPORTS
     ?LoadMapLootDisabled@ObjectMgr@@QEAAXXZ
     ?LoadMapTemplate@ObjectMgr@@QEAAXXZ
     ?LoadMemberFromDB@Group@@QEAA_NIE_N@Z
+    ?LoadModuleStrings@ObjectMgr@@QEAA_NXZ
+    ?LoadModulesConfigs@Config@@QEAA_NXZ
     ?LoadNPCText@ObjectMgr@@QEAAXXZ
     ?LoadNpcGossips@ObjectMgr@@QEAAXXZ
     ?LoadPageTextLocales@ObjectMgr@@QEAAXXZ
@@ -4350,6 +4368,7 @@ EXPORTS
     ?LoadReputationSpilloverTemplate@ObjectMgr@@QEAAXXZ
     ?LoadReservedPlayersNames@ObjectMgr@@QEAAXXZ
     ?LoadSaveData@ScriptedInstance@@QEAAXPEBDPEAII@Z
+    ?LoadSaveDataByType@ScriptedInstance@@SA_NPEBDAEAV?$vector@IV?$allocator@I@std@@@std@@AEAV?$vector@_KV?$allocator@_K@std@@@3@@Z
     ?LoadSavedVariable@ObjectMgr@@QEAAXXZ
     ?LoadScriptNames@ScriptMgr@@QEAAXXZ
     ?LoadScriptTexts@ScriptMgr@@QEAAXXZ
@@ -4657,6 +4676,7 @@ EXPORTS
     ?ProcessAsyncPackets@World@@AEAAXXZ
     ?ProcessCliCommands@World@@QEAAXXZ
     ?ProcessDelayedOperations@Player@@QEAAXXZ
+    ?ProcessLine@Config@@AEAA_NPEBD@Z
     ?ProcessPackets@WorldSession@@QEAAXAEAVPacketFilter@@@Z
     ?ProcessRelocationVisibilityUpdates@Unit@@QEAAXXZ
     ?ProcessResultQueue@Database@@QEAAXI@Z
@@ -4673,6 +4693,8 @@ EXPORTS
     ?ReInitializePatrolMovement@MotionMaster@@QEAAXXZ
     ?ReSetTimer@Spell@@QEAAXXZ
     ?ReadAsPackedClientBuildAware@ObjectGuid@@QEAA?AUPackedGuidReader@@XZ
+    ?ReadFile@Config@@AEAA_NAEBV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@Z
+    ?ReadModulesConfigs@Config@@AEAA_NXZ
     ?ReapplyAffectedPassiveAuras@Aura@@AEAAXPEAVUnit@@@Z
     ?ReapplyAffectedPassiveAuras@Aura@@IEAAXXZ
     ?ReceiveEmote@CreatureAI@@UEAAXPEAVPlayer@@I@Z
@@ -4695,6 +4717,7 @@ EXPORTS
     ?RegenerateMana@Creature@@QEAAXXZ
     ?RegisterSelf@Script@@QEAAX_N@Z
     ?RejectMovementPacketsFor@WorldSession@@QEAAXI@Z
+    ?Reload@Config@@QEAA_NXZ
     ?Relocate@WorldObject@@QEAAXMMM@Z
     ?Relocate@WorldObject@@QEAAXMMMM@Z
     ?RelocateToHomebind@Player@@QEAAXXZ
@@ -6260,6 +6283,7 @@ EXPORTS
     ?setSource@SpellCastTargets@@QEAAXMMM@Z
     ?setTradeItemTarget@SpellCastTargets@@QEAAXPEAVPlayer@@@Z
     ?setUnitTarget@SpellCastTargets@@QEAAXPEAVUnit@@@Z
+    ?si_destroyed@?$Singleton@VConfig@@V?$ClassLevelLockable@VConfig@@Vshared_mutex@std@@@MaNGOS@@V?$OperatorNew@VConfig@@@3@V?$ObjectLifeTime@VConfig@@@3@@MaNGOS@@0_NA DATA
     ?si_destroyed@?$Singleton@VGameEventMgr@@V?$SingleThreaded@VGameEventMgr@@@MaNGOS@@V?$OperatorNew@VGameEventMgr@@@3@V?$ObjectLifeTime@VGameEventMgr@@@3@@MaNGOS@@0_NA DATA
     ?si_destroyed@?$Singleton@VLFGMgr@@V?$SingleThreaded@VLFGMgr@@@MaNGOS@@V?$OperatorNew@VLFGMgr@@@3@V?$ObjectLifeTime@VLFGMgr@@@3@@MaNGOS@@0_NA DATA
     ?si_destroyed@?$Singleton@VLog@@V?$SingleThreaded@VLog@@@MaNGOS@@V?$OperatorNew@VLog@@@3@V?$ObjectLifeTime@VLog@@@3@@MaNGOS@@0_NA DATA
@@ -6267,6 +6291,7 @@ EXPORTS
     ?si_destroyed@?$Singleton@VObjectMgr@@V?$SingleThreaded@VObjectMgr@@@MaNGOS@@V?$OperatorNew@VObjectMgr@@@3@V?$ObjectLifeTime@VObjectMgr@@@3@@MaNGOS@@0_NA DATA
     ?si_destroyed@?$Singleton@VScriptMgr@@V?$SingleThreaded@VScriptMgr@@@MaNGOS@@V?$OperatorNew@VScriptMgr@@@3@V?$ObjectLifeTime@VScriptMgr@@@3@@MaNGOS@@0_NA DATA
     ?si_destroyed@?$Singleton@VWorld@@V?$SingleThreaded@VWorld@@@MaNGOS@@V?$OperatorNew@VWorld@@@3@V?$ObjectLifeTime@VWorld@@@3@@MaNGOS@@0_NA DATA
+    ?si_instance@?$Singleton@VConfig@@V?$ClassLevelLockable@VConfig@@Vshared_mutex@std@@@MaNGOS@@V?$OperatorNew@VConfig@@@3@V?$ObjectLifeTime@VConfig@@@3@@MaNGOS@@0PEAVConfig@@EA DATA
     ?si_instance@?$Singleton@VGameEventMgr@@V?$SingleThreaded@VGameEventMgr@@@MaNGOS@@V?$OperatorNew@VGameEventMgr@@@3@V?$ObjectLifeTime@VGameEventMgr@@@3@@MaNGOS@@0PEAVGameEventMgr@@EA DATA
     ?si_instance@?$Singleton@VLFGMgr@@V?$SingleThreaded@VLFGMgr@@@MaNGOS@@V?$OperatorNew@VLFGMgr@@@3@V?$ObjectLifeTime@VLFGMgr@@@3@@MaNGOS@@0PEAVLFGMgr@@EA DATA
     ?si_instance@?$Singleton@VLog@@V?$SingleThreaded@VLog@@@MaNGOS@@V?$OperatorNew@VLog@@@3@V?$ObjectLifeTime@VLog@@@3@@MaNGOS@@0PEAVLog@@EA DATA

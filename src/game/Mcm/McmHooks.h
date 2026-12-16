@@ -23,12 +23,20 @@ enum McmHookId : std::uint32_t
 {
     MCM_HOOK_NONE = 0,
     MCM_HOOK_WORLD_STARTED = 1,     // to every WorldScript after OnStartup; return value only counted (logged)
+    MCM_HOOK_SPELL_HIT_UNIT = 2,    // to every WorldScript when a spell cast by a Player hits another Player (no miss); return value ignored
     MCM_HOOK_COUNT
 };
 
 struct McmHookWorldStarted : McmHookArgs
 {
     std::uint32_t world_scripts;    // WorldScript objects registered at this point
+};
+
+struct McmHookSpellHitUnit : McmHookArgs
+{
+    void* caster;                   // Unit* (the casting Player)
+    void* target;                   // Unit* (the Player hit)
+    void const* spell_info;         // SpellEntry const*
 };
 
 #endif

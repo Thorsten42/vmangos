@@ -866,6 +866,8 @@ ChatCommand * ChatHandler::getCommandTable()
         { "locales_quest",                SEC_DEVELOPER,     true,  &ChatHandler::HandleReloadLocalesQuestCommand,            "", nullptr },
         { "mail_loot_template",           SEC_DEVELOPER,     true,  &ChatHandler::HandleReloadLootTemplatesMailCommand,       "", nullptr },
         { "mangos_string",                SEC_DEVELOPER,     true,  &ChatHandler::HandleReloadMangosStringCommand,            "", nullptr },
+        { "module_string",                SEC_DEVELOPER,     true,  &ChatHandler::HandleReloadModuleStringCommand,            "", nullptr },
+        { "module_string_locale",         SEC_DEVELOPER,     true,  &ChatHandler::HandleReloadModuleStringCommand,            "", nullptr },
         { "map_loot_disabled",            SEC_DEVELOPER,     true,  &ChatHandler::HandleReloadMapLootDisabledCommand,         "", nullptr },
         { "map_template",                 SEC_DEVELOPER,     true,  &ChatHandler::HandleReloadMapTemplate,                    "", nullptr },
         { "npc_gossip",                   SEC_DEVELOPER,     true,  &ChatHandler::HandleReloadNpcGossipCommand,               "", nullptr },

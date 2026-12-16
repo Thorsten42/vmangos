@@ -1363,6 +1363,7 @@ void World::SetInitialWorldSettings()
         Log::WaitBeforeContinueIfNeed();
         exit(1);                                            // Error message displayed in function already
     }
+    sObjectMgr.LoadModuleStrings();
 
     // Loads existing IDs in the database.
     sObjectMgr.LoadAllIdentifiers();

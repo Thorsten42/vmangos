@@ -1556,6 +1556,17 @@ void Spell::DoAllEffectOnTarget(TargetInfo *target)
 
         if (ZoneScript* pZoneScript = unit->GetZoneScript())
             pZoneScript->OnCreatureSpellHit(m_caster, unit->ToCreature(), m_spellInfo);
+        }
+    else if (m_caster && m_caster->IsPlayer() && unit->IsPlayer())
+    {
+        // MCM: a Player's spell hit another Player (MCM_HOOK_SPELL_HIT_UNIT, Mcm/McmHooks.h)
+        McmHookSpellHitUnit hookArgs;
+        hookArgs.size = sizeof(hookArgs);
+        hookArgs.id = MCM_HOOK_SPELL_HIT_UNIT;
+        hookArgs.caster = m_caster;
+        hookArgs.target = unit;
+        hookArgs.spell_info = m_spellInfo;
+        ScriptRegistry<WorldScript>::ForEach([&](WorldScript* script) { script->OnMcmHook(hookArgs.id, &hookArgs); });
     }
 
 

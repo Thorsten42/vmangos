@@ -6,6 +6,7 @@
 #include "Player.h"
 #include "Chat.h"
 #include "Util.h"
+#include "Utilities/Random.h"
 
 #include <string>
 #include <vector>

@@ -260,6 +260,7 @@ typedef std::unordered_map<uint32,ItemLocale> ItemLocaleMap;
 typedef std::unordered_map<uint32,QuestLocale> QuestLocaleMap;
 typedef std::unordered_map<uint32,PageTextLocale> PageTextLocaleMap;
 typedef std::unordered_map<int32,MangosStringLocale> MangosStringLocaleMap;
+typedef std::unordered_map<std::string, MangosStringLocaleMap> ModuleStringLocaleMap;
 typedef std::unordered_map<uint32,QuestGreetingLocale> QuestGreetingLocaleMap;
 typedef std::unordered_map<uint32,GossipMenuItemsLocale> GossipMenuItemsLocaleMap;
 typedef std::unordered_map<uint32,PointOfInterestLocale> PointOfInterestLocaleMap;
@@ -880,6 +881,10 @@ class ObjectMgr
 
         bool LoadMangosStrings(DatabaseType& db, char const* table, int32 min_value, int32 max_value, bool extra_content);
         bool LoadMangosStrings() { return LoadMangosStrings(WorldDatabase,"mangos_string",MIN_MANGOS_STRING_ID,MAX_MANGOS_STRING_ID, false); }
+        // Per-module localized format strings keyed by (module, id): tables module_string and module_string_locale (absent tables are fine).
+        bool LoadModuleStrings();
+        char const* GetModuleString(std::string const& module, uint32 id, int locale_idx) const;
+        char const* GetModuleString(char const* module, uint32 id, int locale_idx) const { return GetModuleString(std::string(module ? module : ""), id, locale_idx); }
         void LoadBroadcastTexts();
         void LoadBroadcastTextLocales();
         bool LoadQuestGreetings();
@@ -1614,6 +1619,7 @@ class ObjectMgr
         NpcTextMap m_NpcTextMap;
         PageTextLocaleMap m_PageTextLocaleMap;
         MangosStringLocaleMap m_MangosStringLocaleMap;
+        ModuleStringLocaleMap m_ModuleStringLocaleMap;
         BroadcastTextLocaleMap m_BroadcastTextLocaleMap;
         QuestGreetingLocaleMap m_QuestGreetingLocaleMap[QUESTGIVER_TYPE_MAX];
         TrainerGreetingLocaleMap m_TrainerGreetingLocaleMap;
