@@ -332,7 +332,7 @@ struct boss_thaddiusAddsAI : public ScriptedAI
         if (!otherAdd)
             return false;
 
-        if (boss_thaddiusAddsAI* otherAI = static_cast<boss_thaddiusAddsAI*>(otherAdd->AI()))
+        if (boss_thaddiusAddsAI* otherAI = dynamic_cast<boss_thaddiusAddsAI*>(otherAdd->AI()))
         {
             if (otherAI->m_bFakeDeath)
                 return false; // can, presumably, only do it when both are alive
@@ -482,7 +482,7 @@ struct boss_thaddiusAddsAI : public ScriptedAI
 
         if (Creature* otherAdd = GetOtherAdd())
         {
-            if (boss_thaddiusAddsAI* otherAI = static_cast<boss_thaddiusAddsAI*>(otherAdd->AI()))
+            if (boss_thaddiusAddsAI* otherAI = dynamic_cast<boss_thaddiusAddsAI*>(otherAdd->AI()))
             {
                 if (otherAI->m_bFakeDeath)
                 {
@@ -621,13 +621,13 @@ struct boss_thaddiusAI : public ScriptedAI
 
         if (Creature* pFeugen = m_pInstance->GetCreature(addGuids[eFEUGEN]))
         {
-            if (boss_thaddiusAddsAI* addAI = static_cast<boss_thaddiusAddsAI*>(pFeugen->AI()))
+            if (boss_thaddiusAddsAI* addAI = dynamic_cast<boss_thaddiusAddsAI*>(pFeugen->AI()))
                 addAI->otherAdd = addGuids[eSTALAGG];
         }
 
         if (Creature* pStalagg = m_pInstance->GetCreature(addGuids[eSTALAGG]))
         {
-            if (boss_thaddiusAddsAI* addAI = static_cast<boss_thaddiusAddsAI*>(pStalagg->AI()))
+            if (boss_thaddiusAddsAI* addAI = dynamic_cast<boss_thaddiusAddsAI*>(pStalagg->AI()))
                 addAI->otherAdd = addGuids[eFEUGEN];
         }
     }
