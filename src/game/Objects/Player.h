@@ -876,7 +876,9 @@ class Player final: public Unit
         bool CheckAmmoCompatibility(ItemPrototype const* ammo_proto) const;
         void QuickEquipItem(uint16 pos, Item* pItem);
         void VisualizeItem(uint8 slot, Item* pItem);
-        void SetVisibleItemSlot(uint8 slot, Item const* pItem);
+    public:
+        void SetVisibleItemSlot(uint8 slot, Item const* pItem); // MCM: public, mod-transmog refreshes the visible entry
+    private:
         // in trade, guild bank, mail....
         void RemoveItemDependentAurasAndCasts(Item const* pItem);
         void UpdateEnchantTime(uint32 time);

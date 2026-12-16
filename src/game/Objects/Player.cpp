@@ -20,6 +20,7 @@
  */
 
 #include <unordered_map>
+#include "Mcm/McmExtensions.h"
 #include <cmath>
 #include <sstream>
 
@@ -10443,6 +10444,16 @@ Item* Player::EquipNewItem(uint16 pos, uint32 item, bool update)
 
 Item* Player::EquipItem(uint16 pos, Item* pItem, bool update)
 {
+    // MCM: modules learn what a player equips (MCM_HOOK_PLAYER_EQUIP_ITEM, Mcm/McmHooks.h)
+    {
+        McmHookPlayerEquipItem mcmHook;
+        mcmHook.size = sizeof(mcmHook);
+        mcmHook.id = MCM_HOOK_PLAYER_EQUIP_ITEM;
+        mcmHook.player = this;
+        mcmHook.item = pItem;
+        ScriptRegistry<WorldScript>::ForEach([&](WorldScript* script) { script->OnMcmHook(mcmHook.id, &mcmHook); });
+    }
+
     AddEnchantmentDurations(pItem);
     AddItemDurations(pItem);
 
@@ -10561,7 +10572,7 @@ void Player::SetVisibleItemSlot(uint8 slot, Item const* pItem)
         SetGuidValue(PLAYER_VISIBLE_ITEM_1_CREATOR + (slot * MAX_VISIBLE_ITEM_OFFSET), pItem->GetGuidValue(ITEM_FIELD_CREATOR));
 
         int VisibleBase = PLAYER_VISIBLE_ITEM_1_0 + (slot * MAX_VISIBLE_ITEM_OFFSET);
-        SetUInt32Value(VisibleBase + 0, pItem->GetEntry());
+        SetUInt32Value(VisibleBase + 0, McmVisibleItemEntry(pItem, pItem->GetEntry()));
 
         for (int i = 0; i < MAX_INSPECTED_ENCHANTMENT_SLOT; ++i)
             SetUInt32Value(VisibleBase + 1 + i, pItem->GetEnchantmentId(EnchantmentSlot(i)));

@@ -8,6 +8,7 @@
 
 class Map;
 class WorldObject;
+class Item;
 class ConditionEntry;
 struct ScriptInfo;
 class SpellEntry;
@@ -129,6 +130,11 @@ bool McmVisibleTo(WorldObject const* object, Player const* viewer);
 typedef float (*McmVisibilityDistanceFn)(WorldObject const* object, float mapDistance);
 void McmRegisterVisibilityDistance(McmVisibilityDistanceFn fn);
 float McmVisibilityDistance(WorldObject const* object, float mapDistance);
+
+typedef uint32 (*McmVisibleItemEntryFn)(Item const* item, uint32 entry);
+// A module may change the item entry a Player shows in PLAYER_VISIBLE_ITEM_*: the callback gets the item and its own entry and returns the entry to show. One callback, registered at startup.
+void McmRegisterVisibleItemEntry(McmVisibleItemEntryFn fn);
+uint32 McmVisibleItemEntry(Item const* item, uint32 entry);
 
 // ---- skill / race / class rows -----------------------------------------------------------------------------------------------
 // A module that keeps its own (merged) SkillRaceClassInfo rows answers the core's GetSkillRaceClassInfo first; null = ask the dbc.

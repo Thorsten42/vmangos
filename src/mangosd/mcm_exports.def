@@ -4483,6 +4483,7 @@ EXPORTS
     ?McmRegisterTargetTypeStep@@YAXEP6APEAVWorldObject@@PEAV1@0PEAVMap@@IIPEBVSpellEntry@@PEBUScriptInfo@@@ZP6A_NIIPEBDI@Z@Z
     ?McmRegisterVisibilityDistance@@YAXP6AMPEBVWorldObject@@M@Z@Z
     ?McmRegisterVisibilityFilter@@YAXP6A_NPEBVWorldObject@@PEBVPlayer@@@Z@Z
+    ?McmRegisterVisibleItemEntry@@YAXP6AIPEBVItem@@I@Z@Z
     ?McmRegisterWorldHooks@@YAXAEBUMcmWorldHooks@@@Z
     ?McmResolveTargetType@@YAPEAVWorldObject@@EPEAV1@0PEAVMap@@IIPEBVSpellEntry@@@Z
     ?McmRunAreaTriggerHooks@@YAXPEAVPlayer@@I@Z
@@ -4507,6 +4508,7 @@ EXPORTS
     ?McmTranslateConditionRow@@YAXIAEAVConditionEntry@@@Z
     ?McmTranslateScriptRow@@YAXPEBDAEAUScriptInfo@@@Z
     ?McmVisibilityDistance@@YAMPEBVWorldObject@@M@Z
+    ?McmVisibleItemEntry@@YAIPEBVItem@@I@Z
     ?McmVisibleTo@@YA_NPEBVWorldObject@@PEBVPlayer@@@Z
     ?MeetsSelectAttackingRequirement@Creature@@IEBA_NPEBVUnit@@PEBVSpellEntry@@I@Z
     ?MeleeDamageBonusDone@SpellCaster@@QEAAMPEBVUnit@@MW4WeaponAttackType@@PEBVSpellEntry@@W4SpellEffectIndex@@W4DamageEffectType@@IPEAVSpell@@_N@Z
@@ -5728,7 +5730,7 @@ EXPORTS
     ?SetVisible@ReputationMgr@@AEAAXPEAUFactionState@@@Z
     ?SetVisible@ReputationMgr@@QEAAXPEBUFactionEntry@@@Z
     ?SetVisible@ReputationMgr@@QEAAXPEBUFactionTemplateEntry@@@Z
-    ?SetVisibleItemSlot@Player@@AEAAXEPEBVItem@@@Z
+    ?SetVisibleItemSlot@Player@@QEAAXEPEBVItem@@@Z
     ?SetWalk@Unit@@QEAAX_N0@Z
     ?SetWanderDistance@Creature@@QEAAXM@Z
     ?SetWaterBreathingIntervalMultiplier@Player@@QEAAXM@Z

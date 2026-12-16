@@ -28,6 +28,7 @@ enum McmHookId : std::uint32_t
     MCM_HOOK_OBJECT_SCALE = 4,      // to every WorldScript before a Creature / GameObject takes its scale (McmHookObjectScale); a module may change scale
     MCM_HOOK_WAYPOINT_MOVE_OPTIONS = 5, // to every WorldScript before a waypoint move is launched (McmHookWaypointMoveOptions); a module may change move_options
     MCM_HOOK_PLAYER_GOSSIP_HELLO = 6, // to every WorldScript when a Player opens a creature's gossip (McmHookPlayerGossipHello); return value ignored
+    MCM_HOOK_PLAYER_EQUIP_ITEM = 7, // to every WorldScript when a Player equips an item (McmHookPlayerEquipItem); return value ignored
     MCM_HOOK_COUNT
 };
 
@@ -56,6 +57,12 @@ struct McmHookPlayerGossipHello : McmHookArgs
 {
     void* player;                   // Player*
     void* creature;                 // Creature* the player talks to
+};
+
+struct McmHookPlayerEquipItem : McmHookArgs
+{
+    void* player;                   // Player*
+    void* item;                     // Item* being equipped
 };
 
 struct McmHookWorldStarted : McmHookArgs
