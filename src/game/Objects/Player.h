@@ -1185,6 +1185,9 @@ class Player final: public Unit
         void UpdateForQuestWorldObjects();
         bool CanShareQuest(uint32 questId) const;
         QuestStatusMap& GetQuestStatusMap() { return mQuestStatus; };
+        QuestStatusMap& getQuestStatusMap() { return mQuestStatus; }
+        // Hardcore mode does not exist on this core.
+        bool IsHardcore() const { return false; }
 
         void SendQuestCompleteEvent(uint32 questId) const;
         void SendQuestReward(Quest const* pQuest, uint32 XP) const;

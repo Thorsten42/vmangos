@@ -376,8 +376,10 @@ EXPORTS
     ??0FollowerAI@@QEAA@PEAVCreature@@@Z
     ??0GameEventMgr@@QEAA@XZ
     ??0GameObject@@QEAA@XZ
+    ??0GameObjectData@@QEAA@XZ
     ??0GossipMenu@@QEAA@PEAVWorldSession@@@Z
     ??0Group@@QEAA@XZ
+    ??0HostileReference@@QEAA@PEAVUnit@@PEAVThreatManager@@M@Z
     ??0InstanceData@@QEAA@PEAVMap@@@Z
     ??0Item@@QEAA@XZ
     ??0LFGMgr@@QEAA@XZ
@@ -439,6 +441,7 @@ EXPORTS
     ??1GameObject@@UEAA@XZ
     ??1GossipMenu@@QEAA@XZ
     ??1Group@@QEAA@XZ
+    ??1HostileReference@@UEAA@XZ
     ??1InstanceData@@UEAA@XZ
     ??1Item@@UEAA@XZ
     ??1LFGMgr@@QEAA@XZ
@@ -487,6 +490,7 @@ EXPORTS
     ??_7DynamicObject@@6B@ DATA
     ??_7FollowerAI@@6B@ DATA
     ??_7GameObject@@6B@ DATA
+    ??_7HostileReference@@6B@ DATA
     ??_7InstanceData@@6B@ DATA
     ??_7Item@@6B@ DATA
     ??_7Map@@6B@ DATA
@@ -644,6 +648,7 @@ EXPORTS
     ?Ambush@ScriptedAI@@QEAAXPEAVUnit@@I@Z
     ?ApplyAttackTimePercentMod@Unit@@QEAAXW4WeaponAttackType@@M_N1@Z
     ?ApplyAuraModifiers@SpellAuraHolder@@QEAAX_N0@Z
+    ?ApplyCastTimePercentMod@Unit@@QEAAXM_N@Z
     ?ApplyDiminishingAura@Unit@@QEAAXW4DiminishingGroup@@_N@Z
     ?ApplyDiminishingToDuration@Unit@@QEAAXW4DiminishingGroup@@AEAHPEBVWorldObject@@W4DiminishingLevels@@_N@Z
     ?ApplyDynamicRespawnDelay@Creature@@QEAAXAEAI@Z
@@ -983,6 +988,7 @@ EXPORTS
     ?CompleteQuest@Player@@QEAAXI@Z
     ?ComputeExclusive@Aura@@QEAAXXZ
     ?ComputeRespawnDelay@GameObject@@QEBAIXZ
+    ?ComputeRespawnDelay@GameObjectData@@QEBAII@Z
     ?ComputeRest@Player@@QEAAM_J_N1@Z
     ?ContainsGameObjectModel@Map@@QEBA_NAEBVGameObjectModel@@@Z
     ?ContainsGuid@CreatureGroup@@QEBA_NVObjectGuid@@@Z
@@ -1348,6 +1354,7 @@ EXPORTS
     ?FindGraveYardData@ObjectMgr@@QEBAPEBUGraveYardData@@II@Z
     ?FindGuardianWithEntry@Unit@@QEAAPEAVPet@@I@Z
     ?FindLowestHpFriendlyUnit@Unit@@QEBAPEAV1@MI_NPEAV1@@Z
+    ?FindLowestHpHostileUnit@Unit@@QEBAPEAV1@MI_NPEAV1@@Z
     ?FindMap@WorldObject@@QEBAPEAVMap@@XZ
     ?FindMasterPlayer@ObjectAccessor@@SAPEAVMasterPlayer@@PEBD@Z
     ?FindMasterPlayer@ObjectAccessor@@SAPEAVMasterPlayer@@VObjectGuid@@@Z
@@ -2169,6 +2176,7 @@ EXPORTS
     ?GetRandomAttackPoint@Unit@@QEBA_NPEBV1@AEAM11@Z
     ?GetRandomMountForRace@ObjectMgr@@QEBAIW4Races@@@Z
     ?GetRandomPoint@WorldObject@@QEBA_NMMMMAEAM00@Z
+    ?GetRandomRespawnTime@GameObjectData@@QEBAIXZ
     ?GetRank@Player@@QEBAIXZ
     ?GetRank@ReputationMgr@@QEBA?AW4ReputationRank@@PEBUFactionEntry@@@Z
     ?GetRankFromDB@Player@@SAIVObjectGuid@@@Z
@@ -6419,9 +6427,11 @@ EXPORTS
     ?_setMembersGroup@Group@@IEAA_NVObjectGuid@@E@Z
     ?_swapMembersGroup@Group@@IEAA_NVObjectGuid@@0@Z
     ?_updateLeaderFlag@Group@@IEAAX_N@Z
+    ?addThreat@HostileReference@@QEAAXM@Z
     ?addThreat@ThreatManager@@QEAAXPEAVUnit@@M@Z
     ?addThreat@ThreatManager@@QEAAXPEAVUnit@@M_NW4SpellSchoolMask@@PEBVSpellEntry@@1@Z
     ?addThreatDirectly@ThreatManager@@QEAAXPEAVUnit@@M_N@Z
+    ?addThreatPercent@HostileReference@@QEAAXH@Z
     ?append@ByteBuffer@@QEAAXAEBV1@@Z
     ?append@ByteBuffer@@QEAAXPEBD_K@Z
     ?append@ByteBuffer@@QEAAXPEBE_K@Z
@@ -6446,6 +6456,7 @@ EXPORTS
     ?erase@MotionMaster@@QEAAXV?$_Deque_iterator@V?$_Deque_val@U?$_Deque_simple_types@PEAVMovementGenerator@@@std@@@std@@@std@@@Z
     ?escape_string@Database@@QEAAXAEAV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@Z
     ?finish@Spell@@QEAAX_N@Z
+    ?fireStatusChanged@HostileReference@@AEAAXAEAVThreatRefStatusChangeEvent@@@Z
     ?frand@@YAMMM@Z
     ?from@ByteBuffer@@SA?AV1@$$QEAV?$vector@EV?$allocator@E@std@@@std@@@Z
     ?getAsyncConnection@Database@@IEBAPEAVSqlConnection@@XZ
@@ -6468,15 +6479,22 @@ EXPORTS
     ?getItemTargetGuid@SpellCastTargets@@QEBA?AVObjectGuid@@XZ
     ?getLastReachedWaypoint@MotionMaster@@QEBAIXZ
     ?getLootState@GameObject@@QEBA?AW4LootState@@XZ
+    ?getMSTime@WorldTimer@@SAIXZ
+    ?getMSTimeDiff@WorldTimer@@SAIAEBI0@Z
+    ?getMSTimeDiffToNow@WorldTimer@@SAII@Z
     ?getNGrid@Map@@AEBAPEAV?$NGrid@$0BA@VPlayer@@U?$TypeList@VPlayer@@U?$TypeList@VCreature@@U?$TypeList@VCorpse@@U?$TypeList@VCamera@@VTypeNull@@@@@@@@@@U?$TypeList@VGameObject@@U?$TypeList@VCreature@@U?$TypeList@VDynamicObject@@U?$TypeList@VCorpse@@VTypeNull@@@@@@@@@@@@II@Z
     ?getOwner@ThreatManager@@QEBAPEAVUnit@@XZ
     ?getQueryConnection@Database@@IEAAPEAVSqlConnection@@XZ
     ?getSelectedGameObject@ChatHandler@@IEAAPEAVGameObject@@XZ
     ?getSource@SpellCastTargets@@QEBAXAEAM00@Z
+    ?getSourceUnit@HostileReference@@QEAAPEAVUnit@@XZ
     ?getState@Spell@@QEBAIXZ
     ?getSummonTarget@GameObject@@QEBA?AVObjectGuid@@XZ
+    ?getTempThreatModifyer@HostileReference@@QEBAMXZ
+    ?getThreat@HostileReference@@QEBAMXZ
     ?getThreat@ThreatManager@@QEAAMPEAVUnit@@_N@Z
     ?getThreatList@ThreatManager@@QEBAAEBV?$list@PEAVHostileReference@@V?$allocator@PEAVHostileReference@@@std@@@std@@XZ
+    ?getUnitGuid@HostileReference@@QEBAAEBVObjectGuid@@XZ
     ?getUnitTarget@SpellCastTargets@@QEBAPEAVUnit@@XZ
     ?getUnitTargetGuid@SpellCastTargets@@QEBA?AVObjectGuid@@XZ
     ?handle_delayed@Spell@@QEAA_K_K@Z
@@ -6488,6 +6506,7 @@ EXPORTS
     ?isCellMarked@Map@@QEAA_NI@Z
     ?isInLineOfSight@Map@@QEBA_NMMMMMM_N0@Z
     ?isOneHandedWeapon@Item@@QEBA_NXZ
+    ?isOnline@HostileReference@@QEBA_NXZ
     ?isRaidGroup@Group@@QEBA_NXZ
     ?isSpawned@GameObject@@QEBA_NXZ
     ?isSpawnedByDefault@GameObject@@QEBA_NXZ
@@ -6506,6 +6525,8 @@ EXPORTS
     ?m_currentDiff@World@@0IA
     ?m_currentMSTime@World@@0IA
     ?m_currentTime@World@@0V?$time_point@Usystem_clock@chrono@std@@V?$duration@_JU?$ratio@$00$0DOI@@std@@@23@@chrono@std@@A
+    ?m_iPrevTime@WorldTimer@@0IA
+    ?m_iTime@WorldTimer@@0IA
     ?m_loadCommandTable@ChatHandler@@0_NA
     ?m_rbacAccountBannedPermissions@ChatHandler@@0V?$map@IIU?$less@I@std@@V?$allocator@U?$pair@$$CBII@std@@@2@@std@@A
     ?m_rbacAccountGrantedPermissions@ChatHandler@@0V?$map@IIU?$less@I@std@@V?$allocator@U?$pair@$$CBII@std@@@2@@std@@A
@@ -6517,6 +6538,7 @@ EXPORTS
     ?markCell@Map@@QEAAXI@Z
     ?modifyThreatPercent@ThreatManager@@QEAAXPEAVUnit@@H@Z
     ?needReportToTarget@ChatHandler@@MEBA_NPEAVPlayer@@@Z
+    ?next@HostileReference@@QEAAPEAV1@XZ
     ?playerLink@ChatHandler@@QEBA?AV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AEBV23@@Z
     ?playerNameToMasterPlayerPointer@ObjectAccessor@@0V?$map@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@PEAVMasterPlayer@@U?$less@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@2@V?$allocator@U?$pair@$$CBV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@PEAVMasterPlayer@@@std@@@2@@std@@A
     ?playerNameToPlayerPointer@ObjectAccessor@@0V?$map@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@PEAVPlayer@@U?$less@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@2@V?$allocator@U?$pair@$$CBV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@PEAVPlayer@@@std@@@2@@std@@A
@@ -6532,8 +6554,10 @@ EXPORTS
     ?read@SpellCastTargets@@QEAAXAEAVByteBuffer@@@Z
     ?readPackGUID@ByteBuffer@@QEAA_KXZ
     ?read_skip@ByteBuffer@@QEAAX_K@Z
+    ?removeReference@HostileReference@@QEAAXXZ
     ?reserve@ByteBuffer@@QEAAX_K@Z
     ?resetMarkedCells@Map@@QEAAXXZ
+    ?resetTempThreat@HostileReference@@QEAAXXZ
     ?resize@ByteBuffer@@QEAAX_K@Z
     ?rpos@ByteBuffer@@QEAA_K_K@Z
     ?rpos@ByteBuffer@@QEBA_KXZ
@@ -6542,6 +6566,7 @@ EXPORTS
     ?sMapStorage@@3VSQLStorage@@A DATA
     ?sSkillRaceClassInfoStore@@3V?$DBCStorage@USkillRaceClassInfoEntry@@@@A DATA
     ?sSpellRangeStore@@3V?$DBCStorage@USpellRangeEntry@@@@A DATA
+    ?setAccessibleState@HostileReference@@QEAAX_N@Z
     ?setConfig@World@@AEAAXW4eConfigBoolValues@@PEBD_N@Z
     ?setConfig@World@@AEAAXW4eConfigFloatValues@@PEBDM@Z
     ?setConfig@World@@AEAAXW4eConfigInt32Values@@PEBDH@Z
@@ -6569,7 +6594,10 @@ EXPORTS
     ?setGOTarget@SpellCastTargets@@QEAAXPEAVGameObject@@@Z
     ?setItemTarget@SpellCastTargets@@QEAAXPEAVItem@@@Z
     ?setNGrid@Map@@AEAAXPEAV?$NGrid@$0BA@VPlayer@@U?$TypeList@VPlayer@@U?$TypeList@VCreature@@U?$TypeList@VCorpse@@U?$TypeList@VCamera@@VTypeNull@@@@@@@@@@U?$TypeList@VGameObject@@U?$TypeList@VCreature@@U?$TypeList@VDynamicObject@@U?$TypeList@VCorpse@@VTypeNull@@@@@@@@@@@@II@Z
+    ?setOnlineOfflineState@HostileReference@@QEAAX_N@Z
     ?setSource@SpellCastTargets@@QEAAXMMM@Z
+    ?setTempThreat@HostileReference@@QEAAXM@Z
+    ?setTempThreatModifier@HostileReference@@QEAAXM@Z
     ?setTradeItemTarget@SpellCastTargets@@QEAAXPEAVPlayer@@@Z
     ?setUnitTarget@SpellCastTargets@@QEAAXPEAVUnit@@@Z
     ?si_destroyed@?$Singleton@VConfig@@V?$ClassLevelLockable@VConfig@@Vshared_mutex@std@@@MaNGOS@@V?$OperatorNew@VConfig@@@3@V?$ObjectLifeTime@VConfig@@@3@@MaNGOS@@0_NA DATA
@@ -6589,9 +6617,16 @@ EXPORTS
     ?si_instance@?$Singleton@VScriptMgr@@V?$SingleThreaded@VScriptMgr@@@MaNGOS@@V?$OperatorNew@VScriptMgr@@@3@V?$ObjectLifeTime@VScriptMgr@@@3@@MaNGOS@@0PEAVScriptMgr@@EA DATA
     ?si_instance@?$Singleton@VWorld@@V?$SingleThreaded@VWorld@@@MaNGOS@@V?$OperatorNew@VWorld@@@3@V?$ObjectLifeTime@VWorld@@@3@@MaNGOS@@0PEAVWorld@@EA DATA
     ?size@ByteBuffer@@QEBA_KXZ
+    ?sourceObjectDestroyLink@HostileReference@@UEAAXXZ
+    ?targetObjectBuildLink@HostileReference@@UEAAXXZ
+    ?targetObjectDestroyLink@HostileReference@@UEAAXXZ
     ?tauntApply@ThreatManager@@QEAAXPEAVUnit@@@Z
     ?tauntFadeOut@ThreatManager@@QEAAXPEAVUnit@@@Z
+    ?tick@WorldTimer@@SAIXZ
+    ?tickPrevTime@WorldTimer@@SAIXZ
+    ?tickTime@WorldTimer@@SAIXZ
     ?update@Spell@@QEAAXI@Z
+    ?updateOnlineStatus@HostileReference@@QEAAXXZ
     ?updateTradeSlotItem@SpellCastTargets@@QEAAXXZ
     ?urand@@YAIII@Z
     ?wpos@ByteBuffer@@QEAA_K_K@Z

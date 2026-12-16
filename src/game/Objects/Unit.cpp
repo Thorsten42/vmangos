@@ -9792,6 +9792,29 @@ Unit* Unit::SelectRandomFriendlyTarget(Unit const* except /*= nullptr*/, float r
 }
 
 // Returns friendly unit with the most amount of hp missing from max hp
+Unit* Unit::FindLowestHpHostileUnit(float fRange, uint32 uiMinHPDiff, bool bPercent, Unit* except) const
+{
+    // Same rule as the Tortoise core: first unit of our threat list that is hostile, in range and wounded enough.
+    for (HostileReference* ref : GetThreatManager().getThreatList())
+    {
+        Unit* pTarget = GetMap()->GetUnit(ref->getUnitGuid());
+        if (!pTarget || pTarget == except)
+            continue;
+        if (pTarget->IsAlive() && IsHostileTo(pTarget) && IsWithinDistInMap(pTarget, fRange) &&
+            ((bPercent && (100 - pTarget->GetHealthPercent() > uiMinHPDiff)) || (!bPercent && (pTarget->GetMaxHealth() - pTarget->GetHealth() > uiMinHPDiff))))
+            return pTarget;
+    }
+    return nullptr;
+}
+
+void Unit::ApplyCastTimePercentMod(float val, bool apply)
+{
+    if (val > 0)
+        SetFloatValue(UNIT_MOD_CAST_SPEED, GetFloatValue(UNIT_MOD_CAST_SPEED) * (apply ? 100.0f / (100.0f + val) : (100.0f + val) / 100.0f));
+    else
+        SetFloatValue(UNIT_MOD_CAST_SPEED, GetFloatValue(UNIT_MOD_CAST_SPEED) * (apply ? (100.0f - val) / 100.0f : 100.0f / (100.0f - val)));
+}
+
 Unit* Unit::FindLowestHpFriendlyUnit(float fRange, uint32 uiMinHPDiff, bool bPercent, Unit* except) const
 {
     std::list<Unit*> targets;

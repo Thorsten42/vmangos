@@ -60,3 +60,6 @@ ByteBuffer
 CreatureGroup
 npc_escortAI
 FollowerAI
+WorldTimer
+HostileReference
+GameObjectData
