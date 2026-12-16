@@ -95,7 +95,18 @@ enum UnitInLosReaction
 {
     ULR_ANY             = 0,
     ULR_HOSTILE         = 1,
-    ULR_NON_HOSTILE     = 2
+    ULR_NON_HOSTILE     = 2,
+    ULR_REACTION_MASK   = 0xFF                                  // the low byte of param1 is the reaction above; the bits over it are eUnitInLosFlags
+};
+
+// EVENT_T_OOC_LOS param1 bits above the reaction (the AQ40 bosses pull players by their own rule)
+enum eUnitInLosFlags
+{
+    ULF_NO_LOS              = 0x100,                            // the line of sight is not asked, range alone
+    ULF_SKIP_UNATTACKABLE   = 0x200,                            // skip a unit with a feign death or mod unattackable aura
+    ULF_PLAYERS_ONLY        = 0x400,                            // only a Player: no pet, no NPC
+    ULF_OWNER_PLAYER        = 0x800,                            // the unit seen stands for its player (pet, charmed unit); no player or a game master skips it; that player is the invoker
+    ULF_ALL                 = ULF_NO_LOS | ULF_SKIP_UNATTACKABLE | ULF_PLAYERS_ONLY | ULF_OWNER_PLAYER
 };
 
 struct CreatureEventAI_Event

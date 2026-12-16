@@ -58,3 +58,5 @@ CharmInfo
 DialogueHelper
 ByteBuffer
 CreatureGroup
+npc_escortAI
+FollowerAI

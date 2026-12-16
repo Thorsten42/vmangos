@@ -1118,6 +1118,12 @@ void instance_naxxramas::OnKTAreaTrigger(AreaTriggerEntry const* pAT)
         {
             ai->StartEncounter();
         }
+        else
+        {
+            // KT runs the EventAI rows (script_name cleared): this instance script owns the map, so the rows' own
+            // trigger refuses ("the C++ owns the map") and the pull is started here with the rows' phase-one script.
+            GetMap()->ScriptsStart(sGenericScripts, 5330368, pKT->GetObjectGuid(), pKT->GetObjectGuid());
+        }
     }
 }
 

@@ -181,8 +181,13 @@ void CreatureEventAIMgr::LoadCreatureEventAI_Events()
                         sLog.Out(LOG_DBERROR, LOG_LVL_MINIMAL, "CreatureEventAI:  Creature %u is using repeatable event(%u) with param4 < param3 (RepeatMax < RepeatMin). Event will never repeat.", temp.creature_id, i);
                     break;
                 case EVENT_T_OOC_LOS:
-                    if (temp.ooc_los.reaction > ULR_NON_HOSTILE)
-                        sLog.Out(LOG_DBERROR, LOG_LVL_MINIMAL, "CreatureEventAI:  Creature %u is using invalid reaction (%u) defined in event %u.", temp.creature_id, temp.ooc_los.reaction, i);
+                    if (temp.ooc_los.reaction & ~(uint32(ULR_REACTION_MASK) | uint32(ULF_ALL)))
+                    {
+                        sLog.Out(LOG_DBERROR, LOG_LVL_MINIMAL, "CreatureEventAI:  Creature %u has param1 %u with bits outside the reaction (0xFF) and the flags 0x100 no LoS, 0x200 skip feign death / unattackable, 0x400 players only, 0x800 the unit's owner player, defined in event %u.", temp.creature_id, temp.ooc_los.reaction, i);
+                        continue;
+                    }
+                    if ((temp.ooc_los.reaction & ULR_REACTION_MASK) > ULR_NON_HOSTILE)
+                        sLog.Out(LOG_DBERROR, LOG_LVL_MINIMAL, "CreatureEventAI:  Creature %u is using invalid reaction (%u) defined in event %u.", temp.creature_id, temp.ooc_los.reaction & ULR_REACTION_MASK, i);
                     if (temp.ooc_los.repeatMax < temp.ooc_los.repeatMin)
                         sLog.Out(LOG_DBERROR, LOG_LVL_MINIMAL, "CreatureEventAI:  Creature %u is using repeatable event(%u) with param4 < param3 (RepeatMax < RepeatMin). Event will never repeat.", temp.creature_id, i);
                     break;

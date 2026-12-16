@@ -883,17 +883,37 @@ void CreatureEventAI::UpdateEventsOn_MoveInLineOfSight(Unit* pWho)
     {
         if (itr.Event.event_type == EVENT_T_OOC_LOS)
         {
+            // param1's low byte is the reaction, the bits above it are eUnitInLosFlags
+            uint32 const reaction = itr.Event.ooc_los.reaction & ULR_REACTION_MASK;
+            uint32 const losFlags = itr.Event.ooc_los.reaction & ULF_ALL;
+
+            // ULF_OWNER_PLAYER: the unit seen stands for its player; range, line of sight and the unattackable skip stay on the unit seen itself
+            Unit* actor = pWho;
+            if (losFlags & ULF_OWNER_PLAYER)
+            {
+                Player* const owner = pWho->GetCharmerOrOwnerPlayerOrPlayerItself();
+                if (!owner || owner->IsGameMaster() || !owner->IsInMap(m_creature))
+                    continue;
+                actor = owner;
+            }
+
+            if ((losFlags & ULF_PLAYERS_ONLY) && !actor->IsPlayer())
+                continue;
+
+            if ((losFlags & ULF_SKIP_UNATTACKABLE) && (pWho->HasAuraType(SPELL_AURA_FEIGN_DEATH) || pWho->HasAuraType(SPELL_AURA_MOD_UNATTACKABLE)))
+                continue;
+
             //can trigger if closer than fMaxAllowedRange
             float fMaxAllowedRange = (float)itr.Event.ooc_los.maxRange;
 
-            //if range is ok and we are actually in LOS
+            //if range is ok and we are actually in LOS (ULF_NO_LOS: the line of sight is not asked)
             if (m_creature->IsWithinDistInMap(pWho, fMaxAllowedRange))
             {
-                if ((itr.Event.ooc_los.reaction == ULR_ANY) ||
-                    (itr.Event.ooc_los.reaction == ULR_NON_HOSTILE && !m_creature->IsHostileTo(pWho)) ||
-                    (itr.Event.ooc_los.reaction == ULR_HOSTILE && m_creature->IsHostileTo(pWho)))
-                    if (m_creature->IsWithinLOSInMap(pWho))
-                        ProcessEvent(itr, pWho);
+                if ((reaction == ULR_ANY) ||
+                    (reaction == ULR_NON_HOSTILE && !m_creature->IsHostileTo(actor)) ||
+                    (reaction == ULR_HOSTILE && m_creature->IsHostileTo(actor)))
+                    if ((losFlags & ULF_NO_LOS) || m_creature->IsWithinLOSInMap(pWho))
+                        ProcessEvent(itr, actor);
             }
         }
     }
