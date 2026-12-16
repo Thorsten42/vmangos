@@ -9,3 +9,4 @@ e5acc01a5400178ba39c8b3af3d79652 *46_script_tables.sql
 7f69429448b60a30983534cfce6ef5fe *90_state.sql
 7a15a52afadc489f7fddce8f5ee391b5 *tw_ids.txt
 ea9296efe80b6015d2ac982e004ea47b *48_vmangos_parity_flags.sql
+2fcaca133636b225b7811cd29b13ca8f *53_raid_script_name_shadow.sql
