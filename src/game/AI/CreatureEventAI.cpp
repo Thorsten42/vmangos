@@ -84,6 +84,9 @@ CreatureEventAI::CreatureEventAI(Creature* c) : BasicAI(c)
                 c->EnableMoveInLosEvent();
 
             m_CreatureEventAIList.emplace_back(i);
+            // a timer while alive starts disarmed; SET_EVENT_TIMER arms it
+            if (i.event_type == EVENT_T_TIMER_ALIVE)
+                m_CreatureEventAIList.back().Enabled = false;
         }
     }
     else if (!c->IsPet())
@@ -130,6 +133,13 @@ bool CreatureEventAI::ProcessEvent(CreatureEventAIHolder& pHolder, SpellCaster* 
 
             //Repeat Timers
             pHolder.UpdateRepeatTimer(m_creature, event.timer.repeatMin, event.timer.repeatMax);
+            break;
+        }
+        case EVENT_T_TIMER_ALIVE:
+        {
+            // no state gate: it counts for a living creature in combat, out of it and while evading. A one-shot is disabled below and SET_EVENT_TIMER arms it again.
+            if (pHolder.Event.event_flags & EFLAG_REPEATABLE)
+                pHolder.UpdateRepeatTimer(m_creature, event.timer.repeatMin, event.timer.repeatMax);
             break;
         }
         case EVENT_T_TIMER_OOC:
@@ -479,6 +489,14 @@ void CreatureEventAI::JustRespawned()
 {
     Reset();
 
+    // the timers while alive are disarmed with the creature's life
+    for (auto& i : m_CreatureEventAIList)
+        if (i.Event.event_type == EVENT_T_TIMER_ALIVE)
+        {
+            i.Enabled = false;
+            i.Time = 0;
+        }
+
     BasicAI::JustRespawned();
 
     if (m_bEmptyList)
@@ -492,7 +510,7 @@ void CreatureEventAI::JustRespawned()
 
 static bool IsSettableEventTimer(CreatureEventAI_Event const& e)
 {
-    return e.event_type == EVENT_T_TIMER_IN_COMBAT || e.event_type == EVENT_T_TIMER_OOC;
+    return e.event_type == EVENT_T_TIMER_IN_COMBAT || e.event_type == EVENT_T_TIMER_OOC || e.event_type == EVENT_T_TIMER_ALIVE;
 }
 
 bool CreatureEventAI::SetEventTimer(uint32 eventId, uint32 ms, bool onlyIfDisarmed, bool raise)
@@ -696,6 +714,14 @@ void CreatureEventAI::JustDied(Unit* killer)
 {
     Reset();
 
+    // the timers while alive are disarmed with the creature's life
+    for (auto& i : m_CreatureEventAIList)
+        if (i.Event.event_type == EVENT_T_TIMER_ALIVE)
+        {
+            i.Enabled = false;
+            i.Time = 0;
+        }
+
     if (m_bEmptyList)
         return;
 
@@ -778,6 +804,9 @@ void CreatureEventAI::EnterCombat(Unit* enemy)
                 case EVENT_T_TIMER_IN_COMBAT:
                     if (i.UpdateRepeatTimer(m_creature, event.timer.initialMin, event.timer.initialMax))
                         i.Enabled = true;
+                    break;
+                // a timer while alive keeps its time and whether it is armed through a fight
+                case EVENT_T_TIMER_ALIVE:
                     break;
                 //All normal events need to be re-enabled and their time set to 0
                 default:
@@ -1025,6 +1054,7 @@ void CreatureEventAI::UpdateEventsOn_UpdateAI(uint32 const diff, bool Combat)
             switch (i.Event.event_type)
             {
                 case EVENT_T_TIMER_OOC:
+                case EVENT_T_TIMER_ALIVE:
                 case EVENT_T_FRIENDLY_MISSING_BUFF:
                     ProcessEvent(i);
                     break;

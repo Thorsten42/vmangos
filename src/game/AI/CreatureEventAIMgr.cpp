@@ -66,7 +66,7 @@ void CreatureEventAIMgr::LoadCreatureEventAI_Events()
 
             uint32 e_type = fields[3].GetUInt32();
             //Report any errors in event
-            if (e_type >= EVENT_T_END)
+            if (e_type >= EVENT_T_END || e_type == 37)
             {
                 sLog.Out(LOG_DBERROR, LOG_LVL_MINIMAL, "CreatureEventAI:  Event %u with wrong type (%u), skipping.", i, e_type);
                 continue;
@@ -118,6 +118,24 @@ void CreatureEventAIMgr::LoadCreatureEventAI_Events()
                         sLog.Out(LOG_DBERROR, LOG_LVL_MINIMAL, "CreatureEventAI:  Creature %u is using timed event(%u) with param2 < param1 (InitialMax < InitialMin). Event will never repeat.", temp.creature_id, i);
                     if (temp.timer.repeatMax < temp.timer.repeatMin)
                         sLog.Out(LOG_DBERROR, LOG_LVL_MINIMAL, "CreatureEventAI:  Creature %u is using repeatable event(%u) with param4 < param3 (RepeatMax < RepeatMin). Event will never repeat.", temp.creature_id, i);
+                    break;
+                case EVENT_T_TIMER_ALIVE:
+                    // created disarmed (SET_EVENT_TIMER arms it), so no initial time; it counts without a state gate
+                    if (!(temp.event_flags & EFLAG_PRECISE))
+                    {
+                        sLog.Out(LOG_DBERROR, LOG_LVL_MINIMAL, "CreatureEventAI:  Creature %u has EVENT_T_TIMER_ALIVE (38) without EFLAG_PRECISE (0x80) in event %u, skipping.", temp.creature_id, i);
+                        continue;
+                    }
+                    if (temp.timer.initialMin || temp.timer.initialMax)
+                    {
+                        sLog.Out(LOG_DBERROR, LOG_LVL_MINIMAL, "CreatureEventAI:  Creature %u has EVENT_T_TIMER_ALIVE (38) with param1 or param2 set in event %u (it starts disarmed), skipping.", temp.creature_id, i);
+                        continue;
+                    }
+                    if (temp.timer.repeatMin > temp.timer.repeatMax || ((temp.event_flags & EFLAG_REPEATABLE) && !temp.timer.repeatMax))
+                    {
+                        sLog.Out(LOG_DBERROR, LOG_LVL_MINIMAL, "CreatureEventAI:  Creature %u has EVENT_T_TIMER_ALIVE (38) with a wrong repeat time (param3, param4) in event %u, skipping.", temp.creature_id, i);
+                        continue;
+                    }
                     break;
                 case EVENT_T_HP:
                 case EVENT_T_MANA:

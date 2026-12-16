@@ -74,6 +74,8 @@ enum EventAI_Type
     EVENT_T_HIT_BY_AURA             = 34,                   // AuraType, Unused, RepeatMin, RepeatMax
     EVENT_T_STEALTH_ALERT           = 35,                   // RepeatMin, RepeatMax
     EVENT_T_SPELL_HIT_TARGET        = 36,                   // SpellID, School, RepeatMin, RepeatMax
+    // 37 is not used by this core (Turtle's damage-taken event is not ported); the loader skips it.
+    EVENT_T_TIMER_ALIVE             = 38,                   // 0, 0, RepeatMin, RepeatMax. Created disarmed, armed by SET_EVENT_TIMER; counts while alive, in combat or out, evading too (checked every EVENT_UPDATE_TIME)
 
     EVENT_T_END,
 };
@@ -85,6 +87,7 @@ enum EventFlags
     EFLAG_NOT_CASTING           = 0x04,                     //Event will not occur while creature is casting a spell
     EFLAG_CHECK_RESULT          = 0x08,                     //Event will not go on cooldown if script actions fail
     EFLAG_DEBUG_ONLY            = 0x10,                     //Event only occurs in debug build
+    EFLAG_PRECISE               = 0x80,                     //Required by EVENT_T_TIMER_ALIVE (Turtle: counts on every update; here it counts every EVENT_UPDATE_TIME)
     // uint8 field
 };
 
