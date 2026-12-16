@@ -39,11 +39,15 @@ CreatureAISpellsEntry::CreatureAISpellsEntry(CreatureSpellsEntry const& EntryStr
 // https://www.reddit.com/r/wowservers/comments/834nt5/felmyst_ai_system_research/
 #define CREATURE_CASTING_DELAY 1200
 
+static bool g_spellListTurtleTiming = false;
+void McmSetSpellListTurtleTiming(bool on) { g_spellListTurtleTiming = on; }
+bool McmSpellListTurtleTiming() { return g_spellListTurtleTiming; }
+
 CreatureAI::CreatureAI(Creature* creature) :
     m_creature(creature), m_bUseAiAtControl(false),
     m_bMeleeAttack(!creature->HasStaticFlag(CREATURE_STATIC_FLAG_NO_MELEE)),
     m_bCombatMovement(!creature->HasStaticFlag(CREATURE_STATIC_FLAG_SESSILE)),
-    m_uiCastingDelay(CREATURE_CASTING_DELAY), m_uLastAlertTime(0)
+    m_uiCastingDelay(g_spellListTurtleTiming ? CREATURE_CASTING_DELAY : 0), m_uLastAlertTime(0)
 {
     SetSpellsList(creature->GetCreatureInfo()->spell_list_id);
 }
@@ -107,13 +111,27 @@ void CreatureAI::SetSpellsList(CreatureSpellsList const* pSpellsList)
         m_CreatureSpells.emplace_back(entry);
     }
     m_CreatureSpells.shrink_to_fit();
-    m_uiCastingDelay = CREATURE_CASTING_DELAY;
+    m_uiCastingDelay = g_spellListTurtleTiming ? CREATURE_CASTING_DELAY : 0;
 }
 
 // Creature spell lists are updated every 1.2 seconds. The update that finds 1.2 s accumulated spends the accumulated time and counts nothing of its own diff,
 // the way the Turtle core does: the cooldowns of a spell list run a little slower than the clock (a first cast due at 10 s comes at about 10 s, not 8.4 s).
 void CreatureAI::UpdateSpellsList(uint32 const uiDiff)
 {
+    if (!g_spellListTurtleTiming)
+    {
+        // upstream timing: the update spends its own diff as well (desync carried into the next delay)
+        if (m_uiCastingDelay <= uiDiff)
+        {
+            uint32 const uiDesync = (uiDiff - m_uiCastingDelay);
+            DoSpellsListCasts(CREATURE_CASTING_DELAY + uiDesync);
+            m_uiCastingDelay = uiDesync < CREATURE_CASTING_DELAY ? CREATURE_CASTING_DELAY - uiDesync : 0;
+        }
+        else
+            m_uiCastingDelay -= uiDiff;
+        return;
+    }
+
     if (m_uiCastingDelay >= CREATURE_CASTING_DELAY)
     {
         DoSpellsListCasts(m_uiCastingDelay);

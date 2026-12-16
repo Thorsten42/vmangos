@@ -47,6 +47,10 @@ struct CreatureAISpellsEntry : CreatureSpellsEntry
     CreatureAISpellsEntry(CreatureSpellsEntry const& EntryStruct);
 };
 
+// Spell-list batch timing: false = upstream (the update also spends its own diff); true = the Turtle timing a module switches on.
+void McmSetSpellListTurtleTiming(bool on);
+bool McmSpellListTurtleTiming();
+
 class CreatureAI
 {
     public:

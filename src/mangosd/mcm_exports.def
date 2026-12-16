@@ -6196,3 +6196,5 @@ EXPORTS
     ?McmLabSetRangeHook@@YAXP6A_NIIAEAI@Z@Z
     ?McmLabSetScale@@YA_NM@Z
     ?McmLabTryForcePick@@YAPEAVUnit@@AEBV?$vector@PEAVUnit@@V?$allocator@PEAVUnit@@@std@@@std@@@Z
+    ?McmSetSpellListTurtleTiming@@YAX_N@Z
+    ?McmSpellListTurtleTiming@@YA_NXZ
