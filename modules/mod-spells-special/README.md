@@ -60,7 +60,7 @@ data), the Sunnyglade battleground NPCs (need a core battleground) and the boss 
 | `spell_item_picnic_basket` | 56067 (1) | spells_turtle.cpp:270 | ported |
 | `spell_item_toy_train_set` | 45840 (1) | spells_turtle.cpp:298 | ported |
 | `spell_item_summon_utility_object` | 36600,46001,46002 (3) | spells_turtle.cpp:326 | ported |
-| `spell_item_guild_house_teleport` | 46010 (1) | spells_turtle.cpp:378 | blocked: needs core ObjectMgr::GetGuildHouse + GuildHouseEntry (guild-house store absent) |
+| `spell_item_guild_house_teleport` | 46010 (1) | spells_turtle.cpp:378 | ported (the guild house store of Tortoise ObjectMgr is kept by the module: characters table `guild_house`, created when missing, and `.guildhouse on/off/reload`; no core change) |
 | `spell_item_city_protector_teleport` | 46035 (1) | spells_turtle.cpp:420 | ported |
 | `spell_item_ritual_table` | 45407,45920 (2) | spells_turtle.cpp:476 | ported |
 | `spell_item_skin_change_token` | 56053 (1) | spells_turtle.cpp:508 | not registered: provided by mod-custom-character-skins |
@@ -87,9 +87,18 @@ data), the Sunnyglade battleground NPCs (need a core battleground) and the boss 
 | `go_wsg_flag` | GO 179830,179831 | battleground.cpp:212 | ported (GameObjectAI) |
 | `go_av_ryson_eye` | GO 178584 | battleground_alterac.cpp:3986 | ported (GameObjectAI) |
 
-Registered by the module: 50 ported new (spell_cast_in_combat and the three ForceConsumeCastItem scripts with API
-minors 28 and 30; gm_flight_mode without a core change), 15 replace a script of the same name
-that the core registers itself, 1 blocked on a missing core API (guild_house_teleport), 4 not registered because another module already provides the script.
+Registered by the module: 51 ported new (spell_cast_in_combat and the three ForceConsumeCastItem scripts with API
+minors 28 and 30; gm_flight_mode and guild_house_teleport without a core change), 15 replace a script of the same name
+that the core registers itself, none blocked, 4 not registered because another module already provides the script.
+
+## Guild houses
+
+Tortoise keeps the guild house teleport points in the characters table `guild_house` (guild_id, map_id, position_x/y/z,
+orientation), loaded by `ObjectMgr::LoadGuildHouses` and set by `.guild house on/off` with `.reload housing` (Tortoise
+ObjectMgr.cpp:5690-5720, Commands.cpp:333, 2696). The module keeps that store itself: at startup it creates the table if
+it is missing (same columns) and reads it; `.guildhouse on` (security 5) sets the house of the GM's guild to where the GM
+stands, `.guildhouse off` removes it, `.guildhouse reload` reads the table again. On/off change the store at once (Tortoise
+needed the reload). A Tortoise characters database brings its rows along unchanged.
 
 ## GM flight mode
 
