@@ -1256,10 +1256,6 @@ class Player final: public Unit
         void SetHCImmunityTimer(uint32 secs) { m_hardcoreImmunityTime = time(nullptr) + secs; }
         void ScheduleHardcoreItemSave() { if (!m_hardcoreSaveItemsTimer) m_hardcoreSaveItemsTimer = 1 * IN_MILLISECONDS; }
         uint32 GetTotalDeaths() const { return m_totalDeaths; }
-        // Chronoboon Displacer: the world buffs are saved in `character_aura_suspended` and removed / applied again.
-        bool SuspendWorldBuffs();
-        bool RestoreSuspendedWorldBuffs();
-        void RemoveWorldBuffsIfAlreadySuspended();
         bool IsIgnoringTitles() const { return m_isIgnoringTitles; }
         void SetIgnoringTitles(bool ignore);
         bool HasCustomFlag(CustomPlayerFlags flag) const { return (m_customFlags & flag) == flag; }
@@ -1301,9 +1297,11 @@ class Player final: public Unit
         /***                   LOAD SYSTEM                     ***/
         /*********************************************************/
 
-    private:
+    public:
+        // one aura of the character to / from its saved form (character_aura); modules keep auras of their own this way
         void LoadAura(AuraSaveStruct& saveStruct, uint32 timediff);
         bool SaveAura(SpellAuraHolder const* holder, AuraSaveStruct& saveStruct);
+    private:
         void _LoadAuras(std::unique_ptr<QueryResult> result, uint32 timediff);
         void _LoadBoundInstances(std::unique_ptr<QueryResult> result);
         bool _LoadInventory(std::unique_ptr<QueryResult> result, uint32 timediff, bool& hasEpicMount);
@@ -2605,7 +2603,7 @@ class Player final: public Unit
         uint8 m_hardcoreStatus = HARDCORE_MODE_STATUS_NONE;
         uint32 m_totalDeaths = 0;
         uint32 m_customFlags = 0;
-        uint32 m_worldBuffCheckTimer = 0;               // ms until the next check for world buffs that are suspended
+        uint32 m_unusedLayoutPad0 = 0;                  // unused: keeps the member offsets of Player stable for built modules
         bool m_isIgnoringTitles = false;                // `characters`.`ignore_titles`: the honor rank title is not shown
         uint32 m_hardcoreKickTimer = 0;
         uint32 m_hardcoreSaveItemsTimer = 0;

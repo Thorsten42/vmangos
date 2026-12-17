@@ -19,6 +19,7 @@ namespace mod_miscellaneous
     void AddSC_random_scripts_2();
     void AddSC_random_scripts_3();
     void AddSC_boss_omen();
+    void AddSC_chronoboon_world_buffs();
 }
 
 void Addmod_miscellaneousScripts()
@@ -42,5 +43,6 @@ void Addmod_miscellaneousScripts()
     mod_miscellaneous::AddSC_random_scripts_2();
     mod_miscellaneous::AddSC_random_scripts_3();
     mod_miscellaneous::AddSC_boss_omen();
+    mod_miscellaneous::AddSC_chronoboon_world_buffs();
     sLog.outString("[mod-miscellaneous] Miscellaneous's scripts registered from the module");
 }

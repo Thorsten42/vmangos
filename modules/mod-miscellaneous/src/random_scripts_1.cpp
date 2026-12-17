@@ -1,5 +1,6 @@
 #include "scriptPCH.h"
 #include "mcm_compat.h"
+#include "chronoboon_world_buffs.h"
 #include "../../mod-player-state/src/mod_player_state_api.h"
 #include "../../mod-challenge-modes/src/mod_challenge_modes_api.h"
 #include "Bag.h"
@@ -503,7 +504,7 @@ bool ItemUseSpell_item_supercharged_chronoboon_displacer(Player* pPlayer, Item* 
 	if (!pPlayer) 
         return false;	
 
-	if (!pPlayer->RestoreSuspendedWorldBuffs())
+	if (!RestoreSuspendedWorldBuffs(pPlayer))
 	{ 
 		if (SpellEntry const* spellInfo = sSpellMgr.GetSpellEntry(pItem->GetProto()->Spells[0].SpellId))
 		{
@@ -522,7 +523,7 @@ bool ItemUseSpell_item_chronoboon_displacer(Player* pPlayer, Item* pItem, const 
 	if (!pPlayer) 
         return false;
 
-	if (!pPlayer->SuspendWorldBuffs())
+	if (!SuspendWorldBuffs(pPlayer))
 	{
 		if (SpellEntry const* spellInfo = sSpellMgr.GetSpellEntry(pItem->GetProto()->Spells[0].SpellId))
 		{
