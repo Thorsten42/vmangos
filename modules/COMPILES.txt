@@ -57,3 +57,5 @@ mod-custom-merchant
 mod-honor-rules
 # 2026-12-17: WorldSafeLocs aliases for a TortoiseWoW dbc (WS/AB/AV start points and graveyards); core API minor 53
 mod-world-safe-locs
+# 2026-12-17: Sunnyglade Valley battleground (type 5, map 27) and npc_sv_*; core API minor 61
+mod-sunnyglade

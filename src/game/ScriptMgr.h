@@ -55,6 +55,7 @@ class GameObjectAI;
 class InstanceData;
 class Item;
 class Map;
+class Pet;
 class Quest;
 class SpellAuraHolder;
 class SpellCaster;
@@ -219,6 +220,14 @@ struct SpellScript
     // called where a TARGET_LOCATION_CASTER_TARGET_POSITION spell takes its destination from the unit target:
     // true lets the core set it, false means the script has set (or deliberately left unset) the destination
     virtual bool OnSetTargetDestination(Spell* /*spell*/, Unit* /*target*/) const { return true; }
+    // Hooks below are appended (API minor 59): all keep the default behaviour.
+    // called by the dispel effect for each dispelled aura, after it was removed (OnSuccessfulDispel follows once for all)
+    virtual void OnSuccessfulSpecificDispel(Spell* /*spell*/, SpellEffectIndex /*effIdx*/, uint32 /*removedAura*/, ObjectGuid const& /*removedAuraCasterGuid*/, uint32 /*dispelCount*/) const {}
+
+    // Hooks below are appended (API minor 60): all keep the default behaviour.
+    // called by the guardian summon effect for each guardian after the core set it up, right before it is added to the
+    // map; summonIndex counts the guardians of this cast from 0
+    virtual void OnSummonBeforeAdd(Spell* /*spell*/, Pet* /*summon*/, uint32 /*summonIndex*/) const {}
 };
 
 struct AuraScript
@@ -296,6 +305,10 @@ struct AuraScript
     // called when a transform aura is applied: true means the script wrote the display id (and scale) and the core's
     // own display choice is skipped
     virtual bool OnTransformDisplay(Aura* /*aura*/, uint32& /*displayId*/, float& /*scale*/) { return false; }
+    // Hooks below are appended (API minor 59): all keep the default behaviour.
+    // called for the first effect of every scripted aura of the charmer and of the charmed unit when a charm starts
+    // (apply, after the charm is set up) or ends (before the charmer is cleared); caster can be nullptr at the end
+    virtual void OnCharmStateChanged(Aura* /*aura*/, Unit* /*caster*/, Unit* /*target*/, bool /*apply*/) {}
 };
 
 struct Script

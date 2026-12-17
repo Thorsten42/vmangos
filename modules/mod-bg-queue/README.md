@@ -15,7 +15,7 @@ The module answers in this order:
   point (same map, within 50 yd), then queues as a battlemaster would.
 
 `Arena` is battleground type 4 and `Sunnyglade` type 5. A module type opens only when a module registered
-it (`mod-arena` registers 4; nothing registers 5 yet): otherwise nothing is sent (detail log line). A player
+it (`mod-arena` registers 4, `mod-sunnyglade` 5): otherwise nothing is sent (detail log line). A player
 below the minimum level gets the window with no instances, and the join is refused by the core.
 
 The message text and the checks follow TortoiseWoW `ChatHandler.cpp` (TW_BGQueue). Its

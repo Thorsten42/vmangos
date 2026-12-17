@@ -4,6 +4,8 @@
 // registers as well (eviscerate, vanish) are registered here after the core ran its AddSC, and
 // Script::RegisterSelf stores by script id, so the module's script is the one that is bound.
 #include "scriptPCH.h"
+#include "ScriptObjects.h"
+#include "Mcm/McmHooks.h"
 #include "Config/Config.h"
 #include "Item.h"
 #include "Player.h"
@@ -187,6 +189,56 @@ struct spell_rogue_eviscerate : public SpellScript
         if (player)
             if (uint32 combo = player->GetComboPoints())
                 damage += int32(GetMeleeAttackPowerAgainst(player, spell->GetUnitTarget()) * combo * 0.03f);
+    }
+};
+
+// Tortoise src/scripts/spells/spell_rogue.cpp:158
+struct spell_rogue_surprise_attack : public SpellScript
+{
+    SpellCastResult OnCheckCast(Spell* spell, bool /*strict*/) const override
+    {
+        if (!spell->m_casterUnit || spell->m_targets.getUnitTargetGuid() == spell->m_casterUnit->GetReactiveTarget(REACTIVE_ROGUE_DODGE))
+            return SPELL_CAST_OK;
+
+        return SPELL_FAILED_BAD_TARGETS;
+    }
+
+    void OnEffectDamageCalculate(Spell* spell, SpellEffectIndex /*effIdx*/, float& damage) const override
+    {
+        Player* player = CasterPlayer(spell);
+        if (!player)
+            return;
+
+        damage += int32(player->GetTotalAttackPowerValue(BASE_ATTACK) * 0.25f);
+        player->ModifyAuraState(AURA_STATE_TARGET_DODGED, false);
+    }
+};
+
+// The dodge reaction of Tortoise Unit::ProcSkillsAndReactives (Unit.cpp:9596): a rogue player whose melee or ranged attack
+// was dodged gets AURA_STATE_TARGET_DODGED and the dodging target as its REACTIVE_ROGUE_DODGE target for the reactive
+// window; the core ends both when the window runs out (Unit::UpdateReactives) or the reactives are cleared.
+class RogueDodgeReaction : public WorldScript
+{
+public:
+    RogueDodgeReaction() : WorldScript("mod-spells-rogue_dodge") {}
+
+    bool OnMcmHook(uint32 id, McmHookArgs const* args) override
+    {
+        if (id != MCM_HOOK_UNIT_ATTACK_OUTCOME || args->size < sizeof(McmHookUnitAttackOutcome))
+            return false;
+
+        McmHookUnitAttackOutcome const* outcome = static_cast<McmHookUnitAttackOutcome const*>(args);
+        if (outcome->is_victim || !(outcome->proc_extra & PROC_EX_DODGE))
+            return false;
+
+        Unit* unit = static_cast<Unit*>(outcome->unit);
+        Unit* target = static_cast<Unit*>(outcome->target);
+        if (!unit || !target || !unit->IsPlayer() || unit->GetClass() != CLASS_ROGUE)
+            return false;
+
+        unit->ModifyAuraState(AURA_STATE_TARGET_DODGED, true);
+        unit->StartReactiveTimer(REACTIVE_ROGUE_DODGE, target->GetObjectGuid());
+        return false;   // a notification: every module sees it
     }
 };
 
@@ -686,8 +738,10 @@ void Addmod_spells_rogueScripts()
         return;
     }
     RegisterSpellScript("spell_rogue_eviscerate", &GetSpellScript<spell_rogue_eviscerate>);
-    // spell_rogue_surprise_attack (Tortoise :158) is not registered: the core has no REACTIVE_ROGUE_DODGE reactive
-    // type and nothing records a dodge for the rogue (see README).
+    RegisterSpellScript("spell_rogue_surprise_attack", &GetSpellScript<spell_rogue_surprise_attack>);
+    // the dodge that makes Surprise Attack usable (MCM_HOOK_UNIT_ATTACK_OUTCOME, API minor 58)
+    McmWantHook(MCM_HOOK_UNIT_ATTACK_OUTCOME);
+    new RogueDodgeReaction();
     RegisterSpellScript("spell_rogue_noxious_assault", &GetSpellScript<spell_rogue_noxious_assault>);
     RegisterSpellScript("spell_rogue_mark_for_death", &GetSpellScript<spell_rogue_mark_for_death>);
     RegisterSpellAndAuraScript("spell_rogue_blackjack", &GetSpellScript<spell_rogue_blackjack>, &GetAuraScript<spell_rogue_blackjack>);

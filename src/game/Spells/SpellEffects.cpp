@@ -2134,8 +2134,9 @@ void Spell::EffectOpenLock(SpellEffectIndex effIdx)
             // in battleground check
             if (BattleGround *bg = player->GetBattleGround())
             {
-                // check if it's correct bg
-                if (bg->GetTypeID() == BATTLEGROUND_AB || bg->GetTypeID() == BATTLEGROUND_AV)
+                // check if it's correct bg (a module battleground type gets the click too)
+                if (bg->GetTypeID() == BATTLEGROUND_AB || bg->GetTypeID() == BATTLEGROUND_AV ||
+                    BattleGroundMgr::IsRegisteredBattleGroundType(bg->GetTypeID()))
                     bg->EventPlayerClickedOnFlag(player, gameObjTarget);
                 return;
             }
@@ -2605,6 +2606,8 @@ void Spell::EffectDispel(SpellEffectIndex effIdx)
                 unitTarget->RemoveAuraHolderDueToSpellByDispel(dispelledId, j.second, dispelledCaster);
                 if (dispelRows && mcm->auraDispelAfter)
                     mcm->auraDispelAfter(dispelledId, unitTarget, dispelledCaster.GetRawValue());
+                if (m_spellScript)
+                    m_spellScript->OnSuccessfulSpecificDispel(this, effIdx, dispelledId, dispelledCaster, j.second);
             }
             m_caster->SendMessageToSet(&data, true);
 
@@ -2936,6 +2939,9 @@ void Spell::EffectSummonGuardian(SpellEffectIndex effIdx)
         spawnCreature->InitializeDefaultName();
         spawnCreature->AIM_Initialize();
         spawnCreature->LoadCreatureAddon();
+
+        if (m_spellScript)
+            m_spellScript->OnSummonBeforeAdd(this, spawnCreature, count);
 
         map->Add((Creature*)spawnCreature);
         m_casterUnit->AddGuardian(spawnCreature);

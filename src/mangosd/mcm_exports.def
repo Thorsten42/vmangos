@@ -7105,3 +7105,38 @@ EXPORTS
     ?SendIgnoreList@PlayerSocial@@QEAAXXZ
     ?SetMasterPlayer@PlayerSocial@@QEAAXPEAVMasterPlayer@@@Z
     ?SetPlayerGuid@PlayerSocial@@QEAAXVObjectGuid@@@Z
+    ??0HonorMgr@@QEAA@PEAVPlayer@@@Z
+    ??1HonorMgr@@QEAA@XZ
+    ?Add@HonorMgr@@QEAA_NMEPEBVUnit@@@Z
+    ?CalculateRank@HonorMgr@@SA?AUHonorRankInfo@@MI@Z
+    ?CalculateRankInfo@HonorMgr@@SAXAEAUHonorRankInfo@@@Z
+    ?CalculateTotalKills@HonorMgr@@QEBAIPEAVUnit@@@Z
+    ?ClearHonorCP@HonorMgr@@QEAAXXZ
+    ?ClearHonorData@HonorMgr@@QEAAXXZ
+    ?DishonorableKillPoints@HonorMgr@@SAME@Z
+    ?GetCurrentHonorRank@HonorMgr@@QEBAEXZ
+    ?GetHighestRank@HonorMgr@@QEBA?AUHonorRankInfo@@XZ
+    ?GetLastWeekCP@HonorMgr@@QEBAMXZ
+    ?GetLastWeekHK@HonorMgr@@QEBAIXZ
+    ?GetRank@HonorMgr@@QEBA?AUHonorRankInfo@@XZ
+    ?GetRankPoints@HonorMgr@@QEBAMXZ
+    ?GetStanding@HonorMgr@@QEBAIXZ
+    ?GetStoredDK@HonorMgr@@QEBAIXZ
+    ?GetStoredHK@HonorMgr@@QEBAIXZ
+    ?HonorableKillPoints@HonorMgr@@SAMPEAVPlayer@@0I@Z
+    ?InitRankInfo@HonorMgr@@SAXAEAUHonorRankInfo@@@Z
+    ?Load@HonorMgr@@QEAAXV?$unique_ptr@VQueryResult@@U?$default_delete@VQueryResult@@@std@@@std@@@Z
+    ?Reset@HonorMgr@@QEAAXXZ
+    ?Save@HonorMgr@@QEAAXXZ
+    ?SaveStoredData@HonorMgr@@QEAAXXZ
+    ?SendPVPCredit@HonorMgr@@QEAAXPEBVUnit@@MI@Z
+    ?SetHighestRank@HonorMgr@@QEAAXE@Z
+    ?SetHighestRank@HonorMgr@@QEAAXUHonorRankInfo@@@Z
+    ?SetLastWeekCP@HonorMgr@@QEAAXM@Z
+    ?SetLastWeekHK@HonorMgr@@QEAAXI@Z
+    ?SetRank@HonorMgr@@QEAAXUHonorRankInfo@@@Z
+    ?SetRankPoints@HonorMgr@@QEAAXM@Z
+    ?SetStanding@HonorMgr@@QEAAXI@Z
+    ?SetStoredDK@HonorMgr@@QEAAXI@Z
+    ?SetStoredHK@HonorMgr@@QEAAXI@Z
+    ?Update@HonorMgr@@QEAAXXZ

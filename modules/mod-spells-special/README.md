@@ -60,7 +60,7 @@ data), the Sunnyglade battleground NPCs (need a core battleground) and the boss 
 | `spell_item_picnic_basket` | 56067 (1) | spells_turtle.cpp:270 | ported |
 | `spell_item_toy_train_set` | 45840 (1) | spells_turtle.cpp:298 | ported |
 | `spell_item_summon_utility_object` | 36600,46001,46002 (3) | spells_turtle.cpp:326 | ported |
-| `spell_item_guild_house_teleport` | 46010 (1) | spells_turtle.cpp:378 | blocked: needs core ObjectMgr::GetGuildHouse + GuildHouseEntry (guild-house store absent) |
+| `spell_item_guild_house_teleport` | 46010 (1) | spells_turtle.cpp:378 | ported (the guild house store of Tortoise ObjectMgr is kept by the module: characters table `guild_house`, created when missing, and `.guildhouse on/off/reload`; no core change) |
 | `spell_item_city_protector_teleport` | 46035 (1) | spells_turtle.cpp:420 | ported |
 | `spell_item_ritual_table` | 45407,45920 (2) | spells_turtle.cpp:476 | ported |
 | `spell_item_skin_change_token` | 56053 (1) | spells_turtle.cpp:508 | not registered: provided by mod-custom-character-skins |
@@ -70,7 +70,7 @@ data), the Sunnyglade battleground NPCs (need a core battleground) and the boss 
 | `spell_item_spitelash_shrine_offering` | 48305 (1) | spells_turtle.cpp:609 | ported (core Spell::ForceConsumeCastItem, API minor 30) |
 | `spell_turtle_toy_collection` | 46003,46096 (2) | spells_turtle.cpp:633 | not registered: provided by mod-collection-toy |
 | `spell_item_display_debug` | 56043,56044,56045 (3) | spells_turtle.cpp:652 | ported |
-| `spell_item_gm_flight_mode` | 56046 (1) | spells_turtle.cpp:681 | blocked: needs core Player::SetFlying(bool) |
+| `spell_item_gm_flight_mode` | 56046 (1) | spells_turtle.cpp:681 | ported (SetFlying is the core's fly cheat `Player::SetCheatFly`: swim-state move flags and the anticheat exemption of `PLAYER_CHEAT_FLY`; no core change) |
 | `spell_item_jukebox` | 29999 (1) | spells_turtle.cpp:713 | ported |
 | `spell_item_illusion` | 31960,31961,31962,31963,31964,31965,3... (40) | spells_turtle.cpp:741 | ported (Player::hasIllusion flag writes dropped: member absent in this core, only read by the Tortoise per-viewer display filter) |
 | `spell_item_jukebox_music` | 57531,57532,57533,57534,57535,57536,5... (16) | spells_turtle.cpp:954 | ported |
@@ -87,5 +87,23 @@ data), the Sunnyglade battleground NPCs (need a core battleground) and the boss 
 | `go_wsg_flag` | GO 179830,179831 | battleground.cpp:212 | ported (GameObjectAI) |
 | `go_av_ryson_eye` | GO 178584 | battleground_alterac.cpp:3986 | ported (GameObjectAI) |
 
-Registered by the module: 49 ported new (spell_cast_in_combat and the three ForceConsumeCastItem scripts with API
-minors 28 and 30), 15 replace a script of the same name that the core registers itself, 2 blocked on a missing core API, 4 not registered because another module already provides the script.
+Registered by the module: 51 ported new (spell_cast_in_combat and the three ForceConsumeCastItem scripts with API
+minors 28 and 30; gm_flight_mode and guild_house_teleport without a core change), 15 replace a script of the same name
+that the core registers itself, none blocked, 4 not registered because another module already provides the script.
+
+## Guild houses
+
+Tortoise keeps the guild house teleport points in the characters table `guild_house` (guild_id, map_id, position_x/y/z,
+orientation), loaded by `ObjectMgr::LoadGuildHouses` and set by `.guild house on/off` with `.reload housing` (Tortoise
+ObjectMgr.cpp:5690-5720, Commands.cpp:333, 2696). The module keeps that store itself: at startup it creates the table if
+it is missing (same columns) and reads it; `.guildhouse on` (security 5) sets the house of the GM's guild to where the GM
+stands, `.guildhouse off` removes it, `.guildhouse reload` reads the table again. On/off change the store at once (Tortoise
+needed the reload). A Tortoise characters database brings its rows along unchanged.
+
+## GM flight mode
+
+Tortoise `Player::SetFlying` (Player.cpp:24919) sets the swimming and levitating move flags and the Tortoise movement handler
+keeps the swim flag while the player flies (MovementHandler.cpp:392). The core's fly cheat (`Player::SetCheatFly`, the
+`.cheat fly` command) gives the same flight with the swim-state flags of `Player::SetFly`, and the movement anticheat already
+exempts a player with `PLAYER_CHEAT_FLY` from the fly-hack checks, so the script calls it; nothing in the core changes.
+`.cheat status` lists the flight as "Fly".

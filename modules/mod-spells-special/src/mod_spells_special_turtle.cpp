@@ -2,6 +2,12 @@
 // Each script carries the Tortoise file and line it was taken from.
 #include "mod_spells_special.h"
 #include "Pet.h"
+#include "ScriptObjects.h"
+#include "Chat.h"
+#include "GuildMgr.h"
+
+#include <mutex>
+#include <unordered_map>
 
 namespace mod_spells_special
 {
@@ -357,6 +363,193 @@ struct spell_item_summon_utility_object : public SpellScript
     }
 };
 
+// The guild house store of Tortoise ObjectMgr (GuildHouseEntry ObjectMgr.h:409, LoadGuildHouses / GetGuildHouse
+// ObjectMgr.cpp:5690-5720), kept by the module: the characters table `guild_house` (created when missing, same columns
+// as the Tortoise one), read at startup, changed by .guildhouse.
+struct GuildHouseEntry
+{
+    uint32 map_id;
+    float position_x;
+    float position_y;
+    float position_z;
+    float orientation;
+};
+
+std::mutex g_guildHouseLock;
+std::unordered_map<uint32, GuildHouseEntry> g_guildHouses;
+
+void EnsureGuildHouseTable()
+{
+    CharacterDatabase.DirectExecute("CREATE TABLE IF NOT EXISTS `guild_house` ("
+        "`guild_id` mediumint(8) unsigned NOT NULL DEFAULT 0 COMMENT 'Identifier', "
+        "`map_id` smallint(5) unsigned NOT NULL DEFAULT 0, "
+        "`position_x` float NOT NULL DEFAULT 0, `position_y` float NOT NULL DEFAULT 0, "
+        "`position_z` float NOT NULL DEFAULT 0, `orientation` float NOT NULL DEFAULT 0, "
+        "PRIMARY KEY (`guild_id`)) ENGINE=MyISAM DEFAULT CHARSET=utf8 COMMENT='Teleportation coordinates for Guild Housing'");
+}
+
+uint32 LoadGuildHouses()
+{
+    std::unordered_map<uint32, GuildHouseEntry> houses;
+    std::unique_ptr<QueryResult> result(CharacterDatabase.Query("SELECT `guild_id`, `map_id`, `position_x`, `position_y`, `position_z`, `orientation` FROM `guild_house`"));
+    if (result)
+    {
+        do
+        {
+            Field* fields = result->Fetch();
+            GuildHouseEntry house;
+            house.map_id = fields[1].GetUInt32();
+            house.position_x = fields[2].GetFloat();
+            house.position_y = fields[3].GetFloat();
+            house.position_z = fields[4].GetFloat();
+            house.orientation = fields[5].GetFloat();
+            houses[fields[0].GetUInt32()] = house;
+        } while (result->NextRow());
+    }
+
+    std::lock_guard<std::mutex> guard(g_guildHouseLock);
+    g_guildHouses.swap(houses);
+    return uint32(g_guildHouses.size());
+}
+
+bool GetGuildHouse(uint32 guildId, GuildHouseEntry& house)
+{
+    std::lock_guard<std::mutex> guard(g_guildHouseLock);
+    auto itr = g_guildHouses.find(guildId);
+    if (itr == g_guildHouses.end())
+        return false;
+    house = itr->second;
+    return true;
+}
+
+// Tortoise spells_turtle.cpp:378
+struct spell_item_guild_house_teleport : public SpellScript
+{
+    SpellCastResult OnCheckCast(Spell* spell, bool /*strict*/) const override
+    {
+        Player* player = spell->m_caster->ToPlayer();
+        if (!player)
+            return SPELL_CAST_OK;
+
+        if (IsBusyForDeployable(player))
+        {
+            player->GetSession()->SendNotification("You cannot use this right now.");
+            return SPELL_FAILED_DONT_REPORT;
+        }
+
+        return SPELL_CAST_OK;
+    }
+
+    bool OnEffectExecute(Spell* spell, SpellEffectIndex /*effIdx*/) const override
+    {
+        Player* player = spell->m_caster->ToPlayer();
+        if (!player)
+            return false;
+
+        uint32 guildId = player->GetGuildId();
+        if (!guildId)
+        {
+            player->GetSession()->SendNotification("You don't have a guild.");
+            return false;
+        }
+
+        GuildHouseEntry guildHouse;
+        if (!GetGuildHouse(guildId, guildHouse))
+        {
+            player->GetSession()->SendNotification("Your guild doesn't have a guild house yet.");
+            return false;
+        }
+
+        player->TeleportTo(guildHouse.map_id, guildHouse.position_x, guildHouse.position_y, guildHouse.position_z, guildHouse.orientation);
+        return false;
+    }
+};
+
+// Tortoise Commands.cpp:2696 (.guild house on/off) and :333 (.reload housing) as one command: .guildhouse on sets the
+// guild house of the GM's guild to where the GM stands, off removes it, reload reads the table again. The store follows
+// at once (Tortoise needed .reload housing after on/off).
+bool HandleGuildHouseCommand(ChatHandler* handler, char* args)
+{
+    std::string const arg = args ? args : "";
+    if (arg == "reload")
+    {
+        handler->PSendSysMessage("DB table `guild_house` reloaded: %u guild houses.", LoadGuildHouses());
+        return true;
+    }
+
+    bool const on = arg == "on";
+    if (!on && arg != "off")
+    {
+        handler->SendSysMessage("Syntax: .guildhouse on / off / reload");
+        return true;
+    }
+
+    WorldSession* session = handler->GetSession();
+    Player* player = session ? session->GetPlayer() : nullptr;
+    if (!player)
+        return false;
+
+    uint32 const guildId = player->GetGuildId();
+    if (!guildId)
+    {
+        handler->SendSysMessage("You must be in the guild to add a guild house.");
+        return true;
+    }
+
+    if (on)
+    {
+        GuildHouseEntry house;
+        house.map_id = player->GetMapId();
+        house.position_x = player->GetPositionX();
+        house.position_y = player->GetPositionY();
+        house.position_z = player->GetPositionZ();
+        house.orientation = player->GetOrientation();
+        CharacterDatabase.PExecute("REPLACE INTO `guild_house` VALUES (%u, %u, %f, %f, %f, %f)",
+            guildId, house.map_id, house.position_x, house.position_y, house.position_z, house.orientation);
+        {
+            std::lock_guard<std::mutex> guard(g_guildHouseLock);
+            g_guildHouses[guildId] = house;
+        }
+        handler->PSendSysMessage("The guild house teleport for %s was created.", sGuildMgr.GetGuildNameById(guildId).c_str());
+    }
+    else
+    {
+        CharacterDatabase.PExecute("DELETE FROM `guild_house` WHERE `guild_id` = %u", guildId);
+        {
+            std::lock_guard<std::mutex> guard(g_guildHouseLock);
+            g_guildHouses.erase(guildId);
+        }
+        handler->SendSysMessage("The guild house teleport was removed.");
+    }
+    return true;
+}
+
+class GuildHouseWorld : public WorldScript
+{
+public:
+    GuildHouseWorld() : WorldScript("mod-spells-special_guild_house", { WORLDHOOK_ON_LOAD_CUSTOM_DATABASE_TABLE }) {}
+
+    void OnLoadCustomDatabaseTable() override
+    {
+        EnsureGuildHouseTable();
+        sLog.outString(">> Loaded %u guild houses", LoadGuildHouses());
+    }
+};
+
+class GuildHouseCommands : public CommandScript
+{
+public:
+    GuildHouseCommands() : CommandScript("mod-spells-special_guild_house_commands") {}
+
+    std::vector<ChatCommand> GetCommands() const override
+    {
+        ChatCommand command("guildhouse", SEC_DEVELOPER, false, nullptr, "Syntax: .guildhouse on / off / reload\n"
+            "on: your guild's house teleport goes to where you stand; off: removes it; reload: reads `guild_house` again.", nullptr);
+        command.ModuleHandler = &HandleGuildHouseCommand;
+        return { command };
+    }
+};
+
 // Tortoise spells_turtle.cpp:420
 struct spell_item_city_protector_teleport : public SpellScript
 {
@@ -558,6 +751,43 @@ struct spell_item_display_debug : public SpellScript
                 break;
             default:
                 break;
+        }
+
+        return false;
+    }
+};
+
+// Tortoise spells_turtle.cpp:681
+// Tortoise Player::SetFlying (Player.cpp:24919) puts the swimming and levitating flags on the player and its movement
+// handler keeps the swim flag while the player flies (MovementHandler.cpp:392). The core's fly cheat does the same with
+// the swim-state flags (Player::SetFly) and the movement anticheat lets a player with PLAYER_CHEAT_FLY keep them, so
+// SetFlying(on) is SetCheatFly(on) here and the item needs no core change.
+struct spell_item_gm_flight_mode : public SpellScript
+{
+    bool OnEffectExecute(Spell* spell, SpellEffectIndex /*effIdx*/) const override
+    {
+        Player* player = spell->m_caster->ToPlayer();
+        if (!player)
+            return false;
+
+        player->CastSpell(player, 14867, true);
+
+        if (player->GetDisplayId() == 6299 || player->GetDisplayId() == 4566)
+        {
+            player->SetCheatFly(false);
+            player->SetObjectScale(player->GetNativeScale());
+            player->UpdateSpeed(MOVE_SWIM, false, 1.0f);
+            player->UpdateSpeed(MOVE_RUN, false, 1.0f);
+            player->UpdateSpeed(MOVE_WALK, false, 1.0f);
+            player->DeMorph();
+        }
+        else
+        {
+            player->SetCheatFly(true);
+            player->SetDisplayId(player->GetTeam() == ALLIANCE ? 6299 : 4566);
+            player->SetObjectScale(0.7f);
+            player->UpdateSpeed(MOVE_SWIM, false, 6.0f);
+            player->NearLandTo(player->GetPositionX(), player->GetPositionY(), player->GetPositionZ() + 4.0f, player->GetOrientation());
         }
 
         return false;
@@ -1090,6 +1320,9 @@ void RegisterTurtleScripts()
     RegisterSpellScript("spell_item_picnic_basket", &GetSpellScript<spell_item_picnic_basket>);
     RegisterSpellScript("spell_item_toy_train_set", &GetSpellScript<spell_item_toy_train_set>);
     RegisterSpellScript("spell_item_summon_utility_object", &GetSpellScript<spell_item_summon_utility_object>);
+    RegisterSpellScript("spell_item_guild_house_teleport", &GetSpellScript<spell_item_guild_house_teleport>);
+    new GuildHouseWorld();
+    new GuildHouseCommands();
     RegisterSpellScript("spell_item_city_protector_teleport", &GetSpellScript<spell_item_city_protector_teleport>);
     RegisterSpellScript("spell_item_ritual_table", &GetSpellScript<spell_item_ritual_table>);
     RegisterSpellScript("spell_item_teleport_to_gm_island", &GetSpellScript<spell_item_teleport_to_gm_island>);
@@ -1097,6 +1330,7 @@ void RegisterTurtleScripts()
     RegisterSpellScript("spell_item_teresas_copper_coin", &GetSpellScript<spell_item_teresas_copper_coin>);
     RegisterSpellScript("spell_item_spitelash_shrine_offering", &GetSpellScript<spell_item_spitelash_shrine_offering>);
     RegisterSpellScript("spell_item_display_debug", &GetSpellScript<spell_item_display_debug>);
+    RegisterSpellScript("spell_item_gm_flight_mode", &GetSpellScript<spell_item_gm_flight_mode>);
     RegisterSpellScript("spell_item_jukebox", &GetSpellScript<spell_item_jukebox>);
     RegisterSpellScript("spell_item_illusion", &GetSpellScript<spell_item_illusion>);
     RegisterSpellScript("spell_item_jukebox_music", &GetSpellScript<spell_item_jukebox_music>);

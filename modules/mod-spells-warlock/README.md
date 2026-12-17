@@ -20,7 +20,7 @@ of the protected `Unit::SetStat`, and a spell-id match for the Tortoise-only mas
 | `spell_warlock_malediction_trigger` | 52670 | spell_warlock.cpp:552 | ported |
 | `spell_warlock_malediction_curse` | 702,704,1108,1490,1714,6205,7646,7658 and others (18) | spell_warlock.cpp:577 | ported |
 | `spell_warlock_life_tap` | 1454-1456,11687-11689 | spell_warlock.cpp:603 | replaces core |
-| `spell_warlock_demonic_sacrifice` | 18788-18792 | spell_warlock.cpp:658 | blocked: needs SpellScript/AuraScript hook OnCharmStateChanged (core hook absent); the core's own script of this name stays bound |
+| `spell_warlock_demonic_sacrifice` | 18788-18792 | spell_warlock.cpp:658 | replaces core (core hook AuraScript::OnCharmStateChanged, API minor 59: a sacrifice buff goes when the warlock charms a demon; the sacrifice part equals the core's `WarlockDemonicSacrificeScript`, which stays in the core) |
 | `spell_warlock_drain_soul` | 1120,8288-8289,11675,51687 | spell_warlock.cpp:690 | ported |
 | `spell_warlock_drain_life` | 689,699,709,7651,11699-11700 | spell_warlock.cpp:701 | ported |
 | `spell_warlock_hellfire` | 1949,11683-11684 | spell_warlock.cpp:717 | ported |
@@ -44,7 +44,7 @@ of the protected `Unit::SetStat`, and a spell-id match for the Tortoise-only mas
 | `spell_warlock_curse_of_doom` | 603 | spell_warlock.cpp:1494 | ported |
 | `spell_warlock_ritual_of_summoning` | 698 | spell_warlock.cpp:1507 | replaces core |
 | `spell_warlock_curse_of_idiocy` | 1010 | spell_warlock.cpp:1535 | replaces core (spell+aura) |
-| `spell_warlock_devour_magic` | 19505,19731,19734,19736 | spell_warlock.cpp:1592 | blocked: needs SpellScript hook OnSuccessfulSpecificDispel (core hook absent); the core's own script of this name stays bound |
+| `spell_warlock_devour_magic` | 19505,19731,19734,19736 | spell_warlock.cpp:1592 | replaces core (core hook SpellScript::OnSuccessfulSpecificDispel, API minor 59: the heal per dispelled aura; the core's `WarlockDevourMagicScript` heals once per dispel and stays in the core) |
 | `spell_warlock_inferno` | 1122,24670 | spell_warlock.cpp:1616 | replaces core |
 | `spell_warlock_summon_felguard` | 30146 | spell_warlock.cpp:1626 | ported (Unit::SetStat is protected: SetStatInt32Value used) |
 | `spell_warlock_summon_doomguard` | 18541,18662 | spell_warlock.cpp:1637 | ported |
@@ -53,6 +53,9 @@ of the protected `Unit::SetStat`, and a spell-id match for the Tortoise-only mas
 | `spell_warlock_ritual_of_doom` | 18540 | spell_warlock.cpp:1685 | ported (HasSpellCooldown -> !IsSpellReady) |
 | `spell_warlock_power_overwhelming` | 51714 | spell_warlock.cpp:1722 | ported |
 
-36 registrations by the module (35 spell/aura names + the GameObjectAI): 30 new, 6 replace a script of the same
+38 registrations by the module (37 spell/aura names + the GameObjectAI): 30 new, 8 replace a script of the same
 name that the core registers itself (conflagrate, life_tap, create_healthstone, ritual_of_summoning,
-curse_of_idiocy, inferno). 2 blocked and not registered (demonic_sacrifice and devour_magic, which keep the core's script).
+curse_of_idiocy, inferno, and since API minor 59 demonic_sacrifice and devour_magic). None blocked. The core's own
+demonic_sacrifice and devour_magic scripts stay in the core (bound again with the module off) until the module ones are
+proven equal on a server: Demonic Sacrifice casts the same buff per demon entry; Devour Magic heals once for each dispelled
+aura instead of once per dispel (Devour Magic dispels one aura, so the result is the same).

@@ -1663,6 +1663,15 @@ private:
 // Tortoise spell_shaman.cpp:1601
 struct spell_shaman_feral_spirit : public SpellScript
 {
+    // core hook SpellScript::OnSummonBeforeAdd (API minor 60)
+    void OnSummonBeforeAdd(Spell* spell, Pet* summon, uint32 summonIndex) const override
+    {
+        if (!spell->m_casterUnit)
+            return;
+
+        summon->InitStatsForLevel(spell->m_casterUnit->GetLevel());
+        summon->SetFollowAngle(PET_FOLLOW_ANGLE + summonIndex * M_PI_F);
+    }
 
     void OnSummon(Spell* spell, Creature* summon) const override
     {

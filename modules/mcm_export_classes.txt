@@ -75,3 +75,5 @@ GuildMgr
 AuctionHouseMgr
 Bag
 PlayerSocial
+# Sunnyglade Valley battleground (mod-sunnyglade): HonorMgr::Add for the skirmish honor
+HonorMgr

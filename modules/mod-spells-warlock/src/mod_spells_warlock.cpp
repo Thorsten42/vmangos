@@ -670,7 +670,39 @@ struct spell_warlock_life_tap : public SpellScript
     }
 };
 
-// Tortoise spell_warlock.cpp:658 spell_warlock_demonic_sacrifice: not ported, needs SpellScript/AuraScript hook OnCharmStateChanged (absent in the core)
+// Tortoise spell_warlock.cpp:658
+struct spell_warlock_demonic_sacrifice : public SpellScript, public AuraScript
+{
+    bool OnEffectExecute(Spell* spell, SpellEffectIndex effIdx) const override
+    {
+        if (effIdx != EFFECT_INDEX_0 || !spell->m_casterUnit || !spell->GetUnitTarget())
+            return true;
+
+        uint32 spellId = 0;
+        switch (spell->GetUnitTarget()->GetEntry())
+        {
+            case 416:  spellId = SPELL_WARLOCK_BURNING_WISH; break; // Imp
+            case 417:  spellId = SPELL_WARLOCK_FEL_ENERGY; break; // Felhunter
+            case 1860: spellId = SPELL_WARLOCK_FEL_STAMINA; break; // Voidwalker
+            case 1863: spellId = SPELL_WARLOCK_TOUCH_OF_SHADOW; break; // Succubus
+            default:
+                sLog.outError("Demonic Sacrifice: Unhandled creature entry (%u) case.", spell->GetUnitTarget()->GetEntry());
+                return true;
+        }
+
+        spell->m_casterUnit->CastSpell(spell->m_casterUnit, spellId, true);
+        return true;
+    }
+
+    // core hook AuraScript::OnCharmStateChanged (API minor 59)
+    void OnCharmStateChanged(Aura* aura, Unit* caster, Unit* demon, bool apply) override
+    {
+        if (!apply || !aura || !caster || aura->GetTarget() != caster || !IsControlledDemon(demon))
+            return;
+
+        aura->GetTarget()->RemoveAurasDueToSpell(aura->GetId());
+    }
+};
 
 // Tortoise spell_warlock.cpp:690
 struct spell_warlock_drain_soul : public AuraScript
@@ -1599,7 +1631,31 @@ struct spell_warlock_curse_of_idiocy : public SpellScript, public AuraScript
     }
 };
 
-// Tortoise spell_warlock.cpp:1592 spell_warlock_devour_magic: not ported, needs SpellScript hook OnSuccessfulSpecificDispel (absent in the core)
+// Tortoise spell_warlock.cpp:1592
+struct spell_warlock_devour_magic : public SpellScript
+{
+    // core hook SpellScript::OnSuccessfulSpecificDispel (API minor 59)
+    void OnSuccessfulSpecificDispel(Spell* spell, SpellEffectIndex effIdx, uint32 /*removedAura*/, ObjectGuid const& /*removedAuraCasterGuid*/, uint32 /*dispelCount*/) const override
+    {
+        if (effIdx != EFFECT_INDEX_0 || !spell->m_casterUnit)
+            return;
+
+        uint32 healSpell = 0;
+        switch (spell->m_spellInfo->Id)
+        {
+            case SPELL_WARLOCK_DEVOUR_MAGIC_R1: healSpell = SPELL_WARLOCK_DEVOUR_MAGIC_EFFECT_R1; break;
+            case SPELL_WARLOCK_DEVOUR_MAGIC_R2: healSpell = SPELL_WARLOCK_DEVOUR_MAGIC_EFFECT_R2; break;
+            case SPELL_WARLOCK_DEVOUR_MAGIC_R3: healSpell = SPELL_WARLOCK_DEVOUR_MAGIC_EFFECT_R3; break;
+            case SPELL_WARLOCK_DEVOUR_MAGIC_R4: healSpell = SPELL_WARLOCK_DEVOUR_MAGIC_EFFECT_R4; break;
+            default:
+                sLog.Out(LOG_SCRIPTS, LOG_LVL_DEBUG, "Spell for Devour Magic %d not handled in spell_warlock_devour_magic", spell->m_spellInfo->Id);
+                break;
+        }
+
+        if (healSpell)
+            spell->m_casterUnit->CastSpell(spell->m_casterUnit, healSpell, true);
+    }
+};
 
 // Tortoise spell_warlock.cpp:1616
 struct spell_warlock_inferno : public SpellScript
@@ -1748,6 +1804,7 @@ void Addmod_spells_warlockScripts()
     RegisterSpellScript("spell_warlock_malediction_trigger", &GetSpellScript<spell_warlock_malediction_trigger>);
     RegisterSpellScript("spell_warlock_malediction_curse", &GetSpellScript<spell_warlock_malediction_curse>);
     RegisterSpellScript("spell_warlock_life_tap", &GetSpellScript<spell_warlock_life_tap>);
+    RegisterSpellAndAuraScript("spell_warlock_demonic_sacrifice", &GetSpellScript<spell_warlock_demonic_sacrifice>, &GetAuraScript<spell_warlock_demonic_sacrifice>);
     RegisterAuraScript("spell_warlock_drain_soul", &GetAuraScript<spell_warlock_drain_soul>);
     RegisterAuraScript("spell_warlock_drain_life", &GetAuraScript<spell_warlock_drain_life>);
     RegisterAuraScript("spell_warlock_hellfire", &GetAuraScript<spell_warlock_hellfire>);
@@ -1771,6 +1828,7 @@ void Addmod_spells_warlockScripts()
     RegisterAuraScript("spell_warlock_curse_of_doom", &GetAuraScript<spell_warlock_curse_of_doom>);
     RegisterSpellScript("spell_warlock_ritual_of_summoning", &GetSpellScript<spell_warlock_ritual_of_summoning>);
     RegisterSpellAndAuraScript("spell_warlock_curse_of_idiocy", &GetSpellScript<spell_warlock_curse_of_idiocy>, &GetAuraScript<spell_warlock_curse_of_idiocy>);
+    RegisterSpellScript("spell_warlock_devour_magic", &GetSpellScript<spell_warlock_devour_magic>);
     RegisterSpellScript("spell_warlock_inferno", &GetSpellScript<spell_warlock_inferno>);
     RegisterSpellScript("spell_warlock_summon_felguard", &GetSpellScript<spell_warlock_summon_felguard>);
     RegisterSpellScript("spell_warlock_summon_doomguard", &GetSpellScript<spell_warlock_summon_doomguard>);
