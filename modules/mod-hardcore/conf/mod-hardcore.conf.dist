@@ -1,0 +1,12 @@
+###################################################################################################
+# mod-hardcore module configuration
+###################################################################################################
+
+[ModuleConf]
+
+# mod-hardcore.Enable
+#     Register npc_mysterious_stranger (creature 81030): the reward of quest 80388 turns the
+#     character hardcore. When 0 the module registers nothing; the quest is still given and
+#     rewarded, but nobody becomes hardcore through it.
+#     Default: 1
+mod-hardcore.Enable = 1
