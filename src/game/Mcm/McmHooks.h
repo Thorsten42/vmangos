@@ -84,6 +84,9 @@ enum McmHookId : std::uint32_t
     MCM_HOOK_HONOR_KILL_GAIN = 49,          // HonorMgr::HonorableKillPoints / BattleGround::GetBonusHonorFromKill: the honor of one kill by the level/rank formula (McmHookHonorKillGain)
     MCM_HOOK_HONOR_KILL_REWARD = 50,        // Player::RewardHonorOnDeath: whether a dead player gives honor, and each rewarded player's share (McmHookHonorKillReward)
     MCM_HOOK_BG_BONUS_HONOR = 51,           // BattleGround::RewardBonusHonorToTeam: the bonus honor of a battleground objective or result (McmHookBgBonusHonor)
+    MCM_HOOK_HONOR_PERIOD_END = 52,         // HonorMaintenancer::DoMaintenance: before the city titles of a weekly period are assigned, and after its rank points are written (McmHookHonorPeriodEnd)
+    MCM_HOOK_HONOR_UPDATE = 53,             // HonorMgr::Update: before the rank is computed from the rank points (McmHookHonorUpdate)
+    MCM_HOOK_BG_REPUTATION = 54,            // BattleGround::RewardReputationToTeam: the reputation every player of a team gets (McmHookBgReputation)
     MCM_HOOK_COUNT
 };
 
@@ -545,6 +548,30 @@ struct McmHookBgBonusHonor : McmHookArgs
     std::uint32_t weekend;          // 1 = the battleground's weekend holiday is active
     std::uint32_t team;             // Team that gets it
     std::uint32_t honor;            // in: the core's honor; out: the honor every player of the team gets (0 = none)
+};
+
+struct McmHookHonorPeriodEnd : McmHookArgs
+{
+    std::uint32_t stage;            // 0 = before the core assigns the city titles (only when PvP.CityProtector is on); 1 = after the rank points,
+                                    // highest ranks and last-week kills of the period are written to the characters table
+    std::uint32_t city_protector;   // PvP.CityProtector (1 = on)
+    std::uint32_t skip;             // stage 0: in: 0; out: 1 = the core does not assign the city titles of this period
+};
+
+struct McmHookHonorUpdate : McmHookArgs
+{
+    void* player;                   // Player*
+    float rank_points;              // in: the player's rank points; out: the rank points to keep (the rank and the honor fields are computed from them)
+};
+
+struct McmHookBgReputation : McmHookArgs
+{
+    void* battleground;             // BattleGround*
+    std::uint32_t bg_type_id;       // BattleGroundTypeId
+    std::uint32_t weekend;          // 1 = the battleground's weekend holiday is active
+    std::uint32_t faction_id;       // the faction the reputation is for
+    std::uint32_t team;             // Team that gets it
+    std::uint32_t reputation;       // in: the core's reputation; out: the reputation every player of the team gets, before the player's own gain rate (0 = none)
 };
 
 #endif

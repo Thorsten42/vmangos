@@ -67,3 +67,6 @@ AbilityTimer
 BattleGround
 BattleGroundMgr
 BattleGroundQueue
+MailDraft
+MailReceiver
+MailSender

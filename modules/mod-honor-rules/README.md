@@ -48,12 +48,30 @@ Honor rules with immediate rank points instead of the vmangos weekly pool. Witho
 - Spell effect "add honor" (honor type quest): `max(1, ceil(base points x SpellHonorFactor))`, factor 0.1 (spell 31420 bp
   198 -> 20).
 - A player kill inside the Gurubashi Arena ring (area 2177) that counts for honor gives a Bloody Coin 50015 with the line
-  "Arena Spectator throws you a coin." (`ArenaCoin`).
+  "Arena Spectator throws you a coin." (`ArenaCoin`). A pet's or a charmed creature's victim gives none (no hook there).
+- Rank points cap (`MCM_HOOK_HONOR_UPDATE`): at every honor update (login, kill, command) positive rank points above the
+  level's maximum are cut to it (`CapRankPointsOnUpdate`).
+- City protector (`MCM_HOOK_HONOR_PERIOD_END`, `CityProtector`, needs `PvP.CityProtector = 1` in mangosd.conf): at the weekly
+  maintenance, after the week's columns are written, every flag 0x0400 is cleared and each race's character with the most
+  honorable kills of the closed week (`honor_last_week_hk` > 0, highest; a tie: whichever the database returns first) gets it;
+  the core's standing rule is skipped. The title and the flag at login stay the core's (`Player::SetCityTitle`, title = race).
+  A city protector without the City Protector's Medallion 50056 (bags and bank) gets it by mail at login: subject
+  "City Protector", sender creature 4968, 30 days.
+- PvP bounty quests (`BountyQuests`): 39981 "Slay the Honorable" and 39980 "Slay the Dishonorable". At world start the module
+  reads `character_honor_cp`, keeps the latest `date` only and counts the honorable (type 1) / dishonorable (type 2) records
+  per character; the most (a tie: the lowest guid) is the target, its name in the end text "End <name>'s life." A solo kill
+  of the target (the killer's own PvP kill, not a group reward) completes the quest of the killer. The weekly maintenance
+  deletes both quests from `character_queststatus`; the daily reset is mod-daily-quest-timer's.
+- Battleground reputation (`MCM_HOOK_BG_REPUTATION`): every battleground reputation reward is multiplied by the
+  battleground's rate (`BattleGround.Rate.Reputation.AV` 0.85, `.WS` 1.15, `.AB` 1.15, others 1), truncated, at least 1.
+  The Arathi resource tick is `BattleGround.AB.WeekendReputation` (20) on the Arathi weekend: tick 11 (weekend 23).
 
 Conf: `mod-honor-rules.Enable`, `.Rate` (1), `.WeeklyHonorCap` (20000), `.RacialLeaderHonor` (49), `.KillExpFactor` (18.83,
 0 = the core's formula), `.OpenWorldHonorMultiplier` (1.5), `.NoHonorInRaids` (1), `.NoHonorFromResurrectionSickness` (1),
 `.BattleGroundTables` (1), `.BattleGround.Rate.AV` (0.75), `.BattleGround.Rate.WS` (1.25), `.BattleGround.Rate.AB` (1.25),
-`.SpellHonorFactor` (0.1, 0 = the spell's base points), `.ArenaCoin` (1). Core API minor 52.
+`.SpellHonorFactor` (0.1, 0 = the spell's base points), `.ArenaCoin` (1), `.CapRankPointsOnUpdate` (1), `.CityProtector` (1),
+`.BountyQuests` (1), `.BattleGround.Rate.Reputation.AV` (0.85), `.WS` (1.15), `.AB` (1.15), `.BattleGround.AB.WeekendReputation`
+(20). Core API minor 53.
 Uses the header of mod-custom-merchant (no link to its library); the merchant sells for the same honor.
 
 ## Character import
@@ -67,4 +85,4 @@ honor columns as they are (they are already in the new scale; the weekly pool mu
 - the spendable currency: the source's `character_pvp_currency` into `character_merchant_currency`
   (`honor`, `conquest`, `weekly_honor`, `week_begin_day`)
 
-Not yet here: daily PvP quests, the city protector.
+The bounty quests' givers (creature 60053, game objects 1000075, 1000076, 1000223) come from the world database.

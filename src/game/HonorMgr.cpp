@@ -352,12 +352,35 @@ void HonorMaintenancer::DoMaintenance()
 
         if (sWorld.getConfig(CONFIG_BOOL_ENABLE_CITY_PROTECTOR))
         {
-            sLog.Out(LOG_HONOR, LOG_LVL_BASIC, "[MAINTENANCE] Assign city titles.");
-            SetCityRanks();
+            // a module may assign the city titles by its own rule (MCM_HOOK_HONOR_PERIOD_END, Mcm/McmHooks.h)
+            bool skipCityRanks = false;
+            if (McmHookWanted(MCM_HOOK_HONOR_PERIOD_END))
+            {
+                McmHookHonorPeriodEnd mcmHook;
+                McmHookInit(mcmHook, MCM_HOOK_HONOR_PERIOD_END);
+                mcmHook.stage = 0;
+                mcmHook.city_protector = 1;
+                McmFireHook(mcmHook);
+                skipCityRanks = mcmHook.skip != 0;
+            }
+            if (!skipCityRanks)
+            {
+                sLog.Out(LOG_HONOR, LOG_LVL_BASIC, "[MAINTENANCE] Assign city titles.");
+                SetCityRanks();
+            }
         }
 
         sLog.Out(LOG_HONOR, LOG_LVL_BASIC, "[MAINTENANCE] Flush rank points.");
         FlushRankPoints();
+
+        if (McmHookWanted(MCM_HOOK_HONOR_PERIOD_END))
+        {
+            McmHookHonorPeriodEnd mcmHook;
+            McmHookInit(mcmHook, MCM_HOOK_HONOR_PERIOD_END);
+            mcmHook.stage = 1;
+            mcmHook.city_protector = sWorld.getConfig(CONFIG_BOOL_ENABLE_CITY_PROTECTOR) ? 1 : 0;
+            McmFireHook(mcmHook);
+        }
 
         CreateCalculationReport();
 
@@ -924,6 +947,17 @@ void HonorMgr::Update()
 {
     if (!m_owner)
         return;
+
+    // a module may correct the rank points first (MCM_HOOK_HONOR_UPDATE, Mcm/McmHooks.h)
+    if (McmHookWanted(MCM_HOOK_HONOR_UPDATE))
+    {
+        McmHookHonorUpdate mcmHook;
+        McmHookInit(mcmHook, MCM_HOOK_HONOR_UPDATE);
+        mcmHook.player = m_owner;
+        mcmHook.rank_points = m_rankPoints;
+        McmFireHook(mcmHook);
+        m_rankPoints = finiteAlways(mcmHook.rank_points);
+    }
 
     uint32 todayHK = 0;
     uint32 todayDK = 0;
