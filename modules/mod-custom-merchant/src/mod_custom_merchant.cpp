@@ -1,6 +1,7 @@
 // Custom merchant over the addon bus (prefix TW_Merchant, guild chat, JSON): a creature with rows in `custom_merchant` sells items for
 // item barter, honor and arena (conquest) points, gated by an optional condition. `itemextendedcost` gives the prices.
-// This core has no spendable honor / conquest points: the module keeps them in `character_merchant_currency` (guid, honor, conquest);
+// This core has no spendable honor / conquest points: the module keeps them in `character_merchant_currency` (guid, honor, conquest,
+// weekly_honor, week_begin_day) through mod_custom_merchant_currency.h, which other modules use to credit earned honor;
 // a GM grants them with `.merchantcurrency <honor> <conquest>` on the selected player. Items use no copper.
 #include "scriptPCH.h"
 #include "ScriptObjects.h"
@@ -8,6 +9,7 @@
 #include "Chat.h"
 #include "Conditions.h"
 #include "HonorMgr.h"
+#include "mod_custom_merchant_currency.h"
 
 #include <array>
 #include <map>
@@ -61,9 +63,9 @@ namespace
 
     void Currency(Player* player, uint32& honor, uint32& conquest)
     {
-        honor = conquest = 0;
-        std::unique_ptr<QueryResult> r(CharacterDatabase.PQuery("SELECT `honor`, `conquest` FROM `character_merchant_currency` WHERE `guid` = %u", player->GetGUIDLow()));
-        if (r) { honor = r->Fetch()[0].GetUInt32(); conquest = r->Fetch()[1].GetUInt32(); }
+        mod_custom_merchant::PvpCurrency const& c = mod_custom_merchant::GetPvpCurrency(player);
+        honor = c.honor;
+        conquest = c.conquest;
     }
 
     void Send(Player* player, std::string const& json)
@@ -171,18 +173,11 @@ namespace
             player->SendEquipError(msg, nullptr, nullptr, r.item);
             return;
         }
-        if (r.honor || r.conquest)
+        // the currency is settled (and written) before anything is granted or taken
+        if (!mod_custom_merchant::SpendPvpCurrency(player, r.honor, r.conquest))
         {
-            // Direct execution with a balance guard: the currency is settled before anything is granted or taken.
-            CharacterDatabase.DirectPExecute("UPDATE `character_merchant_currency` SET `honor` = `honor` - %u, `conquest` = `conquest` - %u WHERE `guid` = %u AND `honor` >= %u AND `conquest` >= %u",
-                r.honor, r.conquest, player->GetGUIDLow(), r.honor, r.conquest);
-            uint32 honorAfter, conquestAfter;
-            Currency(player, honorAfter, conquestAfter);
-            if (honorAfter != honor - r.honor || conquestAfter != conquest - r.conquest)
-            {
-                player->SendBuyError(BUY_ERR_NOT_ENOUGHT_MONEY, creature, r.item, 0);
-                return;
-            }
+            player->SendBuyError(BUY_ERR_NOT_ENOUGHT_MONEY, creature, r.item, 0);
+            return;
         }
         for (Cost const& c : r.costs)
             if (c.item && c.count)
@@ -211,8 +206,10 @@ namespace
             handler->SendSysMessage("Syntax: .merchantcurrency <honor> [conquest] (on the selected player)");
             return true;
         }
-        CharacterDatabase.PExecute("INSERT INTO `character_merchant_currency` (`guid`, `honor`, `conquest`) VALUES (%u, %u, %u) ON DUPLICATE KEY UPDATE `honor` = `honor` + %u, `conquest` = `conquest` + %u",
-            target->GetGUIDLow(), honor, conquest, honor, conquest);
+        if (honor)
+            mod_custom_merchant::ModifySpendableHonor(target, honor);
+        if (conquest)
+            mod_custom_merchant::ModifyConquest(target, conquest);
         handler->PSendSysMessage("Granted %u honor and %u conquest points.", honor, conquest);
         return true;
     }
@@ -223,7 +220,11 @@ namespace
     {
     public:
         MerchantWorld() : WorldScript("mod-custom-merchant_world", { WORLDHOOK_ON_LOAD_CUSTOM_DATABASE_TABLE }) {}
-        void OnLoadCustomDatabaseTable() override { Load(); }
+        void OnLoadCustomDatabaseTable() override
+        {
+            mod_custom_merchant::EnsurePvpCurrencyTable();
+            Load();
+        }
         bool OnMcmHook(uint32 id, McmHookArgs const* args) override
         {
             if (id != MCM_HOOK_PLAYER_GOSSIP_HELLO)
