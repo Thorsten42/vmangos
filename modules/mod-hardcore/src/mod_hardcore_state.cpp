@@ -104,6 +104,21 @@ namespace mod_hardcore
         return g_diffHits > 0;
     }
 
+    void DiffVetoLog(Unit const* victim)
+    {
+        static uint32 lastLog = 0;
+        uint32 const now = World::GetCurrentMSTime();
+        uint32 hits;
+        {
+            std::lock_guard<std::mutex> guard(g_diffLock);
+            hits = g_diffHits;
+        }
+        if (now - lastLog < 1000)
+            return;
+        lastLog = now;
+        sLog.outString("[mod-hardcore] %s: a lethal hit refused, slow-world counter %u, last diff %u ms, limit %u ms", victim->GetName(), hits, World::GetCurrentDiff(), g_diffProtection);
+    }
+
     uint8 StatusOf(Player const* player)
     {
         return player ? StatusOfGuid(player->GetGUIDLow()) : uint8(HARDCORE_STATUS_NONE);

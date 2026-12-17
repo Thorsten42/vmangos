@@ -261,7 +261,10 @@ namespace mod_hardcore
             }
             // no death while the server lags
             else if (hook->stage == 1 && IsHc(victim) && HitsDiffThreshold())
+            {
+                DiffVetoLog(victim);
                 hook->veto = 1;
+            }
         }
 
         void OnUnitKilled(McmHookUnitKilled* hook)

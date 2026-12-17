@@ -45,6 +45,8 @@ namespace mod_hardcore
     void LoadStateConfig();
     void OnWorldTick();
     bool HitsDiffThreshold();
+    // a lethal hit that the slow-world protection refused: one line a second with the counter and the last diff
+    void DiffVetoLog(Unit const* victim);
 
     // ---- death, level, the way in (mod_hardcore_death.cpp) ----
     void RegisterDeath();
