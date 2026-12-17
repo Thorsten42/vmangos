@@ -229,6 +229,8 @@ class BattleGround
         void PlaySoundToAll(uint32 soundId);
         void CastSpellOnTeam(uint32 spellId, Team team);
         void RewardHonorToTeam(uint32 honor, Team team);
+        // the bonus honor of an objective or result of this battleground: reason is a McmBgHonorReason (Mcm/McmHooks.h)
+        void RewardBonusHonorToTeam(uint32 honor, Team team, uint32 reason);
         void RewardReputationToTeam(uint32 factionId, uint32 reputation, Team team);
         void RewardMark(Player* player, bool winner);
         void SendRewardMarkByMail(Player* player,uint32 mark, uint32 count);

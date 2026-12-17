@@ -23,6 +23,7 @@
 #include "Player.h"
 #include "BattleGround.h"
 #include "BattleGroundAB.h"
+#include "Mcm/McmHooks.h"
 #include "GameObject.h"
 #include "BattleGroundMgr.h"
 #include "Language.h"
@@ -111,7 +112,7 @@ void BattleGroundAB::Update(uint32 diff)
                 }
                 if (m_honorScoreTics[team] >= m_honorTics)
                 {
-                    RewardHonorToTeam(BG_AB_PerTickHonor[GetLevelRangeIndex()], (team == BG_TEAM_ALLIANCE) ? ALLIANCE : HORDE);
+                    RewardBonusHonorToTeam(BG_AB_PerTickHonor[GetLevelRangeIndex()], (team == BG_TEAM_ALLIANCE) ? ALLIANCE : HORDE, MCM_BG_HONOR_AB_TICK);
                     m_honorScoreTics[team] -= m_honorTics;
                 }
                 if (!m_isInformedNearVictory && m_teamScores[team] > BG_AB_WARNING_NEAR_VICTORY_SCORE)
@@ -504,14 +505,14 @@ void BattleGroundAB::EndBattleGround(Team winner)
     if (winner == ALLIANCE)
     {
         if (isBGWeekend)
-            RewardHonorToTeam(BG_AB_WinMatchHonor[GetLevelRangeIndex()], ALLIANCE);
-        RewardHonorToTeam(BG_AB_WinMatchHonor[GetLevelRangeIndex()], ALLIANCE);
+            RewardBonusHonorToTeam(BG_AB_WinMatchHonor[GetLevelRangeIndex()], ALLIANCE, MCM_BG_HONOR_AB_WIN);
+        RewardBonusHonorToTeam(BG_AB_WinMatchHonor[GetLevelRangeIndex()], ALLIANCE, MCM_BG_HONOR_AB_WIN);
     }
     if (winner == HORDE)
     {
         if (isBGWeekend)
-            RewardHonorToTeam(BG_AB_WinMatchHonor[GetLevelRangeIndex()], HORDE);
-        RewardHonorToTeam(BG_AB_WinMatchHonor[GetLevelRangeIndex()], HORDE);
+            RewardBonusHonorToTeam(BG_AB_WinMatchHonor[GetLevelRangeIndex()], HORDE, MCM_BG_HONOR_AB_WIN);
+        RewardBonusHonorToTeam(BG_AB_WinMatchHonor[GetLevelRangeIndex()], HORDE, MCM_BG_HONOR_AB_WIN);
     }
 
     BattleGround::EndBattleGround(winner);

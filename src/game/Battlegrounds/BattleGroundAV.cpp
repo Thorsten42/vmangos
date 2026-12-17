@@ -22,6 +22,7 @@
 #include "Player.h"
 #include "BattleGround.h"
 #include "BattleGroundAV.h"
+#include "Mcm/McmHooks.h"
 #include "BattleGroundMgr.h"
 #include "Creature.h"
 #include "GameObject.h"
@@ -312,14 +313,14 @@ void BattleGroundAV::HandleKillUnit(Creature* creature, Player* killer)
         case BG_AV_BOSS_A:
             CastSpellOnTeam(BG_AV_BOSS_KILL_QUEST_SPELL, HORDE);   // this is a spell which finishes a quest where a player has to kill the boss
             RewardReputationToTeam(BG_AV_FACTION_H, m_repBoss, HORDE);
-            RewardHonorToTeam(uint32(GetBonusHonorFromKill(BG_AV_KILL_BOSS) * GetHonorModifier()), HORDE);
+            RewardBonusHonorToTeam(uint32(GetBonusHonorFromKill(BG_AV_KILL_BOSS) * GetHonorModifier()), HORDE, MCM_BG_HONOR_AV_BOSS);
             SendYellToAll(LANG_BG_AV_A_GENERAL_DEAD, LANG_UNIVERSAL, GetSingleCreatureGuid(BG_AV_HERALD, 0));
             EndBattleGround(HORDE);
             break;
         case BG_AV_BOSS_H:
             CastSpellOnTeam(BG_AV_BOSS_KILL_QUEST_SPELL, ALLIANCE); // this is a spell which finishes a quest where a player has to kill the boss
             RewardReputationToTeam(BG_AV_FACTION_A, m_repBoss, ALLIANCE);
-            RewardHonorToTeam(uint32(GetBonusHonorFromKill(BG_AV_KILL_BOSS) * GetHonorModifier()), ALLIANCE);
+            RewardBonusHonorToTeam(uint32(GetBonusHonorFromKill(BG_AV_KILL_BOSS) * GetHonorModifier()), ALLIANCE, MCM_BG_HONOR_AV_BOSS);
             SendYellToAll(LANG_BG_AV_H_GENERAL_DEAD, LANG_UNIVERSAL, GetSingleCreatureGuid(BG_AV_HERALD, 0));
             EndBattleGround(ALLIANCE);
             break;
@@ -327,7 +328,7 @@ void BattleGroundAV::HandleKillUnit(Creature* creature, Player* killer)
             if (IsActiveEvent(BG_AV_NodeEventCaptainDead_A, 0))
                 return;
             RewardReputationToTeam(BG_AV_FACTION_H, m_repCaptain, HORDE);
-            RewardHonorToTeam(GetBonusHonorFromKill(BG_AV_KILL_CAPTAIN), HORDE);
+            RewardBonusHonorToTeam(GetBonusHonorFromKill(BG_AV_KILL_CAPTAIN), HORDE, MCM_BG_HONOR_AV_CAPTAIN);
             UpdateScore(BG_TEAM_ALLIANCE, (-1) * BG_AV_RES_CAPTAIN);
             // spawn destroyed aura
             SpawnEvent(BG_AV_NodeEventCaptainDead_A, 0, true, true);
@@ -336,51 +337,51 @@ void BattleGroundAV::HandleKillUnit(Creature* creature, Player* killer)
             if (IsActiveEvent(BG_AV_NodeEventCaptainDead_H, 0))
                 return;
             RewardReputationToTeam(BG_AV_FACTION_A, m_repCaptain, ALLIANCE);
-            RewardHonorToTeam(GetBonusHonorFromKill(BG_AV_KILL_CAPTAIN), ALLIANCE);
+            RewardBonusHonorToTeam(GetBonusHonorFromKill(BG_AV_KILL_CAPTAIN), ALLIANCE, MCM_BG_HONOR_AV_CAPTAIN);
             UpdateScore(BG_TEAM_HORDE, (-1) * BG_AV_RES_CAPTAIN);
             // spawn destroyed aura
             SpawnEvent(BG_AV_NodeEventCaptainDead_H, 0, true, true);
             break;
         case BG_AV_COMMANDER_A_MORTIMER:
             RewardReputationToTeam(BG_AV_FACTION_H, m_repCommander, HORDE);
-            RewardHonorToTeam(GetBonusHonorFromKill(BG_AV_KILL_COMMANDER), HORDE);
+            RewardBonusHonorToTeam(GetBonusHonorFromKill(BG_AV_KILL_COMMANDER), HORDE, MCM_BG_HONOR_AV_COMMANDER);
             SetSpawnEventMode(BG_AV_COMMANDER_A_MORTIMER, 0, RESPAWN_STOP); // despawn mobs
             break;
         case BG_AV_COMMANDER_A_DUFFY:
             RewardReputationToTeam(BG_AV_FACTION_H, m_repCommander, HORDE);
-            RewardHonorToTeam(GetBonusHonorFromKill(BG_AV_KILL_COMMANDER), HORDE);
+            RewardBonusHonorToTeam(GetBonusHonorFromKill(BG_AV_KILL_COMMANDER), HORDE, MCM_BG_HONOR_AV_COMMANDER);
             SetSpawnEventMode(BG_AV_COMMANDER_A_DUFFY, 0, RESPAWN_STOP);
             break;
         case BG_AV_COMMANDER_A_KARLPHILIPS:
             RewardReputationToTeam(BG_AV_FACTION_H, m_repCommander, HORDE);
-            RewardHonorToTeam(GetBonusHonorFromKill(BG_AV_KILL_COMMANDER), HORDE);
+            RewardBonusHonorToTeam(GetBonusHonorFromKill(BG_AV_KILL_COMMANDER), HORDE, MCM_BG_HONOR_AV_COMMANDER);
             SetSpawnEventMode(BG_AV_COMMANDER_A_KARLPHILIPS, 0, RESPAWN_STOP);
             CompleteQuestForAll(7281);
             break;
         case BG_AV_COMMANDER_A_RANDOLPH:
             RewardReputationToTeam(BG_AV_FACTION_H, m_repCommander, HORDE);
-            RewardHonorToTeam(GetBonusHonorFromKill(BG_AV_KILL_COMMANDER), HORDE);
+            RewardBonusHonorToTeam(GetBonusHonorFromKill(BG_AV_KILL_COMMANDER), HORDE, MCM_BG_HONOR_AV_COMMANDER);
             SetSpawnEventMode(BG_AV_COMMANDER_A_RANDOLPH, 0, RESPAWN_STOP);
             break;
         case BG_AV_COMMANDER_H_DARDOSH:
             RewardReputationToTeam(BG_AV_FACTION_A, m_repCommander, ALLIANCE);
-            RewardHonorToTeam(GetBonusHonorFromKill(BG_AV_KILL_COMMANDER), ALLIANCE);
+            RewardBonusHonorToTeam(GetBonusHonorFromKill(BG_AV_KILL_COMMANDER), ALLIANCE, MCM_BG_HONOR_AV_COMMANDER);
             SetSpawnEventMode(BG_AV_COMMANDER_H_DARDOSH, 0, RESPAWN_STOP);
             break;
         case BG_AV_COMMANDER_H_LOUISPHILIPS:
             RewardReputationToTeam(BG_AV_FACTION_A, m_repCommander, ALLIANCE);
-            RewardHonorToTeam(GetBonusHonorFromKill(BG_AV_KILL_COMMANDER), ALLIANCE);
+            RewardBonusHonorToTeam(GetBonusHonorFromKill(BG_AV_KILL_COMMANDER), ALLIANCE, MCM_BG_HONOR_AV_COMMANDER);
             SetSpawnEventMode(BG_AV_COMMANDER_H_LOUISPHILIPS, 0, RESPAWN_STOP);
             CompleteQuestForAll(7282);
             break;
         case BG_AV_COMMANDER_H_MULFORT:
             RewardReputationToTeam(BG_AV_FACTION_A, m_repCommander, ALLIANCE);
-            RewardHonorToTeam(GetBonusHonorFromKill(BG_AV_KILL_COMMANDER), ALLIANCE);
+            RewardBonusHonorToTeam(GetBonusHonorFromKill(BG_AV_KILL_COMMANDER), ALLIANCE, MCM_BG_HONOR_AV_COMMANDER);
             SetSpawnEventMode(BG_AV_COMMANDER_H_MULFORT, 0, RESPAWN_STOP);
             break;
         case BG_AV_COMMANDER_H_MALGOR:
             RewardReputationToTeam(BG_AV_FACTION_A, m_repCommander, ALLIANCE);
-            RewardHonorToTeam(GetBonusHonorFromKill(BG_AV_KILL_COMMANDER), ALLIANCE);
+            RewardBonusHonorToTeam(GetBonusHonorFromKill(BG_AV_KILL_COMMANDER), ALLIANCE, MCM_BG_HONOR_AV_COMMANDER);
             SetSpawnEventMode(BG_AV_COMMANDER_H_MALGOR, 0, RESPAWN_STOP);
             break;
         case BG_AV_MINE_BOSSES_NORTH:
@@ -421,11 +422,11 @@ void BattleGroundAV::HandleKillUnit(Creature* creature, Player* killer)
             break;
         case BG_AV_LIEUTENANT_A:
             RewardReputationToTeam(BG_AV_FACTION_H, m_repCommander, HORDE);
-            RewardHonorToTeam(GetBonusHonorFromKill(BG_AV_KILL_COMMANDER), HORDE);
+            RewardBonusHonorToTeam(GetBonusHonorFromKill(BG_AV_KILL_COMMANDER), HORDE, MCM_BG_HONOR_AV_COMMANDER);
             break;
         case BG_AV_LIEUTENANT_H:
             RewardReputationToTeam(BG_AV_FACTION_A, m_repCommander, ALLIANCE);
-            RewardHonorToTeam(GetBonusHonorFromKill(BG_AV_KILL_COMMANDER), ALLIANCE);
+            RewardBonusHonorToTeam(GetBonusHonorFromKill(BG_AV_KILL_COMMANDER), ALLIANCE, MCM_BG_HONOR_AV_COMMANDER);
             break;
     }
 }
@@ -962,7 +963,7 @@ void BattleGroundAV::EndBattleGround(Team winner)
         if (towersSurvived[i])
         {
             RewardReputationToTeam(faction[i], towersSurvived[i] * m_repSurviveTower, team[i]);
-            RewardHonorToTeam(uint32(GetBonusHonorFromKill(towersSurvived[i] * BG_AV_KILL_SURVIVING_TOWER) * GetHonorModifier()), team[i]);
+            RewardBonusHonorToTeam(uint32(GetBonusHonorFromKill(towersSurvived[i] * BG_AV_KILL_SURVIVING_TOWER) * GetHonorModifier()), team[i], MCM_BG_HONOR_AV_SURVIVING_TOWERS);
         }
         sLog.Out(LOG_BASIC, LOG_LVL_DEBUG, "BattleGroundAV: EndbattleGround: bgteam: %u towers:%u honor:%u rep:%u", i, towersSurvived[i], GetBonusHonorFromKill(towersSurvived[i] * BG_AV_KILL_SURVIVING_TOWER), towersSurvived[i] * BG_AV_REP_SURVIVING_TOWER);
 
@@ -974,32 +975,32 @@ void BattleGroundAV::EndBattleGround(Team winner)
             if (gravesOwned[i])
             {
                 RewardReputationToTeam(faction[i], gravesOwned[i] * m_repOwnedGrave, team[i]);
-                RewardHonorToTeam(uint32(GetBonusHonorFromKill(gravesOwned[i] * BG_AV_KILL_SURVIVING_GRAVE) * GetHonorModifier()), team[i]);
+                RewardBonusHonorToTeam(uint32(GetBonusHonorFromKill(gravesOwned[i] * BG_AV_KILL_SURVIVING_GRAVE) * GetHonorModifier()), team[i], MCM_BG_HONOR_AV_GRAVES);
             }
         }
 
         if (minesOwned[i])
         {
             RewardReputationToTeam(faction[i], minesOwned[i] * m_repOwnedMine, team[i]);
-            RewardHonorToTeam(uint32(GetBonusHonorFromKill(minesOwned[i] * BG_AV_KILL_SURVIVING_MINE)  * GetHonorModifier()), team[i]);
+            RewardBonusHonorToTeam(uint32(GetBonusHonorFromKill(minesOwned[i] * BG_AV_KILL_SURVIVING_MINE)  * GetHonorModifier()), team[i], MCM_BG_HONOR_AV_MINES);
         }
 
         // captain survived?:
         if (!IsActiveEvent(BG_AV_NodeEventCaptainDead_A + GetTeamIndexByTeamId(team[i]), 0))
         {
             RewardReputationToTeam(faction[i], m_repSurviveCaptain, team[i]);
-            RewardHonorToTeam(GetBonusHonorFromKill(BG_AV_KILL_SURVIVING_CAPTAIN), team[i]);
+            RewardBonusHonorToTeam(GetBonusHonorFromKill(BG_AV_KILL_SURVIVING_CAPTAIN), team[i], MCM_BG_HONOR_AV_SURVIVING_CAPTAIN);
         }
     }
     bool isBGWeekend = BattleGroundMgr::IsBgWeekend(GetTypeID());
     if (isBGWeekend)
     {
-        RewardHonorToTeam(1584, ALLIANCE);
-        RewardHonorToTeam(1584, HORDE);
+        RewardBonusHonorToTeam(1584, ALLIANCE, MCM_BG_HONOR_AV_WEEKEND_COMPLETE);
+        RewardBonusHonorToTeam(1584, HORDE, MCM_BG_HONOR_AV_WEEKEND_COMPLETE);
         if (winner == HORDE)
-            RewardHonorToTeam(396, HORDE);
+            RewardBonusHonorToTeam(396, HORDE, MCM_BG_HONOR_AV_WEEKEND_WIN);
         if (winner == ALLIANCE)
-            RewardHonorToTeam(396, ALLIANCE);
+            RewardBonusHonorToTeam(396, ALLIANCE, MCM_BG_HONOR_AV_WEEKEND_WIN);
     }
     BattleGround::EndBattleGround(winner);
 }
@@ -1096,7 +1097,7 @@ void BattleGroundAV::EventPlayerDestroyedPoint(BG_AV_Nodes node)
     {
         UpdateScore(GetOtherTeamIndex(ownerTeamIdx), (-1) * BG_AV_RES_TOWER);
         RewardReputationToTeam((ownerTeam == ALLIANCE) ? BG_AV_FACTION_A : BG_AV_FACTION_H, m_repTowerDestruction, ownerTeam);
-        RewardHonorToTeam(GetBonusHonorFromKill(BG_AV_KILL_TOWER), ownerTeam);
+        RewardBonusHonorToTeam(GetBonusHonorFromKill(BG_AV_KILL_TOWER), ownerTeam, MCM_BG_HONOR_AV_TOWER);
         SendYell2ToAll(LANG_BG_AV_TOWER_TAKEN, LANG_UNIVERSAL, GetSingleCreatureGuid(BG_AV_HERALD, 0), GetNodeName(node), (ownerTeam == ALLIANCE) ? LANG_BG_ALLY : LANG_BG_HORDE);
     }
     else
