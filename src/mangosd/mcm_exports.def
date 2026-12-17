@@ -6736,3 +6736,4 @@ EXPORTS
     ?UpdateAI@PetAI@@UEAAXI@Z
     ?UpdateAI@TotemAI@@UEAAXI@Z
     ?GetTalentSpellCost@@YAII@Z
+    ?GetSpellSpecific@Spells@@YA?AW4SpellSpecific@@I@Z

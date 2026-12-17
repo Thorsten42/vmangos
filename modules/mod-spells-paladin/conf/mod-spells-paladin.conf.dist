@@ -1,0 +1,12 @@
+###################################################################################################
+# mod-spells-paladin module configuration
+###################################################################################################
+
+[ModuleConf]
+
+# mod-spells-paladin.Enable
+#     Register the Tortoise paladin spell scripts. When 0 the module registers nothing: the core's
+#     own paladin scripts (hammer of wrath, holy shock, judgement of command dummy,
+#     reckoning) stay bound and the other script names of the world database find no script.
+#     Default: 1
+mod-spells-paladin.Enable = 1
