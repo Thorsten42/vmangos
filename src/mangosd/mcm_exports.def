@@ -17,6 +17,9 @@ EXPORTS
     ??$AddToGrid@VDynamicObject@@@Map@@AEAAXPEAVDynamicObject@@PEAV?$NGrid@$0BA@VPlayer@@U?$TypeList@VPlayer@@U?$TypeList@VCreature@@U?$TypeList@VCorpse@@U?$TypeList@VCamera@@VTypeNull@@@@@@@@@@U?$TypeList@VGameObject@@U?$TypeList@VCreature@@U?$TypeList@VDynamicObject@@U?$TypeList@VCorpse@@VTypeNull@@@@@@@@@@@@AEBUCell@@@Z
     ??$AddToGrid@VGameObject@@@Map@@AEAAXPEAVGameObject@@PEAV?$NGrid@$0BA@VPlayer@@U?$TypeList@VPlayer@@U?$TypeList@VCreature@@U?$TypeList@VCorpse@@U?$TypeList@VCamera@@VTypeNull@@@@@@@@@@U?$TypeList@VGameObject@@U?$TypeList@VCreature@@U?$TypeList@VDynamicObject@@U?$TypeList@VCorpse@@VTypeNull@@@@@@@@@@@@AEBUCell@@@Z
     ??$AddToGrid@VPlayer@@@Map@@AEAAXPEAVPlayer@@PEAV?$NGrid@$0BA@VPlayer@@U?$TypeList@VPlayer@@U?$TypeList@VCreature@@U?$TypeList@VCorpse@@U?$TypeList@VCamera@@VTypeNull@@@@@@@@@@U?$TypeList@VGameObject@@U?$TypeList@VCreature@@U?$TypeList@VDynamicObject@@U?$TypeList@VCorpse@@VTypeNull@@@@@@@@@@@@AEBUCell@@@Z
+    ??$ApplySpellMod@H@Player@@QEAAHIW4SpellModOp@@AEAHPEAVSpell@@_N@Z
+    ??$ApplySpellMod@I@Player@@QEAAIIW4SpellModOp@@AEAIPEAVSpell@@_N@Z
+    ??$ApplySpellMod@M@Player@@QEAAMIW4SpellModOp@@AEAMPEAVSpell@@_N@Z
     ??$AsyncPQuery@IV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@Database@@QEAA_NP6AXV?$unique_ptr@VQueryResult@@U?$default_delete@VQueryResult@@@std@@@std@@IV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@2@@ZI1PEBDZZ
     ??$AsyncPQuery@PEAUPInfoData@@@Database@@QEAA_NP6AXV?$unique_ptr@VQueryResult@@U?$default_delete@VQueryResult@@@std@@@std@@PEAUPInfoData@@@Z1PEBDZZ
     ??$AsyncPQuery@UMassMailerQueryHandler@@PEAVMailDraft@@VMailSender@@@Database@@QEAA_NPEAUMassMailerQueryHandler@@P81@EAAXV?$unique_ptr@VQueryResult@@U?$default_delete@VQueryResult@@@std@@@std@@PEAVMailDraft@@VMailSender@@@Z23PEBDZZ
@@ -1535,6 +1538,7 @@ EXPORTS
     ?GetCastItemGuid@Aura@@QEBAAEBVObjectGuid@@XZ
     ?GetCastItemGuid@SpellAuraHolder@@QEBAAEBVObjectGuid@@XZ
     ?GetCastTime@Spell@@QEBAHXZ
+    ?GetCastTime@SpellEntry@@QEBAIPEBVSpellCaster@@PEAVSpell@@@Z
     ?GetCastedTime@Spell@@QEBAIXZ
     ?GetCaster@Aura@@QEBAPEAVUnit@@XZ
     ?GetCaster@DynamicObject@@QEBAPEAVSpellCaster@@XZ

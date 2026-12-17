@@ -39,3 +39,8 @@ irand
 MoneyToString
 =?sTalentStore@@3V?$DBCStorage@UTalentEntry@@@@A DATA
 =?sTalentTabStore@@3V?$DBCStorage@UTalentTabEntry@@@@A DATA
+# Warrior spell scripts: Player::ApplySpellMod<int/uint32/float> (member template, builtin argument) and SpellEntry::GetCastTime
+=??$ApplySpellMod@H@Player@@QEAAHIW4SpellModOp@@AEAHPEAVSpell@@_N@Z
+=??$ApplySpellMod@I@Player@@QEAAIIW4SpellModOp@@AEAIPEAVSpell@@_N@Z
+=??$ApplySpellMod@M@Player@@QEAAMIW4SpellModOp@@AEAMPEAVSpell@@_N@Z
+=?GetCastTime@SpellEntry@@QEBAIPEBVSpellCaster@@PEAVSpell@@@Z
