@@ -47,3 +47,5 @@ mod-spells-special
 mod-generic-spell-ai
 # 2026-12-17: Tortoise Blood Ring arena (battleground type 4), core API minor 45
 mod-arena
+# 2026-12-17: minimap addon battleground queue (TW_BGQueue), core API minor 46
+mod-bg-queue
