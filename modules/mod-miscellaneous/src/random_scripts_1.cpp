@@ -1,5 +1,6 @@
 #include "scriptPCH.h"
 #include "mcm_compat.h"
+#include "../../mod-player-state/src/mod_player_state_api.h"
 #include "Bag.h"
 #include "Utilities/EventProcessor.h"
 #include <algorithm>
@@ -840,11 +841,11 @@ enum
 
 uint32 GetTabAmount(Player* player)
 {
-    auto unlockedTabs = player->GetPlayerVariable(PlayerVariables::UnlockedSpecTabs);
+    auto unlockedTabs = GetPlayerVariable(player, PlayerVariables::UnlockedSpecTabs);
 
     uint32 tabs = 2;
     if (!unlockedTabs)
-        player->SetPlayerVariable(PlayerVariables::UnlockedSpecTabs, std::to_string(tabs));
+        SetPlayerVariable(player, PlayerVariables::UnlockedSpecTabs, std::to_string(tabs));
     else
     {
         try {
@@ -873,18 +874,18 @@ bool GOHello_go_brainwashing_device(Player* pPlayer, GameObject* pGo)
 		pPlayer->ADD_GOSSIP_ITEM(GOSSIP_ICON_TRAINER, BCT_RESET_TALENTS, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 1);
 
 		// Primary
-		if (pPlayer->HasSavedTalentSpec(1))
+		if (HasSavedTalentSpec(pPlayer, 1))
 		{
-			activateText = ("Activate 1st Specialization " + pPlayer->SpecTalentPoints(1));
+			activateText = ("Activate 1st Specialization " + SpecTalentPoints(pPlayer, 1));
 			pPlayer->ADD_GOSSIP_ITEM(GOSSIP_ICON_INTERACT_1, activateText.c_str(), GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 2);
 		}
 
 		pPlayer->ADD_GOSSIP_ITEM(GOSSIP_ICON_TRAINER, BCT_SAVE_PRIMARY_SPEC, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 3);
 
 		// Secondary
-		if (pPlayer->HasSavedTalentSpec(2))
+		if (HasSavedTalentSpec(pPlayer, 2))
 		{
-			activateText = ("Activate 2nd Specialization " + pPlayer->SpecTalentPoints(2));
+			activateText = ("Activate 2nd Specialization " + SpecTalentPoints(pPlayer, 2));
 			pPlayer->ADD_GOSSIP_ITEM(GOSSIP_ICON_INTERACT_1, activateText.c_str(), GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 4);
 		}
 
@@ -894,9 +895,9 @@ bool GOHello_go_brainwashing_device(Player* pPlayer, GameObject* pGo)
 
         if (tabs >= 3)
         {
-            if (pPlayer->HasSavedTalentSpec(3))
+            if (HasSavedTalentSpec(pPlayer, 3))
             {
-                activateText = ("Activate 3rd Specialization " + pPlayer->SpecTalentPoints(3));
+                activateText = ("Activate 3rd Specialization " + SpecTalentPoints(pPlayer, 3));
                 pPlayer->ADD_GOSSIP_ITEM(GOSSIP_ICON_INTERACT_1, activateText.c_str(), GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 6);
             }
 
@@ -910,9 +911,9 @@ bool GOHello_go_brainwashing_device(Player* pPlayer, GameObject* pGo)
 
         if (tabs >= 4)
         {
-            if (pPlayer->HasSavedTalentSpec(4))
+            if (HasSavedTalentSpec(pPlayer, 4))
             {
-                activateText = ("Activate 4th Specialization " + pPlayer->SpecTalentPoints(4));
+                activateText = ("Activate 4th Specialization " + SpecTalentPoints(pPlayer, 4));
                 pPlayer->ADD_GOSSIP_ITEM(GOSSIP_ICON_INTERACT_1, activateText.c_str(), GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 8);
             }
 
@@ -945,50 +946,50 @@ bool GOSelect_go_brainwashing_device(Player* pPlayer, GameObject* pGo, const uin
     else if (uiAction == GOSSIP_ACTION_INFO_DEF + 2)
     {
         pPlayer->RemoveSpellsCausingAura(SPELL_AURA_MOD_DISARM);
-        pPlayer->ActivateTalentSpec(1);
+        ActivateTalentSpec(pPlayer, 1);
     }
     else if (uiAction == GOSSIP_ACTION_INFO_DEF + 4)
     {
         pPlayer->RemoveSpellsCausingAura(SPELL_AURA_MOD_DISARM);
-        pPlayer->ActivateTalentSpec(2);
+        ActivateTalentSpec(pPlayer, 2);
     }
     else if (uiAction == GOSSIP_ACTION_INFO_DEF + 3)
     {
         if (pPlayer->GetFreeTalentPoints())
             pPlayer->GetSession()->SendNotification("You have unspent talent points.");
         else
-            pPlayer->SaveTalentSpec(1);
+            SaveTalentSpec(pPlayer, 1);
     }
     else if (uiAction == GOSSIP_ACTION_INFO_DEF + 5)
     {
         if (pPlayer->GetFreeTalentPoints())
             pPlayer->GetSession()->SendNotification("You have unspent talent points.");
         else
-            pPlayer->SaveTalentSpec(2);
+            SaveTalentSpec(pPlayer, 2);
     }
     else if (uiAction == GOSSIP_ACTION_INFO_DEF + 6)
     {
         pPlayer->RemoveSpellsCausingAura(SPELL_AURA_MOD_DISARM);
-        pPlayer->ActivateTalentSpec(3);
+        ActivateTalentSpec(pPlayer, 3);
     }
     else if (uiAction == GOSSIP_ACTION_INFO_DEF + 7)
     {
         if (pPlayer->GetFreeTalentPoints())
             pPlayer->GetSession()->SendNotification("You have unspent talent points.");
         else
-            pPlayer->SaveTalentSpec(3);
+            SaveTalentSpec(pPlayer, 3);
     }
     else if (uiAction == GOSSIP_ACTION_INFO_DEF + 8)
     {
         pPlayer->RemoveSpellsCausingAura(SPELL_AURA_MOD_DISARM);
-        pPlayer->ActivateTalentSpec(4);
+        ActivateTalentSpec(pPlayer, 4);
     }
     else if (uiAction == GOSSIP_ACTION_INFO_DEF + 9)
     {
         if (pPlayer->GetFreeTalentPoints())
             pPlayer->GetSession()->SendNotification("You have unspent talent points.");
         else
-            pPlayer->SaveTalentSpec(4);
+            SaveTalentSpec(pPlayer, 4);
     }
     //I know ill fix it later
 
@@ -1013,7 +1014,7 @@ bool GOSelect_go_brainwashing_device(Player* pPlayer, GameObject* pGo, const uin
 
         //ok all good.
         pPlayer->LogModifyMoney(-(int32)cost * GOLD, "Spec Machine");
-        pPlayer->SetPlayerVariable(PlayerVariables::UnlockedSpecTabs, std::to_string(unlockedTab));
+        SetPlayerVariable(pPlayer, PlayerVariables::UnlockedSpecTabs, std::to_string(unlockedTab));
         ChatHandler(pPlayer).SendSysMessage("Specialization tab bought.");
     }
 

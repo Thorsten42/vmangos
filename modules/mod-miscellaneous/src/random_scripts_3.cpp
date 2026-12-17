@@ -1,5 +1,6 @@
 #include "scriptPCH.h"
 #include "mcm_compat.h"
+#include "../../mod-player-state/src/mod_player_state_api.h"
 #include "mcm_compat.h"
 #include "Utilities/EventProcessor.h"
 #include "GuardAI.h"
@@ -7608,7 +7609,7 @@ bool RemoveSpecialEffectOnRefund(uint32 itemId, uint32 spellId, Player* pPlayer)
             {
                 uint8 originalSkinId = 0;
 
-                auto originalSkinOpt = pPlayer->GetPlayerVariable(PlayerVariables::OriginalSkinByte);
+                auto originalSkinOpt = GetPlayerVariable(pPlayer, PlayerVariables::OriginalSkinByte);
 
                 if (originalSkinOpt)
                 {

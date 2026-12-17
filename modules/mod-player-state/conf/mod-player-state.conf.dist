@@ -1,0 +1,12 @@
+###################################################################################################
+# mod-player-state module configuration
+###################################################################################################
+
+[ModuleConf]
+
+# mod-player-state.Enable
+#     Load and save the per-character variables (character_variables) and the saved talent specs
+#     (character_spell_dual_spec), and make a talent reset free while the character has a free respec.
+#     When 0 nothing is registered: variables read as unset and are not saved.
+#     Default: 1
+mod-player-state.Enable = 1
