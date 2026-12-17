@@ -292,6 +292,10 @@ struct AuraScript
     // called when this shapeshift aura is removed: a spell id other than 0 removes the form's boosts and the owner
     // casts that spell on itself in place of the regular form exit
     virtual uint32 GetShapeshiftExitSpell(Aura* /*aura*/, ShapeshiftForm /*form*/) { return 0; }
+    // Hooks below are appended (API minor 41): all keep the default behaviour.
+    // called when a transform aura is applied: true means the script wrote the display id (and scale) and the core's
+    // own display choice is skipped
+    virtual bool OnTransformDisplay(Aura* /*aura*/, uint32& /*displayId*/, float& /*scale*/) { return false; }
 };
 
 struct Script

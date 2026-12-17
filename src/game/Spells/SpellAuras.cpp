@@ -2735,7 +2735,11 @@ void Aura::HandleAuraTransform(bool apply, bool Real)
         // update active transform spell only not set or not overwriting negative by positive case
         if (!target->GetTransForm() || !IsPositiveSpell(GetId()) || IsPositiveSpell(target->GetTransForm()))
         {
-            if (m_modifier.m_miscvalue == 0)         // special case (spell specific functionality)
+            if (GetAuraScript() && GetAuraScript()->OnTransformDisplay(this, display_id, mod_x))
+            {
+                // the script chose the display
+            }
+            else if (m_modifier.m_miscvalue == 0)         // special case (spell specific functionality)
             {
                 switch (GetId())
                 {
