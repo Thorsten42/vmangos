@@ -22177,8 +22177,16 @@ bool Player::ChangeRace(uint8 newRace, uint8 newGender, uint32 playerBytes, uint
     return true;
 }
 
-void Player::RemoveTransmogsToItem(uint32 /*itemId*/)
+// MCM: the core keeps no transmog collection; the module that does (MCM_HOOK_PLAYER_REMOVE_TRANSMOGS_TO_ITEM) removes the
+// appearance of itemId from the collection and from the items that show it.
+void Player::RemoveTransmogsToItem(uint32 itemId)
 {
+    McmHookPlayerRemoveTransmogs mcmHook;
+    mcmHook.size = sizeof(mcmHook);
+    mcmHook.id = MCM_HOOK_PLAYER_REMOVE_TRANSMOGS_TO_ITEM;
+    mcmHook.player = this;
+    mcmHook.item_id = itemId;
+    ScriptRegistry<WorldScript>::ForEach([&](WorldScript* script) { script->OnMcmHook(mcmHook.id, &mcmHook); });
 }
 
 bool Player::ApplyRaceChange(uint8 newRace, uint8 newGender, uint32 playerBytes, uint32 playerBytes2)

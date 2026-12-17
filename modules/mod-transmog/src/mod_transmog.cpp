@@ -263,6 +263,31 @@ namespace
         Send(p, head + "end");
     }
 
+    // The appearance of itemId is gone: out of the collection (memory and character_transmogs) and off every item of the player
+    // that shows it (mod_transmog_item); an equipped one is redrawn.
+    void RemoveAppearance(Player* p, uint32 itemId)
+    {
+        uint32 const guid = p->GetGUIDLow();
+        g_collection[guid].erase(itemId);
+        CharacterDatabase.PExecute("DELETE FROM `character_transmogs` WHERE `guid` = %u AND `itemId` = %u", guid, itemId);
+
+        std::vector<uint32> items;
+        for (auto const& entry : g_applied)
+            if (entry.second.owner == guid && entry.second.source == itemId)
+                items.push_back(entry.first);
+        for (uint32 itemGuid : items)
+        {
+            g_applied.erase(itemGuid);
+            CharacterDatabase.PExecute("DELETE FROM `mod_transmog_item` WHERE `item_guid` = %u", itemGuid);
+            if (Item* item = p->GetItemByGuid(ObjectGuid(HIGHGUID_ITEM, itemGuid)))
+            {
+                item->SetState(ITEM_CHANGED, p);
+                if (item->IsEquipped())
+                    Refresh(p, uint8(item->GetSlot()));
+            }
+        }
+    }
+
     class TransmogPlayer : public PlayerScript
     {
     public:
@@ -336,6 +361,14 @@ namespace
 
         bool OnMcmHook(uint32 id, McmHookArgs const* args) override
         {
+            if (id == MCM_HOOK_PLAYER_REMOVE_TRANSMOGS_TO_ITEM && args->size >= sizeof(McmHookPlayerRemoveTransmogs))
+            {
+                // an item was refunded: its appearance leaves the collection and every item that shows it goes back to its own look
+                McmHookPlayerRemoveTransmogs const* h = static_cast<McmHookPlayerRemoveTransmogs const*>(args);
+                if (Player* p = static_cast<Player*>(h->player))
+                    RemoveAppearance(p, h->item_id);
+                return true;
+            }
             if (id != MCM_HOOK_PLAYER_EQUIP_ITEM || args->size < sizeof(McmHookPlayerEquipItem))
                 return false;
             McmHookPlayerEquipItem const* h = static_cast<McmHookPlayerEquipItem const*>(args);

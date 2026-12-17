@@ -30,6 +30,7 @@ enum McmHookId : std::uint32_t
     MCM_HOOK_PLAYER_GOSSIP_HELLO = 6, // to every WorldScript when a Player opens a creature's gossip (McmHookPlayerGossipHello); return value ignored
     MCM_HOOK_PLAYER_EQUIP_ITEM = 7, // to every WorldScript when a Player equips an item (McmHookPlayerEquipItem); return value ignored
     MCM_HOOK_PLAYER_RESPEC_COST = 8, // to every WorldScript when the talent reset cost of a Player is asked (McmHookPlayerRespecCost); a module may change cost, return true = the reset is free
+    MCM_HOOK_PLAYER_REMOVE_TRANSMOGS_TO_ITEM = 9, // to every WorldScript when Player::RemoveTransmogsToItem is called (McmHookPlayerRemoveTransmogs); return value ignored
     MCM_HOOK_COUNT
 };
 
@@ -70,6 +71,12 @@ struct McmHookPlayerRespecCost : McmHookArgs
 {
     void* player;                   // Player*
     std::uint32_t cost;             // in: the cost in copper; out: the cost to use
+};
+
+struct McmHookPlayerRemoveTransmogs : McmHookArgs
+{
+    void* player;                   // Player*
+    std::uint32_t item_id;          // the item entry whose appearance is removed from the collection and from the items that show it
 };
 
 struct McmHookWorldStarted : McmHookArgs
