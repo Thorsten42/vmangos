@@ -1,7 +1,8 @@
 // The experience rules of TortoiseWoW where they differ from the core's: the XP of a creature kill and who gets it
 // (MCM_HOOK_CREATURE_KILL_XP, MCM_HOOK_CREATURE_KILL_TAP), the quest XP table (MCM_HOOK_PLAYER_QUEST_XP), the exploration
 // XP limits (MCM_HOOK_PLAYER_EXPLORE_XP), the rested XP pool (MCM_HOOK_PLAYER_REST), the players inside a reset raid
-// (MCM_HOOK_INSTANCE_RESET_PLAYERS), the cap of one XP gain and the .xp on/off switch of a character (OnGiveXP). The challenge factors stay with mod-challenge-modes: the kill formula here asks
+// (MCM_HOOK_INSTANCE_RESET_PLAYERS), the cap of one XP gain and the .xp on/off switch of a character (OnGiveXP, imported
+// once from characters.xp_gain when that column exists). The challenge factors stay with mod-challenge-modes: the kill formula here asks
 // them through MCM_HOOK_PLAYER_XP_RATE (McmPlayerXpRates), the same way the core does.
 #include "scriptPCH.h"
 #include "ScriptObjects.h"
@@ -41,6 +42,35 @@ namespace mod_xp_rules
             } while (result->NextRow());
         }
         sLog.outString("[mod-xp-rules] loaded health_min of %u creatures from tw_x_creature_template", uint32(g_healthMin.size()));
+    }
+
+    // A character imported with its own XP switch (`characters`.`xp_gain`, 0 = off, 1 by default) keeps it as variable 1001
+    // ('1' = off, as `.xp off`). INSERT IGNORE: a value set since stays. Nothing is said when the column does not exist.
+    void ImportXpGain()
+    {
+        std::unique_ptr<QueryResult> column(CharacterDatabase.Query("SELECT 1 FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'characters' AND COLUMN_NAME = 'xp_gain'"));
+        if (!column)
+            return;
+        std::unique_ptr<QueryResult> table(CharacterDatabase.Query("SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'character_variables'"));
+        if (!table)
+        {
+            sLog.outString("[mod-xp-rules] characters.xp_gain exists but character_variables does not (mod-player-state off): XP switches not imported");
+            return;
+        }
+        uint32 const type = uint32(PlayerVariables::XpGainOff);
+        uint32 off = 0;
+        uint32 added = 0;
+        if (std::unique_ptr<QueryResult> count{CharacterDatabase.PQuery(
+            "SELECT COUNT(*), SUM(NOT EXISTS (SELECT 1 FROM `character_variables` v WHERE v.`lowGuid` = c.`guid` AND v.`variableType` = %u)) "
+            "FROM `characters` c WHERE c.`xp_gain` = 0", type)})
+        {
+            Field* f = count->Fetch();
+            off = f[0].GetUInt32();
+            added = f[1].IsNULL() ? 0 : f[1].GetUInt32();
+        }
+        if (added)
+            CharacterDatabase.DirectPExecute("INSERT IGNORE INTO `character_variables` (`lowGuid`, `variableType`, `value`) SELECT `guid`, %u, '1' FROM `characters` WHERE `xp_gain` = 0", type);
+        sLog.outString("[mod-xp-rules] characters.xp_gain: %u characters with XP off, %u imported as variable %u", off, added, type);
     }
 
     // A summoned creature with little health gives no XP: health_min <= 50 of the original row; the core's
@@ -279,6 +309,7 @@ namespace mod_xp_rules
         void OnStartup() override
         {
             LoadHealthMin();
+            ImportXpGain();
         }
 
         bool OnMcmHook(uint32 id, McmHookArgs const* args) override
