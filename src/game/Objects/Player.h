@@ -2277,10 +2277,16 @@ class Player final: public Unit
         void ClearTemporaryWarWithFactions();
 
         bool ChangeRace(uint8 newRace);
+        // Changes race, and gender / skin-face-hair bytes when given (255 / 0 keep them). Unlike the one above it does not log the
+        // player out: the connection is closed after the character is saved, the player stays valid for the caller.
+        bool ChangeRace(uint8 newRace, uint8 newGender, uint32 playerBytes, uint32 playerBytes2);
+        // Items bought with a refunded item: the Tortoise transmog collection does not exist in this core, so nothing to remove.
+        void RemoveTransmogsToItem(uint32 itemId);
         bool ChangeItemsForRace(uint8 oldRace, uint8 newRace);
         bool ChangeReputationsForRace(uint8 oldRace, uint8 newRace);
         bool ChangeQuestsForRace(uint8 oldRace, uint8 newRace);
         bool ConvertSpell(uint32 oldSpellId, uint32 newSpellId);
+        bool ApplyRaceChange(uint8 newRace, uint8 newGender, uint32 playerBytes, uint32 playerBytes2);
         bool ChangeSpellsForRace(uint8 oldRace, uint8 newRace);
 
         /*********************************************************/

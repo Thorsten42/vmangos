@@ -22134,6 +22134,35 @@ void Player::RemoveWorldBuffsIfAlreadySuspended()
 
 bool Player::ChangeRace(uint8 newRace)
 {
+    if (!ApplyRaceChange(newRace, 255, 0, 0))
+        return false;
+
+    ObjectGuid guid = GetObjectGuid();
+
+    m_session->LogoutPlayer(false);
+    sWorld.InvalidatePlayerDataToAllClient(guid);
+
+    return true;
+}
+
+bool Player::ChangeRace(uint8 newRace, uint8 newGender, uint32 playerBytes, uint32 playerBytes2)
+{
+    if (!ApplyRaceChange(newRace, newGender, playerBytes, playerBytes2))
+        return false;
+
+    // the character is saved with its new race: the client must reconnect to see it
+    m_saveDisabled = false;
+    sWorld.InvalidatePlayerDataToAllClient(GetObjectGuid());
+    GetSession()->KickPlayer();
+    return true;
+}
+
+void Player::RemoveTransmogsToItem(uint32 /*itemId*/)
+{
+}
+
+bool Player::ApplyRaceChange(uint8 newRace, uint8 newGender, uint32 playerBytes, uint32 playerBytes2)
+{
     if (IsSavingDisabled() || IsBot())
     {
         sLog.Out(LOG_BASIC, LOG_LVL_ERROR, "Cannot change race of bot or temporary character!");
@@ -22156,6 +22185,15 @@ bool Player::ChangeRace(uint8 newRace)
 
     // Change the race
     SetByteValue(UNIT_FIELD_BYTES_0, UNIT_BYTES_0_OFFSET_RACE, newRace);
+    if (newGender != 255)
+    {
+        SetByteValue(UNIT_FIELD_BYTES_0, UNIT_BYTES_0_OFFSET_GENDER, newGender);
+        SetUInt16Value(PLAYER_BYTES_3, 0, uint16(newGender) | (GetUInt16Value(PLAYER_BYTES_3, 0) & 0xFFFE));
+    }
+    if (playerBytes != 0)
+        SetUInt32Value(PLAYER_BYTES, playerBytes);
+    if (playerBytes2 != 0)
+        SetByteValue(PLAYER_BYTES_2, PLAYER_BYTES_2_OFFSET_FACIAL_STYLE, uint8(playerBytes2 & 0xFF));
     LearnDefaultSpells();
 
     SetFactionForRace(newRace);
@@ -22198,11 +22236,6 @@ bool Player::ChangeRace(uint8 newRace)
             SetHomebindToLocation(WorldLocation(1, 1633.33f, -4439.11f, 15.7588f, 0.0f), 1637);
         }
     }
-
-    ObjectGuid guid = GetObjectGuid();
-
-    m_session->LogoutPlayer(false);
-    sWorld.InvalidatePlayerDataToAllClient(guid);
 
     return true;
 }
