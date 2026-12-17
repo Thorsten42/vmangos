@@ -306,9 +306,9 @@ namespace mod_hardcore
     public:
         HardcoreWorld() : WorldScript("mod-hardcore_world", { WORLDHOOK_ON_STARTUP, WORLDHOOK_ON_UPDATE, WORLDHOOK_ON_AFTER_CONFIG_LOAD }) {}
 
-        void OnUpdate(uint32 /*diff*/) override
+        void OnUpdate(uint32 diff) override
         {
-            OnWorldTick();
+            OnWorldTick(diff);
         }
 
         void OnAfterConfigLoad(bool /*reload*/) override

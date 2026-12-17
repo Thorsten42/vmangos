@@ -1,3 +1,4 @@
+#include <chrono>
 // mod-hardcore: the status of a character and what the rules keep per character.
 #include "mod_hardcore_internal.h"
 #include "Config/Config.h"
@@ -26,8 +27,8 @@ namespace mod_hardcore
         std::mutex g_diffLock;
         uint32 g_diffProtection = 1100;
         uint32 g_diffHits = 0;
-        uint32 g_diffTick = 0;
-        bool g_diffCounted = false;
+        uint32 g_lastDiff = 0;
+        uint32 g_lastLog = 0;
 
         // `characters`.`mortality_status` of every character that has one, read at startup and kept here; the
         // characters row is written with the character (MCM_HOOK_PLAYER_SAVE). Read from any thread.
@@ -76,47 +77,32 @@ namespace mod_hardcore
         g_diffProtection = sConfig.GetIntDefault("Hardcore.DiffProtection", 1100);
     }
 
-    // Counted once per world tick, before anything of the tick asks: the first question of a tick or the
-    // world update hook at its end, whichever comes first.
-    static void CountTick()
+    // Counted once per world tick from the update hook, with the diff the hook is given (the core's own
+    // static diff members are not readable from a module).
+    void OnWorldTick(uint32 diff)
     {
-        uint32 const tick = World::GetCurrentMSTime();
-        if (g_diffCounted && tick == g_diffTick)
-            return;
-        g_diffCounted = true;
-        g_diffTick = tick;
-        if (World::GetCurrentDiff() > g_diffProtection && g_diffHits < 20)
+        std::lock_guard<std::mutex> guard(g_diffLock);
+        g_lastDiff = diff;
+        if (diff > g_diffProtection && g_diffHits < 20)
             g_diffHits += 5;
         if (g_diffHits > 0)
             --g_diffHits;
     }
 
-    void OnWorldTick()
-    {
-        std::lock_guard<std::mutex> guard(g_diffLock);
-        CountTick();
-    }
-
     bool HitsDiffThreshold()
     {
         std::lock_guard<std::mutex> guard(g_diffLock);
-        CountTick();
         return g_diffHits > 0;
     }
 
     void DiffVetoLog(Unit const* victim)
     {
-        static uint32 lastLog = 0;
-        uint32 const now = World::GetCurrentMSTime();
-        uint32 hits;
-        {
-            std::lock_guard<std::mutex> guard(g_diffLock);
-            hits = g_diffHits;
-        }
-        if (now - lastLog < 1000)
+        std::lock_guard<std::mutex> guard(g_diffLock);
+        uint32 const now = static_cast<uint32>(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count());
+        if (now - g_lastLog < 1000)
             return;
-        lastLog = now;
-        sLog.outString("[mod-hardcore] %s: a lethal hit refused, slow-world counter %u, last diff %u ms, limit %u ms", victim->GetName(), hits, World::GetCurrentDiff(), g_diffProtection);
+        g_lastLog = now;
+        sLog.outString("[mod-hardcore] %s: a lethal hit refused, slow-world counter %u, last diff %u ms, limit %u ms", victim->GetName(), g_diffHits, g_lastDiff, g_diffProtection);
     }
 
     uint8 StatusOf(Player const* player)

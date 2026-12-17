@@ -43,7 +43,7 @@ namespace mod_hardcore
     void Forget(Player const* player);
     // Hardcore.DiffProtection: no hardcore death while the world updates slowly
     void LoadStateConfig();
-    void OnWorldTick();
+    void OnWorldTick(uint32 diff);
     bool HitsDiffThreshold();
     // a lethal hit that the slow-world protection refused: one line a second with the counter and the last diff
     void DiffVetoLog(Unit const* victim);
