@@ -207,6 +207,9 @@ struct SpellScript
     // Hooks below are appended (API minor 28): all keep the default behaviour.
     // called where Spell::CheckCast / CheckPetCast refuse a non-combat spell while the caster is in combat, true allows the cast
     virtual bool OnCanCastNonCombatSpellInCombat(Spell* /*spell*/) const { return false; }
+    // called in the mount check of Spell::CheckCast (SPELL_AURA_MOUNTED): a result other than SPELL_CAST_OK refuses the cast,
+    // SPELL_CAST_OK allows the mount where the map does not allow mounts; no value keeps the default check
+    virtual optional<SpellCastResult> OnCheckMount(Spell* /*spell*/) const { return optional<SpellCastResult>(); }
 };
 
 struct AuraScript

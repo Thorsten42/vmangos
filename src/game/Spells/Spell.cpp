@@ -6455,8 +6455,20 @@ SpellCastResult Spell::CheckCast(bool strict)
                 if (m_casterUnit->IsPlayer() && m_casterUnit->GetTransport() && !static_cast<Player*>(m_casterUnit)->IsOutdoorOnTransport())
                     return SPELL_FAILED_NO_MOUNTS_ALLOWED;
 
+                bool mountAllowedByScript = false;
+                if (m_spellScript)
+                {
+                    if (optional<SpellCastResult> scriptResult = m_spellScript->OnCheckMount(this))
+                    {
+                        if (*scriptResult != SPELL_CAST_OK)
+                            return *scriptResult;
+
+                        mountAllowedByScript = true;
+                    }
+                }
+
                 // Ignore map check if spell have AreaId. AreaId already checked and this prevent special mount spells
-                if (!sSpellMgr.GetRequiredAreaForSpell(m_spellInfo->Id) && m_casterUnit->IsPlayer() &&
+                if (!mountAllowedByScript && !sSpellMgr.GetRequiredAreaForSpell(m_spellInfo->Id) && m_casterUnit->IsPlayer() &&
                     !sMapStorage.LookupEntry<MapEntry>(m_casterUnit->GetMapId())->IsMountAllowed() && !m_IsTriggeredSpell)
                     return SPELL_FAILED_NO_MOUNTS_ALLOWED;
 
