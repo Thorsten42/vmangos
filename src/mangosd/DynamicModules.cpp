@@ -203,13 +203,20 @@ namespace
     // The system loader stays the final judge of the imports; this only moves the commonest refusal in front of any module code.
     bool PreLoadCheck(std::string const& moduleName, std::string const& path, std::string& why)
     {
+        // fails closed: a file the gate cannot read and judge is refused, never handed to the loader unseen
         std::ifstream in(path, std::ios::binary);
         if (!in)
-            return true;                                    // not readable here: leave the verdict to the loader
+        {
+            why = "the file cannot be read";
+            return false;
+        }
         std::vector<char> file((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
         auto const at = [&](size_t off, size_t len) { return off <= file.size() && len <= file.size() - off; };
         if (!at(0, sizeof(IMAGE_DOS_HEADER)))
-            return true;
+        {
+            why = "not a PE image (file too short)";
+            return false;
+        }
         auto const* dos = reinterpret_cast<IMAGE_DOS_HEADER const*>(file.data());
         if (dos->e_magic != IMAGE_DOS_SIGNATURE || dos->e_lfanew < 0 || !at(size_t(dos->e_lfanew), sizeof(IMAGE_NT_HEADERS64)))
         {
@@ -224,21 +231,43 @@ namespace
         }
         auto const* sections = IMAGE_FIRST_SECTION(nt);
         unsigned const sectionCount = nt->FileHeader.NumberOfSections;
-        if (!at(size_t(reinterpret_cast<char const*>(sections) - file.data()), sectionCount * sizeof(IMAGE_SECTION_HEADER)))
-            return true;
-        // RVA -> pointer into the file buffer (nullptr when outside any section's raw data)
-        auto const rva = [&](DWORD r) -> char const*
+        size_t const sectionsOff = size_t(dos->e_lfanew) + offsetof(IMAGE_NT_HEADERS64, OptionalHeader) + nt->FileHeader.SizeOfOptionalHeader;
+        if (!at(sectionsOff, size_t(sectionCount) * sizeof(IMAGE_SECTION_HEADER)))
+        {
+            why = "malformed PE image (section table outside the file)";
+            return false;
+        }
+        // RVA -> pointer into the file buffer and the bytes readable from there inside the same section's raw data
+        // (nullptr when outside any section's raw data or the file)
+        auto const span = [&](DWORD r, size_t& avail) -> char const*
         {
             for (unsigned i = 0; i < sectionCount; ++i)
             {
                 DWORD const va = sections[i].VirtualAddress;
-                DWORD const size = std::max(sections[i].Misc.VirtualSize, sections[i].SizeOfRawData);
-                if (r >= va && r < va + size && r - va < sections[i].SizeOfRawData && at(sections[i].PointerToRawData + (r - va), 1))
-                    return file.data() + sections[i].PointerToRawData + (r - va);
+                if (r < va || r - va >= sections[i].SizeOfRawData)
+                    continue;
+                size_t const off = size_t(sections[i].PointerToRawData) + (r - va);
+                if (off >= file.size())
+                    return nullptr;
+                avail = std::min<size_t>(sections[i].SizeOfRawData - (r - va), file.size() - off);
+                return file.data() + off;
             }
             return nullptr;
         };
-        auto const cstr = [&](DWORD r) -> char const* { return rva(r); };
+        // len bytes at an RVA, all inside the file
+        auto const rva = [&](DWORD r, size_t len) -> char const*
+        {
+            size_t avail = 0;
+            char const* p = span(r, avail);
+            return p && avail >= len ? p : nullptr;
+        };
+        // a NUL-terminated string at an RVA, terminated inside the file
+        auto const cstr = [&](DWORD r) -> char const*
+        {
+            size_t avail = 0;
+            char const* p = span(r, avail);
+            return p && std::memchr(p, 0, avail) ? p : nullptr;
+        };
 
         // the identity section: read from the file, decided before anything of the module can run
         {
@@ -269,30 +298,63 @@ namespace
         std::vector<std::string> missing;
         size_t missingTotal = 0;
         IMAGE_DATA_DIRECTORY const& imp = nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT];
+        bool malformed = false;
         if (imp.VirtualAddress)
-            for (auto const* d = reinterpret_cast<IMAGE_IMPORT_DESCRIPTOR const*>(rva(imp.VirtualAddress)); d && d->Name; ++d)
+            for (DWORD dRva = imp.VirtualAddress; !malformed; dRva += sizeof(IMAGE_IMPORT_DESCRIPTOR))
             {
+                auto const* d = reinterpret_cast<IMAGE_IMPORT_DESCRIPTOR const*>(rva(dRva, sizeof(IMAGE_IMPORT_DESCRIPTOR)));
+                if (!d)
+                {
+                    malformed = true;
+                    break;
+                }
+                if (!d->Name)
+                    break;
                 char const* dllName = cstr(d->Name);
-                if (!dllName || _stricmp(dllName, host.c_str()) != 0)
+                if (!dllName)
+                {
+                    malformed = true;
+                    break;
+                }
+                if (_stricmp(dllName, host.c_str()) != 0)
                     continue;
                 DWORD const thunkRva = d->OriginalFirstThunk ? d->OriginalFirstThunk : d->FirstThunk;
-                for (auto const* th = reinterpret_cast<IMAGE_THUNK_DATA64 const*>(rva(thunkRva)); th && th->u1.AddressOfData; ++th)
+                for (DWORD tRva = thunkRva; ; tRva += sizeof(IMAGE_THUNK_DATA64))
                 {
+                    auto const* th = reinterpret_cast<IMAGE_THUNK_DATA64 const*>(rva(tRva, sizeof(IMAGE_THUNK_DATA64)));
+                    if (!th)
+                    {
+                        malformed = true;
+                        break;
+                    }
+                    if (!th->u1.AddressOfData)
+                        break;
                     if (IMAGE_SNAP_BY_ORDINAL64(th->u1.Ordinal))
                     {
                         if (!GetProcAddress(hostModule, MAKEINTRESOURCEA(IMAGE_ORDINAL64(th->u1.Ordinal))))
                             { ++missingTotal; if (missing.size() < 8) missing.push_back("#" + std::to_string(IMAGE_ORDINAL64(th->u1.Ordinal))); }
                         continue;
                     }
-                    auto const* byName = reinterpret_cast<IMAGE_IMPORT_BY_NAME const*>(rva(DWORD(th->u1.AddressOfData)));
-                    if (byName && !GetProcAddress(hostModule, byName->Name))
+                    // IMAGE_IMPORT_BY_NAME: a 2-byte hint, then the name
+                    char const* importName = cstr(DWORD(th->u1.AddressOfData) + sizeof(WORD));
+                    if (!importName)
+                    {
+                        malformed = true;
+                        break;
+                    }
+                    if (!GetProcAddress(hostModule, importName))
                     {
                         ++missingTotal;
                         if (missing.size() < 8)
-                            missing.push_back(byName->Name);
+                            missing.push_back(importName);
                     }
                 }
             }
+        if (malformed)
+        {
+            why = "malformed PE image (import table outside the file)";
+            return false;
+        }
         if (missingTotal)
         {
             why = std::to_string(missingTotal) + " import(s) from " + host + " it does not export, e.g.";
@@ -308,7 +370,10 @@ namespace
     {
         std::ifstream in(path, std::ios::binary);
         if (!in)
-            return true;
+        {
+            why = "the file cannot be read";
+            return false;
+        }
         std::vector<char> file((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
         auto const at = [&](std::uint64_t off, std::uint64_t len) { return off <= file.size() && len <= file.size() - off; };
         if (!at(0, 64) || std::memcmp(file.data(), "" "ELF", 6) != 0)
