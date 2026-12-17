@@ -311,6 +311,13 @@ enum CharacterFlags
     CHARACTER_FLAG_MOUNT_UPGRADED                               = 0x00200000, // Mount has been upgraded
 };
 
+// A request to the player at the next login, set through Player::SetAtLoginFlag.
+enum AtLoginFlags
+{
+    AT_LOGIN_NONE   = 0x00,
+    AT_LOGIN_RENAME = 0x01,                                                         // the player must choose a new name (CHARACTER_FLAG_RENAME)
+};
+
 enum PlayerFlags
 {
     PLAYER_FLAGS_NONE                   = 0x00000000,
@@ -1319,6 +1326,9 @@ class Player final: public Unit
         void LoadPet();
         bool HasCharacterFlag(CharacterFlags f) const { return m_characterFlags & f; }
         void SetCharacterFlag(CharacterFlags f, bool enabled) { if (enabled) m_characterFlags |= f; else m_characterFlags &= ~f; }
+        // Tortoise-style "at login" requests; in this core they are character flags, saved with the character.
+        bool HasAtLoginFlag(AtLoginFlags f) const { return (f == AT_LOGIN_RENAME) && HasCharacterFlag(CHARACTER_FLAG_RENAME); }
+        void SetAtLoginFlag(AtLoginFlags f) { if (f == AT_LOGIN_RENAME) SetCharacterFlag(CHARACTER_FLAG_RENAME, true); }
         void UpdateCharacterFlags();
         static bool ValidateAppearance(uint8 race, uint8 gender, uint8 hairID, uint8 hairColor, uint8 faceID, uint8 facialHair, uint8 skinColor);
         static void SelectRandomAppearance(uint8 race, uint8 gender, uint8& hairID, uint8& hairColor, uint8& faceID, uint8& facialHair, uint8& skinColor);
