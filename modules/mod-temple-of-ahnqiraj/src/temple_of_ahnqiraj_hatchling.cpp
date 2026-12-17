@@ -1,5 +1,4 @@
-// The Vekniss Hatchling, taken out of boss_fankriss.cpp: it goes to mod-temple-of-ahnqiraj and its rows,
-// while Fankriss, whose webs hatch them, and his spawn stay in the core (trt A29, AM1).
+// The Vekniss Hatchling.
 #include "scriptPCH.h"
 #include "temple_of_ahnqiraj.h"
 

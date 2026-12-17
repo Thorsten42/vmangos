@@ -1,5 +1,4 @@
-// The Qiraji Mindslayer, taken out of instance_temple_of_ahnqiraj.cpp: it goes to mod-temple-of-ahnqiraj
-// and its rows, while the instance (which turns slayers into mindslayers) stays in the core (trt A29, AM1).
+// The Qiraji Mindslayer.
 #include "scriptPCH.h"
 #include "temple_of_ahnqiraj.h"
 

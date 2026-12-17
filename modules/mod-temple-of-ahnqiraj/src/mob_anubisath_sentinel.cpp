@@ -203,7 +203,7 @@ struct aqsentinelAI : public ScriptedAI
     {
         for (int t = 0; t < 2; ++t)
         {
-            for (int i = !t ? (rand() % 9) : 0; i < 9; ++i)
+            for (int i = !t ? int(urand(0, 8)) : 0; i < 9; ++i)
             {
                 if (!chosenAbilities[i])
                 {

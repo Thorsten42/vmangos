@@ -1,5 +1,4 @@
-// Viscidus's globs and toxin trigger, taken out of boss_viscidus.cpp: they go to mod-temple-of-ahnqiraj and
-// its rows, while Viscidus stays in the core (trt A29, AM1).
+// Viscidus's globs and toxin trigger.
 #include "scriptPCH.h"
 #include "temple_of_ahnqiraj.h"
 

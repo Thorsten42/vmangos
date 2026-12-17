@@ -69,8 +69,8 @@ enum eTwinsDialogueEntries
 static const SIDialogueEntry aIntroDialogue[] =
 {
     { EMOTE_EYE_INTRO,       NPC_MASTERS_EYE, 2000 }, // Trigger reached, emote happens. last 2 seconds
-    { EVENT_EYE_TURN_AROUND, NPC_MASTERS_EYE, 1000 }, // Eye turns around, 
-    { EVENT_EMPERORS_RISE,   NPC_MASTERS_EYE, 5000 }, // emperors rise up one second later
+    { EVENT_EYE_TURN_AROUND, 0,               1000 }, // Eye turns around (a step marker, no speaker: it is not a text)
+    { EVENT_EMPERORS_RISE,   0,               5000 }, // emperors rise up one second later (a step marker, no speaker: it is not a text)
     { SAY_EMPERORS_INTRO_1,  NPC_VEKLOR,      7000 }, // Eye despawns, first line of dialogue 5 seconds later
     { SAY_EMPERORS_INTRO_2,  NPC_VEKNILASH,   8000 },
     { SAY_EMPERORS_INTRO_3,  NPC_VEKLOR,      3000 },
@@ -529,6 +529,9 @@ bool instance_temple_of_ahnqiraj::TwinsDialogueStartedOrDone()
 
 uint32 instance_temple_of_ahnqiraj::GetData(uint32 uiType)
 {
+    if (uiType >= MAX_ENCOUNTER)
+        return 0;
+
     return m_auiEncounter[uiType];
 }
 

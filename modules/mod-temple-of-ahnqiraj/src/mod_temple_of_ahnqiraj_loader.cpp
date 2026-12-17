@@ -1,5 +1,5 @@
-// Temple Of Ahnqiraj's scripts, registered from the module: the core has no copy of them (AM1,
-// handoff/manager-091; AM2 moved the rest of the dungeon's folder in). The legacy Script + RegisterSelf registers each under the script_name
+// Temple Of Ahnqiraj's scripts, registered from the module.
+// The legacy Script + RegisterSelf registers each under the script_name
 // the world database gives it.
 #include "scriptPCH.h"
 #include "Config/Config.h"

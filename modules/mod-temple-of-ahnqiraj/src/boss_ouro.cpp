@@ -212,7 +212,7 @@ struct boss_ouroAI : public Scripted_NoMovementAI
         }
         else
         {
-            m_uiSubmergeTimer = SUBMERGE_TIMER; // try again in a moment
+            m_uiSubmergeTimer = 1000; // refused (he is casting): try again in a moment, not after another full period
         }
     }
 
