@@ -1833,9 +1833,17 @@ void ScriptMgr::LoadScriptNames()
         "map_template"
     };
 
-    for (uint32 i = 0; i < 6; ++i)
+    // item_template.script_name is an optional column (a module's SQL adds it); its names bind item scripts.
+    std::vector<char const*> tables(tableNames, tableNames + 6);
     {
-        std::unique_ptr<QueryResult> result = WorldDatabase.PQuery("SELECT DISTINCT(script_name) FROM %s WHERE script_name <> ''", tableNames[i]);
+        std::unique_ptr<QueryResult> col(WorldDatabase.Query("SELECT 1 FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'item_template' AND COLUMN_NAME = 'script_name'"));
+        if (col)
+            tables.push_back("item_template");
+    }
+
+    for (uint32 i = 0; i < tables.size(); ++i)
+    {
+        std::unique_ptr<QueryResult> result = WorldDatabase.PQuery("SELECT DISTINCT(script_name) FROM %s WHERE script_name <> ''", tables[i]);
         bar.step();
 
         if (!result)

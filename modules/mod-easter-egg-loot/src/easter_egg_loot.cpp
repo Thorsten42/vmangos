@@ -21,6 +21,8 @@ static uint32 currentEggId = 0;
 
 static void LoadPlayerEggLoot()
 {
+    CharacterDatabase.DirectExecute("CREATE TABLE IF NOT EXISTS `character_egg_loot` (`id` int(10) unsigned NOT NULL, `player_guid` int(10) unsigned NOT NULL, `item_entry` int(10) unsigned NOT NULL, `item_guid` int(10) unsigned NOT NULL, `refunded` tinyint(3) unsigned NOT NULL DEFAULT 0, PRIMARY KEY (`id`), KEY `idx_player` (`player_guid`)) ENGINE=InnoDB DEFAULT CHARSET=utf8");
+
     auto result = std::unique_ptr<QueryResult>(CharacterDatabase.Query("SELECT * FROM character_egg_loot"));
 
     if (result)
