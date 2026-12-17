@@ -305,7 +305,7 @@ void PlayerBotMgr::Update(uint32 diff)
     if (m_confBattleBotAutoJoin && (m_lastBattleBotQueueUpdate <= (sWorld.GetGameTime() - 10)))
     {
         m_lastBattleBotQueueUpdate = sWorld.GetGameTime();
-        for (uint32 queueType = BATTLEGROUND_QUEUE_AV; queueType < MAX_BATTLEGROUND_QUEUE_TYPES; ++queueType)
+        for (uint32 queueType = BATTLEGROUND_QUEUE_AV; queueType < MAX_BUILTIN_BATTLEGROUND_QUEUE_TYPES; ++queueType)
         {
             bool hasPlayerInQueue[MAX_BATTLEGROUND_BRACKETS] = {};
             uint32 queuedAllianceCount[MAX_BATTLEGROUND_BRACKETS] = {};

@@ -92,6 +92,19 @@ class BattleGround
 
         virtual SpellCastResult CheckSpellCast(Player* caster, SpellEntry const* spell) { return SPELL_CAST_OK; }
 
+        // Arena behaviour of the core (no premature finish, no start announce, no late joiners, no corpse, no duel,
+        // a disconnect leaves the match). Only a registered battleground type answers true.
+        virtual bool IsArena() const { return false; }
+        // Asked once when the start delay runs out, before the doors open. false = the battleground does not begin
+        // (the subclass ends it itself, EndNow()).
+        virtual bool CanBeginBattle() { return true; }
+        // How long the battleground stays open after its end.
+        virtual uint32 GetEndDelay() const { return TIME_TO_AUTOREMOVE; }
+        // A player of an invited queue group has just got the invitation (world thread).
+        virtual void OnPlayerInvited(Player* /*player*/) {}
+        // Sends a start warning (m_startMessageIds; a broadcast_text id by default) to the players.
+        virtual void SendStartMessage(int32 textId) { SendMessageToAll(textId, CHAT_MSG_BG_SYSTEM_NEUTRAL); }
+
         /* Battleground */
         // Get methods:
         char const* GetName() const         { return m_name; }

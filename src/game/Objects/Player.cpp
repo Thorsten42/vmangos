@@ -1826,6 +1826,10 @@ void Player::OnDisconnected()
         }
     }
 
+    // a disconnect leaves an arena match at once
+    if (InArena())
+        LeaveBattleground();
+
     // Player should be leave from channels
     CleanupChannels();
 }
@@ -19536,6 +19540,10 @@ void Player::LeaveBattleground(bool teleportToEntryPoint)
         // nor more Waiting to Resurrect
         RemoveAurasDueToSpell(2584);
 
+        // leaving a running arena match counts as a death, so the match can end
+        if (bg->IsArena() && bg->GetStatus() == STATUS_IN_PROGRESS)
+            bg->UpdatePlayerScore(this, SCORE_DEATHS, 1);
+
         if (!IsGameMaster() &&
                 sWorld.getConfig(CONFIG_BOOL_BATTLEGROUND_CAST_DESERTER) &&
                 !sWorld.IsStopped() &&
@@ -20254,6 +20262,14 @@ void Player::SetSemaphoreTeleportFar(bool semphsetting)
     }
 }
 
+bool Player::InArena() const
+{
+    if (!InBattleGround())
+        return false;
+    BattleGround const* bg = GetBattleGround();
+    return bg && bg->IsArena();
+}
+
 BattleGround* Player::GetBattleGround() const
 {
     if (GetBattleGroundId() == 0)
@@ -20297,6 +20313,13 @@ uint32 Player::GetMaxLevelForBattleGroundBracketId(BattleGroundBracketId bracket
 {
     if (bgTypeId == BATTLEGROUND_AV)
         return 61;
+    // a registered type's last bracket holds every level up to the type's max level
+    if (bgTypeId >= MAX_BUILTIN_BATTLEGROUND_TYPE_ID && bracket_id >= BG_BRACKET_ID_LAST)
+    {
+        BattleGround* bg = sBattleGroundMgr.GetBattleGroundTemplate(bgTypeId);
+        ASSERT(bg);
+        return bg->GetMaxLevel() + 1;
+    }
     if (bracket_id >= BG_BRACKET_ID_LAST || (bgTypeId == BATTLEGROUND_AB && bracket_id == (BG_BRACKET_ID_LAST - 1)))
         return (GetMinLevelForBattleGroundBracketId(BG_BRACKET_ID_LAST, bgTypeId) + 1);
 
@@ -20317,7 +20340,7 @@ BattleGroundBracketId Player::GetBattleGroundBracketIdFromLevel(BattleGroundType
         return BG_BRACKET_ID_NONE;
 
     uint32 bracket_id = (level - bg->GetMinLevel()) / 10;
-    if (bracket_id > MAX_BATTLEGROUND_BRACKETS)
+    if (bracket_id >= MAX_BATTLEGROUND_BRACKETS)
         return BG_BRACKET_ID_LAST;
 
     return BattleGroundBracketId(bracket_id);
@@ -21087,6 +21110,10 @@ void Player::SendCorpseReclaimDelay(bool load) const
 {
     Corpse* corpse = GetCorpse();
     if (!corpse)
+        return;
+
+    // no corpse run inside an arena
+    if (InArena())
         return;
 
     uint32 delay;

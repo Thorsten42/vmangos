@@ -1926,6 +1926,7 @@ void Spell::DoCreateItem(SpellEffectIndex effIdx, uint32 itemtype)
             bgType = BATTLEGROUND_AB;
             break;
         default:
+            bgType = sBattleGroundMgr.GetRegisteredBattleGroundTypeByMarkSpell(m_spellInfo->Id);
             break;
     }
 
@@ -4744,6 +4745,13 @@ void Spell::EffectDuel(SpellEffectIndex effIdx)
         return;
     }
 
+    // an arena map may lack the duel flag on its areas
+    if (caster->InArena() || target->InArena())
+    {
+        SendCastResult(SPELL_FAILED_NO_DUELING);
+        return;
+    }
+
     //CREATE DUEL FLAG OBJECT
     GameObject* pGameObj = new GameObject;
 
@@ -5388,6 +5396,13 @@ void Spell::EffectSelfResurrect(SpellEffectIndex effIdx)
         return;
     if (!unitTarget->IsInWorld())
         return;
+
+    // no resurrection inside an arena
+    if (static_cast<Player*>(unitTarget)->InArena())
+    {
+        static_cast<Player*>(unitTarget)->RepopAtGraveyard();
+        return;
+    }
 
     float health = 0;
     float mana = 0;

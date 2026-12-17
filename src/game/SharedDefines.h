@@ -1635,7 +1635,14 @@ enum BattleGroundTypeId
     BATTLEGROUND_WS            = 2,
     BATTLEGROUND_AB            = 3,
 };
-#define MAX_BATTLEGROUND_TYPE_ID 4
+#define MAX_BUILTIN_BATTLEGROUND_TYPE_ID 4
+// Ids from MAX_BUILTIN_BATTLEGROUND_TYPE_ID up to MAX_BATTLEGROUND_TYPE_ID - 1 are free for battleground types a module
+// registers at startup (BattleGroundMgr::RegisterBattleGroundType).
+#define MAX_BATTLEGROUND_TYPE_ID 8
+
+// Registered battleground types (BattleGroundMgr.cpp); BATTLEGROUND_TYPE_NONE / 0 when nothing is registered.
+BattleGroundTypeId GetRegisteredBattleGroundTypeIdByMapId(uint32 mapId);
+uint32 GetRegisteredBattleGroundMapIdByTypeId(BattleGroundTypeId bgTypeId);
 
 inline BattleGroundTypeId GetBattleGroundTypeIdByMapId(uint32 mapId)
 {
@@ -1644,7 +1651,7 @@ inline BattleGroundTypeId GetBattleGroundTypeIdByMapId(uint32 mapId)
         case MAP_ALTERAC_VALLEY: return BATTLEGROUND_AV;
         case MAP_WARSONG_GULCH:  return BATTLEGROUND_WS;
         case MAP_ARATHI_BASIN:   return BATTLEGROUND_AB;
-        default:                 return BATTLEGROUND_TYPE_NONE;
+        default:                 return GetRegisteredBattleGroundTypeIdByMapId(mapId);
     }
 }
 
@@ -1655,7 +1662,7 @@ inline uint32 GetBattleGrounMapIdByTypeId(BattleGroundTypeId bgTypeId)
         case BATTLEGROUND_AV:   return MAP_ALTERAC_VALLEY;
         case BATTLEGROUND_WS:   return MAP_WARSONG_GULCH;
         case BATTLEGROUND_AB:   return MAP_ARATHI_BASIN;
-        default:                return 0;   //none
+        default:                return GetRegisteredBattleGroundMapIdByTypeId(bgTypeId);
     }
 }
 

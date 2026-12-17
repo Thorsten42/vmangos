@@ -1,0 +1,13 @@
+###################################################################################################
+# mod-arena module configuration
+###################################################################################################
+
+[ModuleConf]
+
+# mod-arena.Enable
+#     Register the Blood Ring arena (battleground type 4, map 26) and the arena_master gossip
+#     (creatures 81026, 50099). When 0 nothing is registered: battleground_template row 4 is
+#     skipped with a DB error line, the Blood Ring battlemasters lose their battlemaster entry,
+#     and the arena masters show no gossip.
+#     Default: 1
+mod-arena.Enable = 1

@@ -67,6 +67,11 @@ namespace mod_miscellaneous
             player->GetSession()->SendNotification("You can't use that while in combat.");
             return false;
         }
+        if (player->InArena())
+        {
+            player->GetSession()->SendNotification("You can't use that while in the Arena.");
+            return false;
+        }
         if (player->InBattleGround())
         {
             player->GetSession()->SendNotification("You can't use that while in a Battleground.");
@@ -134,6 +139,11 @@ namespace mod_miscellaneous
         if (player->IsInCombat())
         {
             player->GetSession()->SendNotification("You can't use that while in combat.");
+            return false;
+        }
+        if (player->InArena())
+        {
+            player->GetSession()->SendNotification("You can't use that while in the Arena.");
             return false;
         }
         if (player->InBattleGround())

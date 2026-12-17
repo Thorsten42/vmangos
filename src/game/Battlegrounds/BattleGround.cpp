@@ -38,6 +38,7 @@
 #include "Chat.h"
 #include "Utilities/Random.h"
 #include "ScriptMgr.h"
+#include "ScriptObjects.h"
 
 namespace MaNGOS
 {
@@ -315,7 +316,7 @@ void BattleGround::Update(uint32 diff)
     /*********************************************************/
 
     // if less then minimum players are in on one side, then start premature finish timer
-    if (GetTypeID() != BATTLEGROUND_AV && GetStatus() == STATUS_IN_PROGRESS && sBattleGroundMgr.GetPrematureFinishTime() && (GetPlayersCountByTeam(ALLIANCE) < GetMinPlayersPerTeam() || GetPlayersCountByTeam(HORDE) < GetMinPlayersPerTeam()))
+    if (GetTypeID() != BATTLEGROUND_AV && !IsArena() && GetStatus() == STATUS_IN_PROGRESS && sBattleGroundMgr.GetPrematureFinishTime() && (GetPlayersCountByTeam(ALLIANCE) < GetMinPlayersPerTeam() || GetPlayersCountByTeam(HORDE) < GetMinPlayersPerTeam()))
     {
         if (!m_prematureCountDown)
         {
@@ -380,7 +381,7 @@ void BattleGround::Update(uint32 diff)
             //first start warning - 2 or 1 minute, only if defined
             if (m_startMessageIds[BG_STARTING_EVENT_FIRST])
 #if SUPPORTED_CLIENT_BUILD > CLIENT_BUILD_1_6_1
-                SendMessageToAll(m_startMessageIds[BG_STARTING_EVENT_FIRST], CHAT_MSG_BG_SYSTEM_NEUTRAL);
+                SendStartMessage(m_startMessageIds[BG_STARTING_EVENT_FIRST]);
 #else
                 DoOrSimulateScriptTextForMap(m_startMessageIds[BG_STARTING_EVENT_FIRST], GetHeraldEntry(), GetBgMap());
 #endif
@@ -390,7 +391,7 @@ void BattleGround::Update(uint32 diff)
         {
             m_events |= BG_STARTING_EVENT_2;
 #if SUPPORTED_CLIENT_BUILD > CLIENT_BUILD_1_6_1
-            SendMessageToAll(m_startMessageIds[BG_STARTING_EVENT_SECOND], CHAT_MSG_BG_SYSTEM_NEUTRAL);
+            SendStartMessage(m_startMessageIds[BG_STARTING_EVENT_SECOND]);
 #else
             DoOrSimulateScriptTextForMap(m_startMessageIds[BG_STARTING_EVENT_SECOND], GetHeraldEntry(), GetBgMap());
 #endif
@@ -400,7 +401,7 @@ void BattleGround::Update(uint32 diff)
         {
             m_events |= BG_STARTING_EVENT_3;
 #if SUPPORTED_CLIENT_BUILD > CLIENT_BUILD_1_6_1
-            SendMessageToAll(m_startMessageIds[BG_STARTING_EVENT_THIRD], CHAT_MSG_BG_SYSTEM_NEUTRAL);
+            SendStartMessage(m_startMessageIds[BG_STARTING_EVENT_THIRD]);
 #else
             DoOrSimulateScriptTextForMap(m_startMessageIds[BG_STARTING_EVENT_THIRD], GetHeraldEntry(), GetBgMap());
 #endif
@@ -410,22 +411,30 @@ void BattleGround::Update(uint32 diff)
         {
             m_events |= BG_STARTING_EVENT_4;
 
+            if (!CanBeginBattle())
+                return;
+
             StartingEventOpenDoors();
 
             ReturnPlayersToHomeGY();
 
 #if SUPPORTED_CLIENT_BUILD > CLIENT_BUILD_1_6_1
-            SendMessageToAll(m_startMessageIds[BG_STARTING_EVENT_FOURTH], CHAT_MSG_BG_SYSTEM_NEUTRAL);
+            SendStartMessage(m_startMessageIds[BG_STARTING_EVENT_FOURTH]);
 #else
             DoOrSimulateScriptTextForMap(m_startMessageIds[BG_STARTING_EVENT_FOURTH], GetHeraldEntry(), GetBgMap());
 #endif
             SetStatus(STATUS_IN_PROGRESS);
             SetStartDelayTime(m_startDelayTimes[BG_STARTING_EVENT_FOURTH]);
 
+            ScriptRegistry<AllBattlegroundScript>::ForEach([&](AllBattlegroundScript* script)
+            {
+                script->OnBattlegroundStart(this);
+            });
+
             PlaySoundToAll(SOUND_BG_START);
 
             //Announce BG starting
-            if (sWorld.getConfig(CONFIG_BOOL_BATTLEGROUND_QUEUE_ANNOUNCER_START))
+            if (sWorld.getConfig(CONFIG_BOOL_BATTLEGROUND_QUEUE_ANNOUNCER_START) && !IsArena())
                 sWorld.SendWorldText(LANG_BG_STARTED_ANNOUNCE_WORLD, GetName(), GetMinLevel(), GetMaxLevel());
         }
     }
@@ -666,7 +675,7 @@ void BattleGround::EndBattleGround(Team winner)
         SetWinner(WINNER_NONE);
 
     SetStatus(STATUS_WAIT_LEAVE);
-    SetEndTime(TIME_TO_AUTOREMOVE);
+    SetEndTime(GetEndDelay());
 
 #if SUPPORTED_CLIENT_BUILD > CLIENT_BUILD_1_4_2
     if (m_finalScore.empty())
@@ -766,6 +775,11 @@ void BattleGround::EndBattleGround(Team winner)
     // remove any invited players from the queue when bg ends
     if (GetInvitedCount(HORDE) || GetInvitedCount(ALLIANCE))
         sBattleGroundMgr.ScheduleQueueUpdate(BattleGroundMgr::BgQueueTypeId(GetTypeID()), GetTypeID(), GetBracketId());
+
+    ScriptRegistry<AllBattlegroundScript>::ForEach([&](AllBattlegroundScript* script)
+    {
+        script->OnBattlegroundEnd(this, uint32(winner));
+    });
 }
 
 uint32 BattleGround::GetBonusHonorFromKill(uint32 kills) const

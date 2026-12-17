@@ -64,3 +64,6 @@ WorldTimer
 HostileReference
 GameObjectData
 AbilityTimer
+BattleGround
+BattleGroundMgr
+BattleGroundQueue

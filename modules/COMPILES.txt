@@ -45,3 +45,5 @@ mod-spells-item
 mod-spells-special
 # 2026-12-17: the Tortoise generic creature AI generic_spell_ai, build on generic-spell-ai
 mod-generic-spell-ai
+# 2026-12-17: Tortoise Blood Ring arena (battleground type 4), core API minor 45
+mod-arena
