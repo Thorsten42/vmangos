@@ -77,6 +77,9 @@ enum McmHookId : std::uint32_t
     MCM_HOOK_CREATURE_KILL_TAP = 42,        // Unit::Kill of a creature: whether its tapper gets the kill rewards although others did most of the damage (McmHookCreatureKillTap)
     MCM_HOOK_INSTANCE_RESET_PLAYERS = 43,   // DungeonMap::Reset with players inside: whether they lose instance validity (0 kill XP, homebind countdown) (McmHookInstanceResetPlayers)
     MCM_HOOK_PLAYER_HOMEBIND_EXPIRE = 44,   // notification: Player::UpdateHomebindTime, the homebind countdown of an invalid instance ended, before the teleport home (McmHookPlayerHomebindExpire)
+    MCM_HOOK_PLAYER_KILLED = 45,            // notification: the end of Player::KillPlayer, the corpse state is set (McmHookPlayerKilled)
+    MCM_HOOK_PLAYER_SAVE = 46,              // notification: Player::SaveToDB inside its transaction, after the characters row was written (McmHookPlayerSave)
+    MCM_HOOK_CHAR_ENUM_FLAGS = 47,          // the character list: the character flags of one entry before they are sent (McmHookCharEnumFlags)
     MCM_HOOK_COUNT
 };
 
@@ -425,6 +428,24 @@ struct McmHookPlayerHomebindExpire : McmHookArgs
 {
     void* player;                   // Player*: still in the instance; the core teleports it to its homebind right after the hook
     std::uint32_t death_state;      // DeathState of the player when the countdown ended (3 = DEAD, a released ghost)
+};
+
+struct McmHookPlayerKilled : McmHookArgs
+{
+    void* player;                   // Player*: in the corpse state, the release window or timer already set
+    std::uint32_t just_died;        // 1 when the player came from JUST_DIED (a new death), 0 for a corpse state set again (a relog)
+};
+
+struct McmHookPlayerSave : McmHookArgs
+{
+    void* player;                   // Player*: CharacterDatabase has the save's transaction open; a statement sent now joins it
+                                    // (the characters row is a REPLACE: a column the core does not write is back at its default)
+};
+
+struct McmHookCharEnumFlags : McmHookArgs
+{
+    std::uint32_t guid_low;         // the listed character; it is offline
+    std::uint32_t flags;            // in: the core's CHARACTER_FLAG_* bits; out: the bits to send
 };
 
 #endif

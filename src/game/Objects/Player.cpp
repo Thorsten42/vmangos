@@ -2119,6 +2119,15 @@ bool Player::BuildEnumData(const std::unique_ptr<QueryResult>& result, WorldPack
     // TortoiseWoW: a dead hardcore character shows as locked
     if (fields[23].GetUInt8() == HARDCORE_MODE_STATUS_DEAD)
         charFlags |= CHARACTER_FLAG_LOCKED_FOR_TRANSFER;
+    if (McmHookWanted(MCM_HOOK_CHAR_ENUM_FLAGS))
+    {
+        McmHookCharEnumFlags mcmHook;
+        McmHookInit(mcmHook, MCM_HOOK_CHAR_ENUM_FLAGS);
+        mcmHook.guid_low = guid;
+        mcmHook.flags = charFlags;
+        McmFireHook(mcmHook);
+        charFlags = mcmHook.flags;
+    }
     *pData << uint32(charFlags);                           // character flags
 
     // First login
@@ -5297,6 +5306,15 @@ void Player::KillPlayer()
         ++m_totalDeaths;
         if (IsHardcore() && m_hardcoreStatus != HARDCORE_MODE_STATUS_DEAD)
             HandleHardcoreDeath();
+    }
+
+    if (McmHookWanted(MCM_HOOK_PLAYER_KILLED))
+    {
+        McmHookPlayerKilled mcmHook;
+        McmHookInit(mcmHook, MCM_HOOK_PLAYER_KILLED);
+        mcmHook.player = this;
+        mcmHook.just_died = justDied ? 1 : 0;
+        McmFireHook(mcmHook);
     }
 }
 
@@ -17422,6 +17440,14 @@ void Player::SaveToDB(bool online, bool force)
     uberInsert.addUInt32(m_totalDeaths);
     uberInsert.addUInt32(m_customFlags);
     uberInsert.Execute();
+
+    if (McmHookWanted(MCM_HOOK_PLAYER_SAVE))
+    {
+        McmHookPlayerSave mcmHook;
+        McmHookInit(mcmHook, MCM_HOOK_PLAYER_SAVE);
+        mcmHook.player = this;
+        McmFireHook(mcmHook);
+    }
 
     _SaveBGData();
     _SaveInventory();

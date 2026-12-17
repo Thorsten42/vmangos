@@ -30,6 +30,8 @@ Instance reset (minor 49): `MCM_HOOK_INSTANCE_RESET_PLAYERS` (43) fires in `Dung
 
 Homebind countdown (minor 50): `MCM_HOOK_PLAYER_HOMEBIND_EXPIRE` (44) is a notification from `Player::UpdateHomebindTime` when the 1-minute countdown of an invalid instance ends, right before the core teleports the player to its homebind. `death_state` carries the player's `DeathState`; a module may change the player (revive it, for one) before the teleport. Without a module nothing changes.
 
+Character state of a module (minor 51): `MCM_HOOK_PLAYER_KILLED` (45) is a notification at the end of `Player::KillPlayer`, with `just_died` = 1 for a new death (0 when a relog sets the corpse state again). `MCM_HOOK_PLAYER_SAVE` (46) fires inside the transaction of `Player::SaveToDB`, right after the `characters` row was written: a statement the module sends then is part of the same save (the row is a REPLACE, so a column the core does not write is back at its default unless the module writes it here). `MCM_HOOK_CHAR_ENUM_FLAGS` (47) lets a module change the `CHARACTER_FLAG_*` bits of one entry of the character list. Without a module nothing changes.
+
 ## Extension registries
 Script commands and conditions use ids from 1000 up (`McmRegisterScriptCommand`, `McmRegisterCondition`, `McmRegisterScriptLoader`). A duplicate id is refused, the first registration stands. The registries are sealed after the first world start hook; later registrations are refused with a log line.
 
