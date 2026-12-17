@@ -687,34 +687,6 @@ enum PlayerRestState
     REST_STATE_EXHAUSTED  = 5
 };
 
-// TortoiseWoW: `characters`.`mortality_status`
-enum HardcoreStatus : uint8
-{
-    HARDCORE_MODE_STATUS_NONE     = 0,
-    HARDCORE_MODE_STATUS_ALIVE    = 1,
-    HARDCORE_MODE_STATUS_IMMORTAL = 2,                      // reached 60 without dying
-    HARDCORE_MODE_STATUS_DEAD     = 3,
-    HARDCORE_MODE_STATUS_HC60     = 4,                      // Inferno: hardcore for good, also at 60
-};
-
-inline char const* HardcoreStatusToString(uint8 status)
-{
-    switch (status)
-    {
-        case HARDCORE_MODE_STATUS_NONE:     return "None";
-        case HARDCORE_MODE_STATUS_ALIVE:    return "Alive";
-        case HARDCORE_MODE_STATUS_IMMORTAL: return "Immortal";
-        case HARDCORE_MODE_STATUS_DEAD:     return "Dead";
-        case HARDCORE_MODE_STATUS_HC60:     return "HC60";
-    }
-    return "Unknown";
-}
-
-inline bool IsHardcoreStatus(uint8 status)
-{
-    return status == HARDCORE_MODE_STATUS_ALIVE || status == HARDCORE_MODE_STATUS_DEAD || status == HARDCORE_MODE_STATUS_HC60;
-}
-
 // TortoiseWoW: `characters`.`custom_flags` (Turtle's customFlags values)
 enum CustomPlayerFlags : uint32
 {
@@ -1229,11 +1201,6 @@ class Player final: public Unit
         QuestStatusMap& GetQuestStatusMap() { return mQuestStatus; };
         QuestStatusMap& getQuestStatusMap() { return mQuestStatus; }
 
-        // TortoiseWoW's hardcore mode
-        uint8 GetHardcoreStatus() const { return m_hardcoreStatus; }
-        void SetHardcoreStatus(uint8 status);
-        bool IsHardcore() const { return IsHardcoreStatus(m_hardcoreStatus); }
-        bool IsHC60() const { return m_hardcoreStatus == HARDCORE_MODE_STATUS_HC60; }
         uint32 GetTotalDeaths() const { return m_totalDeaths; }
         bool HasCustomFlag(CustomPlayerFlags flag) const { return (m_customFlags & flag) == flag; }
         void SetCustomFlag(CustomPlayerFlags flag) { m_customFlags |= flag; }
@@ -1241,14 +1208,6 @@ class Player final: public Unit
         bool HasExtraFlag(uint32 flag) const { return (m_ExtraFlags & flag) != 0; }
         void SetExtraFlag(uint32 flag, bool on) { if (on) m_ExtraFlags |= flag; else m_ExtraFlags &= ~flag; }
         bool IsMirrorTimerActive(MirrorTimer::Type timer) const { return m_mirrorTimers[timer].IsActive(); }
-        // From which level of the character concerned this player sees hardcore
-        // announcements (.hcmessages). Safe from any thread.
-        uint32 GetHardcoreMessageLevel(uint32 defaultLevel) const
-        {
-            int32 const level = m_hardcoreMessageLevel.load();
-            return level < 0 ? defaultLevel : uint32(level);
-        }
-        void SetHardcoreMessageLevel(int32 level) { m_hardcoreMessageLevel.store(level); }
 
         void SendQuestCompleteEvent(uint32 questId) const;
         void SendQuestReward(Quest const* pQuest, uint32 XP) const;
@@ -2576,20 +2535,17 @@ class Player final: public Unit
         static void RemovePetitionsAndSigns(ObjectGuid guid, uint32 exceptPetitionId = 0);
 
     private:
-        // TortoiseWoW's hardcore mode. At the tail, before the reserved block:
-        // Player may grow there without moving a member a module reads.
-        uint8 m_hardcoreStatus = HARDCORE_MODE_STATUS_NONE;
+        // At the tail, before the reserved block: Player may grow there without
+        // moving a member a module reads.
+        uint8 m_unusedLayoutPad2 = 0;                   // unused: keeps the member offsets of Player stable for built modules
         uint32 m_totalDeaths = 0;
         uint32 m_customFlags = 0;
         uint32 m_unusedLayoutPad0 = 0;                  // unused: keeps the member offsets of Player stable for built modules
         bool m_unusedLayoutPad1 = false;                // unused: keeps the member offsets of Player stable for built modules
-        uint32 m_hardcoreKickTimer = 0;
-        uint32 m_hardcoreSaveItemsTimer = 0;
-        mutable time_t m_hardcoreImmunityTime = 0;
-        // .hcmessages, negative while unset (not saved: this core has no
-        // character variables). Announcements go out on the map thread of the
-        // player they are about and read it for every other player.
-        std::atomic<int32> m_hardcoreMessageLevel{-1};
+        uint32 m_unusedLayoutPad3 = 0;                  // unused: keeps the member offsets of Player stable for built modules
+        uint32 m_unusedLayoutPad4 = 0;                  // unused: keeps the member offsets of Player stable for built modules
+        time_t m_unusedLayoutPad5 = 0;                  // unused: keeps the member offsets of Player stable for built modules
+        int32 m_unusedLayoutPad6 = 0;                   // unused: keeps the member offsets of Player stable for built modules
 
     public:
         // A script sets it to let this player open the vendor list of a creature that has no vendor flag (checked in

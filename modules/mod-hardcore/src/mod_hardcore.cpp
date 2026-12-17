@@ -326,13 +326,7 @@ namespace mod_hardcore
             }
             if (OnRulesHook(id, args) || OnDeathHook(id, args) || OnCommandsHook(id, args))
                 return true;
-            if (id == MCM_HOOK_PLAYER_HARDCORE_STATUS && args && args->size >= sizeof(McmHookPlayerHardcoreStatus))
-            {
-                auto const* hook = static_cast<McmHookPlayerHardcoreStatus const*>(args);
-                if (Player* player = static_cast<Player*>(hook->player))
-                    OnStatus(player, uint8(hook->old_status), uint8(hook->new_status));
-            }
-            else if (id == MCM_HOOK_CHAR_DELETE && args && args->size >= sizeof(McmHookCharDelete))
+            if (id == MCM_HOOK_CHAR_DELETE && args && args->size >= sizeof(McmHookCharDelete))
             {
                 auto const* hook = static_cast<McmHookCharDelete const*>(args);
                 // a hardcore character is always deleted for good (mod_hardcore_death.cpp)
@@ -346,47 +340,49 @@ namespace mod_hardcore
             }
             return false;
         }
-
-    private:
-        static void OnStatus(Player* player, uint8 oldStatus, uint8 newStatus)
-        {
-            // Player::SetupHardcoreMode: Tortoise Player.cpp:25111
-            if (oldStatus == HARDCORE_STATUS_NONE && newStatus == HARDCORE_STATUS_ALIVE)
-            {
-                AwardTitle(player, TITLE_STILL_ALIVE);
-                ChangeTitle(player, TITLE_STILL_ALIVE);
-            }
-            // reaching the top level alive: Tortoise Player.cpp:3883-3886
-            else if (newStatus == HARDCORE_STATUS_IMMORTAL)
-            {
-                if (HasTitle(player, TITLE_STILL_ALIVE))
-                    AwardTitle(player, -int8(TITLE_STILL_ALIVE));
-                AwardTitle(player, TITLE_IMMORTAL);
-                ChangeTitle(player, TITLE_IMMORTAL);
-            }
-            // the death: the purchases of the character are paid back (Tortoise Player.cpp:5942-5996)
-            else if (newStatus == HARDCORE_STATUS_DEAD && player->GetSession())
-            {
-                bool committed = true;
-                int64 const refund = RefundShopPurchases(player->GetSession()->GetAccountId(), player->GetGUIDLow(), committed);
-                if (committed)
-                {
-                    if (refund > 0)
-                        sLog.outString("[mod-hardcore] player %s (%u) account %u: %lld coins back for dying", player->GetName(), player->GetGUIDLow(), player->GetSession()->GetAccountId(), (long long)refund);
-                    ChatHandler(player).PSendSysMessage("%i tokens have been refunded to your account.", int32(refund));
-                }
-                else
-                    sLog.outError("[mod-hardcore] refund of account %u rolled back", player->GetSession()->GetAccountId());
-            }
-        }
     };
+
+    void OnStatusChanged(Player* player, uint8 oldStatus, uint8 newStatus)
+    {
+        // Player::SetupHardcoreMode: Tortoise Player.cpp:25111
+        if (oldStatus == HARDCORE_STATUS_NONE && newStatus == HARDCORE_STATUS_ALIVE)
+        {
+            AwardTitle(player, TITLE_STILL_ALIVE);
+            ChangeTitle(player, TITLE_STILL_ALIVE);
+        }
+        // reaching the top level alive: Tortoise Player.cpp:3883-3886
+        else if (newStatus == HARDCORE_STATUS_IMMORTAL)
+        {
+            if (HasTitle(player, TITLE_STILL_ALIVE))
+                AwardTitle(player, -int8(TITLE_STILL_ALIVE));
+            AwardTitle(player, TITLE_IMMORTAL);
+            ChangeTitle(player, TITLE_IMMORTAL);
+        }
+        // the death: the purchases of the character are paid back (Tortoise Player.cpp:5942-5996)
+        else if (newStatus == HARDCORE_STATUS_DEAD && player->GetSession())
+        {
+            bool committed = true;
+            int64 const refund = RefundShopPurchases(player->GetSession()->GetAccountId(), player->GetGUIDLow(), committed);
+            if (committed)
+            {
+                if (refund > 0)
+                    sLog.outString("[mod-hardcore] player %s (%u) account %u: %lld coins back for dying", player->GetName(), player->GetGUIDLow(), player->GetSession()->GetAccountId(), (long long)refund);
+                ChatHandler(player).PSendSysMessage("%i tokens have been refunded to your account.", int32(refund));
+            }
+            else
+                sLog.outError("[mod-hardcore] refund of account %u rolled back", player->GetSession()->GetAccountId());
+        }
+    }
 }
 
 void Addmod_hardcoreScripts()
 {
     // conf/mod-hardcore.conf: off, nothing is registered; creature 81030 then
     // gives and rewards quest 80388 without turning anyone hardcore.
-    if (!sConfig.GetBoolDefault("mod-hardcore.Enable", true))
+    bool const enabled = sConfig.GetBoolDefault("mod-hardcore.Enable", true);
+    // the status is read and written back even when off, so a character keeps it (mod_hardcore_state.cpp)
+    mod_hardcore::RegisterStatusStore(enabled);
+    if (!enabled)
     {
         sLog.outString("[mod-hardcore] disabled by mod-hardcore.Enable -- no script registered");
         return;

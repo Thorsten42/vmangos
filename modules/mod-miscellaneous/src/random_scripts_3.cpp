@@ -3,6 +3,7 @@
 #include "../../mod-player-state/src/mod_player_state_api.h"
 #include "../../mod-shell-coin/src/mod_shell_coin_api.h"
 #include "../../mod-shop/src/mod_shop_api.h"
+#include "../../mod-hardcore/src/mod_hardcore_api.h"
 #include "../../mod-custom-character-skins/src/mod_custom_character_skins_api.h"
 #include "mcm_compat.h"
 #include "Utilities/EventProcessor.h"
@@ -618,7 +619,7 @@ bool GossipSelect_npc_torble_and_kex(Player* pPlayer, Creature* pCreature, uint3
 
 bool GossipHello_npc_carlos_matos(Player* pPlayer, Creature* pCreature)
 {
-    if (!pPlayer->IsHardcore())
+    if (!mod_hardcore::IsHardcore(pPlayer))
     {
         std::string buyStr = "Buy for " + MoneyToString(GetShellCoinBuyPrice());
         std::string sellStr = "Sell for " + MoneyToString(GetShellCoinSellPrice());
@@ -6644,9 +6645,9 @@ bool QuestComplete_go_mysterious_mailbox(Player* player, GameObject* obj, Quest 
 
     if (quest->GetQuestId() == RewardInfernoModeQuestId)
     {
-        if (player->IsHardcore() && player->GetLevel() < 60)
+        if (mod_hardcore::IsHardcore(player) && player->GetLevel() < 60)
         {
-            player->SetHardcoreStatus(HARDCORE_MODE_STATUS_HC60);
+            mod_hardcore::SetStatus(player, mod_hardcore::HARDCORE_STATUS_INFERNO);
             sLog.Out(LOG_BASIC, LOG_LVL_BASIC, "Player %s turned on Infernal mode by completing quest at level %u.", player->GetName(), player->GetLevel());
             return true;
         }

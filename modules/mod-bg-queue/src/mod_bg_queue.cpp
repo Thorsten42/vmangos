@@ -13,6 +13,7 @@
 #include "WorldSession.h"
 #include "ObjectMgr.h"
 #include "../../mod-challenge-modes/src/mod_challenge_modes_api.h"
+#include "../../mod-hardcore/src/mod_hardcore_api.h"
 
 #include <cstring>
 #include <string>
@@ -70,7 +71,7 @@ namespace
                     factor /= 3;  // the arena is short
 
                 if (HasChallenge(player, CHALLENGE_HEROIC) || HasChallenge(player, CHALLENGE_VAGRANT_MODE) ||
-                    HasChallenge(player, CHALLENGE_CRAFTMASTER) || player->IsHardcore())
+                    HasChallenge(player, CHALLENGE_CRAFTMASTER) || mod_hardcore::IsHardcore(player))
                     continue;
 
                 player->GiveXP(uint32(sObjectMgr.GetXPForLevel(player->GetLevel()) * factor), nullptr);

@@ -4,7 +4,8 @@
 // mod-hardcore.Enable = 0, every character is HARDCORE_STATUS_NONE and the setters do nothing.
 #pragma once
 
-#include "scriptPCH.h"
+#include "Player.h"
+#include "ScriptMgr.h"
 #include "ScriptObjects.h"
 #include "Mcm/McmHooks.h"
 

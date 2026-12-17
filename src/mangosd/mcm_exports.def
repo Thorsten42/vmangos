@@ -1850,7 +1850,6 @@ EXPORTS
     ?GetGuildIdFromDB@Player@@SAIVObjectGuid@@@Z
     ?GetGuildIdInvited@Player@@QEBAHXZ
     ?GetHappinessState@Pet@@QEBA?AW4HappinessState@@XZ
-    ?GetHardcoreStatus@Player@@QEBAEXZ
     ?GetHealth@Unit@@QEBAIXZ
     ?GetHealthBonusFromStamina@Player@@CAMM@Z
     ?GetHealthPercent@Unit@@QEBAMXZ
@@ -5767,7 +5766,6 @@ EXPORTS
     ?SetGroupUpdateFlag@Player@@QEAAXI@Z
     ?SetGuidValue@Object@@QEAAXGAEBVObjectGuid@@@Z
     ?SetGuildIdInvited@Player@@QEAAXI@Z
-    ?SetHardcoreStatus@Player@@QEAAXE@Z
     ?SetHealth@Unit@@QEAAXI@Z
     ?SetHealthPercent@Unit@@QEAAXM@Z
     ?SetHighestGuids@ObjectMgr@@QEAAXXZ

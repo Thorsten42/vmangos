@@ -11,6 +11,7 @@
 #include "Mcm/McmHooks.h"
 #include "Config/Config.h"
 #include "../../mod-player-state/src/mod_player_state_api.h"
+#include "../../mod-hardcore/src/mod_hardcore_api.h"
 #include <cmath>
 #include <unordered_map>
 
@@ -119,7 +120,7 @@ namespace mod_xp_rules
             return 0;
 
         // a hardcore character in a battleground: no XP for its own kill (its pet gets none either)
-        if (player && withChallenges && player->IsHardcore() && player->InBattleGround())
+        if (player && withChallenges && mod_hardcore::IsHardcore(player) && player->InBattleGround())
             return 0;
 
         uint32 ownerLevel = unit->GetLevel();
@@ -364,7 +365,7 @@ namespace mod_xp_rules
                         player->GetSession()->SendNotification("Your level is too low to earn exploration experience in this area.");
                         sLog.Out(LOG_BASIC, LOG_LVL_ERROR, "PLAYER: Player %u discovered a high-level zone: %u.", player->GetGUIDLow(), hook->area_id);
                     }
-                    if (player->IsHardcore() && player->InBattleGround())
+                    if (mod_hardcore::IsHardcore(player) && player->InBattleGround())
                         hook->xp = 0;
                     return true;
                 }

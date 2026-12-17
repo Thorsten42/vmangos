@@ -1144,29 +1144,6 @@ AutoAttackCheckResult Player::CanAutoAttackTarget(Unit const* pVictim) const
     return Unit::CanAutoAttackTarget(pVictim);
 }
 
-// TortoiseWoW's hardcore mode
-
-void Player::SetHardcoreStatus(uint8 status)
-{
-    uint8 const oldStatus = m_hardcoreStatus;
-    m_hardcoreStatus = status;
-
-    if (PlayerCacheData* pCache = sObjectMgr.GetPlayerDataByGUID(GetGUIDLow()))
-        pCache->uiHardcoreStatus = status;
-
-    // MCM: modules follow the status (MCM_HOOK_PLAYER_HARDCORE_STATUS, Mcm/McmHooks.h)
-    if (oldStatus != status)
-    {
-        McmHookPlayerHardcoreStatus mcmHook;
-        mcmHook.size = sizeof(mcmHook);
-        mcmHook.id = MCM_HOOK_PLAYER_HARDCORE_STATUS;
-        mcmHook.player = this;
-        mcmHook.old_status = oldStatus;
-        mcmHook.new_status = status;
-        ScriptRegistry<WorldScript>::ForEach([&](WorldScript* script) { script->OnMcmHook(mcmHook.id, &mcmHook); });
-    }
-}
-
 void Player::Update(uint32 update_diff, uint32 p_time)
 {
     if (!IsInWorld())
@@ -1766,9 +1743,6 @@ bool Player::BuildEnumData(const std::unique_ptr<QueryResult>& result, WorldPack
     *pData << uint32(fields[16].GetUInt32());              // guild id
 
     uint32 charFlags = fields[17].GetUInt32();
-    // TortoiseWoW: a dead hardcore character shows as locked
-    if (fields[23].GetUInt8() == HARDCORE_MODE_STATUS_DEAD)
-        charFlags |= CHARACTER_FLAG_LOCKED_FOR_TRANSFER;
     if (McmHookWanted(MCM_HOOK_CHAR_ENUM_FLAGS))
     {
         McmHookCharEnumFlags mcmHook;
@@ -4483,7 +4457,7 @@ void Player::DeleteFromDB(ObjectGuid playerGuid, uint32 accountId, bool updateRe
         mcmHook.id = MCM_HOOK_CHAR_DELETE;
         mcmHook.account_id = accountId;
         mcmHook.guid_low = lowGuid;
-        mcmHook.hardcore_status = data ? data->uiHardcoreStatus : 0;
+        mcmHook.hardcore_status = 0;
         mcmHook.final_delete = charDelete_method == 0 ? 1 : 0;
         mcmHook.force_final = 0;
         ScriptRegistry<WorldScript>::ForEach([&](WorldScript* script) { script->OnMcmHook(mcmHook.id, &mcmHook); });
@@ -15419,9 +15393,8 @@ bool Player::LoadFromDB(ObjectGuid guid, SqlQueryHolder* holder)
     m_playedTime[PLAYED_TIME_TOTAL] = fields[22].GetUInt32();
     m_playedTime[PLAYED_TIME_LEVEL] = fields[23].GetUInt32();
     m_createTime = fields[56].GetUInt64();
-    m_hardcoreStatus = fields[58].GetUInt8();
-    m_totalDeaths = fields[59].GetUInt32();
-    m_customFlags = fields[60].GetUInt32();
+    m_totalDeaths = fields[58].GetUInt32();
+    m_customFlags = fields[59].GetUInt32();
 
     m_resetTalentsMultiplier = fields[26].GetUInt32();
     m_resetTalentsTime = time_t(fields[27].GetUInt64());
@@ -16908,7 +16881,7 @@ void Player::SaveToDB(bool online, bool force)
                               "`extra_flags`, `stable_slots`, `zone`, `death_expire_time`,"
                               "`honor_rank_points`, `honor_highest_rank`, `honor_standing`, `honor_last_week_hk`, `honor_last_week_cp`, `honor_stored_hk`, `honor_stored_dk`, "
                               "`watched_faction`, `drunk`, `health`, `power1`, `power2`, `power3`, `power4`, `power5`, "
-                              "`explored_zones`, `equipment_cache`, `ammo_id`, `action_bars`, `world_phase_mask`, `create_time`, `mortality_status`, `total_deaths`, `custom_flags`) "
+                              "`explored_zones`, `equipment_cache`, `ammo_id`, `action_bars`, `world_phase_mask`, `create_time`, `total_deaths`, `custom_flags`) "
                               "VALUES ( ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, "
                               "?, ?, ?, ?, ?, ?, "
                                "?, ?, ?, ?, ?, "
@@ -16917,7 +16890,7 @@ void Player::SaveToDB(bool online, bool force)
                               "?, ?, ?, ?, ?, "
                               "?, ?, ?, ?, ?, ?, ?, "
                               "?, ?, ?, ?, ?, ?, ?, ?, "
-                              "?, ?, ?, ?, ?, ?, ?)");
+                              "?, ?, ?, ?, ?, ?)");
 
     uberInsert.addUInt32(GetGUIDLow());
     uberInsert.addUInt32(GetSession()->GetAccountId());
@@ -17036,7 +17009,6 @@ void Player::SaveToDB(bool online, bool force)
     uberInsert.addUInt32(uint32(GetByteValue(PLAYER_FIELD_BYTES, PLAYER_FIELD_BYTES_OFFSET_ACTION_BARS)));
     uberInsert.addUInt32(GetWorldMask());
     uberInsert.addUInt64(uint64(m_createTime));
-    uberInsert.addUInt8(m_hardcoreStatus);
     uberInsert.addUInt32(m_totalDeaths);
     uberInsert.addUInt32(m_customFlags);
     uberInsert.Execute();

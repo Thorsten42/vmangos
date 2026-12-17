@@ -1,6 +1,7 @@
 // mod-hardcore inside: what its files share. Other modules use mod_hardcore_api.h.
 #pragma once
 
+#include "scriptPCH.h"
 #include "mod_hardcore_api.h"
 #include <ctime>
 
@@ -17,6 +18,13 @@ namespace mod_hardcore
     uint8 StatusOf(Player const* player);
     uint8 StatusOfGuid(uint32 guidLow);
     void ChangeStatus(Player* player, uint8 status);
+    // `characters`.`mortality_status`: read at startup, written with the character, cleared for a new one
+    void LoadStatuses();
+    void SaveStatus(Player const* player);
+    void ClearStatus(uint32 guidLow);
+    void RegisterStatusStore(bool enabled);
+    // the titles and the refund that follow a change (mod_hardcore.cpp)
+    void OnStatusChanged(Player* player, uint8 oldStatus, uint8 newStatus);
     inline bool IsHc(Player const* player) { return player && IsHardcoreStatus(StatusOf(player)); }
     inline bool IsHc(Unit const* unit) { return unit && unit->IsPlayer() && IsHc(static_cast<Player const*>(unit)); }
     inline bool IsHcInferno(Player const* player) { return player && StatusOf(player) == HARDCORE_STATUS_INFERNO; }

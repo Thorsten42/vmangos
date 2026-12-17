@@ -5,9 +5,10 @@
 [ModuleConf]
 
 # mod-hardcore.Enable
-#     Register npc_mysterious_stranger (creature 81030): the reward of quest 80388 turns the
-#     character hardcore. When 0 the module registers nothing; the quest is still given and
-#     rewarded, but nobody becomes hardcore through it.
+#     The hardcore mode: the way in (the reward of quest 80388 from creature 81030), the rules,
+#     the death, the commands and the hardcore chat. When 0 no character plays as hardcore and
+#     the quest is still given and rewarded, but nobody becomes hardcore through it; the stored
+#     status of each character is kept as it is.
 #     Default: 1
 mod-hardcore.Enable = 1
 

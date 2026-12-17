@@ -15,6 +15,7 @@ EndContentData */
 
 #include "scriptPCH.h"
 #include "CreatureGroups.h"
+#include "../../mod-hardcore/src/mod_hardcore_api.h"
 
 namespace mod_zone_duskwood
 {
@@ -499,7 +500,7 @@ struct npc_stitchesAI : npc_escortAI
             if (!m_creature->IsWithinDist(pPlayer, 50.0f))
                 return;
 
-            if (pPlayer->IsHardcore() && !pPlayer->IsInCombat())
+            if (mod_hardcore::IsHardcore(pPlayer) && !pPlayer->IsInCombat())
                 return;
         }
 

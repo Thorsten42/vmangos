@@ -466,7 +466,7 @@ struct PlayerCacheData
     float fPosZ;
     float fOrientation;
     bool bInFlight;
-    uint8 uiHardcoreStatus = 0;                             // TortoiseWoW: HardcoreStatus
+    uint8 uiUnusedPad = 0;                                  // unused: keeps the size of PlayerCacheData for built modules
 };
 typedef std::map<uint32 /*guid*/, PlayerCacheData> PlayerCacheDataMap;
 
