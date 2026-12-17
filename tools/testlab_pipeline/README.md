@@ -30,6 +30,7 @@ Key config sections (full schema in `selection.contract.md`):
 | `client_dir` | Client root containing `Data/` (required when `extract.enabled` is true and `-NoExtract` is not set). |
 | `data_dir`, `build_dir`, `server_dir` | Extraction output, CMake build directory, and staged server directory. |
 | `selection` | Exactly one of `mcm`, `rows`, `cpp`, `both`. |
+| `bots_data` | `false` (default) or `true`. Optional install step `bots-data`: imports the TortoiseBots data tables (db repo `sql/optional/bots/`) into the world DB; independent of the base restore. |
 | `bots` | `off` (default), `static`, or `dynamic`. When not `off`, `bots_dir` must be a TortoiseBots checkout containing `src/`. |
 | `extract` | `{ "enabled", "threads", "flags", "extractor_dir" }`; when enabled the installer configures `-DBUILD_EXTRACTORS=ON` and builds the extractor targets. |
 | `database` | MySQL connection (`host`, `port`, `user`, `password`, `prefix`) and optional `mysql`/`mysqldump` paths. |
