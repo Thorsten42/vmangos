@@ -1,6 +1,7 @@
 #include "scriptPCH.h"
 #include "mcm_compat.h"
 #include "../../mod-player-state/src/mod_player_state_api.h"
+#include "../../mod-shell-coin/src/mod_shell_coin_api.h"
 #include "mcm_compat.h"
 #include "Utilities/EventProcessor.h"
 #include "GuardAI.h"
@@ -617,8 +618,8 @@ bool GossipHello_npc_carlos_matos(Player* pPlayer, Creature* pCreature)
 {
     if (!pPlayer->IsHardcore())
     {
-        std::string buyStr = "Buy for " + MoneyToString(sObjectMgr.GetShellCoinBuyPrice());
-        std::string sellStr = "Sell for " + MoneyToString(sObjectMgr.GetShellCoinSellPrice());
+        std::string buyStr = "Buy for " + MoneyToString(GetShellCoinBuyPrice());
+        std::string sellStr = "Sell for " + MoneyToString(GetShellCoinSellPrice());
         pPlayer->ADD_GOSSIP_ITEM(GOSSIP_ICON_TALK, buyStr.c_str(), GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 1);
         pPlayer->ADD_GOSSIP_ITEM(GOSSIP_ICON_TALK, sellStr.c_str(), GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 2);
     }
@@ -634,14 +635,14 @@ bool GossipSelect_npc_carlos_matos(Player* pPlayer, Creature* pCreature, uint32 
 {
     if (uiAction == GOSSIP_ACTION_INFO_DEF + 1)
     {
-        int32 price = sObjectMgr.GetShellCoinBuyPrice();
+        int32 price = GetShellCoinBuyPrice();
         if (pPlayer->GetMoney() >= price)
         {
             if (pPlayer->AddItem(ITEM_SHELL_COIN))
             {
-                sObjectMgr.IncreaseShellCoinCount();
+                IncreaseShellCoinCount();
                 pPlayer->ModifyMoney(-price);
-                sWorld.AddShellCoinOwner(pPlayer->GetObjectGuid());
+                AddShellCoinOwner(pPlayer->GetObjectGuid());
             }
             else
                 pPlayer->GetSession()->SendNotification("You are overburdened.");
@@ -655,8 +656,8 @@ bool GossipSelect_npc_carlos_matos(Player* pPlayer, Creature* pCreature, uint32 
         {
             pPlayer->DestroyItemCount(ITEM_SHELL_COIN, 1, true);
             
-            int32 price = sObjectMgr.GetShellCoinSellPrice();
-            sObjectMgr.DecreaseShellCoinCount();
+            int32 price = GetShellCoinSellPrice();
+            DecreaseShellCoinCount();
             pPlayer->ModifyMoney(price);
         }
         else

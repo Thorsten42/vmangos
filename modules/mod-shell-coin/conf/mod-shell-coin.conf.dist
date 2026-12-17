@@ -1,0 +1,16 @@
+###################################################################################################
+# mod-shell-coin module configuration
+###################################################################################################
+
+[ModuleConf]
+
+# mod-shell-coin.Enable
+#     The shell coin price broadcast, the logs_shellcoin log and the .shellcoin command. The vendor price itself
+#     is in the characters table mod_shell_coin and works with the module off.
+#     Default: 1
+mod-shell-coin.Enable = 1
+
+# mod-shell-coin.AnnounceMinutes
+#     How often the price is logged and, if it changed, told to the players who carry a coin.
+#     Default: 10
+mod-shell-coin.AnnounceMinutes = 10
