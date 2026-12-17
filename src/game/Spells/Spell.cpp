@@ -6525,6 +6525,18 @@ SpellCastResult Spell::CheckCast(bool strict)
             {
                 if (m_casterUnit && m_casterUnit->HasAura(23397)) // Ustaag <Nostalrius> : Nefarian Warrior Class Call
                     return SPELL_FAILED_NOT_SHAPESHIFT;
+                if (m_casterUnit)
+                {
+                    for (auto const& holderItr : m_casterUnit->GetSpellAuraHolderMap())
+                    {
+                        SpellAuraHolder* holder = holderItr.second;
+                        if (holder->IsDeleted() || !holder->GetAuraScript())
+                            continue;
+                        if (Aura* aura = holder->GetAuraByEffectIndex(EFFECT_INDEX_0))
+                            if (holder->GetAuraScript()->BlocksShapeshift(aura))
+                                return SPELL_FAILED_NOT_SHAPESHIFT;
+                    }
+                }
                 break;
             }
             case SPELL_AURA_MOD_STALKED:

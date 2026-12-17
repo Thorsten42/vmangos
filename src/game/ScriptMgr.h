@@ -285,6 +285,13 @@ struct AuraScript
     // Hooks below are appended (API minor 37): all keep the default behaviour.
     // called for the first effect of every scripted aura of a unit after a SPELL_AURA_MOD_CASTING_SPEED_NOT_STACK aura changed its cast speed
     virtual void OnCastSpeedChanged(Aura* /*aura*/) {}
+    // Hooks below are appended (API minor 40): all keep the default behaviour.
+    // called in Spell::CheckCast of a shapeshift spell for the first effect of every scripted aura of the caster:
+    // true refuses the cast (SPELL_FAILED_NOT_SHAPESHIFT)
+    virtual bool BlocksShapeshift(Aura* /*aura*/) { return false; }
+    // called when this shapeshift aura is removed: a spell id other than 0 removes the form's boosts and the owner
+    // casts that spell on itself in place of the regular form exit
+    virtual uint32 GetShapeshiftExitSpell(Aura* /*aura*/, ShapeshiftForm /*form*/) { return 0; }
 };
 
 struct Script

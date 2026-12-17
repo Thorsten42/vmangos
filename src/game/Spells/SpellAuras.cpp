@@ -2512,6 +2512,17 @@ void Aura::HandleAuraModShapeshift(bool apply, bool Real)
         return;
     }
 
+    // a scripted form aura may leave through its own spell in place of the regular exit
+    if (!apply && GetAuraScript())
+    {
+        if (uint32 const exitSpell = GetAuraScript()->GetShapeshiftExitSpell(this, form))
+        {
+            HandleShapeshiftBoosts(apply);
+            target->CastSpell(target, exitSpell, true);
+            return;
+        }
+    }
+
     switch (form)
     {
         case FORM_CAT:
