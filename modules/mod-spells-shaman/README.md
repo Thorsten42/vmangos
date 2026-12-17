@@ -42,12 +42,12 @@ Tortoise are only API shims: `optional` instead of `std::optional`, and the cool
 | `spell_shaman_earthquake` | 48306-48308,52878 | spell_shaman.cpp:1495 | ported (core API Spell::GetTotalEffectDamage, API minor 29) |
 | `spell_shaman_mana_tide` | 16191 | spell_shaman.cpp:1547 | replaces core |
 | `spell_shaman_feral_spirit` | 45505,45514 | spell_shaman.cpp:1601 | ported, partial: OnSummonBeforeAdd (InitStatsForLevel, follow angle of the second wolf) not ported, needs core hook SpellScript::OnSummonBeforeAdd(Spell*, Pet*, uint32 summonIndex) before the pet is added to the map |
-| `spell_shaman_ghost_wolf_speed` | 22801 | spell_shaman.cpp:1633 | blocked: needs core API Unit::GetSpeedRatePersistance(UnitMoveType) |
+| `spell_shaman_ghost_wolf_speed` | 22801 | spell_shaman.cpp:1633 | ported (Tortoise's GetSpeedRatePersistance is never set and stays 1.0, the default ratio of UpdateSpeed here; no core change) |
 | `spell_shaman_calming_river` | 47357 | spell_shaman.cpp:1651 | ported |
 | `spell_shaman_totemic_recall` | 45513 | spell_shaman.cpp:1666 | ported (core hook SpellScript::OnDestroyTotem, API minor 35) |
 | `spell_spirit_armor` | 45951-45953 | spell_shaman.cpp:1689 | ported |
 
-34 script names: 32 ported (1 of them partial), 1 replaces a core script (`spell_shaman_mana_tide`, which the
-core registers itself in `src/scripts/spells/spell_shaman.cpp`), 1 blocked. Blocked scripts are not
+34 script names: 33 ported (1 of them partial), 1 replaces a core script (`spell_shaman_mana_tide`, which the
+core registers itself in `src/scripts/spells/spell_shaman.cpp`), none blocked. Blocked scripts are not
 registered (their spell ids find no script). The core's `spell_shaman_flametongue_proc_dummy` is not a
 Tortoise name and stays as it is.

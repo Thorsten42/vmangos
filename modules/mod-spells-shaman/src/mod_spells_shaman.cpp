@@ -1686,6 +1686,29 @@ struct spell_shaman_feral_spirit : public SpellScript
 };
 
 
+// Tortoise spell_shaman.cpp:1633
+// Tortoise passes Unit::GetSpeedRatePersistance(MOVE_RUN), which no Tortoise code ever sets from its
+// initial 1.0; this core's UpdateSpeed takes 1.0 as its default ratio, so the call leaves it out.
+// CalculateSpellEffectValue is this core's name of CalculateSpellDamage.
+struct spell_shaman_ghost_wolf_speed : public AuraScript
+{
+    void OnAfterApply(Aura* aura, bool /*apply*/) override
+    {
+        Unit* target = aura->GetTarget();
+        SpellAuraHolder* ghostWolf = target->GetSpellAuraHolder(2645);
+        if (!ghostWolf)
+            return;
+
+        Aura* speedAura = ghostWolf->GetAuraByEffectIndex(EFFECT_INDEX_1);
+        if (!speedAura)
+            return;
+
+        speedAura->GetModifier()->m_amount = int32(target->CalculateSpellEffectValue(target, ghostWolf->GetSpellProto(), EFFECT_INDEX_1));
+        target->UpdateSpeed(MOVE_RUN, false);
+    }
+};
+
+
 // Tortoise spell_shaman.cpp:1651
 struct spell_shaman_calming_river : public AuraScript
 {
@@ -1780,6 +1803,7 @@ void Addmod_spells_shamanScripts()
     RegisterSpellScript("spell_shaman_earthquake", &GetSpellScript<spell_shaman_earthquake>);
     RegisterAuraScript("spell_shaman_mana_tide", &GetAuraScript<spell_shaman_mana_tide>);
     RegisterSpellScript("spell_shaman_feral_spirit", &GetSpellScript<spell_shaman_feral_spirit>);
+    RegisterAuraScript("spell_shaman_ghost_wolf_speed", &GetAuraScript<spell_shaman_ghost_wolf_speed>);
     RegisterAuraScript("spell_shaman_calming_river", &GetAuraScript<spell_shaman_calming_river>);
     RegisterSpellScript("spell_shaman_totemic_recall", &GetSpellScript<spell_shaman_totemic_recall>);
     RegisterAuraScript("spell_spirit_armor", &GetAuraScript<spell_spirit_armor>);
