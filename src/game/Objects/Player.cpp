@@ -4475,26 +4475,43 @@ void Player::UpdateResetTalentsMultiplier() const
     }
 }
 
+// MCM: a module may change the cost of a talent reset or make it free (MCM_HOOK_PLAYER_RESPEC_COST, Mcm/McmHooks.h).
+// Returns true when a module made the reset free; cost is then 0.
+static bool McmRespecCost(Player const* player, uint32& cost)
+{
+    McmHookPlayerRespecCost mcmHook;
+    mcmHook.size = sizeof(mcmHook);
+    mcmHook.id = MCM_HOOK_PLAYER_RESPEC_COST;
+    mcmHook.player = const_cast<Player*>(player);
+    mcmHook.cost = cost;
+    bool free = false;
+    ScriptRegistry<WorldScript>::ForEach([&](WorldScript* script) { if (script->OnMcmHook(mcmHook.id, &mcmHook)) free = true; });
+    cost = free ? 0 : mcmHook.cost;
+    return free;
+}
+
 uint32 Player::GetResetTalentsCost() const
 {
-    // decay respec cost
-    if (!sWorld.getConfig(CONFIG_BOOL_NO_RESPEC_PRICE_DECAY) || (sWorld.GetWowPatch() >= WOW_PATCH_111))
-        UpdateResetTalentsMultiplier();
-
-    if (!m_resetTalentsMultiplier) // initial respec
+    uint32 cost = [&]() -> uint32
     {
-        return sWorld.getConfig(CONFIG_UINT32_RESPEC_BASE_COST) * GOLD;
-    }
+        // decay respec cost
+        if (!sWorld.getConfig(CONFIG_BOOL_NO_RESPEC_PRICE_DECAY) || (sWorld.GetWowPatch() >= WOW_PATCH_111))
+            UpdateResetTalentsMultiplier();
 
-    uint32 multiCost = sWorld.getConfig(CONFIG_UINT32_RESPEC_MULTIPLICATIVE_COST);
-    uint32 maxMulti = sWorld.getConfig(CONFIG_UINT32_RESPEC_MAX_MULTIPLIER);
+        if (!m_resetTalentsMultiplier) // initial respec
+            return sWorld.getConfig(CONFIG_UINT32_RESPEC_BASE_COST) * GOLD;
 
-    if (m_resetTalentsMultiplier > maxMulti)
-    {
-        return (multiCost * maxMulti) * GOLD;
-    }
+        uint32 multiCost = sWorld.getConfig(CONFIG_UINT32_RESPEC_MULTIPLICATIVE_COST);
+        uint32 maxMulti = sWorld.getConfig(CONFIG_UINT32_RESPEC_MAX_MULTIPLIER);
 
-    return (m_resetTalentsMultiplier * multiCost) * GOLD;
+        if (m_resetTalentsMultiplier > maxMulti)
+            return (multiCost * maxMulti) * GOLD;
+
+        return (m_resetTalentsMultiplier * multiCost) * GOLD;
+    }();
+
+    McmRespecCost(this, cost);
+    return cost;
 }
 
 bool Player::ResetTalents(bool noCost)
@@ -4510,7 +4527,10 @@ bool Player::ResetTalents(bool noCost)
 
     uint32 cost = 0;
 
-    if (!noCost)
+    // MCM: a module made this reset free (a free respec granted to the character); no money, no cost multiplier step
+    bool const mcmFreeReset = !noCost && McmRespecCost(this, cost);
+
+    if (!noCost && !mcmFreeReset)
     {
         cost = GetResetTalentsCost();
 
@@ -4553,7 +4573,7 @@ bool Player::ResetTalents(bool noCost)
 
     UpdateFreeTalentPoints(false);
 
-    if (!noCost)
+    if (!noCost && !mcmFreeReset)
     {
         ModifyMoney(-(int32)cost);
 

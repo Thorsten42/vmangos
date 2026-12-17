@@ -29,6 +29,7 @@ enum McmHookId : std::uint32_t
     MCM_HOOK_WAYPOINT_MOVE_OPTIONS = 5, // to every WorldScript before a waypoint move is launched (McmHookWaypointMoveOptions); a module may change move_options
     MCM_HOOK_PLAYER_GOSSIP_HELLO = 6, // to every WorldScript when a Player opens a creature's gossip (McmHookPlayerGossipHello); return value ignored
     MCM_HOOK_PLAYER_EQUIP_ITEM = 7, // to every WorldScript when a Player equips an item (McmHookPlayerEquipItem); return value ignored
+    MCM_HOOK_PLAYER_RESPEC_COST = 8, // to every WorldScript when the talent reset cost of a Player is asked (McmHookPlayerRespecCost); a module may change cost, return true = the reset is free
     MCM_HOOK_COUNT
 };
 
@@ -63,6 +64,12 @@ struct McmHookPlayerEquipItem : McmHookArgs
 {
     void* player;                   // Player*
     void* item;                     // Item* being equipped
+};
+
+struct McmHookPlayerRespecCost : McmHookArgs
+{
+    void* player;                   // Player*
+    std::uint32_t cost;             // in: the cost in copper; out: the cost to use
 };
 
 struct McmHookWorldStarted : McmHookArgs
