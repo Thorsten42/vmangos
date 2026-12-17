@@ -6707,3 +6707,4 @@ EXPORTS
     ?SuspendWorldBuffs@Player@@QEAA_NXZ
     ?sTalentStore@@3V?$DBCStorage@UTalentEntry@@@@A DATA
     ?sTalentTabStore@@3V?$DBCStorage@UTalentTabEntry@@@@A DATA
+    ?McmPlayerXpRates@@YAXPEBVPlayer@@IAEAM11@Z
