@@ -7,12 +7,20 @@
 //   MCM_HOOK_PLAYER_HONOR_RANK_DISPLAY   the honor bar, clamped to the rank's range
 //   MCM_HOOK_GM_MODIFY_HONOR     .modify honor currency <amount>
 //   TW_HONOR addon request       the spendable honor of the character
+// The amounts honor is earned in:
+//   MCM_HOOK_HONOR_KILL_GAIN     the kill formula (a tenth of the 1.12 factor, rounded up) for kills and battleground bonus units
+//   MCM_HOOK_HONOR_KILL_REWARD   no honor in raids or for a victim with Resurrection Sickness; x1.5 in the open world
+//   MCM_HOOK_BG_BONUS_HONOR      the battleground tables, the Arathi weekend tick, the rate of each battleground
+//   MCM_HOOK_HONOR_ADD           honor from a spell effect is a tenth of its base points, rounded up
+//   PvP kill in the Gurubashi Arena ring   a Bloody Coin
 #include "scriptPCH.h"
 #include "ScriptObjects.h"
 #include "Mcm/McmHooks.h"
 #include "Config/Config.h"
 #include "Chat.h"
 #include "HonorMgr.h"
+#include "Formulas.h"
+#include "BattleGround.h"
 #include "../../mod-custom-merchant/src/mod_custom_merchant_currency.h"
 
 #include <algorithm>
@@ -46,6 +54,112 @@ namespace mod_honor_rules
     float g_rate = 1.0f;
     uint32 g_weeklyCap = 20000;
     float g_racialLeaderHonor = 49.0f;
+    float g_killExpFactor = 18.83f;
+    float g_spellHonorFactor = 0.1f;
+    float g_openWorldMultiplier = 1.5f;
+    bool g_noHonorInRaids = true;
+    bool g_noHonorFromSickVictims = true;
+    bool g_battlegroundTables = true;
+    float g_rateAV = 0.75f;
+    float g_rateWS = 1.25f;
+    float g_rateAB = 1.25f;
+    bool g_arenaCoin = true;
+
+    uint32 const SPELL_RESURRECTION_SICKNESS = 15007;
+    uint32 const AREA_GURUBASHI_ARENA_RING = 2177;
+    uint32 const ITEM_BLOODY_COIN = 50015;
+    uint32 const SOUND_COIN = 1204;
+
+    // by BattleGround::GetLevelRangeIndex: 1, 2-9, 10-19, 20-29, 30-39, 40-49, 50-59, 60
+    uint32 const BRACKETS = 8;
+    uint32 const WsFlagCaptured[BRACKETS]           = { 5, 2, 5, 8, 14, 23, 38, 40 };
+    uint32 const WsWin[BRACKETS]                    = { 5, 1, 2, 4,  7, 11, 19, 20 };
+    uint32 const WsWinWeekend[BRACKETS]             = { 5, 2, 5, 8, 14, 23, 38, 40 };
+    uint32 const WsWeekendComplete[BRACKETS]        = { 10, 3, 7, 12, 20, 34, 57, 59 };
+    uint32 const AbTick[BRACKETS]                   = { 10, 1, 1, 4,  7, 11, 19, 20 };
+    uint32 const AbWin[BRACKETS]                    = { 10, 1, 1, 4,  7, 11, 19, 20 };
+    uint32 const AV_WEEKEND_COMPLETE = 158;
+    uint32 const AV_WEEKEND_WIN = 40;
+
+    // the honor of a kill: the 1.12 formula with its exponential factor scaled (18.83 instead of 188.3), rounded up
+    float KillGain(uint32 killerLevel, uint32 victimLevel, uint32 victimRank, uint32 totalKills, uint32 groupSize)
+    {
+        float const diffLevelPenalty = MaNGOS::XP::BaseGainLevelFactor(killerLevel, victimLevel);
+        float const penalty = 10.0f;
+        double const sameVictimPenalty = totalKills >= static_cast<uint32>(penalty) ? 0 : 1 - totalKills / penalty;
+
+        double levelCoeff;
+        if (killerLevel >= 60)
+            levelCoeff = 1;
+        else if (killerLevel >= 50)
+            levelCoeff = 0.9545;
+        else if (killerLevel >= 40)
+            levelCoeff = 0.5707;
+        else if (killerLevel >= 30)
+            levelCoeff = 0.3434;
+        else if (killerLevel >= 20)
+            levelCoeff = 0.2070;
+        else
+            levelCoeff = 0.1212;
+
+        if (!groupSize)
+            groupSize = 1;
+        return float(std::ceil(levelCoeff * sameVictimPenalty * (g_killExpFactor * std::exp(0.05331 * victimRank)) * diffLevelPenalty / groupSize));
+    }
+
+    void OnKillGain(McmHookHonorKillGain* hook)
+    {
+        hook->gain = KillGain(hook->killer_level, hook->victim_level, hook->victim_rank, hook->total_kills, hook->group_size);
+    }
+
+    void OnKillReward(McmHookHonorKillReward* hook)
+    {
+        Player* victim = static_cast<Player*>(hook->victim);
+        if (!victim)
+            return;
+        if (hook->stage == 0)
+        {
+            if (g_noHonorInRaids && victim->GetMap() && victim->GetMap()->IsRaid())
+                hook->skip = 1;
+            else if (g_noHonorFromSickVictims && victim->HasAura(SPELL_RESURRECTION_SICKNESS))
+                hook->skip = 1;
+            return;
+        }
+        // Eastern Kingdoms and Kalimdor
+        if (victim->GetMapId() <= 1)
+            hook->points = int32(hook->points * g_openWorldMultiplier);
+    }
+
+    void OnBgBonusHonor(McmHookBgBonusHonor* hook)
+    {
+        uint32 honor = hook->honor;
+        uint32 const bracket = std::min(hook->bracket, BRACKETS - 1);
+        if (g_battlegroundTables)
+        {
+            switch (hook->reason)
+            {
+                case MCM_BG_HONOR_WS_FLAG_CAPTURED:    honor = WsFlagCaptured[bracket]; break;
+                case MCM_BG_HONOR_WS_WIN:              honor = WsWin[bracket]; break;
+                case MCM_BG_HONOR_WS_WIN_WEEKEND:      honor = WsWinWeekend[bracket]; break;
+                case MCM_BG_HONOR_WS_WEEKEND_COMPLETE: honor = WsWeekendComplete[bracket]; break;
+                case MCM_BG_HONOR_AB_TICK:             honor = AbTick[bracket] * (hook->weekend ? 2 : 1); break;
+                case MCM_BG_HONOR_AB_WIN:              honor = AbWin[bracket]; break;
+                case MCM_BG_HONOR_AV_WEEKEND_COMPLETE: honor = AV_WEEKEND_COMPLETE; break;
+                case MCM_BG_HONOR_AV_WEEKEND_WIN:      honor = AV_WEEKEND_WIN; break;
+                default: break;                        // Alterac's objectives come in bonus units (MCM_HOOK_HONOR_KILL_GAIN)
+            }
+        }
+
+        float rate = 1.0f;
+        switch (hook->bg_type_id)
+        {
+            case BATTLEGROUND_AV: rate = g_rateAV; break;
+            case BATTLEGROUND_WS: rate = g_rateWS; break;
+            case BATTLEGROUND_AB: rate = g_rateAB; break;
+            default: break;
+        }
+        hook->honor = std::max(1u, uint32(honor * rate));
+    }
 
     float MaximumRpAtLevel(uint32 level)
     {
@@ -179,6 +293,10 @@ namespace mod_honor_rules
             return;
         }
 
+        // a spell effect gives a share of its base points, at least 1
+        if (hook->type == QUEST && g_spellHonorFactor > 0.0f)
+            cp = std::max(1.0f, std::ceil(cp * g_spellHonorFactor));
+
         cp *= g_rate;
         if (cp <= 0.0f)
         {
@@ -284,6 +402,21 @@ namespace mod_honor_rules
                     if (args->size < sizeof(McmHookGmModifyHonor))
                         return false;
                     return OnModifyHonor(const_cast<McmHookGmModifyHonor*>(static_cast<McmHookGmModifyHonor const*>(args)));
+                case MCM_HOOK_HONOR_KILL_GAIN:
+                    if (g_killExpFactor <= 0.0f || args->size < sizeof(McmHookHonorKillGain))
+                        return false;
+                    OnKillGain(const_cast<McmHookHonorKillGain*>(static_cast<McmHookHonorKillGain const*>(args)));
+                    return true;
+                case MCM_HOOK_HONOR_KILL_REWARD:
+                    if (args->size < sizeof(McmHookHonorKillReward))
+                        return false;
+                    OnKillReward(const_cast<McmHookHonorKillReward*>(static_cast<McmHookHonorKillReward const*>(args)));
+                    return true;
+                case MCM_HOOK_BG_BONUS_HONOR:
+                    if (args->size < sizeof(McmHookBgBonusHonor))
+                        return false;
+                    OnBgBonusHonor(const_cast<McmHookBgBonusHonor*>(static_cast<McmHookBgBonusHonor const*>(args)));
+                    return true;
             }
             return false;
         }
@@ -292,7 +425,17 @@ namespace mod_honor_rules
     class HonorRulesPlayer : public PlayerScript
     {
     public:
-        HonorRulesPlayer() : PlayerScript("mod-honor-rules_player", { PLAYERHOOK_ON_ADDON_MESSAGE }) {}
+        HonorRulesPlayer() : PlayerScript("mod-honor-rules_player", { PLAYERHOOK_ON_ADDON_MESSAGE, PLAYERHOOK_ON_PVP_KILL }) {}
+
+        // a kill in the Gurubashi Arena ring that counts for honor: a Bloody Coin
+        void OnPVPKill(Player* killer, Player* killed) override
+        {
+            if (!g_arenaCoin || !killer || !killed || killer->GetAreaId() != AREA_GURUBASHI_ARENA_RING || !killer->IsHonorOrXPTarget(killed))
+                return;
+            ChatHandler(killer).PSendSysMessage("|cffff8040Arena Spectator throws you a coin.|r");
+            killer->PlayDirectSound(SOUND_COIN, killer);
+            killer->AddItem(ITEM_BLOODY_COIN, 1);
+        }
 
         // "TW_HONOR\tC2S_HONOR_REQUEST" (guild addon message): answer with the spendable honor
         bool OnAddonMessage(Player* from, std::string const& msg) override
@@ -317,13 +460,30 @@ void Addmod_honor_rulesScripts()
     mod_honor_rules::g_rate = sConfig.GetFloatDefault("mod-honor-rules.Rate", 1.0f);
     mod_honor_rules::g_weeklyCap = sConfig.GetIntDefault("mod-honor-rules.WeeklyHonorCap", 20000);
     mod_honor_rules::g_racialLeaderHonor = sConfig.GetFloatDefault("mod-honor-rules.RacialLeaderHonor", 49.0f);
+    mod_honor_rules::g_killExpFactor = sConfig.GetFloatDefault("mod-honor-rules.KillExpFactor", 18.83f);
+    mod_honor_rules::g_spellHonorFactor = sConfig.GetFloatDefault("mod-honor-rules.SpellHonorFactor", 0.1f);
+    mod_honor_rules::g_openWorldMultiplier = sConfig.GetFloatDefault("mod-honor-rules.OpenWorldHonorMultiplier", 1.5f);
+    mod_honor_rules::g_noHonorInRaids = sConfig.GetBoolDefault("mod-honor-rules.NoHonorInRaids", true);
+    mod_honor_rules::g_noHonorFromSickVictims = sConfig.GetBoolDefault("mod-honor-rules.NoHonorFromResurrectionSickness", true);
+    mod_honor_rules::g_battlegroundTables = sConfig.GetBoolDefault("mod-honor-rules.BattleGroundTables", true);
+    mod_honor_rules::g_rateAV = sConfig.GetFloatDefault("mod-honor-rules.BattleGround.Rate.AV", 0.75f);
+    mod_honor_rules::g_rateWS = sConfig.GetFloatDefault("mod-honor-rules.BattleGround.Rate.WS", 1.25f);
+    mod_honor_rules::g_rateAB = sConfig.GetFloatDefault("mod-honor-rules.BattleGround.Rate.AB", 1.25f);
+    mod_honor_rules::g_arenaCoin = sConfig.GetBoolDefault("mod-honor-rules.ArenaCoin", true);
     McmWantHook(MCM_HOOK_HONOR_ADD);
     McmWantHook(MCM_HOOK_HONOR_RANK);
     McmWantHook(MCM_HOOK_HONOR_MAINTENANCE);
     McmWantHook(MCM_HOOK_PLAYER_HONOR_RANK_DISPLAY);
     McmWantHook(MCM_HOOK_GM_MODIFY_HONOR);
+    if (mod_honor_rules::g_killExpFactor > 0.0f)
+        McmWantHook(MCM_HOOK_HONOR_KILL_GAIN);
+    McmWantHook(MCM_HOOK_HONOR_KILL_REWARD);
+    McmWantHook(MCM_HOOK_BG_BONUS_HONOR);
     new mod_honor_rules::HonorRulesWorld();
     new mod_honor_rules::HonorRulesPlayer();
     sLog.outString("[mod-honor-rules] immediate rank points, the fixed rank table, decay with the highest-rank floor, spendable honor (weekly cap %u) and TW_HONOR registered",
         mod_honor_rules::g_weeklyCap);
+    sLog.outString("[mod-honor-rules] kill factor %.2f, open world x%.2f, battleground rates AV %.2f WS %.2f AB %.2f, spell honor x%.2f",
+        mod_honor_rules::g_killExpFactor, mod_honor_rules::g_openWorldMultiplier, mod_honor_rules::g_rateAV, mod_honor_rules::g_rateWS,
+        mod_honor_rules::g_rateAB, mod_honor_rules::g_spellHonorFactor);
 }

@@ -25,8 +25,35 @@ Honor rules with immediate rank points instead of the vmangos weekly pool. Witho
   the selected player, never below 0: "Honor currency of <name> is now <n>." `.merchantcurrency <honor> [conquest]` stays.
   `.honor add <n>` gives honor of the type "other" through the same rules.
 - Aura 195 (`SPELL_AURA_MOD_HONOR_GAIN`) is in the core: it multiplies the honor of an honorable kill before this module sees it.
+- Kill formula (`MCM_HOOK_HONOR_KILL_GAIN`): `ceil(levelCoeff x sameVictim x KillExpFactor x e^(0.05331 x victim rank) x
+  levelDiff / groupSize)` with `KillExpFactor` 18.83 (the 1.12 formula uses 188.3); levelCoeff 1 at 60, 0.9545 at 50-59,
+  0.5707 at 40-49, 0.3434 at 30-39, 0.2070 at 20-29, else 0.1212; sameVictim 10 % less per earlier kill of the victim today,
+  0 from the 10th; levelDiff the XP level factor. 60 vs 60: victim rank 0 -> 19, 1 -> 20, 10 -> 33, 14 -> 40. The same
+  formula gives the battleground bonus unit (a rank 1 victim at the bracket's top level: 20 at 60), which Alterac's
+  objectives are counted in.
+- Who gets kill honor (`MCM_HOOK_HONOR_KILL_REWARD`): nobody when the victim dies in a raid map (`NoHonorInRaids`) or has
+  Resurrection Sickness 15007 (`NoHonorFromResurrectionSickness`). The core shares the honor as before (damage share per
+  group x the group rate / members in reward distance, alive, of the other team, honor targets; truncated, then x aura 195,
+  truncated); this module then multiplies by `OpenWorldHonorMultiplier` (1.5) when the victim's map is 0 or 1 (truncated).
+  Solo HK at 60 vs 60 in Stranglethorn: int(19 x 1.5) = 28.
+- Battleground bonus honor (`MCM_HOOK_BG_BONUS_HONOR`): the core's battlegrounds keep their 1.12 tables; with
+  `BattleGroundTables` this module replaces them by bracket (1, 2-9, 10-19, ... 50-59, 60):
+  Warsong flag capture {5,2,5,8,14,23,38,40}, win {5,1,2,4,7,11,19,20}, weekend win extra {5,2,5,8,14,23,38,40}, weekend
+  completion for both teams {10,3,7,12,20,34,57,59}; Arathi tick and win {10,1,1,4,7,11,19,20}, the tick doubled on the
+  Arathi weekend (the win is paid twice on the weekend by the core); Alterac weekend 158 for both teams and 40 for the winner
+  (its other objectives come in bonus units). Then every amount is multiplied by the battleground's rate
+  (`BattleGround.Rate.AV` 0.75, `.WS` 1.25, `.AB` 1.25, others 1) and truncated, at least 1.
+  At 60: flag capture 50, win 25, Arathi tick 25 (weekend 50), Alterac tower 2 x 20 x 0.75 = 30, general 6 x 20 x 0.75 = 90.
+  The arena (mod-arena) pays through the core's plain team reward and keeps its own 20 / 5.
+- Spell effect "add honor" (honor type quest): `max(1, ceil(base points x SpellHonorFactor))`, factor 0.1 (spell 31420 bp
+  198 -> 20).
+- A player kill inside the Gurubashi Arena ring (area 2177) that counts for honor gives a Bloody Coin 50015 with the line
+  "Arena Spectator throws you a coin." (`ArenaCoin`).
 
-Conf: `mod-honor-rules.Enable`, `.Rate` (1), `.WeeklyHonorCap` (20000), `.RacialLeaderHonor` (49). Core API minor 51.
+Conf: `mod-honor-rules.Enable`, `.Rate` (1), `.WeeklyHonorCap` (20000), `.RacialLeaderHonor` (49), `.KillExpFactor` (18.83,
+0 = the core's formula), `.OpenWorldHonorMultiplier` (1.5), `.NoHonorInRaids` (1), `.NoHonorFromResurrectionSickness` (1),
+`.BattleGroundTables` (1), `.BattleGround.Rate.AV` (0.75), `.BattleGround.Rate.WS` (1.25), `.BattleGround.Rate.AB` (1.25),
+`.SpellHonorFactor` (0.1, 0 = the spell's base points), `.ArenaCoin` (1). Core API minor 52.
 Uses the header of mod-custom-merchant (no link to its library); the merchant sells for the same honor.
 
 ## Character import
@@ -40,5 +67,4 @@ honor columns as they are (they are already in the new scale; the weekly pool mu
 - the spendable currency: the source's `character_pvp_currency` into `character_merchant_currency`
   (`honor`, `conquest`, `weekly_honor`, `week_begin_day`)
 
-Not yet here: the kill honor formula and the battleground rewards (the kill honor is still the core's 1.12 value, so rank
-points grow about ten times faster until they follow), daily PvP quests, the city protector.
+Not yet here: daily PvP quests, the city protector.

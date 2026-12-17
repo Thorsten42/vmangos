@@ -26,3 +26,46 @@ mod-honor-rules.WeeklyHonorCap = 20000
 #     Honor for killing a racial leader (0 = the core's value).
 #     Default: 49
 mod-honor-rules.RacialLeaderHonor = 49
+
+# mod-honor-rules.KillExpFactor
+#     Factor of the kill formula: ceil(levelCoeff x sameVictim x factor x e^(0.05331 x victim rank) x levelDiff / groupSize).
+#     Also the battleground bonus unit (a rank 1 victim at the bracket's top level). 0 = the core's 1.12 formula (188.3).
+#     Default: 18.83
+mod-honor-rules.KillExpFactor = 18.83
+
+# mod-honor-rules.OpenWorldHonorMultiplier
+#     Factor on the kill honor when the victim dies on map 0 or 1 (after the share and the honor gain aura).
+#     Default: 1.5
+mod-honor-rules.OpenWorldHonorMultiplier = 1.5
+
+# mod-honor-rules.NoHonorInRaids
+#     1 = a player dying in a raid map gives no honor.
+#     Default: 1
+mod-honor-rules.NoHonorInRaids = 1
+
+# mod-honor-rules.NoHonorFromResurrectionSickness
+#     1 = a player with Resurrection Sickness (15007) gives no honor when killed.
+#     Default: 1
+mod-honor-rules.NoHonorFromResurrectionSickness = 1
+
+# mod-honor-rules.BattleGroundTables
+#     1 = Warsong Gulch, Arathi Basin and the Alterac weekend bonus pay this module's tables (README) instead of the core's.
+#     Default: 1
+mod-honor-rules.BattleGroundTables = 1
+
+# mod-honor-rules.BattleGround.Rate.AV / .WS / .AB
+#     Factor on every bonus honor of the battleground (truncated, at least 1).
+#     Default: 0.75 / 1.25 / 1.25
+mod-honor-rules.BattleGround.Rate.AV = 0.75
+mod-honor-rules.BattleGround.Rate.WS = 1.25
+mod-honor-rules.BattleGround.Rate.AB = 1.25
+
+# mod-honor-rules.SpellHonorFactor
+#     A spell that adds honor gives max(1, ceil(base points x factor)). 0 = the base points.
+#     Default: 0.1
+mod-honor-rules.SpellHonorFactor = 0.1
+
+# mod-honor-rules.ArenaCoin
+#     1 = a player kill in the Gurubashi Arena ring that counts for honor gives a Bloody Coin (50015).
+#     Default: 1
+mod-honor-rules.ArenaCoin = 1
