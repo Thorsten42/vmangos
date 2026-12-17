@@ -16,3 +16,8 @@ mod-upper-karazhan-halls
 mod-zone-silithus
 mod-event-war-effort
 mod-zone-ironforge
+# 2026-12-17 (MCM-1385): core-misc-small, build on the branch
+mod-miscellaneous
+mod-player-state
+mod-shell-coin
+mod-challenge-modes
