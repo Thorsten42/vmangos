@@ -88,7 +88,7 @@ extern DBCStorage <SkillTiersEntry>              sSkillTiersStore;
 extern DBCStorage <SpellCastTimesEntry>          sSpellCastTimesStore;
 extern DBCStorage <SpellDurationEntry>           sSpellDurationStore;
 extern DBCStorage <SpellFocusObjectEntry>        sSpellFocusObjectStore;
-extern DBCStorage <SpellItemEnchantmentEntry>    sSpellItemEnchantmentStore;
+extern MCM_CORE_API DBCStorage <SpellItemEnchantmentEntry>    sSpellItemEnchantmentStore;
 extern DBCStorage <SpellCategoryEntry>           sSpellCategoryStore;
 extern SpellCategoriesStore                      sSpellCategoriesStore;
 extern PetFamilySpellsStore                      sPetFamilySpellsStore;

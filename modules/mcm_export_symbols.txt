@@ -44,3 +44,7 @@ MoneyToString
 =??$ApplySpellMod@I@Player@@QEAAIIW4SpellModOp@@AEAIPEAVSpell@@_N@Z
 =??$ApplySpellMod@M@Player@@QEAAMIW4SpellModOp@@AEAMPEAVSpell@@_N@Z
 =?GetCastTime@SpellEntry@@QEBAIPEBVSpellCaster@@PEAVSpell@@@Z
+# Rogue spell scripts: SpellEntry::CalculateDuration, rand_chance, sSpellItemEnchantmentStore
+=?CalculateDuration@SpellEntry@@QEBAHPEBVWorldObject@@PEBVUnit@@PEAUAuraScript@@@Z
+=?rand_chance@@YANXZ
+=?sSpellItemEnchantmentStore@@3V?$DBCStorage@USpellItemEnchantmentEntry@@@@A DATA
