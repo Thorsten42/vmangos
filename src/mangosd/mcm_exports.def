@@ -6608,6 +6608,7 @@ EXPORTS
     ?prepareDataForTriggerSystem@Spell@@IEAAXXZ
     ?processThreatEvent@ThreatManager@@QEAAXPEAVThreatRefStatusChangeEvent@@@Z
     ?put@ByteBuffer@@QEAAX_KPEBE0@Z
+    ?rand_chance@@YANXZ
     ?rand_norm@@YANXZ
     ?rand_norm_f@@YAMXZ
     ?randtime@@YA?AV?$duration@_JU?$ratio@$00$0DOI@@std@@@chrono@std@@AEBV123@0@Z

@@ -57,3 +57,5 @@ MoneyToString
 # Hunter spell scripts: SpellEntry::CalculateDuration(WorldObject const*, Unit const*, AuraScript*), ProcSystemArguments constructor
 =?CalculateDuration@SpellEntry@@QEBAHPEBVWorldObject@@PEBVUnit@@PEAUAuraScript@@@Z
 =??0ProcSystemArguments@@QEAA@PEAVUnit@@IIIIIW4WeaponAttackType@@PEBVSpellEntry@@PEBVSpell@@@Z
+# Warlock spell scripts: rand_chance (roll_chance_f is inline over it)
+rand_chance

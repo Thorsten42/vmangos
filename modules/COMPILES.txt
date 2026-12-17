@@ -37,3 +37,5 @@ mod-spells-druid
 mod-spells-hunter
 # 2026-12-17 (MCM-1387): Tortoise shaman spell scripts, build on spells-shaman
 mod-spells-shaman
+# 2026-12-17 (MCM-1387): Tortoise warlock spell scripts, build on spells-warlock
+mod-spells-warlock
