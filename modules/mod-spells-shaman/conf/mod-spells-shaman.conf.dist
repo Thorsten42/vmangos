@@ -1,0 +1,12 @@
+###################################################################################################
+# mod-spells-shaman module configuration
+###################################################################################################
+
+[ModuleConf]
+
+# mod-spells-shaman.Enable
+#     Register the Tortoise shaman spell scripts. When 0 the module registers nothing: the core's
+#     own shaman scripts (hammer of wrath, holy shock, judgement of command dummy,
+#     reckoning) stay bound and the other script names of the world database find no script.
+#     Default: 1
+mod-spells-shaman.Enable = 1
