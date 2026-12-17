@@ -241,6 +241,21 @@ struct AuraScript
     virtual bool OnAreaAuraCheckTarget(Aura const* aura, Unit* target) { return true; }
     // called by the dispel effect for each dispelled holder, before the holder is removed (appended last: keeps the vtable of older modules valid)
     virtual void OnDispel(SpellAuraHolder* /*holder*/, Unit* /*target*/, Spell* /*dispelSpell*/, uint32 /*dispelCount*/) {}
+    // Hooks below are appended (API minor 22): all are no-op by default.
+    // called on every aura script of the unit after its shapeshift form changed
+    virtual void OnAfterShapeshift(Aura* /*aura*/, ShapeshiftForm /*oldForm*/, ShapeshiftForm /*newForm*/) {}
+    // called in the periodic damage tick before the damage bonuses (SPELL_AURA_PERIODIC_DAMAGE(_PERCENT))
+    virtual void OnPeriodicDamageCalculateAmount(Aura* /*aura*/, float& /*amount*/) {}
+    // called right before the periodic damage is dealt; addThreat false deals the tick without threat
+    virtual void OnPeriodicDamageBeforeDeal(Aura* /*aura*/, uint32 /*damage*/, CleanDamage const* /*cleanDamage*/, bool& /*addThreat*/) {}
+    // called after the periodic damage was dealt, damage is the damage really dealt
+    virtual void OnPeriodicDamageAfterDeal(Aura* /*aura*/, uint32 /*damage*/, CleanDamage const* /*cleanDamage*/) {}
+    // called for every aura of the caster on each periodic heal tick, modifierAura is one aura effect of the script owner
+    virtual void OnPeriodicHealingBonus(Aura* /*periodicAura*/, Aura* /*modifierAura*/, Unit* /*caster*/, Unit* /*target*/, uint32& /*amount*/) {}
+    // called for every aura of the hated unit when threat is calculated
+    virtual void OnThreatCalculate(Aura* /*aura*/, SpellEntry const* /*threatSpell*/, SpellSchoolMask /*schoolMask*/, float& /*threat*/) {}
+    // called at the start of every periodic tick of the aura itself
+    virtual void OnPeriodicTick(Aura* /*aura*/) {}
 };
 
 struct Script

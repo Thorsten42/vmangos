@@ -666,6 +666,17 @@ void Unit::DoKillUnit(Unit* pVictim)
     DealDamage(pVictim, pVictim->GetHealth(), nullptr, DIRECT_DAMAGE, SPELL_SCHOOL_MASK_NORMAL, nullptr, false);
 }
 
+static bool s_dealDamageWithoutThreat = false;
+
+uint32 Unit::DealDamageWithoutThreat(Unit* pVictim, uint32 damage, CleanDamage const* cleanDamage, DamageEffectType damagetype, SpellSchoolMask damageSchoolMask, SpellEntry const* spellProto, bool durabilityLoss, Spell* spell, bool reflected)
+{
+    bool const previous = s_dealDamageWithoutThreat;
+    s_dealDamageWithoutThreat = true;
+    uint32 const dealt = DealDamage(pVictim, damage, cleanDamage, damagetype, damageSchoolMask, spellProto, durabilityLoss, spell, reflected);
+    s_dealDamageWithoutThreat = previous;
+    return dealt;
+}
+
 uint32 Unit::DealDamage(Unit* pVictim, uint32 damage, CleanDamage const* cleanDamage, DamageEffectType damagetype, SpellSchoolMask damageSchoolMask, SpellEntry const* spellProto, bool durabilityLoss, Spell* spell, bool reflected)
 {
     if (pVictim)
@@ -900,8 +911,12 @@ uint32 Unit::DealDamage(Unit* pVictim, uint32 damage, CleanDamage const* cleanDa
 
         if (!pVictim->IsPlayer())
         {
-            float threat = damage * sSpellMgr.GetSpellThreatMultiplier(spellProto);
-            pVictim->AddThreat(this, threat, (cleanDamage && cleanDamage->hitOutCome == MELEE_HIT_CRIT), damageSchoolMask, spellProto);
+            // a script may ask for a hit without threat (OnPeriodicDamageBeforeDeal addThreat false)
+            if (!s_dealDamageWithoutThreat)
+            {
+                float threat = damage * sSpellMgr.GetSpellThreatMultiplier(spellProto);
+                pVictim->AddThreat(this, threat, (cleanDamage && cleanDamage->hitOutCome == MELEE_HIT_CRIT), damageSchoolMask, spellProto);
+            }
         }
         else                                                // victim is a player
         {
