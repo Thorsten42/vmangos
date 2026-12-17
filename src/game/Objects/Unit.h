@@ -23,6 +23,7 @@
 #define __UNIT_H
 
 #include "../Mcm/McmReserved.h"
+#include "../Mcm/McmStore.h"
 #include "Common.h"
 #include "SharedDefines.h"
 #include "ItemPrototype.h"
@@ -306,6 +307,13 @@ struct ProcTriggeredData
 };
 
 typedef std::vector<ProcTriggeredData> ProcTriggeredList;
+
+// The aura lists of the types from UNIT_MOD_AURA_LISTS to TOTAL_AURAS, kept in the unit's keyed store (created by the first such aura)
+struct UnitHighAuraLists
+{
+    std::list<Aura*> lists[TOTAL_AURAS - UNIT_MOD_AURA_LISTS];
+};
+#define UNIT_HIGH_AURA_LISTS_KEY "core.mod_aura_lists_high"
 
 class Unit : public SpellCaster
 {
@@ -628,7 +636,9 @@ class Unit : public SpellCaster
         SpellAuraHolderList m_deletedHolders;
         SingleCastSpellTargetMap m_singleCastSpellTargets;  // casted by unit single per-caster auras
         std::vector<GameObject*> m_spellGameObjects;
-        AuraList m_modAuras[TOTAL_AURAS];
+        AuraList m_modAuras[UNIT_MOD_AURA_LISTS];             // aura types from UNIT_MOD_AURA_LISTS on: UnitHighAuraLists in the keyed store
+        AuraList& ModAuraList(AuraType type);                 // the list of the type, created when it is a high one
+        AuraList* FindModAuraList(AuraType type);             // nullptr when a high type has no list yet
         uint32 m_lastManaUseSpellId;
         uint32 m_lastManaUseTimer;
         uint32 m_spellUpdateTimeBuffer;
@@ -772,7 +782,16 @@ class Unit : public SpellCaster
         SpellAuraHolderMap      & GetSpellAuraHolderMap() { return m_spellAuraHolders; }
         SpellAuraHolderMap const& GetSpellAuraHolderMap() const { return m_spellAuraHolders; }
         void DelaySpellAuraHolder(uint32 spellId, int32 delaytime, ObjectGuid casterGuid);
-        AuraList const& GetAurasByType(AuraType type) const { return m_modAuras[type]; }
+        AuraList const& GetAurasByType(AuraType type) const
+        {
+            if (type < UNIT_MOD_AURA_LISTS)
+                return m_modAuras[type];
+            static AuraList const none;
+            if (type >= TOTAL_AURAS)
+                return none;
+            UnitHighAuraLists const* high = static_cast<UnitHighAuraLists const*>(McmObjectDataFind(this, UNIT_HIGH_AURA_LISTS_KEY));
+            return high ? high->lists[type - UNIT_MOD_AURA_LISTS] : none;
+        }
 
         float GetTotalAuraModifier(AuraType auratype) const;
         float GetTotalAuraMultiplier(AuraType auratype) const;

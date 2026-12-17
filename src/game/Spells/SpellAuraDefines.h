@@ -329,8 +329,16 @@ enum AuraType
     SPELL_AURA_USE_NORMAL_MOVEMENT_SPEED = 191,
     // Nostalrius
     SPELL_AURA_AURA_SPELL = 192, // Ajoute les auras d'un sort tant que cet aura est actif.
-    TOTAL_AURAS=193
+    // custom auras of later data; 193 and 194 have no effect in this core
+    SPELL_AURA_SPLIT_DAMAGE_GROUP_PCT = 193,
+    SPELL_AURA_MOD_AOE_DAMAGE_PERCENT_TAKEN = 194,
+    SPELL_AURA_MOD_HONOR_GAIN = 195, // percent more honor from honorable kills (Player::RewardHonorOnDeath)
+    TOTAL_AURAS=196
 };
+
+// The per-type aura lists a Unit keeps in itself (Unit::m_modAuras). The module ABI fixes the size of Unit, so the types from
+// here to TOTAL_AURAS keep their lists in the unit's keyed store (Unit::GetAurasByType reads both).
+#define UNIT_MOD_AURA_LISTS 193
 
 enum AreaAuraType
 {

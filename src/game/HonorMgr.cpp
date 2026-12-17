@@ -294,14 +294,61 @@ void HonorMaintenancer::DoMaintenance()
 
         sLog.Out(LOG_HONOR, LOG_LVL_BASIC, "[MAINTENANCE] Load weekly players scores.");
         LoadWeeklyScores();
+        // a module may replace the weekly pool: nobody gets a standing, every character only decays (and the module sets the rank points below)
+        bool noStanding = false;
+        if (McmHookWanted(MCM_HOOK_HONOR_MAINTENANCE))
+        {
+            McmHookHonorMaintenance mcmHook;
+            McmHookInit(mcmHook, MCM_HOOK_HONOR_MAINTENANCE);
+            mcmHook.stage = 0;
+            McmFireHook(mcmHook);
+            noStanding = mcmHook.no_standing != 0;
+        }
+
         sLog.Out(LOG_HONOR, LOG_LVL_BASIC, "[MAINTENANCE] Load standing lists.");
-        LoadStandingLists();
+        if (noStanding)
+        {
+            for (auto const& pair : m_weeklyScores)
+            {
+                HonorStanding standing;
+                standing.guid = pair.first;
+                standing.cp = pair.second.cp;
+                m_inactiveStandingList.push_back(standing);
+            }
+        }
+        else
+            LoadStandingLists();
         sLog.Out(LOG_HONOR, LOG_LVL_BASIC, "[MAINTENANCE] Distribute rank points for Alliance.");
         DistributeRankPoints(ALLIANCE);
         sLog.Out(LOG_HONOR, LOG_LVL_BASIC, "[MAINTENANCE] Distribute rank points for Horde.");
         DistributeRankPoints(HORDE);
         sLog.Out(LOG_HONOR, LOG_LVL_BASIC, "[MAINTENANCE] Decay rank points for inactive players.");
         InactiveDecayRankPoints();
+
+        if (McmHookWanted(MCM_HOOK_HONOR_MAINTENANCE))
+        {
+            for (auto& pair : m_weeklyScores)
+            {
+                WeeklyScore& score = pair.second;
+                McmHookHonorMaintenance mcmHook;
+                McmHookInit(mcmHook, MCM_HOOK_HONOR_MAINTENANCE);
+                mcmHook.stage = 1;
+                mcmHook.no_standing = noStanding ? 1 : 0;
+                mcmHook.guid = pair.first;
+                mcmHook.level = score.level;
+                mcmHook.hk = score.hk;
+                mcmHook.dk = score.dk;
+                mcmHook.cp = score.cp;
+                mcmHook.old_rp = score.oldRp;
+                mcmHook.highest_rank = score.highestRank;
+                mcmHook.earning = score.earning;
+                mcmHook.new_rp = score.newRp;
+                mcmHook.standing = score.standing;
+                McmFireHook(mcmHook);
+                score.newRp = finiteAlways(mcmHook.new_rp);
+                score.standing = mcmHook.standing;
+            }
+        }
 
         if (sWorld.getConfig(CONFIG_BOOL_ENABLE_CITY_PROTECTOR))
         {
@@ -803,15 +850,50 @@ bool HonorMgr::Add(float cp, uint8 type, Unit const* source)
     if (!source)
         source = m_owner;
 
+    float honor = (type == DISHONORABLE) ? -cp : cp;
+    float recordCp = cp;
+    float newRankPoints = m_rankPoints;
+    uint32 creatureCreditRank = 0;
+
+    if (type == DISHONORABLE)
+    {
+        // DK penalties are subtracted from your RP score immediately
+        // and are not included in weekly adjustment
+        // remove this check to have negative ranks
+        newRankPoints = m_rankPoints > cp ? m_rankPoints - cp : 0;
+    }
+
+    // a module may change what the honor does: the rank points, the record of the day, the credit shown
+    // (MCM_HOOK_HONOR_ADD, Mcm/McmHooks.h)
+    if (McmHookWanted(MCM_HOOK_HONOR_ADD))
+    {
+        McmHookHonorAdd mcmHook;
+        McmHookInit(mcmHook, MCM_HOOK_HONOR_ADD);
+        mcmHook.player = m_owner;
+        mcmHook.source = realSource;
+        mcmHook.type = type;
+        mcmHook.week_begin_day = sHonorMaintenancer.GetWeekBeginDay();
+        mcmHook.cp = cp;
+        mcmHook.old_rank_points = m_rankPoints;
+        mcmHook.rank_points = newRankPoints;
+        mcmHook.record_cp = recordCp;
+        mcmHook.credit = honor;
+        McmFireHook(mcmHook);
+        if (mcmHook.skip)
+            return false;
+        newRankPoints = finiteAlways(mcmHook.rank_points);
+        recordCp = mcmHook.record_cp;
+        honor = mcmHook.credit;
+        creatureCreditRank = mcmHook.creature_credit_rank;
+    }
+
     HonorCP honorCP;
     honorCP.date = sWorld.GetGameDay();
-    honorCP.cp = cp;
+    honorCP.cp = recordCp;
     honorCP.victimId = (source->GetTypeId() == TYPEID_PLAYER ? source->GetGUIDLow() : source->GetEntry());
     honorCP.victimType = (source == m_owner ? 0 : source->GetTypeId());
     honorCP.type = type;
     honorCP.state = STATE_NEW;
-
-    float honor = (type == DISHONORABLE) ? -cp : cp;
 
     // get IP if source is player
     std::string ip;
@@ -827,17 +909,12 @@ bool HonorMgr::Add(float cp, uint8 type, Unit const* source)
         sLog.Out(LOG_HONOR, LOG_LVL_BASIC, "[OPEN WORLD]: Player %s (account: %u) got %f honor for type %u, source %s %s (IP: %s)",
             m_owner->GetSession()->GetPlayerName(), m_owner->GetSession()->GetAccountId(), honor, type, plr ? "player" : "unit", source->GetName(), ip.c_str());
 
-    if (type == DISHONORABLE)
-    {
-        // DK penalties are subtracted from your RP score immediately
-        // and are not included in weekly adjustment
-        // remove this check to have negative ranks
-        m_rankPoints = m_rankPoints > honorCP.cp ? m_rankPoints - honorCP.cp : 0;
-    }
+    m_rankPoints = newRankPoints;
 
     m_honorCP.push_back(honorCP);
 
-    SendPVPCredit(realSource, honor);
+    if (honor != 0.0f)
+        SendPVPCredit(realSource, honor, creatureCreditRank);
 
     Update();
     return true;
@@ -907,15 +984,19 @@ void HonorMgr::Update()
     // (MCM_HOOK_PLAYER_HONOR_RANK_DISPLAY, Mcm/McmHooks.h)
     uint8 displayRank = m_rank.rank;
     bool keepDisplay = false;
+    uint32 honorBar = uint32(m_rankPoints >= 0.0f ? m_rankPoints : -1 * m_rankPoints);
+    honorBar = uint8(((honorBar - m_rank.minRP) / (m_rank.maxRP - m_rank.minRP)) * (m_rank.positive ? 255 : -255));
     if (McmHookWanted(MCM_HOOK_PLAYER_HONOR_RANK_DISPLAY))
     {
         McmHookPlayerHonorRankDisplay mcmHook;
         McmHookInit(mcmHook, MCM_HOOK_PLAYER_HONOR_RANK_DISPLAY);
         mcmHook.player = m_owner;
         mcmHook.rank = m_rank.rank;
+        mcmHook.bar = honorBar;
         McmFireHook(mcmHook);
         displayRank = uint8(mcmHook.rank);
         keepDisplay = mcmHook.keep != 0;
+        honorBar = uint8(mcmHook.bar);
     }
     if (!keepDisplay)
         m_owner->SetByteValue(PLAYER_BYTES_3, PLAYER_BYTES_3_OFFSET_HONOR_RANK, displayRank);
@@ -925,9 +1006,6 @@ void HonorMgr::Update()
 #if SUPPORTED_CLIENT_BUILD >= CLIENT_BUILD_1_6_1
     if (!keepDisplay)
     {
-        uint32 honorBar = uint32(m_rankPoints >= 0.0f ? m_rankPoints : -1 * m_rankPoints);
-        honorBar = uint8(((honorBar - m_rank.minRP) / (m_rank.maxRP - m_rank.minRP)) * (m_rank.positive ? 255 : -255));
-
         // PLAYER_FIELD_HONOR_BAR
         m_owner->SetByteValue(PLAYER_FIELD_BYTES2, PLAYER_FIELD_BYTES_2_OFFSET_HONOR_RANK_BAR, honorBar);
     }
@@ -997,7 +1075,30 @@ uint32 HonorMgr::CalculateTotalKills(Unit* victim) const
     return totalKills;
 }
 
-void HonorMgr::CalculateRankInfo(HonorRankInfo& prk)
+// a module may use another rank table (MCM_HOOK_HONOR_RANK, Mcm/McmHooks.h)
+static void McmHonorRank(HonorRankInfo& prk, uint32 stage, float rankPoints, uint32 totalHK)
+{
+    if (!McmHookWanted(MCM_HOOK_HONOR_RANK))
+        return;
+    McmHookHonorRank mcmHook;
+    McmHookInit(mcmHook, MCM_HOOK_HONOR_RANK);
+    mcmHook.stage = stage;
+    mcmHook.rank_points = rankPoints;
+    mcmHook.total_hk = totalHK;
+    mcmHook.rank = prk.rank;
+    mcmHook.visual_rank = prk.visualRank;
+    mcmHook.min_rp = prk.minRP;
+    mcmHook.max_rp = prk.maxRP;
+    mcmHook.positive = prk.positive ? 1 : 0;
+    McmFireHook(mcmHook);
+    prk.rank = uint8(mcmHook.rank);
+    prk.visualRank = int8(mcmHook.visual_rank);
+    prk.minRP = mcmHook.min_rp;
+    prk.maxRP = mcmHook.max_rp;
+    prk.positive = mcmHook.positive != 0;
+}
+
+static void DefaultRankInfo(HonorRankInfo& prk)
 {
     if (prk.rank != 0)
     {
@@ -1015,13 +1116,19 @@ void HonorMgr::CalculateRankInfo(HonorRankInfo& prk)
         prk.visualRank = prk.rank > NEGATIVE_HONOR_RANK_COUNT ? prk.rank - NEGATIVE_HONOR_RANK_COUNT : prk.rank * -1;
     }
     else
-        InitRankInfo(prk);
+        HonorMgr::InitRankInfo(prk);
 }
 
-HonorRankInfo HonorMgr::CalculateRank(float rankPoints, uint32 totalHK)
+void HonorMgr::CalculateRankInfo(HonorRankInfo& prk)
+{
+    DefaultRankInfo(prk);
+    McmHonorRank(prk, 1, 0.0f, 0);
+}
+
+static HonorRankInfo DefaultRank(float rankPoints)
 {
     HonorRankInfo prk;
-    InitRankInfo(prk);
+    HonorMgr::InitRankInfo(prk);
 
     // rank none
     if (rankPoints == 0)
@@ -1047,8 +1154,15 @@ HonorRankInfo HonorMgr::CalculateRank(float rankPoints, uint32 totalHK)
         }
     }
 
-    CalculateRankInfo(prk);
+    DefaultRankInfo(prk);
 
+    return prk;
+}
+
+HonorRankInfo HonorMgr::CalculateRank(float rankPoints, uint32 totalHK)
+{
+    HonorRankInfo prk = DefaultRank(rankPoints);
+    McmHonorRank(prk, 0, rankPoints, totalHK);
     return prk;
 }
 
@@ -1082,7 +1196,7 @@ float HonorMgr::HonorableKillPoints(Player* killer, Player* victim, uint32 group
     return MaNGOS::Honor::GetHonorGain(killerLevel, victimLevel, victimRank, totalKills, groupSize);
 }
 
-void HonorMgr::SendPVPCredit(Unit const* victim, float honor)
+void HonorMgr::SendPVPCredit(Unit const* victim, float honor, uint32 creatureRank)
 {
     if (!m_owner)
         return;
@@ -1098,6 +1212,8 @@ void HonorMgr::SendPVPCredit(Unit const* victim, float honor)
         {
             if (victim->ToCreature()->IsRacialLeader())
                 packet->victimRank = 19;
+            else if (creatureRank)
+                packet->victimRank = creatureRank;
         }
         else if (victim->IsPlayer())
         {

@@ -51,3 +51,7 @@ mod-arena
 mod-bg-queue
 # 2026-12-17: experience rules of TortoiseWoW (kill, group, quest, exploration, rest), core API minor 48+ (raid reset rule 49)
 mod-xp-rules
+# 2026-12-17: custom merchant (TW_Merchant) and the spendable PvP currency other modules credit
+mod-custom-merchant
+# 2026-12-17: honor rules: immediate rank points, fixed rank table, decay floor, spendable honor, TW_HONOR; core API minor 51, needs mod-custom-merchant
+mod-honor-rules
