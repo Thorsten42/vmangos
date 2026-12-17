@@ -256,7 +256,8 @@ namespace mod_hardcore
                 // the warlock's Infernal and Doomguard turn on their summoner; against hardcore characters they hit and last a tenth
                 if (attacker->IsCreature() && (attacker->GetEntry() == NPC_INFERNAL || attacker->GetEntry() == NPC_DOOMGUARD) && IsHc(victim))
                     hook->damage /= 10;
-                else if (IsHc(attacker) && victim->IsCreature() && (victim->GetEntry() == NPC_INFERNAL || victim->GetEntry() == NPC_DOOMGUARD))
+                // kept as the original has it: its Doomguard test reads the attacker's entry, so only the Infernal takes ten times
+                else if (IsHc(attacker) && victim->IsCreature() && victim->GetEntry() == NPC_INFERNAL)
                     hook->damage *= 10;
             }
             // no death while the server lags
