@@ -57,6 +57,7 @@ class Item;
 class Map;
 class Quest;
 class SpellAuraHolder;
+class SpellCaster;
 class SpellCastTargets;
 class SpellEntry;
 class Spell;
@@ -269,6 +270,10 @@ struct AuraScript
     virtual void OnManaRegenCalculate(Aura* /*aura*/, float& /*baseRegen*/, float& /*mp5Regen*/) {}
     // called after a proc used a charge of the holder (the holder may have no charge left and be about to be removed)
     virtual void OnAuraChargesChanged(SpellAuraHolder* /*holder*/) {}
+    // Hooks below are appended (API minor 34): all keep the default behaviour.
+    // called in Unit::SpellHealingBonusTaken for every SPELL_AURA_DUMMY aura with a script on the healed unit,
+    // before the core's own taken mods; takenTotalMod is the percent factor applied to the heal
+    virtual void OnSpellHealingBonusTaken(Aura* /*aura*/, SpellCaster const* /*caster*/, SpellEntry const* /*spellInfo*/, SpellEffectIndex /*effIdx*/, float /*healAmount*/, DamageEffectType /*damageType*/, uint32 /*stack*/, Spell* /*spell*/, float& /*takenTotalMod*/) {}
 };
 
 struct Script

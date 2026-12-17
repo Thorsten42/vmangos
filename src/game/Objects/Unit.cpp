@@ -5480,14 +5480,19 @@ float Unit::SpellHealingBonusTaken(SpellCaster const* pCaster, SpellEntry const*
         return healamount < 0 ? 0 : healamount;
     }
 
+    // Scripted target-side healing taken mods
+    for (const auto& itr : GetAurasByType(SPELL_AURA_DUMMY))
+        if (AuraScript* script = itr->GetAuraScript())
+            script->OnSpellHealingBonusTaken(itr, pCaster, spellProto, effectIndex, healamount, damagetype, stack, spell, takenTotalMod);
+
     // Taken mods
     // Healing Wave cast
     if (spellProto->IsFitToFamily<SPELLFAMILY_SHAMAN, CF_SHAMAN_HEALING_WAVE>())
     {
-        // Search for Healing Way on Victim
+        // Search for Healing Way on Victim (an aura with a script applies its own mod above)
         Unit::AuraList const& auraDummy = GetAurasByType(SPELL_AURA_DUMMY);
         for (const auto& itr : auraDummy)
-            if (itr->GetId() == 29203)
+            if (itr->GetId() == 29203 && !itr->GetAuraScript())
                 takenTotalMod *= (itr->GetModifier()->m_amount + 100.0f) / 100.0f;
     }
 
