@@ -25,3 +25,5 @@ mod-challenge-modes
 mod-spells-warrior
 # 2026-12-17 (MCM-1387): Tortoise priest spell scripts, build on spells-priest
 mod-spells-priest
+# 2026-12-17 (MCM-1387): Tortoise mage spell scripts, build on spells-mage
+mod-spells-mage

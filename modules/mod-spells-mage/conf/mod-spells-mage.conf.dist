@@ -1,0 +1,11 @@
+###################################################################################################
+# mod-spells-mage module configuration
+###################################################################################################
+
+[ModuleConf]
+
+# mod-spells-mage.Enable
+#     Register the Tortoise mage spell scripts. When 0 the module registers nothing: the core's
+#     own mage scripts (cold snap, ignite) stay bound and the other script names of the world database find no script.
+#     Default: 1
+mod-spells-mage.Enable = 1
