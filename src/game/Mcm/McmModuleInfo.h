@@ -1,6 +1,6 @@
 // MCM: the module identity the loader checks (MC4, variant E). Included by the core and by the generated module loader
 // (modules/ModulesLoader.cpp.in.cmake), so both sides see one definition. Plain data, no game header: it may be included
-// anywhere. The rules for changing it are in MCM-ADAPTER.md, "ABI contract".
+// anywhere. The rules for changing it are in MCM-ADAPTER.md, "Identity is data, read from the file" and "Additive and breaking".
 #ifndef MANGOS_MCM_MODULE_INFO_H
 #define MANGOS_MCM_MODULE_INFO_H
 
@@ -47,7 +47,7 @@ struct McmModuleInfo
     char toolchain[64];                 // the toolchain tag
     char name[48];                      // the library file name without extension
     char module_version[32];            // free text, logged only
-    char core_build[48];                // the core commit the module was built from, "" when unknown (read only when Mcm.Module.ExactBuild = 1)
+    char core_build[48];                // the core commit the module was built from, "" when unknown (informational: no check reads it)
     char required_caps[256];            // capability names, each followed by '\n'; "" when none
 };
 

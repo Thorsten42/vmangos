@@ -19,7 +19,7 @@ Chat commands for a test world: a decision clock, a timer scale, forced random d
 | `.trace mark <text>` | developer | no | writes `TRACE MARK map <id>: <text>` into the console log |
 | `.trace status` | developer | yes | answers `trace is off (mod-lab writes marks to the console only)` |
 
-Forced rows are kept in memory only; a restart clears them. On start-up the module installs its two hooks into the core and logs `[mod-lab] module loaded: .lab, .debug clock|timescale.`
+Forced rows are kept in memory only; a restart clears them. On start-up the module installs its two hooks into the core and logs `[mod-lab] module loaded: .lab, .debug clock|timescale.` (the line does not name `.trace`, which is registered as well).
 
 ## What each seam reaches on this core
 
@@ -36,7 +36,7 @@ Forced rows are kept in memory only; a restart clears them. On start-up the modu
 
 | key | default | meaning |
 |---|---|---|
-| `mod-lab.Enable` | 1 | documented as "0 = register nothing". **Not read by the module today**: the commands are registered whatever the value |
+| `mod-lab.Enable` | 1 | 0 = the module registers nothing (no commands, no hooks, the seams keep their release defaults) and logs `[mod-lab] disabled by mod-lab.Enable: no commands registered.` instead of the load line |
 
 ## Supported on this (vmangos) build
 

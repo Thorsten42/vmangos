@@ -2,18 +2,19 @@
 """MCM ABI classifier: usage abi_diff.py <core-root> [<old-ref>] [--layout NAME] [--quiet]
 
 Compares the checked-in ABI artefacts of the working tree with those at <old-ref> (default: tag mcm-api-1.0 when it exists, else HEAD):
-  cmake/module_api.def, abi/layout-vmangos-1.12-msvc.txt, abi/enums.txt, src/game/Mcm/McmCapabilities.inc
+  src/mangosd/mcm_exports.def, abi/layout-vmangos-1.12-msvc.txt, abi/enums.txt, src/game/Mcm/McmCapabilities.inc
 and prints one line:  ABI change: none | minor (2 exports, 1 hook) | MAJOR (Unit: m_x at 0x1A8 moved)
 Exit 1 when MCM_API_MAJOR / MCM_API_MINOR in src/game/Mcm/McmModuleInfo.h were not raised by at least the class of change found.
 Rules: a removed or changed .def line, a changed strict class, a loose class whose existing members/slots moved, a changed or removed enum
 value, a removed capability = MAJOR. An added export, capability, class, appended enum value, a loose class that only grew at the tail,
-a strict... (strict classes never grow) = minor / none.
+a strict... (strict classes never grow) = minor / none. The end marker of an enum (its last enumerator, e.g. TOTAL_AURAS, MCM_HOOK_COUNT)
+that is still last and only grew because values were appended before it = minor.
 """
 import os, re, subprocess, sys
 
 LAYOUT = 'abi/layout-vmangos-1.12-msvc.txt'
 ENUMS = 'abi/enums.txt'
-DEF = 'cmake/module_api.def'
+DEF = 'src/mangosd/mcm_exports.def'
 CAPS = 'src/game/Mcm/McmCapabilities.inc'
 INFO = 'src/game/Mcm/McmModuleInfo.h'
 
@@ -67,6 +68,13 @@ def parse_enums(t):
     return res
 
 
+def end_marker_grew(old, new, name):
+    """The last enumerator of the old enum is still the last one and its value rose: values were appended before an end marker."""
+    if not old or not new or old[-1][0] != name or new[-1][0] != name: return False
+    try: return int(new[-1][1]) > int(old[-1][1])
+    except ValueError: return False
+
+
 def version(t):
     ma = re.search(r'#define\s+MCM_API_MAJOR\s+(\d+)', t or ''); mi = re.search(r'#define\s+MCM_API_MINOR\s+(\d+)', t or '')
     return (int(ma.group(1)), int(mi.group(1))) if ma and mi else (0, 0)
@@ -83,7 +91,7 @@ def classify(root, ref):
     # capabilities
     oc, nc = caps(at_ref(root, ref, CAPS)), caps(now(root, CAPS))
     for c in sorted(oc - nc): major.append('capability removed: %s' % c)
-    if nc - oc: minor.append('%d hook' % len(nc - oc) + ('' if len(nc - oc) == 1 else 's'))
+    if nc - oc: minor.append('%d capabilit%s' % (len(nc - oc), 'y' if len(nc - oc) == 1 else 'ies'))
     # enums
     oe, ne = parse_enums(at_ref(root, ref, ENUMS)), parse_enums(now(root, ENUMS))
     for n, vals in oe.items():
@@ -91,7 +99,9 @@ def classify(root, ref):
         nv = dict(ne[n])
         for k, v in vals:
             if k not in nv: major.append('%s: %s removed' % (n, k))
-            elif nv[k] != v: major.append('%s: %s %s -> %s' % (n, k, v, nv[k]))
+            elif nv[k] != v:
+                if end_marker_grew(vals, ne[n], k): minor.append('%s: end marker %s %s -> %s' % (n, k, v, nv[k]))
+                else: major.append('%s: %s %s -> %s' % (n, k, v, nv[k]))
         app = [k for k, _ in ne[n] if k not in dict(vals)]
         if app: minor.append('%s +%d value%s' % (n, len(app), '' if len(app) == 1 else 's'))
     for n in ne:

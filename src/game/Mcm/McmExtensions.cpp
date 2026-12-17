@@ -49,6 +49,11 @@ void McmRegisterScriptCommand(uint32 id, McmScriptCommandFn run, McmScriptComman
         sLog.Out(LOG_BASIC, LOG_LVL_ERROR, "MCM: script command %u refused: ids below %u belong to the core.", id, (unsigned)MCM_SCRIPT_COMMAND_BASE);
         return;
     }
+    if (id == SCRIPT_COMMAND_DISABLED)
+    {
+        sLog.Out(LOG_BASIC, LOG_LVL_ERROR, "MCM: script command %u refused: the id is reserved (the core marks a disabled script row with it).", id);
+        return;
+    }
     if (Sealed("script command"))
         return;
     if (!Commands().emplace(id, CommandEntry{ run, check }).second)

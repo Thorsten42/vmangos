@@ -50,6 +50,7 @@ namespace
             CreatureInfo const* ci = sObjectMgr.GetCreatureTemplate(1);
             McmRegisterScriptCommand(1001, RunNothing);
             McmRegisterScriptCommand(1001, RunNothing);       // the same id again: refused, the first stands
+            McmRegisterScriptCommand(9999, RunNothing);       // the core's disabled-row marker: refused, the id is reserved
             if (ci && ci->entry == 0xFFFFFFFF) { Unit* u = nullptr; u->CastSpell(u, 1u, true); u->SetHealth(1); }
             sLog.Out(LOG_BASIC, LOG_LVL_MINIMAL, "[mod-real] template %p", (void const*)ci);
 

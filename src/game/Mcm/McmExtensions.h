@@ -20,7 +20,7 @@ class Spell;
 class Creature;
 class InstanceData;
 
-#define MCM_SCRIPT_COMMAND_BASE 1000        // script command ids >= this are MCM commands
+#define MCM_SCRIPT_COMMAND_BASE 1000        // script command ids >= this are MCM commands, except 9999 (SCRIPT_COMMAND_DISABLED, reserved)
 #define MCM_CONDITION_BASE      1000        // condition types >= this are MCM conditions
 
 // The registries are sealed once the world has started (after every OnStartup): later registrations are refused, so the tables are

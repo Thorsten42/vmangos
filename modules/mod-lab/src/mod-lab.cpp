@@ -12,6 +12,7 @@
 #include "Mcm/McmLab.h"
 #include "lab_roll.h"
 #include "World.h"
+#include "Config/Config.h"
 #include "Log.h"
 
 #include <cstdio>
@@ -269,6 +270,11 @@ namespace
 
 void Addmod_labScripts()
 {
+    if (!sConfig.GetBoolDefault("mod-lab.Enable", true))
+    {
+        sLog.Out(LOG_BASIC, LOG_LVL_MINIMAL, "[mod-lab] disabled by mod-lab.Enable: no commands registered.");
+        return;
+    }
     new ModLabCommands();
     new ModLabWorldScript();
 }
