@@ -12,7 +12,7 @@ import argparse, hashlib, os, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FILES = ['00_schema.sql', '10_conditions.sql', '20_generic_scripts.sql', '30_hook_tables.sql', '40_references.sql',
-         '45_condition_content.sql', '46_script_tables.sql', '47_legacy_shadow_rows.sql', '48_vmangos_parity_flags.sql', '49_naxx_creature_rows.sql', '50_mc_creature_rows.sql', '51_taq_creature_rows.sql', '52_raq_creature_rows.sql', '53_raid_script_name_shadow.sql', '54_raid_script_name_shadow_module_scripts.sql', '55_deal_damage_kill_datalong.sql', '56_creature_ai_missing_conditions.sql', '57_majordomo_add_counter_order.sql', '58_kt_pull_portal_z.sql', '90_state.sql']
+         '45_condition_content.sql', '46_script_tables.sql', '47_legacy_shadow_rows.sql', '48_vmangos_parity_flags.sql', '49_naxx_creature_rows.sql', '50_mc_creature_rows.sql', '51_taq_creature_rows.sql', '52_raq_creature_rows.sql', '53_raid_script_name_shadow.sql', '54_raid_script_name_shadow_module_scripts.sql', '55_deal_damage_kill_datalong.sql', '56_creature_ai_missing_conditions.sql', '57_majordomo_add_counter_order.sql', '58_kt_pull_portal_z.sql', '59_kt_pull_guard_script_loaded.sql', '90_state.sql']
 COUNTS = [('conditions', 'SELECT COUNT(*) FROM conditions'),
           ('generic_scripts', 'SELECT COUNT(*) FROM generic_scripts'),
           ('mcm_condition_map', 'SELECT COUNT(*) FROM mcm_condition_map')]
