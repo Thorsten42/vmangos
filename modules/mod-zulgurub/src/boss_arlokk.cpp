@@ -326,9 +326,10 @@ struct boss_arlokkAI : public ScriptedAI
                 // Transformation en panthere
                 m_creature->CastSpell(m_creature, SPELL_PANTHER_TRANSFORM, false);
                 m_creature->SetFloatValue(OBJECT_FIELD_SCALE_X, 1.7f);
-                const CreatureInfo *cinfo = m_creature->GetCreatureInfo();
-                m_creature->SetBaseWeaponDamage(BASE_ATTACK, MINDAMAGE, (cinfo->dmg_min + ((cinfo->dmg_min / 100) * 35)));
-                m_creature->SetBaseWeaponDamage(BASE_ATTACK, MAXDAMAGE, (cinfo->dmg_max + ((cinfo->dmg_max / 100) * 35)));
+                float defaultDmgMin = 0.0f, defaultDmgMax = 0.0f;
+                m_creature->GetDefaultDamageRange(defaultDmgMin, defaultDmgMax);
+                m_creature->SetBaseWeaponDamage(BASE_ATTACK, MINDAMAGE, (defaultDmgMin + ((defaultDmgMin / 100) * 35)));
+                m_creature->SetBaseWeaponDamage(BASE_ATTACK, MAXDAMAGE, (defaultDmgMax + ((defaultDmgMax / 100) * 35)));
                 m_creature->UpdateDamagePhysical(BASE_ATTACK);
 
                 // Et embush
