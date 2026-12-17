@@ -29,6 +29,8 @@ enum class PlayerVariables : uint32
     PendingChallengeMask,
     // not a Tortoise id: "1" = the character hides its honor rank title (mod-miscellaneous; was `characters`.`ignore_titles`)
     IgnoreTitles = 1000,
+    // not a Tortoise id: "1" = the character switched its experience gain off with .xp off (mod-xp-rules; was `characters`.`xp_gain` = 0)
+    XpGainOff = 1001,
 };
 
 namespace mod_player_state

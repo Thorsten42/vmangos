@@ -29,6 +29,10 @@
 
 // MCM_HOOK_PLAYER_XP_RATE (Player.cpp): a module may change the XP rates of a Player
 void McmPlayerXpRates(Player const* player, uint32 mode, float& killRate, float& eliteRate, float& multiplier);
+// MCM_HOOK_PLAYER_XP_RATE mode 2 (Player.cpp): the share of a group kill of one member outside dungeons
+uint32 McmPlayerXpShare(Player const* player, uint32 share);
+// MCM_HOOK_CREATURE_KILL_XP (Player.cpp): a module may replace the XP of a creature kill; returns xp without one
+uint32 McmCreatureKillXp(Unit const* unit, Creature const* creature, bool withChallenges, uint32 xp);
 
 namespace MaNGOS
 {
@@ -100,7 +104,7 @@ namespace MaNGOS
             return (ownerLevel * 5 + nBaseExp) * BaseGainLevelFactor(unitLevel, mob_level);
         }
 
-        inline uint32 Gain(Unit const* pUnit, Creature const* pCreature, bool withChallenges = true)
+        inline uint32 GainDefault(Unit const* pUnit, Creature const* pCreature, bool withChallenges)
         {
             if (pCreature->GetUInt32Value(UNIT_CREATED_BY_SPELL) &&
                ((pCreature->GetCreatureInfo()->type == CREATURE_TYPE_CRITTER) ||
@@ -164,6 +168,11 @@ namespace MaNGOS
             xp_gain *= killRate;
 
             return std::nearbyint(xp_gain);
+        }
+
+        inline uint32 Gain(Unit const* pUnit, Creature const* pCreature, bool withChallenges = true)
+        {
+            return McmCreatureKillXp(pUnit, pCreature, withChallenges, GainDefault(pUnit, pCreature, withChallenges));
         }
 
         inline float xp_in_group_rate(uint32 count, bool /*isRaid*/)

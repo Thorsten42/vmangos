@@ -1068,7 +1068,18 @@ void Unit::Kill(Unit* pVictim, SpellEntry const* spellProto, bool durabilityLoss
     // in creature kill case group/player tap stored for pCreatureVictim
     if (pCreatureVictim)
     {
-        if (pCreatureVictim->IsLootAllowedDueToDamageOrigin())
+        bool tapAllowed = pCreatureVictim->IsLootAllowedDueToDamageOrigin();
+        // MCM: a module may decide the tap by the damage origin (MCM_HOOK_CREATURE_KILL_TAP, Mcm/McmHooks.h)
+        if (McmHookWanted(MCM_HOOK_CREATURE_KILL_TAP))
+        {
+            McmHookCreatureKillTap mcmTap;
+            McmHookInit(mcmTap, MCM_HOOK_CREATURE_KILL_TAP);
+            mcmTap.creature = pCreatureVictim;
+            mcmTap.allowed = tapAllowed ? 1 : 0;
+            McmFireHook(mcmTap);
+            tapAllowed = mcmTap.allowed != 0;
+        }
+        if (tapAllowed)
         {
             pGroupTap = pCreatureVictim->GetGroupLootRecipient();
 

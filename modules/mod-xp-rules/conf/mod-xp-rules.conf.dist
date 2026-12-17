@@ -1,0 +1,13 @@
+###################################################################################################
+# mod-xp-rules module configuration
+###################################################################################################
+
+[ModuleConf]
+
+# mod-xp-rules.Enable
+#     The experience rules of TortoiseWoW where they differ from the core: the XP of a creature kill (no XP in a
+#     dungeon after leaving its group, whole-number base XP, the player-damage share only outside dungeons, summons
+#     with little health give none). Uses tw_x_creature_template.health_min when the world has it.
+#     When 0 nothing is registered and the core rules stay.
+#     Default: 1
+mod-xp-rules.Enable = 1

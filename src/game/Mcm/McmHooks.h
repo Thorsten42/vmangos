@@ -70,6 +70,11 @@ enum McmHookId : std::uint32_t
     MCM_HOOK_PLAYER_CAN_DUEL = 35,          // DuelHandler: the duel is accepted, before it starts (McmHookPlayerCanDuel)
     MCM_HOOK_UNIT_DEAL_DAMAGE = 36,         // Unit::DealDamage before the health check (McmHookUnitDealDamage)
     MCM_HOOK_UNIT_KILLED = 37,              // notification: Unit::Kill killed a player, after the kill rewards (McmHookUnitKilled)
+    MCM_HOOK_CREATURE_KILL_XP = 38,         // MaNGOS::XP::Gain: the XP of a creature kill for a player or a pet, after the core computed it (McmHookCreatureKillXp)
+    MCM_HOOK_PLAYER_QUEST_XP = 39,          // Player::RewardQuest: the XP of a quest reward, before it is given (McmHookPlayerQuestXp)
+    MCM_HOOK_PLAYER_EXPLORE_XP = 40,        // Player::CheckAreaExploreAndOutdoor: the XP of a newly explored area, before it is given and sent (McmHookPlayerExploreXp)
+    MCM_HOOK_PLAYER_REST = 41,              // the rested XP pool: its growth, its new value and the bonus of a kill (McmHookPlayerRest)
+    MCM_HOOK_CREATURE_KILL_TAP = 42,        // Unit::Kill of a creature: whether its tapper gets the kill rewards although others did most of the damage (McmHookCreatureKillTap)
     MCM_HOOK_COUNT
 };
 
@@ -132,6 +137,7 @@ struct McmHookPlayerXpRate : McmHookArgs
     float kill_rate;                // in: Rate.XP.Kill; out: the rate to use
     float elite_rate;               // in: Rate.XP.Kill.Elite; out: the rate to use (applied to elites only)
     float multiplier;               // in: 1; out: a factor applied to the kill XP (after the creature modifiers, before the rate)
+    std::uint32_t share;            // mode 2 only (since minor 48): in: the member's share; out: the share to use, before multiplier
 };
 
 struct McmHookPlayerPvpState : McmHookArgs
@@ -348,6 +354,51 @@ struct McmHookUnitDealDamage : McmHookArgs
     std::uint32_t stage;            // 0 before the health check (damage in/out), 1 the damage would kill (veto)
     std::uint32_t damage;           // in/out at stage 0
     std::uint32_t veto;             // out at stage 1: 1 = no damage is dealt (DealDamage returns 0)
+};
+
+struct McmHookCreatureKillXp : McmHookArgs
+{
+    void const* unit;               // Unit const*: the player or the pet the XP is computed for
+    void const* creature;           // Creature const*: the killed creature
+    std::uint32_t mode;             // 0 = a kill of the unit itself (its own rates), 1 = the base XP of a group kill (shared afterwards)
+    std::uint32_t xp;               // in: the XP the core computed (0 included); out: the XP to use
+};
+
+struct McmHookPlayerQuestXp : McmHookArgs
+{
+    void* player;                   // Player*
+    void const* quest;              // Quest const*
+    std::uint32_t rewarded_before;  // 1 when the quest was rewarded to this character before (a repeatable quest done again)
+    std::uint32_t base_xp;          // in: Quest::XPValue for the player's level; out: the XP before the rate
+    float rate;                     // in: Rate.XP.Quest; out: the rate. The XP shown in the reward window is uint32(base_xp * rate)
+    float give_multiplier;          // in: 1; out: a factor of the XP given (not of the XP shown), cut to a whole number
+};
+
+struct McmHookPlayerExploreXp : McmHookArgs
+{
+    void* player;                   // Player*
+    std::uint32_t area_id;          // the explored area (AreaTable id)
+    std::uint32_t area_level;       // its exploration level
+    std::uint32_t xp;               // in: the core's XP; out: the XP given and sent in the exploration packet
+};
+
+struct McmHookPlayerRest : McmHookArgs
+{
+    void* player;                   // Player*
+    std::uint32_t stage;            // 0 = the growth of the pool over seconds (value: the growth); 1 = a new value of the pool (value, cap);
+                                    // 2 = the rested bonus of a kill worth xp (value: the bonus, taken from the pool when positive)
+    std::uint32_t seconds;          // stage 0: the time the pool grows for
+    std::uint32_t offline;          // stage 0: 1 for the time logged out
+    std::uint32_t in_rest_place;    // stage 0: 1 logged out in a rest place; online the player's rest type (RestType)
+    std::uint32_t xp;               // stage 2: the XP of the kill
+    float value;                    // in: the core's value; out: the value to use
+    float cap;                      // stage 1: in: the core's maximum of the pool; out: the maximum to use
+};
+
+struct McmHookCreatureKillTap : McmHookArgs
+{
+    void const* creature;           // Creature const*: the killed creature
+    std::uint32_t allowed;          // in: Creature::IsLootAllowedDueToDamageOrigin; out: 1 = the tapper (player or group) gets loot, XP and reputation
 };
 
 struct McmHookUnitKilled : McmHookArgs
