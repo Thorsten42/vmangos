@@ -2605,6 +2605,8 @@ void Spell::EffectDispel(SpellEffectIndex effIdx)
                 unitTarget->RemoveAuraHolderDueToSpellByDispel(dispelledId, j.second, dispelledCaster);
                 if (dispelRows && mcm->auraDispelAfter)
                     mcm->auraDispelAfter(dispelledId, unitTarget, dispelledCaster.GetRawValue());
+                if (m_spellScript)
+                    m_spellScript->OnSuccessfulSpecificDispel(this, effIdx, dispelledId, dispelledCaster, j.second);
             }
             m_caster->SendMessageToSet(&data, true);
 

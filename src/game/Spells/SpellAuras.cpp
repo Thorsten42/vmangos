@@ -2500,6 +2500,32 @@ static void NotifyAuraScriptsCastSpeedChanged(Unit* target)
     }
 }
 
+// Tell the aura scripts of the charmer and of the charmed unit that a charm started or ended.
+static void NotifyAuraScriptsCharmStateChanged(Unit* caster, Unit* target, bool apply)
+{
+    std::vector<SpellAuraHolder*> holders;
+    if (caster)
+        for (auto const& itr : caster->GetSpellAuraHolderMap())
+            if (!itr.second->IsDeleted() && itr.second->GetAuraScript())
+                holders.push_back(itr.second);
+
+    if (target && target != caster)
+        for (auto const& itr : target->GetSpellAuraHolderMap())
+            if (!itr.second->IsDeleted() && itr.second->GetAuraScript())
+                holders.push_back(itr.second);
+
+    for (SpellAuraHolder* holder : holders)
+    {
+        if (holder->IsDeleted())
+            continue;
+
+        holder->SetInUse(true);
+        if (Aura* aura = holder->GetAuraByEffectIndex(EFFECT_INDEX_0))
+            holder->GetAuraScript()->OnCharmStateChanged(aura, caster, target, apply);
+        holder->SetInUse(false);
+    }
+}
+
 void Aura::HandleAuraModShapeshift(bool apply, bool Real)
 {
     if (!Real)
@@ -3431,11 +3457,15 @@ void Aura::HandleModCharm(bool apply, bool Real)
         }
         else
             target->RemoveFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_PLAYER_CONTROLLED);
+
+        NotifyAuraScriptsCharmStateChanged(caster, target, true);
     }
     else
     {
         Creature* pCreatureTarget = target->ToCreature();
         Player* pPlayerTarget = target->ToPlayer();
+
+        NotifyAuraScriptsCharmStateChanged(caster ? caster : target->GetCharmer(), target, false);
 
         target->SetCharmerGuid(ObjectGuid());
 
