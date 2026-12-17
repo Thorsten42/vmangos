@@ -107,4 +107,10 @@ no script, and the core logs it; the spell then runs with its plain effects. Det
   `spell_script_target` rows (27892, 27893, 27928, 27929, 27935, 27936 -> 16137) are inert on their own. Gothik's rows in
   `sql/d6/naxxramas_as_rows.sql` write his encounter slot, gates and zone pull only: nothing for the living side.
 
+## Blocked spell script
+
+`spell_void_zone_destination` (Tortoise `boss_faerlina.cpp:61`, spell 28863) needs
+`SpellScript::OnSetTargetDestination(Spell*, Unit* target)` const returning bool, called when the target destination of
+a spell is set (false = the script has set it, skip the default). The core has no such hook, so the name is not registered.
+
 Made by trt's `scripts/am1_modules.py` (AM1); the AM2 move was by hand, from `docs/am2-naxx-module-move-spec.md`.

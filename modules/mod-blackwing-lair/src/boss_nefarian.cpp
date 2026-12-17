@@ -665,6 +665,20 @@ void RegisterSpellScript(char const* name, SpellScript* (*getter)(SpellEntry con
     script->RegisterSelf();
 }
 
+template <class T>
+AuraScript* GetAuraScript(SpellEntry const*)
+{
+    return new T();
+}
+
+void RegisterAuraScript(char const* name, AuraScript* (*getter)(SpellEntry const*))
+{
+    Script* script = new Script;
+    script->Name = name;
+    script->GetAuraScript = getter;
+    script->RegisterSelf();
+}
+
 struct spell_nefarian_corrupted_totems : public SpellScript
 {
     bool OnEffectExecute(Spell* spell, SpellEffectIndex /*effIdx*/) const override
@@ -692,6 +706,29 @@ struct spell_nefarian_corrupted_totems : public SpellScript
         return false;
     }
 };
+
+// Tortoise boss_nefarian.cpp:725. Shadow Flame (22539 and the 22972-22985 effects of the dragonkin breath): on every
+// script effect, not just the last one, so that a player cannot dodge the last triggered spell. Onyxia Scale Cloak
+// (22683) protects; anyone else is hit by the 22682 burn.
+struct spell_shadow_flame_script : public SpellScript
+{
+    bool OnEffectExecute(Spell* spell, SpellEffectIndex effIdx) const override
+    {
+        if (spell->m_spellInfo->Effect[effIdx] != SPELL_EFFECT_SCRIPT_EFFECT)
+            return true;
+
+        Unit* target = spell->GetUnitTarget();
+        if (target && target->IsAlive() && !target->HasAura(22683))
+            spell->GetCaster()->CastSpell(target, 22682, true);
+        return false;
+    }
+};
+
+// Tortoise boss_nefarian.cpp:753. 23410 Wild Magic (the mage call's Nefarian-side aura): a periodic aura with no
+// triggered spell; the script owns it so the core does not log "not handled custom case" on every tick.
+struct spell_nefarian_wild_magic : public AuraScript
+{
+};
 }
 
 void AddSC_boss_nefarian()
@@ -709,6 +746,8 @@ void AddSC_boss_nefarian()
     p_NewScript->RegisterSelf();
 
     RegisterSpellScript("spell_nefarian_corrupted_totems", &GetSpellScript<spell_nefarian_corrupted_totems>);
+    RegisterSpellScript("spell_shadow_flame_script", &GetSpellScript<spell_shadow_flame_script>);
+    RegisterAuraScript("spell_nefarian_wild_magic", &GetAuraScript<spell_nefarian_wild_magic>);
 }
 
 } // namespace mod_blackwing_lair
