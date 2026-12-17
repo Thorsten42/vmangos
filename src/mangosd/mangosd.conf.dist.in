@@ -563,7 +563,7 @@ PvP.AccuratePurchaseRequirements = 1
 PvP.AccurateTimeline = 1
 PvP.AccurateRewards = 1
 PvP.DishonorableKills = 1
-PvP.CityProtector = 0
+PvP.CityProtector = 1
 
 Progression.RestoreDeletedItems = 1
 Progression.AccuratePetStatistics = 1
@@ -1296,7 +1296,7 @@ PerformanceLog.SlowPacketBroadcast = 0
 #
 ###################################################################################################################
 
-GameType = 1
+GameType = 6
 RealmZone = 1
 TimeZoneOffset = 0
 DBC.Locale = 255
