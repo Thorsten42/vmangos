@@ -1,8 +1,8 @@
 # mod-spells-priest
 
 The Tortoise priest spell scripts (`src/scripts/spells/spell_priest.cpp` of the Tortoise core, 17 script
-names) as a module for the MCM core. Needs core API minor 22 (spell and aura script hooks) and the
-exports added by minor 23.
+names) as a module for the MCM core. Needs core API minor 32 (spell and aura script hooks, the
+exports added by minor 23, Spell::GetTotalEffectDamage of minor 29, the champion API of minor 32).
 
 Each script is the Tortoise body, with the Tortoise file and line above its struct. The only change against
 Tortoise is the API shim `optional` instead of `std::optional`.
@@ -18,7 +18,7 @@ Tortoise is the API shim `optional` instead of `std::optional`.
 | `spell_priest_book_of_prayer` | 52943-52944 | spell_priest.cpp:485 | ported |
 | `spell_priest_vampiric_embrace` | 15286 | spell_priest.cpp:518 | ported |
 | `spell_priest_touch_of_weakness_trigger` | 28598 | spell_priest.cpp:548 | ported |
-| `spell_priest_pain_spike` | 45555,57701,57704,57707 | spell_priest.cpp:574 | blocked: needs `Spell::GetTotalEffectDamage()` (Tortoise Spell.h:590, returns `m_damage`, which is protected in this core and has no accessor) |
+| `spell_priest_pain_spike` | 45555,57701,57704,57707 | spell_priest.cpp:574 | ported (core API Spell::GetTotalEffectDamage, API minor 29) |
 | `spell_priest_shadow_mend` | 45554 | spell_priest.cpp:610 | ported |
 | `spell_priest_enlighten` | 51475 | spell_priest.cpp:640 | ported |
 | `spell_priest_enlighten_link` | 51476 | spell_priest.cpp:702 | ported |
@@ -26,12 +26,12 @@ Tortoise is the API shim `optional` instead of `std::optional`.
 | `spell_priest_blessed_recovery` | 27811,27815-27816 | spell_priest.cpp:750 | ported |
 | `spell_priest_lightwell` | 724 | spell_priest.cpp:768 | ported |
 | `spell_priest_elunes_grace` | 2651,19289,19291-19293 | spell_priest.cpp:811 | ported |
-| `spell_champion_buff` | (Tortoise champion spells) | spell_priest.cpp:822 | blocked: needs Player::GetChampionGUID, Player::SetChampion and the champion state they read; the core has no champion feature |
-| `spell_proclaim_champion` | (Tortoise champion spells) | spell_priest.cpp:845 | blocked: needs Player::SetChampion / Player::GetChampionGUID (same champion feature) |
+| `spell_champion_buff` | (Tortoise champion spells) | spell_priest.cpp:822 | ported (core Player::GetChampionGUID/SetChampion, API minor 32) |
+| `spell_proclaim_champion` | (Tortoise champion spells) | spell_priest.cpp:845 | ported (core Player::GetChampionGUID/SetChampion, API minor 32) |
 
-14 of 17 ported, 2 of them replace a script of the same name that the core registers itself
-(`src/scripts/spells/spell_priest.cpp`): power_word_shield, holy_nova. 3 blocked: pain_spike (the one missing accessor above) and the two champion
-scripts (deprecated in Tortoise patch 1.18.1), which need a Player champion API the core does not have.
+17 of 17 ported, 2 of them replace a script of the same name that the core registers itself
+(`src/scripts/spells/spell_priest.cpp`): power_word_shield, holy_nova. None blocked; the two champion
+scripts (deprecated in Tortoise patch 1.18.1) use the Player champion API of core minor 32.
 The core's own `spell_priest_touch_of_weakness` stays registered (the Tortoise world uses the name
 `spell_priest_touch_of_weakness_trigger` for spell 28598, ported here).
 

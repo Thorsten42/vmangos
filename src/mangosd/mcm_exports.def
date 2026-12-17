@@ -873,6 +873,7 @@ EXPORTS
     ?CastCustomSpell@SpellCaster@@QEAAXPEAVUnit@@PEBVSpellEntry@@_N@Z
     ?CastHighestStealthRank@Player@@QEAAXXZ
     ?CastItemCombatSpell@Player@@QEAAXPEAVUnit@@W4WeaponAttackType@@@Z
+    ?CastItemCombatSpell@Player@@QEAAXPEAVUnit@@W4WeaponAttackType@@M@Z
     ?CastItemUseSpell@Player@@QEAAXPEAVItem@@AEBVSpellCastTargets@@@Z
     ?CastPetAura@Pet@@QEAAXPEBVPetAura@@@Z
     ?CastPetAuras@Pet@@QEAAX_N@Z
@@ -6744,3 +6745,4 @@ EXPORTS
     ?GetWeaponAttackType@SpellEntry@@QEBA?AW4WeaponAttackType@@XZ
     ?sLockStore@@3V?$DBCStorage@ULockEntry@@@@A DATA
     ?IsOutdoors@TerrainInfo@@QEBA_NMMM@Z
+    ?GetDynObject@PersistentAreaAura@@QEBAPEAVDynamicObject@@XZ

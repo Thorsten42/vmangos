@@ -2964,6 +2964,8 @@ void Spell::SetTargetMap(SpellEffectIndex effIndex, uint32 targetMode, UnitList&
             if (currentTarget)
             {
                 targetUnitMap.push_back(currentTarget);
+                if (m_spellScript && !m_spellScript->OnSetTargetDestination(this, currentTarget))
+                    break;                           // the script has set the destination
                 if (m_spellInfo->Id == 28863)        // Void Zone creature often end up below ground
                     m_targets.setDestination(currentTarget->GetPositionX(), currentTarget->GetPositionY(), currentTarget->GetPositionZ()+0.3f);
                 else if (m_spellInfo->Id != 18392)   // Onyxia's Fireball - without a destination the spell uses its original spell visuals
@@ -5086,7 +5088,7 @@ void Spell::TakeCastItem()
         }
     }
 
-    if (expendable && withoutCharges)
+    if (m_forceConsumeItem || (expendable && withoutCharges))
     {
         uint32 count = 1;
         Item* castItem = m_CastItem;
@@ -5094,6 +5096,8 @@ void Spell::TakeCastItem()
         ClearCastItem();
         // Destroying the item involved in a spell interrupts the spell. So delete the item once we cleared the spell cast item.
         ((Player*)m_caster)->DestroyItemCount(castItem, count, true);
+        if (m_forceConsumeItem)
+            ((Player*)m_caster)->SaveInventoryAndGoldToDB();
     }
 }
 
@@ -5410,7 +5414,8 @@ SpellCastResult Spell::CheckCast(bool strict)
 
         if (strict && m_casterUnit)
         {
-            if (m_casterUnit->IsInCombat() && m_spellInfo->IsNonCombatSpell())
+            if (m_casterUnit->IsInCombat() && m_spellInfo->IsNonCombatSpell() &&
+                (!m_spellScript || !m_spellScript->OnCanCastNonCombatSpellInCombat(this)))
                 return SPELL_FAILED_AFFECTING_COMBAT;
 
             if (m_isClientStarted && !ValidateExplicitTargetMask())
@@ -6452,8 +6457,20 @@ SpellCastResult Spell::CheckCast(bool strict)
                 if (m_casterUnit->IsPlayer() && m_casterUnit->GetTransport() && !static_cast<Player*>(m_casterUnit)->IsOutdoorOnTransport())
                     return SPELL_FAILED_NO_MOUNTS_ALLOWED;
 
+                bool mountAllowedByScript = false;
+                if (m_spellScript)
+                {
+                    if (optional<SpellCastResult> scriptResult = m_spellScript->OnCheckMount(this))
+                    {
+                        if (*scriptResult != SPELL_CAST_OK)
+                            return *scriptResult;
+
+                        mountAllowedByScript = true;
+                    }
+                }
+
                 // Ignore map check if spell have AreaId. AreaId already checked and this prevent special mount spells
-                if (!sSpellMgr.GetRequiredAreaForSpell(m_spellInfo->Id) && m_casterUnit->IsPlayer() &&
+                if (!mountAllowedByScript && !sSpellMgr.GetRequiredAreaForSpell(m_spellInfo->Id) && m_casterUnit->IsPlayer() &&
                     !sMapStorage.LookupEntry<MapEntry>(m_casterUnit->GetMapId())->IsMountAllowed() && !m_IsTriggeredSpell)
                     return SPELL_FAILED_NO_MOUNTS_ALLOWED;
 
@@ -6508,6 +6525,18 @@ SpellCastResult Spell::CheckCast(bool strict)
             {
                 if (m_casterUnit && m_casterUnit->HasAura(23397)) // Ustaag <Nostalrius> : Nefarian Warrior Class Call
                     return SPELL_FAILED_NOT_SHAPESHIFT;
+                if (m_casterUnit)
+                {
+                    for (auto const& holderItr : m_casterUnit->GetSpellAuraHolderMap())
+                    {
+                        SpellAuraHolder* holder = holderItr.second;
+                        if (holder->IsDeleted() || !holder->GetAuraScript())
+                            continue;
+                        if (Aura* aura = holder->GetAuraByEffectIndex(EFFECT_INDEX_0))
+                            if (holder->GetAuraScript()->BlocksShapeshift(aura))
+                                return SPELL_FAILED_NOT_SHAPESHIFT;
+                    }
+                }
                 break;
             }
             case SPELL_AURA_MOD_STALKED:
@@ -6567,7 +6596,8 @@ SpellCastResult Spell::CheckPetCast(Unit* target)
     if (m_casterUnit->IsNonMeleeSpellCasted(false))
         return SPELL_FAILED_SPELL_IN_PROGRESS;
 
-    if (m_casterUnit->IsInCombat() && m_spellInfo->IsNonCombatSpell())
+    if (m_casterUnit->IsInCombat() && m_spellInfo->IsNonCombatSpell() &&
+        (!m_spellScript || !m_spellScript->OnCanCastNonCombatSpellInCombat(this)))
         return SPELL_FAILED_AFFECTING_COMBAT;
 
     if (m_casterUnit->IsCreature() && (((Creature*)m_casterUnit)->IsPet() || m_casterUnit->IsCharmed()))

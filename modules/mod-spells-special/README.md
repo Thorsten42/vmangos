@@ -2,8 +2,8 @@
 
 The Tortoise special, turtle and gameobject scripts (`spell_special.cpp`, `spells_turtle.cpp`, and the two gameobject
 scripts `go_wsg_flag` / `go_av_ryson_eye` of the battleground files) as one module for the MCM core. Needs core API
-minor 22 (spell hooks) plus the exports of `sLockStore` and `TerrainInfo::IsOutdoors` (commit "exports: special",
-MCM_API_MINOR is bumped on merge).
+minor 30 (spell hooks; OnCanCastNonCombatSpellInCombat of minor 28, Spell::ForceConsumeCastItem of minor 30) plus the
+exports of `sLockStore` and `TerrainInfo::IsOutdoors` (commit "exports: special", minor 27).
 
 Each script is the Tortoise body, with the Tortoise file and line above its struct. Changes against Tortoise are only
 API shims (see the status column). `mod-spells-special.Enable = 0` registers nothing and leaves the core's own scripts bound.
@@ -45,6 +45,7 @@ data), the Sunnyglade battleground NPCs (need a core battleground) and the boss 
 | `spell_wisdom_of_the_makaru` | 51271 (1) | spell_special.cpp:683 | ported |
 | `spell_frostfire` | 51280 (1) | spell_special.cpp:702 | ported |
 | `spell_snowball_knockback` | 25677 (1) | spell_special.cpp:723 | ported |
+| `spell_cast_in_combat` | (creature spells, by script name) | spell_special.cpp:725 (fork/1181dev) | ported (core hook SpellScript::OnCanCastNonCombatSpellInCombat, API minor 28) |
 | `spell_burning_blood_visual` | 46434 (1) | spell_special.cpp:218 | ported |
 | `spell_dust_of_disappearance` | 52503 (1) | spell_special.cpp:229 | ported |
 | `spell_inactive_tracker` | 44025 (1) | spell_special.cpp:238 | ported |
@@ -65,8 +66,8 @@ data), the Sunnyglade battleground NPCs (need a core battleground) and the boss 
 | `spell_item_skin_change_token` | 56053 (1) | spells_turtle.cpp:508 | not registered: provided by mod-custom-character-skins |
 | `spell_item_teleport_to_gm_island` | 46028 (1) | spells_turtle.cpp:550 | ported |
 | `spell_item_toggle_gm_invisibility` | 56047 (1) | spells_turtle.cpp:562 | ported |
-| `spell_item_teresas_copper_coin` | 48304 (1) | spells_turtle.cpp:585 | blocked: needs core Spell::ForceConsumeCastItem() |
-| `spell_item_spitelash_shrine_offering` | 48305 (1) | spells_turtle.cpp:609 | blocked: needs core Spell::ForceConsumeCastItem() |
+| `spell_item_teresas_copper_coin` | 48304 (1) | spells_turtle.cpp:585 | ported (core Spell::ForceConsumeCastItem, API minor 30) |
+| `spell_item_spitelash_shrine_offering` | 48305 (1) | spells_turtle.cpp:609 | ported (core Spell::ForceConsumeCastItem, API minor 30) |
 | `spell_turtle_toy_collection` | 46003,46096 (2) | spells_turtle.cpp:633 | not registered: provided by mod-collection-toy |
 | `spell_item_display_debug` | 56043,56044,56045 (3) | spells_turtle.cpp:652 | ported |
 | `spell_item_gm_flight_mode` | 56046 (1) | spells_turtle.cpp:681 | blocked: needs core Player::SetFlying(bool) |
@@ -81,10 +82,10 @@ data), the Sunnyglade battleground NPCs (need a core battleground) and the boss 
 | `spell_reindeer_transformation` | 25860 (1) | spells_turtle.cpp:1106 | replaces core |
 | `spell_turtle_companion_collection` | 46498 (1) | spells_turtle.cpp:1130 | not registered: provided by mod-collection-pet (also needs AwardTitle/HasEarnedTitle, ForceConsumeCastItem) |
 | `spell_turtle_mount_collection` | 46499 (1) | spells_turtle.cpp:1169 | not registered: provided by mod-collection-mount |
-| `spell_turtle_glyph_of_the_beastkeeper` | 57580 (1) | spells_turtle.cpp:1201 | blocked: needs core Spell::ForceConsumeCastItem() |
+| `spell_turtle_glyph_of_the_beastkeeper` | 57580 (1) | spells_turtle.cpp:1201 | ported (core Spell::ForceConsumeCastItem, API minor 30; inert while the core's MAX_PET_STABLES is 2: the cast is always refused with the Tortoise "unlock the third slot" notice) |
 | `spell_turtle_taming_quest_credit` | 44000,44002,44004,44006,44008,44010,4... (18) | spells_turtle.cpp:1245 | ported |
 | `go_wsg_flag` | GO 179830,179831 | battleground.cpp:212 | ported (GameObjectAI) |
 | `go_av_ryson_eye` | GO 178584 | battleground_alterac.cpp:3986 | ported (GameObjectAI) |
 
-Registered by the module: 45 ported new, 15 replace a script of the same name that the core registers itself,
-5 blocked on a missing core API, 4 not registered because another module already provides the script.
+Registered by the module: 49 ported new (spell_cast_in_combat and the three ForceConsumeCastItem scripts with API
+minors 28 and 30), 15 replace a script of the same name that the core registers itself, 2 blocked on a missing core API, 4 not registered because another module already provides the script.

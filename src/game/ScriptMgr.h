@@ -57,9 +57,11 @@ class Item;
 class Map;
 class Quest;
 class SpellAuraHolder;
+class SpellCaster;
 class SpellCastTargets;
 class SpellEntry;
 class Spell;
+class Totem;
 
 typedef std::multimap<uint32, ScriptInfo> ScriptMap;
 typedef std::map<uint32, ScriptMap > ScriptMapMap;
@@ -204,6 +206,19 @@ struct SpellScript
     virtual bool OnTakePower(Spell* /*spell*/) const { return true; }
     // called in Spell::TakeAmmo, return false to skip taking ammo
     virtual bool OnTakeAmmo(Spell* /*spell*/) const { return true; }
+    // Hooks below are appended (API minor 28): all keep the default behaviour.
+    // called where Spell::CheckCast / CheckPetCast refuse a non-combat spell while the caster is in combat, true allows the cast
+    virtual bool OnCanCastNonCombatSpellInCombat(Spell* /*spell*/) const { return false; }
+    // called in the mount check of Spell::CheckCast (SPELL_AURA_MOUNTED): a result other than SPELL_CAST_OK refuses the cast,
+    // SPELL_CAST_OK allows the mount where the map does not allow mounts; no value keeps the default check
+    virtual optional<SpellCastResult> OnCheckMount(Spell* /*spell*/) const { return optional<SpellCastResult>(); }
+    // Hooks below are appended (API minor 35): all keep the default behaviour.
+    // called in Spell::EffectDestroyAllTotems for each totem of the caster, before the totem is unsummoned
+    virtual void OnDestroyTotem(Spell* /*spell*/, Totem* /*totem*/) const {}
+    // Hooks below are appended (API minor 39): all keep the default behaviour.
+    // called where a TARGET_LOCATION_CASTER_TARGET_POSITION spell takes its destination from the unit target:
+    // true lets the core set it, false means the script has set (or deliberately left unset) the destination
+    virtual bool OnSetTargetDestination(Spell* /*spell*/, Unit* /*target*/) const { return true; }
 };
 
 struct AuraScript
@@ -257,6 +272,30 @@ struct AuraScript
     virtual void OnThreatCalculate(Aura* /*aura*/, SpellEntry const* /*threatSpell*/, SpellSchoolMask /*schoolMask*/, float& /*threat*/) {}
     // called at the start of every periodic tick of the aura itself
     virtual void OnPeriodicTick(Aura* /*aura*/) {}
+    // Hooks below are appended (API minor 31): all keep the default behaviour.
+    // called for every aura effect of a player's aura scripts in Player::UpdateManaRegen; baseRegen is the spirit
+    // based regen (after SPELL_AURA_MOD_POWER_REGEN_PERCENT), mp5Regen the SPELL_AURA_MOD_POWER_REGEN part, both per second
+    virtual void OnManaRegenCalculate(Aura* /*aura*/, float& /*baseRegen*/, float& /*mp5Regen*/) {}
+    // called after a proc used a charge of the holder (the holder may have no charge left and be about to be removed)
+    virtual void OnAuraChargesChanged(SpellAuraHolder* /*holder*/) {}
+    // Hooks below are appended (API minor 34): all keep the default behaviour.
+    // called in Unit::SpellHealingBonusTaken for every SPELL_AURA_DUMMY aura with a script on the healed unit,
+    // before the core's own taken mods; takenTotalMod is the percent factor applied to the heal
+    virtual void OnSpellHealingBonusTaken(Aura* /*aura*/, SpellCaster const* /*caster*/, SpellEntry const* /*spellInfo*/, SpellEffectIndex /*effIdx*/, float /*healAmount*/, DamageEffectType /*damageType*/, uint32 /*stack*/, Spell* /*spell*/, float& /*takenTotalMod*/) {}
+    // Hooks below are appended (API minor 37): all keep the default behaviour.
+    // called for the first effect of every scripted aura of a unit after a SPELL_AURA_MOD_CASTING_SPEED_NOT_STACK aura changed its cast speed
+    virtual void OnCastSpeedChanged(Aura* /*aura*/) {}
+    // Hooks below are appended (API minor 40): all keep the default behaviour.
+    // called in Spell::CheckCast of a shapeshift spell for the first effect of every scripted aura of the caster:
+    // true refuses the cast (SPELL_FAILED_NOT_SHAPESHIFT)
+    virtual bool BlocksShapeshift(Aura* /*aura*/) { return false; }
+    // called when this shapeshift aura is removed: a spell id other than 0 removes the form's boosts and the owner
+    // casts that spell on itself in place of the regular form exit
+    virtual uint32 GetShapeshiftExitSpell(Aura* /*aura*/, ShapeshiftForm /*form*/) { return 0; }
+    // Hooks below are appended (API minor 41): all keep the default behaviour.
+    // called when a transform aura is applied: true means the script wrote the display id (and scale) and the core's
+    // own display choice is skipped
+    virtual bool OnTransformDisplay(Aura* /*aura*/, uint32& /*displayId*/, float& /*scale*/) { return false; }
 };
 
 struct Script

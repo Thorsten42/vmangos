@@ -202,6 +202,15 @@ bool IsLightningStrikeNatureDamageSpell(uint32 spellId)
     }
 }
 
+// Tortoise spell_shaman.cpp:190
+bool IsHealingWayAffectedSpell(SpellEntry const* spellInfo)
+{
+    return spellInfo && spellInfo->IsFitToFamily<SPELLFAMILY_SHAMAN,
+        CF_SHAMAN_HEALING_WAVE,
+        CF_SHAMAN_LESSER_HEALING_WAVE,
+        CF_SHAMAN_CHAIN_HEAL>();
+}
+
 
 bool IsLightningShieldSpell(SpellEntry const* spellInfo)
 {
@@ -257,6 +266,20 @@ bool IsCalmingWindsSpell(uint32 spellId)
         case SPELL_SHAMAN_CALMING_WINDS_R1:
         case SPELL_SHAMAN_CALMING_WINDS_R2:
         case SPELL_SHAMAN_CALMING_WINDS_R3:
+            return true;
+        default:
+            return false;
+    }
+}
+
+// Tortoise spell_shaman.cpp:257
+bool IsEarthquakeSpell(uint32 spellId)
+{
+    switch (spellId)
+    {
+        case SPELL_SHAMAN_EARTHQUAKE_R1:
+        case SPELL_SHAMAN_EARTHQUAKE_R2:
+        case SPELL_SHAMAN_EARTHQUAKE_R3:
             return true;
         default:
             return false;
@@ -592,6 +615,15 @@ uint32 GetWaterShieldMaxCharges(Unit* owner, SpellAuraHolder* holder)
     return charges;
 }
 
+// Tortoise spell_shaman.cpp:597
+uint32 GetWaterShieldCharges(Unit const* owner)
+{
+    Unit* mutableOwner = const_cast<Unit*>(owner);
+    if (SpellAuraHolder* holder = GetActiveWaterShieldHolder(mutableOwner))
+        return holder->GetAuraCharges();
+
+    return 0;
+}
 
 uint32 GetEarthShieldMaxCharges(Unit* owner, SpellAuraHolder* holder)
 {
@@ -769,6 +801,19 @@ int32 GetEnhancingTotemsStoneskinPct(Unit const* owner)
     return 0;
 }
 
+// Tortoise spell_shaman.cpp:782
+bool IsImprovedWaterShieldSpell(uint32 spellId)
+{
+    switch (spellId)
+    {
+        case SPELL_SHAMAN_IMPROVED_WATER_SHIELD_R1:
+        case SPELL_SHAMAN_IMPROVED_WATER_SHIELD_R2:
+        case SPELL_SHAMAN_IMPROVED_WATER_SHIELD_R3:
+            return true;
+        default:
+            return false;
+    }
+}
 
 bool IsCalmingWindsSpellModTarget(SpellEntry const* spellInfo)
 {
@@ -875,6 +920,11 @@ struct spell_shaman_water_shield : public AuraScript
             aura->GetTarget()->UpdateManaRegen();
     }
 
+    void OnAuraChargesChanged(SpellAuraHolder* holder) override
+    {
+        if (holder && holder->GetTarget())
+            holder->GetTarget()->UpdateManaRegen();
+    }
 
     optional<SpellAuraProcResult> OnProc(Unit* owner, Unit* /*victim*/, uint32 /*damage*/, int32 /*originalAmount*/, Aura* aura, SpellEntry const* /*procSpell*/, uint32 /*procFlag*/, uint32 /*procEx*/, uint32 /*cooldown*/) override
     {
@@ -934,6 +984,31 @@ struct spell_shaman_stoneskin : public AuraScript
     }
 };
 
+
+// Tortoise spell_shaman.cpp:953
+struct spell_shaman_improved_water_shield : public AuraScript
+{
+    void OnManaRegenCalculate(Aura* aura, float& baseRegen, float& mp5Regen) override
+    {
+        if (!aura || aura->GetEffIndex() != EFFECT_INDEX_1 || !IsImprovedWaterShieldSpell(aura->GetId()))
+            return;
+
+        uint32 const charges = GetWaterShieldCharges(aura->GetTarget());
+        if (!charges)
+            return;
+
+        if (SpellEntry const* talent = aura->GetSpellProto())
+            mp5Regen += float(talent->CalculateSimpleValue(EFFECT_INDEX_0)) / 5.0f;
+
+        int32 const pctTenths = std::max<int32>(aura->GetModifier()->m_amount, 0);
+        if (pctTenths)
+        {
+            float const multiplier = (1000.0f + pctTenths * charges) / 1000.0f;
+            baseRegen *= multiplier;
+            mp5Regen *= multiplier;
+        }
+    }
+};
 
 // Tortoise spell_shaman.cpp:977
 struct spell_shaman_calming_winds : public AuraScript
@@ -1027,6 +1102,38 @@ struct spell_shaman_stormstrike : public AuraScript
     }
 };
 
+// Tortoise spell_shaman.cpp:1064
+struct spell_shaman_thundercall : public AuraScript
+{
+    void OnPeriodicDamageCalculateAmount(Aura* aura, float& amount) override
+    {
+        if (!aura || aura->GetId() != SPELL_SHAMAN_THUNDERCALL || !aura->IsPersistent())
+            return;
+
+        DynamicObject* dynObj = static_cast<PersistentAreaAura*>(aura)->GetDynObject();
+        uint32 const affectedCount = dynObj ? dynObj->GetAffectedCount() : m_lastAffectedCount;
+        if (dynObj && affectedCount)
+            m_lastAffectedCount = affectedCount;
+
+        if (affectedCount > 1)
+            amount /= affectedCount;
+    }
+
+private:
+    uint32 m_lastAffectedCount = 0;
+};
+
+// Tortoise spell_shaman.cpp:1084
+struct spell_shaman_healing_way : public AuraScript
+{
+    void OnSpellHealingBonusTaken(Aura* aura, SpellCaster const* /*caster*/, SpellEntry const* spellInfo, SpellEffectIndex /*effIdx*/, float /*healAmount*/, DamageEffectType /*damageType*/, uint32 /*stack*/, Spell* /*spell*/, float& takenTotalMod) override
+    {
+        if (!aura || aura->GetId() != SPELL_SHAMAN_HEALING_WAY || !IsHealingWayAffectedSpell(spellInfo))
+            return;
+
+        takenTotalMod *= (aura->GetModifier()->m_amount + 100.0f) / 100.0f;
+    }
+};
 
 
 // Tortoise spell_shaman.cpp:1095
@@ -1414,6 +1521,88 @@ struct spell_shaman_molten_blast : public SpellScript
 };
 
 
+// Tortoise spell_shaman.cpp:1466
+void CastEarthquakeAreaDamage(Unit* caster, Unit* center, uint32 spellId, int32 damage)
+{
+    if (!caster || !center || damage <= 0)
+        return;
+
+    caster->CastCustomSpell(center, spellId, &damage, nullptr, nullptr, true);
+}
+
+class EarthquakeAftershockEvent : public BasicEvent
+{
+public:
+    EarthquakeAftershockEvent(Unit& caster, ObjectGuid targetGuid, int32 damage)
+        : m_caster(caster), m_targetGuid(targetGuid), m_damage(damage) {}
+
+    bool Execute(uint64 /*time*/, uint32 /*diff*/) override
+    {
+        Unit* center = ObjectAccessor::GetUnit(m_caster, m_targetGuid);
+        if (center)
+            CastEarthquakeAreaDamage(&m_caster, center, SPELL_SHAMAN_EARTHQUAKE_AFTERSHOCK, m_damage);
+
+        return true;
+    }
+
+private:
+    Unit& m_caster;
+    ObjectGuid m_targetGuid;
+    int32 m_damage;
+};
+
+// Tortoise spell_shaman.cpp:1495
+struct spell_shaman_earthquake : public SpellScript
+{
+    void OnTargetMapFilled(Spell* spell, SpellEffectIndex effIdx, uint32 /*targetMode*/, std::list<Unit*>& targets) const override
+    {
+        if (!spell || spell->m_spellInfo->Id != SPELL_SHAMAN_EARTHQUAKE_SPLASH || effIdx != EFFECT_INDEX_0)
+            return;
+
+        Unit* center = spell->GetUnitTarget();
+        if (!center)
+            return;
+
+        ObjectGuid const centerGuid = center->GetObjectGuid();
+        targets.remove_if([centerGuid](Unit const* target)
+        {
+            return target && target->GetObjectGuid() == centerGuid;
+        });
+    }
+
+    void OnEffectExecuted(Spell* spell, SpellEffectIndex effIdx) const override
+    {
+        if (m_handled || effIdx != EFFECT_INDEX_0 || !spell || !spell->m_casterUnit || !IsEarthquakeSpell(spell->m_spellInfo->Id))
+            return;
+
+        Unit* target = spell->GetUnitTarget();
+        if (!target)
+            return;
+
+        SpellEntry const* splash = sSpellMgr.GetSpellEntry(SPELL_SHAMAN_EARTHQUAKE_SPLASH);
+        SpellEntry const* aftershock = sSpellMgr.GetSpellEntry(SPELL_SHAMAN_EARTHQUAKE_AFTERSHOCK);
+        if (!splash || !aftershock)
+            return;
+
+        int32 const initialDamage = int32(spell->GetTotalEffectDamage());
+        if (initialDamage <= 0)
+            return;
+
+        m_handled = true;
+
+        int32 const splashDamage = initialDamage * splash->CalculateSimpleValue(EFFECT_INDEX_0) / 100;
+        CastEarthquakeAreaDamage(spell->m_casterUnit, target, SPELL_SHAMAN_EARTHQUAKE_SPLASH, splashDamage);
+
+        ObjectGuid const targetGuid = target->GetObjectGuid();
+        int32 const aftershockDamage = initialDamage * aftershock->CalculateSimpleValue(EFFECT_INDEX_0) / 100;
+        spell->m_casterUnit->m_Events.AddEvent(new EarthquakeAftershockEvent(*spell->m_casterUnit, targetGuid, aftershockDamage),
+            spell->m_casterUnit->m_Events.CalculateTime(4000));
+    }
+
+private:
+    mutable bool m_handled = false;
+};
+
 // Deprecated in patch 1.17.2
 // Tortoise spell_shaman.cpp:1547
 struct spell_shaman_mana_tide : public AuraScript
@@ -1497,6 +1686,29 @@ struct spell_shaman_feral_spirit : public SpellScript
 };
 
 
+// Tortoise spell_shaman.cpp:1633
+// Tortoise passes Unit::GetSpeedRatePersistance(MOVE_RUN), which no Tortoise code ever sets from its
+// initial 1.0; this core's UpdateSpeed takes 1.0 as its default ratio, so the call leaves it out.
+// CalculateSpellEffectValue is this core's name of CalculateSpellDamage.
+struct spell_shaman_ghost_wolf_speed : public AuraScript
+{
+    void OnAfterApply(Aura* aura, bool /*apply*/) override
+    {
+        Unit* target = aura->GetTarget();
+        SpellAuraHolder* ghostWolf = target->GetSpellAuraHolder(2645);
+        if (!ghostWolf)
+            return;
+
+        Aura* speedAura = ghostWolf->GetAuraByEffectIndex(EFFECT_INDEX_1);
+        if (!speedAura)
+            return;
+
+        speedAura->GetModifier()->m_amount = int32(target->CalculateSpellEffectValue(target, ghostWolf->GetSpellProto(), EFFECT_INDEX_1));
+        target->UpdateSpeed(MOVE_RUN, false);
+    }
+};
+
+
 // Tortoise spell_shaman.cpp:1651
 struct spell_shaman_calming_river : public AuraScript
 {
@@ -1510,6 +1722,31 @@ struct spell_shaman_calming_river : public AuraScript
         Unit* target = aura->GetTarget();
         if (target->HasAura(45527) && target->GetPower(POWER_MANA) != target->GetMaxPower(POWER_MANA))
             target->CastSpell(target, 47358, true, nullptr, aura);
+    }
+};
+
+
+// Tortoise spell_shaman.cpp:1666
+struct spell_shaman_totemic_recall : public SpellScript
+{
+    void OnDestroyTotem(Spell* spell, Totem* totem) const override
+    {
+        if (!spell->m_casterUnit || !totem)
+            return;
+
+        uint32 const spellId = totem->GetUInt32Value(UNIT_CREATED_BY_SPELL);
+        SpellEntry const* spellInfo = sSpellMgr.GetSpellEntry(spellId);
+        if (!spellInfo)
+            return;
+
+        int32 refundPct = spell->m_spellInfo->CalculateSimpleValue(EFFECT_INDEX_0);
+        if (Player* modOwner = spell->m_casterUnit->GetSpellModOwner())
+            modOwner->ApplySpellMod(spell->m_spellInfo->Id, SPELLMOD_ALL_EFFECTS, refundPct, spell);
+
+        uint32 const manaCost = Spell::CalculatePowerCost(spellInfo, spell->m_casterUnit);
+        uint32 const refund = manaCost * refundPct / 100;
+        if (refund)
+            spell->m_casterUnit->EnergizeBySpell(spell->m_casterUnit, spell->m_spellInfo->Id, refund, POWER_MANA);
     }
 };
 
@@ -1549,8 +1786,11 @@ void Addmod_spells_shamanScripts()
     RegisterAuraScript("spell_shaman_earth_shield", &GetAuraScript<spell_shaman_earth_shield>);
     RegisterAuraScript("spell_shaman_improved_fire_totems", &GetAuraScript<spell_shaman_improved_fire_totems>);
     RegisterAuraScript("spell_shaman_stoneskin", &GetAuraScript<spell_shaman_stoneskin>);
+    RegisterAuraScript("spell_shaman_improved_water_shield", &GetAuraScript<spell_shaman_improved_water_shield>);
     RegisterAuraScript("spell_shaman_calming_winds", &GetAuraScript<spell_shaman_calming_winds>);
     RegisterAuraScript("spell_shaman_stormstrike", &GetAuraScript<spell_shaman_stormstrike>);
+    RegisterAuraScript("spell_shaman_thundercall", &GetAuraScript<spell_shaman_thundercall>);
+    RegisterAuraScript("spell_shaman_healing_way", &GetAuraScript<spell_shaman_healing_way>);
     RegisterAuraScript("spell_shaman_lightning_shield", &GetAuraScript<spell_shaman_lightning_shield>);
     RegisterAuraScript("spell_shaman_call_of_earth", &GetAuraScript<spell_shaman_call_of_earth>);
     RegisterAuraScript("spell_shaman_undertow", &GetAuraScript<spell_shaman_undertow>);
@@ -1560,9 +1800,12 @@ void Addmod_spells_shamanScripts()
     RegisterAuraScript("spell_shaman_earthen_bulwark", &GetAuraScript<spell_shaman_earthen_bulwark>);
     RegisterSpellScript("spell_shaman_frostbrand_attack", &GetSpellScript<spell_shaman_frostbrand_attack>);
     RegisterAuraScript("spell_shaman_lightning_speed", &GetAuraScript<spell_shaman_lightning_speed>);
+    RegisterSpellScript("spell_shaman_earthquake", &GetSpellScript<spell_shaman_earthquake>);
     RegisterAuraScript("spell_shaman_mana_tide", &GetAuraScript<spell_shaman_mana_tide>);
     RegisterSpellScript("spell_shaman_feral_spirit", &GetSpellScript<spell_shaman_feral_spirit>);
+    RegisterAuraScript("spell_shaman_ghost_wolf_speed", &GetAuraScript<spell_shaman_ghost_wolf_speed>);
     RegisterAuraScript("spell_shaman_calming_river", &GetAuraScript<spell_shaman_calming_river>);
+    RegisterSpellScript("spell_shaman_totemic_recall", &GetSpellScript<spell_shaman_totemic_recall>);
     RegisterAuraScript("spell_spirit_armor", &GetAuraScript<spell_spirit_armor>);
     sLog.outString("[mod-spells-shaman] Tortoise shaman spell scripts registered from the module");
 }

@@ -5618,8 +5618,15 @@ void Spell::EffectDestroyAllTotems(SpellEffectIndex /*effIdx*/)
         return;
 
     for (int slot = 0;  slot < MAX_TOTEM_SLOT; ++slot)
+    {
         if (Totem* totem = m_casterUnit->GetTotem(TotemSlot(slot)))
+        {
+            if (m_spellScript)
+                m_spellScript->OnDestroyTotem(this, totem);
+
             totem->UnSummon();
+        }
+    }
 }
 
 void Spell::EffectDurabilityDamage(SpellEffectIndex effIdx)

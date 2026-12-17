@@ -847,8 +847,43 @@ struct spell_mage_arcane_meditation : public AuraScript
     }
 };
 
-// spell_mage_brilliance_aura (Tortoise spell_mage.cpp:788) is not ported: it reads Player::GetManaRegen(),
-// an inline accessor of the Tortoise core for m_modManaRegen, which the core has no accessor or export for.
+// Tortoise spell_mage.cpp:788
+struct spell_mage_brilliance_aura : public AuraScript
+{
+    void OnAfterApply(Aura* aura, bool apply) override
+    {
+        if (!apply || aura->GetModifier()->m_miscvalue != POWER_MANA)
+            return;
+
+        UpdateAmount(aura, true);
+    }
+
+    void OnPeriodicTick(Aura* aura) override
+    {
+        if (aura->GetModifier()->m_auraname != SPELL_AURA_MOD_POWER_REGEN ||
+                aura->GetModifier()->m_miscvalue != POWER_MANA)
+            return;
+
+        UpdateAmount(aura, false);
+    }
+
+private:
+    static void UpdateAmount(Aura* aura, bool applying)
+    {
+        Unit* target = aura->GetTarget();
+        Player* caster = ToPlayer(aura->GetCaster());
+        if (!target || !caster)
+            return;
+
+        float percent = aura->GetSpellProto()->CalculateSimpleValue(aura->GetEffIndex());
+        if (!applying && caster->GetObjectGuid() != target->GetObjectGuid())
+            percent -= std::min(percent, (percent / 3.0f) * (int32(caster->GetDistance2d(target)) / 10));
+
+        float const multiplier = (percent / 100.0f) * 5.0f;
+        aura->GetModifier()->m_amount = (caster != target ? caster->GetManaRegen() : caster->GetRegenMPPerSpirit()) * multiplier;
+        target->UpdateManaRegen();
+    }
+};
 
 // Tortoise spell_mage.cpp:825
 bool HasMagicAttunement(Unit const* caster)
@@ -995,6 +1030,7 @@ void Addmod_spells_mageScripts()
     RegisterAuraScript("spell_mage_arcane_rupture_buff", &GetAuraScript<spell_mage_arcane_rupture_buff>);
     RegisterAuraScript("spell_mage_arcane_power", &GetAuraScript<spell_mage_arcane_power>);
     RegisterAuraScript("spell_mage_arcane_meditation", &GetAuraScript<spell_mage_arcane_meditation>);
+    RegisterAuraScript("spell_mage_brilliance_aura", &GetAuraScript<spell_mage_brilliance_aura>);
     RegisterSpellScript("spell_mage_amplify_dampen_magic", &GetSpellScript<spell_mage_amplify_dampen_magic>);
     RegisterAuraScript("spell_mage_amplify_dampen_magic_aura", &GetAuraScript<spell_mage_amplify_dampen_magic_aura>);
     RegisterAuraScript("spell_mage_magic_attunement", &GetAuraScript<spell_mage_magic_attunement>);

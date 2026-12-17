@@ -1441,6 +1441,7 @@ class Player final: public Unit
         void SendChannelUpdate(uint32 time) const;
         void UpdateChannelStartPosition();
         void CastItemCombatSpell(Unit* Target, WeaponAttackType attType);
+        void CastItemCombatSpell(Unit* Target, WeaponAttackType attType, float chanceMultiplier);
         void CastItemUseSpell(Item* item, SpellCastTargets const& targets);
 
         ItemSetEffect* GetItemSetEffect(uint32 setId);
@@ -1576,6 +1577,10 @@ class Player final: public Unit
         void UpdateMaxHealth() override;
         void UpdateMaxPower(Powers power) override;
         void UpdateManaRegen() override;
+        // mana regen per second out of the five second rule, as the last UpdateManaRegen computed it
+        float GetManaRegen() const { return m_modManaRegen; }
+        // spirit based mana regen per second (protected in Unit, public on a player)
+        using Unit::GetRegenMPPerSpirit;
         void UpdateAttackPowerAndDamage(bool ranged = false) override;
         void UpdateDamagePhysical(WeaponAttackType attType) override;
         void UpdateSpellDamageAndHealingBonus();
@@ -2616,7 +2621,12 @@ class Player final: public Unit
         // WorldSession::SendListInventory and Player::BuyItemFromVendor, within interaction distance).
         bool canSeeVendorList = false;
 
+        // The player this player proclaimed as champion (empty when none); kept in memory only.
+        ObjectGuid GetChampionGUID() const { return m_currentChampionGuid; }
+        void SetChampion(ObjectGuid champion) { m_currentChampionGuid = champion; }
+
     private:
+        ObjectGuid m_currentChampionGuid;
 
         // MCM: one-time layout reserve, the last member (Mcm/McmReserved.h)
         MCM_RESERVED_BLOCK;

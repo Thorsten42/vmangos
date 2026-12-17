@@ -2,8 +2,7 @@
 // Each struct carries the Tortoise file and line it was taken from. The names that the core's own
 // src/scripts/spells/spell_priest.cpp registers as well (power_word_shield, holy_nova) are registered
 // here after the core ran its AddSC, and Script::RegisterSelf stores by script id, so the module's
-// script is the one that is bound. Not ported: spell_champion_buff, spell_proclaim_champion (the core has no
-// Player champion API) and spell_priest_pain_spike (Spell::GetTotalEffectDamage is not in the core).
+// script is the one that is bound.
 #include "scriptPCH.h"
 #include "Config/Config.h"
 #include "Player.h"
@@ -598,6 +597,43 @@ struct spell_priest_touch_of_weakness_trigger : public SpellScript
     }
 };
 
+// Tortoise spell_priest.cpp:574
+struct spell_priest_pain_spike : public SpellScript
+{
+    bool OnEffectExecute(Spell* /*spell*/, SpellEffectIndex effIdx) const override
+    {
+        if (effIdx != EFFECT_INDEX_1)
+            return true;
+
+        return false;
+    }
+
+    void OnHit(Spell* spell, SpellMissInfo missInfo) const override
+    {
+        if (missInfo != SPELL_MISS_NONE)
+            return;
+
+        Unit* target = spell->GetUnitTarget();
+        if (!target || !target->IsAlive())
+            return;
+
+        int32 healAmount = spell->GetTotalEffectDamage() / 5;
+        if (healAmount <= 0)
+            return;
+
+        spell->m_caster->CastCustomSpell(target, SPELL_PRIEST_PAIN_SPIKE_HEAL, &healAmount, nullptr, nullptr, true);
+
+        Unit* caster = spell->m_casterUnit;
+        Aura const* setBonus = caster ? caster->GetAura(SPELL_PRIEST_PAIN_SPIKE_SET_BONUS, EFFECT_INDEX_1) : nullptr;
+        if (!setBonus)
+            return;
+
+        int32 const setHealAmount = int32(spell->GetTotalEffectDamage() * setBonus->GetBasePoints() / 100.0f);
+        if (setHealAmount > 0)
+            caster->CastCustomSpell(caster, SPELL_PRIEST_PAIN_SPIKE_SET_HEAL, &setHealAmount, nullptr, nullptr, true);
+    }
+};
+
 // Tortoise spell_priest.cpp:610
 struct spell_priest_shadow_mend : public SpellScript
 {
@@ -815,6 +851,68 @@ struct spell_priest_elunes_grace : public AuraScript
         return SPELL_AURA_PROC_OK;
     }
 };
+
+// Tortoise spell_priest.cpp:822
+struct spell_champion_buff : public SpellScript
+{
+    SpellCastResult OnCheckCast(Spell* spell, bool /*strict*/) const override
+    {
+        Player* player = ToPlayer(spell->GetAffectiveCaster());
+        if (!player)
+            return SPELL_CAST_OK;
+
+        if (player->GetChampionGUID().IsEmpty())
+            return SPELL_FAILED_NO_CHAMPION;
+
+        Unit* target = spell->m_targets.getUnitTarget();
+        if (!target || player->GetChampionGUID() == target->GetObjectGuid())
+            return SPELL_CAST_OK;
+
+        if (Unit* champion = ObjectAccessor::GetUnit(*player, player->GetChampionGUID()))
+            spell->m_targets.setUnitTarget(champion);
+
+        return SPELL_CAST_OK;
+    }
+};
+
+// Tortoise spell_priest.cpp:845
+// Deprecated in patch 1.18.1
+struct spell_proclaim_champion : public AuraScript
+{
+    void OnAfterApply(Aura* aura, bool apply) override
+    {
+        Unit* target = aura->GetTarget();
+        Unit* caster = aura->GetCaster();
+        if (!caster || !caster->IsPlayer() || !target || target->GetGUID() == caster->GetGUID() || !target->IsAlive())
+        {
+            if (apply && target)
+            {
+                RemoveChampionBuffs(target);
+                target->RemoveAurasDueToSpell(SPELL_PRIEST_HOLY_CHAMPION);
+            }
+            return;
+        }
+
+        Player* playerCaster = caster->ToPlayer();
+        if (apply)
+        {
+            playerCaster->SetChampion(target->GetGUID());
+            return;
+        }
+
+        RemoveChampionBuffs(target);
+        playerCaster->SetChampion(ObjectGuid{});
+    }
+
+private:
+    static void RemoveChampionBuffs(Unit* target)
+    {
+        target->RemoveAurasDueToSpell(SPELL_PRIEST_CHAMPIONS_GRACE);
+        target->RemoveAurasDueToSpell(SPELL_PRIEST_CHAMPIONS_BOND);
+        target->RemoveAurasDueToSpell(SPELL_PRIEST_EMPOWER_CHAMPION);
+        target->RemoveAurasDueToSpell(SPELL_PRIEST_CHAMPIONS_RESOLVE_DEPRECATED);
+    }
+};
 }
 
 } // namespace mod_spells_priest
@@ -836,6 +934,7 @@ void Addmod_spells_priestScripts()
     RegisterAuraScript("spell_priest_book_of_prayer", &GetAuraScript<spell_priest_book_of_prayer>);
     RegisterAuraScript("spell_priest_vampiric_embrace", &GetAuraScript<spell_priest_vampiric_embrace>);
     RegisterSpellScript("spell_priest_touch_of_weakness_trigger", &GetSpellScript<spell_priest_touch_of_weakness_trigger>);
+    RegisterSpellScript("spell_priest_pain_spike", &GetSpellScript<spell_priest_pain_spike>);
     RegisterSpellScript("spell_priest_shadow_mend", &GetSpellScript<spell_priest_shadow_mend>);
     RegisterAuraScript("spell_priest_enlighten", &GetAuraScript<spell_priest_enlighten>);
     RegisterAuraScript("spell_priest_enlighten_link", &GetAuraScript<spell_priest_enlighten_link>);
@@ -843,5 +942,7 @@ void Addmod_spells_priestScripts()
     RegisterAuraScript("spell_priest_blessed_recovery", &GetAuraScript<spell_priest_blessed_recovery>);
     RegisterAuraScript("spell_priest_lightwell", &GetAuraScript<spell_priest_lightwell>);
     RegisterAuraScript("spell_priest_elunes_grace", &GetAuraScript<spell_priest_elunes_grace>);
+    RegisterSpellScript("spell_champion_buff", &GetSpellScript<spell_champion_buff>);
+    RegisterAuraScript("spell_proclaim_champion", &GetAuraScript<spell_proclaim_champion>);
     sLog.outString("[mod-spells-priest] Tortoise priest spell scripts registered from the module");
 }

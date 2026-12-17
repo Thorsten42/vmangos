@@ -36,6 +36,17 @@ void RegisterSpellScript(char const* name, SpellScript* (*getter)(SpellEntry con
     script->RegisterSelf();
 }
 
+// Tortoise boss_faerlina.cpp:40
+// 28863 Void Zone: the creature it summons often ends up below ground, so the destination is a little above the target.
+struct spell_void_zone_destination : public SpellScript
+{
+    bool OnSetTargetDestination(Spell* spell, Unit* target) const override
+    {
+        spell->m_targets.setDestination(target->GetPositionX(), target->GetPositionY(), target->GetPositionZ() + 0.3f);
+        return false;
+    }
+};
+
 struct spell_faerlina_poison_bolt_volley : public SpellScript
 {
     void OnSetTargetMap(Spell* /*spell*/, SpellEffectIndex /*effIdx*/, uint32& /*targetMode*/, float& /*radius*/, uint32& unMaxTargets, bool& /*selectClosestTargets*/) const override
@@ -48,6 +59,7 @@ struct spell_faerlina_poison_bolt_volley : public SpellScript
 void AddSC_boss_faerlina()
 {
     RegisterSpellScript("spell_faerlina_poison_bolt_volley", &GetSpellScript<spell_faerlina_poison_bolt_volley>);
+    RegisterSpellScript("spell_void_zone_destination", &GetSpellScript<spell_void_zone_destination>);
 }
 
 } // namespace mod_naxxramas

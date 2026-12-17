@@ -62,3 +62,5 @@ rand_chance
 # Special spell scripts: sLockStore, TerrainInfo::IsOutdoors
 =?sLockStore@@3V?$DBCStorage@ULockEntry@@@@A DATA
 =?IsOutdoors@TerrainInfo@@QEBA_NMMM@Z
+# Shaman spell scripts: PersistentAreaAura::GetDynObject
+=?GetDynObject@PersistentAreaAura@@QEBAPEAVDynamicObject@@XZ

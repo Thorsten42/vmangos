@@ -59,6 +59,8 @@ class DynamicObject : public WorldObject
         bool NeedsRefresh(Unit* unit) const;
         bool IsChanneled() const { return m_channeled; }
         void AddAffected(Unit* unit);
+        // number of units the object currently affects
+        uint32 GetAffectedCount() const { return uint32(m_affected.size()); }
         void RemoveAffected(Unit* unit);
         void Delay(int32 delaytime);
         char const* GetName() const final { return "DynamicObject"; }

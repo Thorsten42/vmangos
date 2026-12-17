@@ -2475,6 +2475,28 @@ static void NotifyAuraScriptsAfterShapeshift(Unit* target, ShapeshiftForm oldFor
     }
 }
 
+// Tell the aura scripts of the unit that its cast speed changed.
+static void NotifyAuraScriptsCastSpeedChanged(Unit* target)
+{
+    std::vector<SpellAuraHolder*> holders;
+    holders.reserve(target->GetSpellAuraHolderMap().size());
+
+    for (auto const& itr : target->GetSpellAuraHolderMap())
+        if (!itr.second->IsDeleted() && itr.second->GetAuraScript())
+            holders.push_back(itr.second);
+
+    for (SpellAuraHolder* holder : holders)
+    {
+        if (holder->IsDeleted())
+            continue;
+
+        holder->SetInUse(true);
+        if (Aura* aura = holder->GetAuraByEffectIndex(EFFECT_INDEX_0))
+            holder->GetAuraScript()->OnCastSpeedChanged(aura);
+        holder->SetInUse(false);
+    }
+}
+
 void Aura::HandleAuraModShapeshift(bool apply, bool Real)
 {
     if (!Real)
@@ -2488,6 +2510,17 @@ void Aura::HandleAuraModShapeshift(bool apply, bool Real)
     {
         sLog.Out(LOG_BASIC, LOG_LVL_ERROR, "Unknown shapeshift form %u in spell %u", form, GetId());
         return;
+    }
+
+    // a scripted form aura may leave through its own spell in place of the regular exit
+    if (!apply && GetAuraScript())
+    {
+        if (uint32 const exitSpell = GetAuraScript()->GetShapeshiftExitSpell(this, form))
+        {
+            HandleShapeshiftBoosts(apply);
+            target->CastSpell(target, exitSpell, true);
+            return;
+        }
     }
 
     switch (form)
@@ -2702,7 +2735,11 @@ void Aura::HandleAuraTransform(bool apply, bool Real)
         // update active transform spell only not set or not overwriting negative by positive case
         if (!target->GetTransForm() || !IsPositiveSpell(GetId()) || IsPositiveSpell(target->GetTransForm()))
         {
-            if (m_modifier.m_miscvalue == 0)         // special case (spell specific functionality)
+            if (GetAuraScript() && GetAuraScript()->OnTransformDisplay(this, display_id, mod_x))
+            {
+                // the script chose the display
+            }
+            else if (m_modifier.m_miscvalue == 0)         // special case (spell specific functionality)
             {
                 switch (GetId())
                 {
@@ -5155,6 +5192,7 @@ void Aura::HandleModCastingSpeed(bool apply, bool /*Real*/)
     }
 
     GetTarget()->UpdateCastSpeed();
+    NotifyAuraScriptsCastSpeedChanged(GetTarget());
 }
 
 void Aura::HandleModAttackSpeed(bool apply, bool /*Real*/)

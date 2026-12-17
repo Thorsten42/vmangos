@@ -1099,7 +1099,81 @@ struct spell_warlock_soul_entrapment : public AuraScript
     }
 };
 
-// Tortoise spell_warlock.cpp:1105 spell_warlock_rapid_deterioration: not ported, needs AuraScript hook OnCastSpeedChanged (absent in the core)
+// Tortoise spell_warlock.cpp:1105
+struct spell_warlock_rapid_deterioration : public AuraScript
+{
+    static constexpr float RAPID_DETERIORATION_CAST_SPEED = 6.0f;
+
+    int32 OnAuraValueCalculate(Aura* /*aura*/, Unit* caster, Unit* target, SpellEntry const* spellInfo, SpellEffectIndex effIdx, Item* /*castItem*/, int32 value) override
+    {
+        if (!spellInfo || effIdx > EFFECT_INDEX_1)
+            return value;
+
+        if (spellInfo->Id != SPELL_WARLOCK_RAPID_DETERIORATION_R1 && spellInfo->Id != SPELL_WARLOCK_RAPID_DETERIORATION_R2)
+            return value;
+
+        Unit* owner = caster ? caster : target;
+        float castSpeedIncrease = RAPID_DETERIORATION_CAST_SPEED + GetSpellHastePercent(owner);
+        if (spellInfo->Id == SPELL_WARLOCK_RAPID_DETERIORATION_R1)
+            castSpeedIncrease *= 0.5f;
+
+        return -int32(std::ceil(castSpeedIncrease));
+    }
+
+    void OnCastSpeedChanged(Aura* aura) override
+    {
+        if (!aura)
+            return;
+
+        SpellAuraHolder* holder = aura->GetHolder();
+        if (!holder || !IsRapidDeterioration(holder->GetId()))
+            return;
+
+        Unit* target = aura->GetTarget();
+        Unit* caster = holder->GetCaster();
+        if (!target)
+            return;
+        if (!caster)
+            caster = target;
+
+        for (uint32 i = 0; i <= EFFECT_INDEX_1; ++i)
+        {
+            Aura* modAura = holder->GetAuraByEffectIndex(SpellEffectIndex(i));
+            if (!modAura)
+                continue;
+
+            int32 bp = modAura->GetBasePoints();
+            int32 amount = holder->GetStackAmount() * int32(caster->CalculateSpellEffectValue(target, holder->GetSpellProto(), SpellEffectIndex(i), &bp));
+            amount = OnAuraValueCalculate(modAura, caster, target, holder->GetSpellProto(), SpellEffectIndex(i), nullptr, amount);
+
+            if (amount == modAura->GetModifier()->m_amount)
+                continue;
+
+            modAura->ApplyModifier(false, true);
+            modAura->GetModifier()->m_amount = amount;
+            modAura->ApplyModifier(true, true);
+        }
+    }
+
+    static float GetSpellHastePercent(Unit const* unit)
+    {
+        if (!unit)
+            return 0.0f;
+
+        float const castSpeedMod = unit->GetFloatValue(UNIT_MOD_CAST_SPEED);
+
+        if (castSpeedMod <= 0.0f)
+            return 0.0f;
+
+        float const castSpeedIncrease = 100.0f / castSpeedMod - 100.0f;
+        return castSpeedIncrease > 0.0f ? castSpeedIncrease : 0.0f;
+    }
+
+    static bool IsRapidDeterioration(uint32 spellId)
+    {
+        return spellId == SPELL_WARLOCK_RAPID_DETERIORATION_R1 || spellId == SPELL_WARLOCK_RAPID_DETERIORATION_R2;
+    }
+};
 
 // Tortoise spell_warlock.cpp:1180
 struct spell_warlock_unleashed_potential_effect : public AuraScript
@@ -1683,6 +1757,7 @@ void Addmod_spells_warlockScripts()
     RegisterAuraScript("spell_warlock_dark_harvest", &GetAuraScript<spell_warlock_dark_harvest>);
     RegisterSpellScript("spell_warlock_death_coil", &GetSpellScript<spell_warlock_death_coil>);
     RegisterAuraScript("spell_warlock_soul_entrapment", &GetAuraScript<spell_warlock_soul_entrapment>);
+    RegisterAuraScript("spell_warlock_rapid_deterioration", &GetAuraScript<spell_warlock_rapid_deterioration>);
     RegisterAuraScript("spell_warlock_unleashed_potential", &GetAuraScript<spell_warlock_unleashed_potential>);
     RegisterAuraScript("spell_warlock_unleashed_potential_effect", &GetAuraScript<spell_warlock_unleashed_potential_effect>);
     RegisterAuraScript("spell_warlock_felstone", &GetAuraScript<spell_warlock_felstone>);

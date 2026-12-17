@@ -24,6 +24,7 @@
 #include "Pet.h"
 #include "Player.h"
 #include "SpellAuras.h"
+#include "ScriptMgr.h"
 #include "World.h"
 #include "Platform/CompilerDefs.h"
 
@@ -649,6 +650,18 @@ void Player::UpdateManaRegen()
 
     // Mana regen from SPELL_AURA_MOD_POWER_REGEN aura
     float power_regen_mp5 = GetTotalAuraModifierByMiscValue(SPELL_AURA_MOD_POWER_REGEN, POWER_MANA) / 5.0f;
+
+    // aura scripts may adjust both parts
+    for (auto const& holderItr : GetSpellAuraHolderMap())
+    {
+        SpellAuraHolder* holder = holderItr.second;
+        if (!holder || !holder->GetAuraScript())
+            continue;
+
+        for (int32 i = 0; i < MAX_EFFECT_INDEX; ++i)
+            if (Aura* aura = holder->GetAuraByEffectIndex(SpellEffectIndex(i)))
+                holder->GetAuraScript()->OnManaRegenCalculate(aura, power_regen, power_regen_mp5);
+    }
 
     // Set regen rate in cast state apply only on spirit based regen
     int32 modManaRegenInterrupt = GetTotalAuraModifier(SPELL_AURA_MOD_MANA_REGEN_INTERRUPT);

@@ -7819,6 +7819,13 @@ void Player::UpdateEquipSpellsAtFormChange()
 
 void Player::CastItemCombatSpell(Unit* Target, WeaponAttackType attType)
 {
+    CastItemCombatSpell(Target, attType, 1.0f);
+}
+
+// chanceMultiplier scales the proc chance of the weapon's on-hit spells and combat enchantments; above 1 a
+// failed roll of an on-hit spell tells the player SPELL_FAILED_TRY_AGAIN
+void Player::CastItemCombatSpell(Unit* Target, WeaponAttackType attType, float chanceMultiplier)
+{
     Item* item = GetWeaponForAttack(attType, true, true);
     if (!item)
         return;
@@ -7866,8 +7873,10 @@ void Player::CastItemCombatSpell(Unit* Target, WeaponAttackType attType)
         else if (chance > 100.0f)
             chance = GetPPMProcChance(WeaponSpeed, 1.0f);   // default to 1 PPM for unknown proc rates
 
-        if (roll_chance_f(chance))
+        if (roll_chance_f(chance * chanceMultiplier))
             CastSpell(Target, spellInfo->Id, true, item);
+        else if (chanceMultiplier > 1.0f)
+            Spell::SendCastResult(this, spellInfo, SPELL_FAILED_TRY_AGAIN);
     }
 
     // item combat enchantments
@@ -7904,7 +7913,7 @@ void Player::CastItemCombatSpell(Unit* Target, WeaponAttackType attType)
 
             ApplySpellMod(spellInfo->Id, SPELLMOD_CHANCE_OF_SUCCESS, chance);
 
-            if (roll_chance_f(chance) || HasCheatOption(PLAYER_CHEAT_ALWAYS_PROC))
+            if (roll_chance_f(chance * chanceMultiplier) || HasCheatOption(PLAYER_CHEAT_ALWAYS_PROC))
             {
                 uint32 charges = item->GetEnchantmentCharges(EnchantmentSlot(e_slot));
 

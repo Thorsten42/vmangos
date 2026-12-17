@@ -296,9 +296,65 @@ struct spell_paladin_judgement_of_command_dummy : public SpellScript
     }
 };
 
-// Tortoise spell_paladin.cpp:276 spell_paladin_judgement_of_the_crusader is not ported: it calls
-// Player::CastItemCombatSpell(target, attType, chanceMultiplier), the core's overload has no chance
-// multiplier. Needs core API Player::CastItemCombatSpell(Unit*, WeaponAttackType, float chanceMultiplier).
+// Tortoise spell_paladin.cpp:276
+struct spell_paladin_judgement_of_the_crusader : public SpellScript
+{
+    bool OnEffectExecute(Spell* spell, SpellEffectIndex effIdx) const override
+    {
+        if (spell->m_spellInfo->Effect[effIdx] != SPELL_EFFECT_DUMMY)
+            return true;
+
+        Unit* target = spell->GetUnitTarget();
+        Player* player = spell->m_caster->ToPlayer();
+        if (!target || !player)
+            return false;
+
+        bool hasProc = false;
+        if (Item* item = player->GetWeaponForAttack(BASE_ATTACK, true, true))
+        {
+            float chanceMultiplier = spell->m_currentBasePoints[effIdx];
+            for (auto const& spellData : item->GetProto()->Spells)
+            {
+                if (!spellData.SpellId || spellData.SpellTrigger != ITEM_SPELLTRIGGER_CHANCE_ON_HIT)
+                    continue;
+
+                hasProc = true;
+
+                if (SpellEntry const* spellInfo = sSpellMgr.GetSpellEntry(spellData.SpellId))
+                {
+                    if (spellInfo->Id == SPELL_PALADIN_ITEM_SHAHRAM ||
+                        spellInfo->Id == SPELL_PALADIN_ITEM_ARMOR_SHATTER ||
+                        spellInfo->Id == SPELL_PALADIN_ITEM_ANCESTORS_VENGEANCE ||
+                        spellInfo->Id == SPELL_PALADIN_ITEM_SPELL_VULNERABILITY ||
+                        spellInfo->Id == SPELL_PALADIN_ITEM_ROLFENS_FURY ||
+                        spellInfo->IsCCSpell() ||
+                        spellInfo->HasAura(SPELL_AURA_MOD_CONFUSE) ||
+                        spellInfo->HasAura(SPELL_AURA_MOD_DECREASE_SPEED) ||
+                        spellInfo->HasAura(SPELL_AURA_MOD_CASTING_SPEED_NOT_STACK))
+                        chanceMultiplier *= 0.2f;
+                    else if (spellInfo->IsAreaOfEffectSpell())
+                        chanceMultiplier *= 0.5f;
+                }
+            }
+
+            if (chanceMultiplier < 2.0f)
+                chanceMultiplier = 2.0f;
+
+            player->CastItemCombatSpell(target, BASE_ATTACK, chanceMultiplier);
+        }
+
+        if (!hasProc)
+        {
+            if (SpellEntry const* judgement = sSpellMgr.GetSpellEntry(SPELL_PALADIN_JUDGEMENT))
+            {
+                uint32 manaCost = Spell::CalculatePowerCost(judgement, player);
+                player->ModifyPower(POWER_MANA, manaCost);
+            }
+        }
+
+        return false;
+    }
+};
 
 // Tortoise spell_paladin.cpp:335
 struct spell_paladin_holy_shock : public SpellScript
@@ -382,10 +438,105 @@ struct spell_paladin_holy_strike : public SpellScript
     }
 };
 
-// Tortoise spell_paladin.cpp:415 spell_paladin_mending_light is not ported: its OnEffectExecuted halves the
-// self heal with Spell::GetTotalEffectHealing / SetTotalEffectHealing; the core's Spell::m_healing is
-// protected and has no accessors. Needs core API Spell::GetTotalEffectHealing() const and
-// Spell::SetTotalEffectHealing(float). Hooks OnSetTargetMap, OnTargetMapFilled, OnEffectExecuted exist.
+// Tortoise spell_paladin.cpp:415
+struct spell_paladin_mending_light : public SpellScript
+{
+    void OnSetTargetMap(Spell* spell, SpellEffectIndex effIdx, uint32& targetMode, float& /*radius*/, uint32& unMaxTargets, bool& /*selectClosestTargets*/) const override
+    {
+        switch (spell->m_spellInfo->Id)
+        {
+            case SPELL_PALADIN_MENDING_LIGHT_R1:
+            case SPELL_PALADIN_MENDING_LIGHT_R2:
+            case SPELL_PALADIN_MENDING_LIGHT_R3:
+            case SPELL_PALADIN_MENDING_LIGHT_R4:
+            case SPELL_PALADIN_MENDING_LIGHT_R5:
+            case SPELL_PALADIN_MENDING_LIGHT_R6:
+            case SPELL_PALADIN_MENDING_LIGHT_R7:
+            case SPELL_PALADIN_MENDING_LIGHT_R8:
+                if (effIdx == EFFECT_INDEX_0)
+                {
+                    targetMode = TARGET_UNIT_CASTER;
+                    unMaxTargets = 1;
+                }
+                else if (effIdx == EFFECT_INDEX_1 && targetMode == TARGET_ENUM_UNITS_RAID_WITHIN_CASTER_RANGE)
+                    unMaxTargets = spell->m_spellInfo->EffectChainTarget[effIdx] + 1;
+                break;
+        }
+    }
+
+    void OnTargetMapFilled(Spell* spell, SpellEffectIndex effIdx, uint32 targetMode, std::list<Unit*>& targets) const override
+    {
+        if (effIdx != EFFECT_INDEX_1 ||
+                targetMode != TARGET_ENUM_UNITS_RAID_WITHIN_CASTER_RANGE ||
+                !spell->m_casterUnit)
+            return;
+
+        switch (spell->m_spellInfo->Id)
+        {
+            case SPELL_PALADIN_MENDING_LIGHT_R1:
+            case SPELL_PALADIN_MENDING_LIGHT_R2:
+            case SPELL_PALADIN_MENDING_LIGHT_R3:
+            case SPELL_PALADIN_MENDING_LIGHT_R4:
+            case SPELL_PALADIN_MENDING_LIGHT_R5:
+            case SPELL_PALADIN_MENDING_LIGHT_R6:
+            case SPELL_PALADIN_MENDING_LIGHT_R7:
+            case SPELL_PALADIN_MENDING_LIGHT_R8:
+                break;
+            default:
+                return;
+        }
+
+        Unit* caster = spell->m_casterUnit;
+        ObjectGuid const casterGuid = caster->GetObjectGuid();
+
+        targets.remove_if([caster](Unit const* target)
+        {
+            return !target ||
+                   target->GetTypeId() != TYPEID_PLAYER ||
+                   !target->IsAlive() ||
+                   !caster->IsFriendlyTo(target) ||
+                   target->GetHealth() >= target->GetMaxHealth();
+        });
+
+        targets.remove_if([casterGuid](Unit const* target)
+        {
+            return target && target->GetObjectGuid() == casterGuid;
+        });
+
+        if (caster->GetTypeId() == TYPEID_PLAYER &&
+                caster->IsAlive() &&
+                caster->GetHealth() < caster->GetMaxHealth())
+            targets.push_front(caster);
+    }
+
+    void OnEffectExecuted(Spell* spell, SpellEffectIndex effIdx) const override
+    {
+        if (effIdx != EFFECT_INDEX_1 || !spell->m_casterUnit)
+            return;
+
+        Unit* target = spell->GetUnitTarget();
+        if (!target || target->GetObjectGuid() != spell->m_casterUnit->GetObjectGuid())
+            return;
+
+        switch (spell->m_spellInfo->Id)
+        {
+            case SPELL_PALADIN_MENDING_LIGHT_R1:
+            case SPELL_PALADIN_MENDING_LIGHT_R2:
+            case SPELL_PALADIN_MENDING_LIGHT_R3:
+            case SPELL_PALADIN_MENDING_LIGHT_R4:
+            case SPELL_PALADIN_MENDING_LIGHT_R5:
+            case SPELL_PALADIN_MENDING_LIGHT_R6:
+            case SPELL_PALADIN_MENDING_LIGHT_R7:
+            case SPELL_PALADIN_MENDING_LIGHT_R8:
+                break;
+            default:
+                return;
+        }
+
+        uint32 const healing = uint32(spell->GetTotalEffectHealing());
+        spell->SetTotalEffectHealing((healing + 1) / 2);
+    }
+};
 
 // Tortoise spell_paladin.cpp:514
 struct spell_paladin_crusader_strike : public SpellScript
@@ -1001,8 +1152,10 @@ void Addmod_spells_paladinScripts()
     RegisterSpellScript("spell_paladin_hammer_of_wrath", &GetSpellScript<spell_paladin_hammer_of_wrath>);
     RegisterSpellScript("spell_paladin_judgement_of_command", &GetSpellScript<spell_paladin_judgement_of_command>);
     RegisterSpellScript("spell_paladin_judgement_of_command_dummy", &GetSpellScript<spell_paladin_judgement_of_command_dummy>);
+    RegisterSpellScript("spell_paladin_judgement_of_the_crusader", &GetSpellScript<spell_paladin_judgement_of_the_crusader>);
     RegisterSpellScript("spell_paladin_holy_shock", &GetSpellScript<spell_paladin_holy_shock>);
     RegisterSpellScript("spell_paladin_holy_strike", &GetSpellScript<spell_paladin_holy_strike>);
+    RegisterSpellScript("spell_paladin_mending_light", &GetSpellScript<spell_paladin_mending_light>);
     RegisterSpellScript("spell_paladin_crusader_strike", &GetSpellScript<spell_paladin_crusader_strike>);
     RegisterSpellScript("spell_paladin_judgement", &GetSpellScript<spell_paladin_judgement>);
     RegisterAuraScript("spell_paladin_conviction_seals", &GetAuraScript<spell_paladin_conviction_seals>);
