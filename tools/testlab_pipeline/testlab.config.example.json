@@ -19,6 +19,8 @@
       "module_sql": true,
       "pipeline": {
         "source_db": "tw_world_src",
+        "source_dump": "",
+        "source_dump_sha256": "",
         "tortoise_sql_dir": "",
         "live_db": "",
         "table_list": "",

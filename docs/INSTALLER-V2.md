@@ -65,25 +65,46 @@ The installer runs them through `tools/testlab_pipeline/dbtool_shim.py`. The shi
 every mysql/mysqldump call to the configured client, host, port and user, and passes the
 password only in `MYSQL_PWD`. The db repo is not changed.
 
-**Source DB.** `pipeline.source_db` (default `tw_world_src`) must exist on the same server.
-If it does not, set `pipeline.tortoise_sql_dir` to the Tortoise repo's `sql/` folder. The
-installer then builds `<w>_src` from `base/tw_world_*.sql`, `database_updates/world/*.sql`
-and `wip_updates/*.sql` (mysql `--force`, errors logged), the way the lab builds
-`tw_world_repo`.
+**Source DB.** The Tortoise world the conversion starts from. The installer takes the first of:
 
-**Gaps in the pipeline route:**
+1. `pipeline.source_db` (default `tw_world_src`) when it exists on the server: used as is (the lab).
+2. `pipeline.tortoise_sql_dir`: the private Tortoise repository's `sql/` folder (`tortoise/tortoise-wow` on our
+   GitLab, branch `1181dev`). The db repository's `tools/db/build_repo_world.py` builds `<w>_src`:
+   `base/tw_world_*.sql`, then the 93 client-DBC tables the Tortoise repo has no base file for
+   (`sql/tortoise_source/client_dbc_tables.sql`, schema only), then `database_updates/world/*.sql` and
+   `wip_updates/*.sql`, in name order. Any file with an error stops the install (log `source-build.log`).
+3. `pipeline.source_dump`, or when both keys are empty the db repository's published
+   `dumps/tw_world_src/tw_world_src.sql.gz`: imported into `<w>_src`, then checked against the SHA-256
+   (`source_dump_sha256`, else `<file>.sha256`) and every table's row count (`tw_world_src.counts.tsv`).
 
-- The lab's `tw_world_src` is `tw_world_repo` plus about 95 empty DBC-shaped tables and a
-  3-row `taxipathnode`. That step is not scripted in any repo.
-- The lab's repo-world builder (`build_repo_world.py`) lives only in a scratch folder.
-- The live dump `tw_world_cur` (used for `live_overlay check` and the `generic_spell_ai`
-  comparison) is not public. Without `live_db` that check is SKIP.
-- The table list TSV lives in the manager repo (`docs/mcm-tortoise-db-step1-diff.tsv`) and
-  is optional.
+Setting both `tortoise_sql_dir` and `source_dump` is an error. A built or imported `<w>_src` is a work database
+(dropped at the end unless `keep_work_dbs`).
 
-So a fresh machine reproduces the lab world only when it gets the same source DB. Moving the
-source builder into the db repo is the follow-up that makes the pipeline route fully
-reproducible.
+So a fresh machine needs only the core checkout, the db repository and a MySQL/MariaDB server: the stock base
+comes from the db repository's `setup_databases.ps1`, the source from its `dumps/tw_world_src`.
+
+**Built vs dumped source.** At Tortoise `1181dev` `4a5eafd08`, `build_repo_world.py` gives the same 300 tables
+and 1,416,955 rows as the lab's `tw_world_src`. 282 tables are byte-equal (`CHECKSUM TABLE`). 18 tables differ only
+in FLOAT values: the lab's `tw_world_src` and the published dump went through a mysqldump, which writes a FLOAT
+with 6 significant digits, while the build keeps the digits of the Tortoise SQL. A mysqldump round trip of the
+built database is `CHECKSUM TABLE`-equal to `tw_world_src` in all 300 tables. The dump is what every accept world
+so far was converted from.
+
+**Private inputs, and what replaces them on a fresh machine:**
+
+| input | private? | used by | without it |
+|---|---|---|---|
+| `tw_world_src` | Tortoise data | the conversion | the db repo's `dumps/tw_world_src` (private GitLab only) or `tortoise_sql_dir` |
+| `tw_world_cur` (live dump) | yes, lab only | `live_overlay build`/`diff` (making `sql/live_overlay/live_only_rows.sql`), `live_overlay check`, `generic_spell_ai` source | `live_overlay stage` needs only the committed `live_only_rows.sql`. `live_overlay check` runs with `--cur <w>_srclive` (the source plus the staged live rows): it proves every staged live-only row reached the converted world. `generic_spell_ai` compares with the source |
+| `docs/mcm-tortoise-db-step1-diff.tsv` (manager repo) | no | `convert_run --table-list` | optional; leave `table_list` empty |
+
+Only regenerating `live_only_rows.sql` after a new live dump needs `tw_world_cur`; that is a lab task, not an
+install step.
+
+**Work database names.** The pipeline tools refuse other target names, so every work database is `vmlin_*`:
+`convert_run.py` and `live_overlay.py stage` accept `vmlin_*`, and `convert_c0.py` accepts a new `vmlin_*`
+database (an existing one only with `--drop-existing`). C0's `creature_template` override reads the vmangos
+class-level stats from `--base` (the stock world), not from a fixed `vmlin_vmbase`.
 
 ### 2b. `dump` (option): load a published converted world
 
@@ -119,23 +140,22 @@ that is 37 files in 32 modules, about 305 KB. Then the bots SQL, when bots is on
 
 **The default is `pipeline`; `dump` is the fast path.**
 
-- The pipeline needs no stored Tortoise artifact. Every row traces to a Tortoise repo SHA,
+- The pipeline traces every row to a Tortoise repo SHA (the source dump's README names it),
   a db repo SHA and a core SHA, and it is the only route that shows the conversion still
-  works. It needs the source DB and takes tens of minutes.
+  works. Its source comes from the db repo's dump or a Tortoise repo checkout; it takes tens
+  of minutes.
 - The dump takes minutes and gives exactly the world that passed accept. Use it for a
   fresh tester machine or a CI box, from a dump produced by the pipeline on accept.
 
-**Legal and size.** Both routes put Tortoise world content on the machine. A dump is a
-redistributable copy of Tortoise data: 36 MB gz / 166 MB plain. Rules:
+**Legal and size.** Both routes put Tortoise world content on the machine. Rules:
 
-- Store it only in our private GitLab (package registry or release asset of the private db
-  or core project), never in a public repo, mirror or release.
-- Never commit it into a repo. Git history keeps every copy forever; 36 MB a version also
-  adds up.
-- Only people with access to the private repos get it.
-
-The pipeline route moves no data artifact. It still needs the Tortoise source, which has the
-same private-only rule.
+- The source dump `dumps/tw_world_src/tw_world_src.sql.gz` (35.6 MB gz / 146 MB plain) is committed to the
+  private db repository on our GitLab, by decision, so the pipeline route runs on a fresh machine. It never goes
+  to GitHub, a public mirror or a public release. A new version replaces it in the same path; each version
+  stays in the private history.
+- A converted world dump (`dump` route, 36 MB gz / 166 MB plain) is stored only in our private GitLab (package
+  registry or release asset of the private db or core project), not committed.
+- Only people with access to the private repos get either.
 
 ## 3. Self-check gates
 
@@ -147,7 +167,7 @@ before the logon rows and the start. The table is printed in the summary and wri
 |---|---|---|
 | `generic_spell_ai` | `generic_spell_ai.py check` | pipeline: on the converted DB, against `live_db`/`source_db`; dump: on the world |
 | `carry_src` | `carry_src.py check` + `origin` | pipeline; dump only with `gates.carry_source_db` |
-| `live_overlay` | `live_overlay.py check --cur <live_db>` | pipeline with `live_db` |
+| `live_overlay` | `live_overlay.py check --cur <live_db>`; without `live_db`, `--cur <w>_srclive` | pipeline |
 | `bots_rows_excluded` | no `creature_template`/`creature` 95000-95067 | bots off (the recruiter NPCs stay excluded) |
 | `bg_safe_locs` | `bg_safe_locs.py check --dbc <data_dir>/dbc/WorldSafeLocs.dbc` | pipeline and dump, after the module SQL (needs `mod-world-safe-locs`'s alias table) |
 | `boot_gate` | `boot_gate.py` on the staged `mangosd.exe` with the generated `etc/mangosd.conf` and the world port | after the server layout. PASS needs `World initialized.` and one `Loaded dynamic module` line per selected module. `boot_max_errors` defaults to -1 (ERROR lines are only reported), because the accept world logs known content errors |
@@ -178,5 +198,6 @@ catches a missing source DB, a missing dump file, a bad `work_prefix`, an unknow
 
 `setup-testlab.sh` stays on the v1 contract. It refuses a v2 config (selection `all`,
 `modules.off`, a non-stock world source, gates on) with a pointer to the Windows installer.
-It now reads the rows counts from `EXPECTED.txt` as well. Porting the v2 steps is a
-follow-up.
+It now reads the rows counts from `EXPECTED.txt` as well. Porting the v2 steps, including
+the pipeline source step (`source_dump` import or `build_repo_world.py`), is a follow-up:
+written down here, not written or run on Linux.

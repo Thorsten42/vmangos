@@ -43,7 +43,7 @@ Key config sections (full schema in `selection.contract.md`):
 | `bots` | `off` (default), `static`, or `dynamic`. When not `off`, `bots_dir` must be a TortoiseBots checkout containing `src/`. | Optional install step `bots-sql`: with bots on, the module's own `data/sql/world/*_world.sql` from `bots_dir` is imported into the world DB; off by default, no bot data lives in this repo.
 | `extract` | `{ "enabled", "threads", "flags", "extractor_dir" }`; when enabled the installer configures `-DBUILD_EXTRACTORS=ON` and builds the extractor targets. |
 | `database` | MySQL connection (`host`, `port`, `user`, `password`, `prefix`) and optional `mysql`/`mysqldump` paths. |
-| `database.world` | World content: `source` = `pipeline` (default; convert `pipeline.source_db`, by default `tw_world_src`, on the same server), `dump` (`dump.file` `.sql`/`.sql.gz`, optional `dump.sha256`) or `stock`; `module_sql` (default true). Keys in `selection.contract.md`. |
+| `database.world` | World content: `source` = `pipeline` (default; convert `pipeline.source_db`, by default `tw_world_src`, on the same server; when it does not exist, import `pipeline.source_dump` / the db repo's published `dumps/tw_world_src` dump, or build it from `pipeline.tortoise_sql_dir`), `dump` (`dump.file` `.sql`/`.sql.gz`, optional `dump.sha256`) or `stock`; `module_sql` (default true). Keys in `selection.contract.md`. |
 | `gates` | Self-check gates, all on by default: `boot_gate`, `carry_src`, `bg_safe_locs`, `generic_spell_ai`, `live_overlay`, plus `boot_max_errors` (-1 = report only), `boot_wait`, `carry_source_db`. |
 | `backup` | `{ "enabled", "dir" }`; existing target databases are dumped before any rebuild. |
 | `ports` | `{ "world", "realm", "soap" }`, each 1–65535. |
@@ -133,8 +133,9 @@ Windows installer flow:
    DBs are non-empty via `information_schema.tables`, stops unless `-ForceDb` is given
    (naming the non-empty DBs and backup dir), optionally drops all four configured DBs, runs
    `<db_repo>/sql/setup_databases.ps1` (password via child `MYSQL_PASSWORD`, not the command
-   line), verifies `migrations`, then builds the world content: `pipeline` (the database
-   repo's conversion chain on work databases `vmlin_<prefix>_*`, result moved into
+   line), verifies `migrations`, then builds the world content: `pipeline` (the Tortoise
+   source from `source_db`, the db repo's `dumps/tw_world_src` dump or a Tortoise repo
+   checkout, then the database repo's conversion chain on work databases `vmlin_<prefix>_*`, result moved into
    `<prefix>`, conversion gates on the way), `dump` (gunzip + import, optional SHA-256) or
    `stock` (with `mod-tortoise-db-scripts` selected: `module_tables.sql` + `apply.py`,
    password via child `TW_DB_PASSWORD`, requiring `PACKAGE PASS` and the counts of the

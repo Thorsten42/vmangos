@@ -263,7 +263,10 @@ acct_pass = text(first_account, "password", "")
 acct_gmlevel = integer(first_account, "gmlevel", 0)
 
 selection = text(cfg, "selection", "").strip()
-# Installer v2 keys (docs/INSTALLER-V2.md) are implemented only by Install-Testlab.ps1.
+# Installer v2 keys (docs/INSTALLER-V2.md) are implemented only by Install-Testlab.ps1. That includes the
+# pipeline route's source step (database.world.pipeline.source_dump / tortoise_sql_dir: import the db repo's
+# dumps/tw_world_src dump, or run its tools/db/build_repo_world.py); a Linux port would call the same db tools
+# through dbtool_shim.py. Not written or run on Linux yet.
 v2_keys = []
 if not selection:
     v2_keys.append("selection omitted (v2 default 'all')")
