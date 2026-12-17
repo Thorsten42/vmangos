@@ -1,7 +1,7 @@
 # mod-spells-shaman
 
 The Tortoise shaman spell scripts (`src/scripts/spells/spell_shaman.cpp` of the Tortoise core, 34 script
-names) as a module for the MCM core. Needs core API minor 34 (spell hooks; earthquake needs minor 29, water shield charges and improved water shield minor 31, healing way minor 34).
+names) as a module for the MCM core. Needs core API minor 35 (spell hooks; earthquake needs minor 29, water shield charges and improved water shield minor 31, healing way minor 34, totemic recall minor 35).
 
 Each script is the Tortoise body, with the Tortoise file and line above its struct. Changes against
 Tortoise are only API shims: `optional` instead of `std::optional`, and the cooldown map of the core
@@ -44,10 +44,10 @@ Tortoise are only API shims: `optional` instead of `std::optional`, and the cool
 | `spell_shaman_feral_spirit` | 45505,45514 | spell_shaman.cpp:1601 | ported, partial: OnSummonBeforeAdd (InitStatsForLevel, follow angle of the second wolf) not ported, needs core hook SpellScript::OnSummonBeforeAdd(Spell*, Pet*, uint32 summonIndex) before the pet is added to the map |
 | `spell_shaman_ghost_wolf_speed` | 22801 | spell_shaman.cpp:1633 | blocked: needs core API Unit::GetSpeedRatePersistance(UnitMoveType) |
 | `spell_shaman_calming_river` | 47357 | spell_shaman.cpp:1651 | ported |
-| `spell_shaman_totemic_recall` | 45513 | spell_shaman.cpp:1666 | blocked: needs core hook SpellScript::OnDestroyTotem(Spell*, Totem*) in the totemic recall effect |
+| `spell_shaman_totemic_recall` | 45513 | spell_shaman.cpp:1666 | ported (core hook SpellScript::OnDestroyTotem, API minor 35) |
 | `spell_spirit_armor` | 45951-45953 | spell_shaman.cpp:1689 | ported |
 
-34 script names: 30 ported (1 of them partial), 1 replaces a core script (`spell_shaman_mana_tide`, which the
-core registers itself in `src/scripts/spells/spell_shaman.cpp`), 3 blocked. Blocked scripts are not
+34 script names: 31 ported (1 of them partial), 1 replaces a core script (`spell_shaman_mana_tide`, which the
+core registers itself in `src/scripts/spells/spell_shaman.cpp`), 2 blocked. Blocked scripts are not
 registered (their spell ids find no script). The core's `spell_shaman_flametongue_proc_dummy` is not a
 Tortoise name and stays as it is.

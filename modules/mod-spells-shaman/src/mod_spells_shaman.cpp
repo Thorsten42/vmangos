@@ -1682,6 +1682,31 @@ struct spell_shaman_calming_river : public AuraScript
 };
 
 
+// Tortoise spell_shaman.cpp:1666
+struct spell_shaman_totemic_recall : public SpellScript
+{
+    void OnDestroyTotem(Spell* spell, Totem* totem) const override
+    {
+        if (!spell->m_casterUnit || !totem)
+            return;
+
+        uint32 const spellId = totem->GetUInt32Value(UNIT_CREATED_BY_SPELL);
+        SpellEntry const* spellInfo = sSpellMgr.GetSpellEntry(spellId);
+        if (!spellInfo)
+            return;
+
+        int32 refundPct = spell->m_spellInfo->CalculateSimpleValue(EFFECT_INDEX_0);
+        if (Player* modOwner = spell->m_casterUnit->GetSpellModOwner())
+            modOwner->ApplySpellMod(spell->m_spellInfo->Id, SPELLMOD_ALL_EFFECTS, refundPct, spell);
+
+        uint32 const manaCost = Spell::CalculatePowerCost(spellInfo, spell->m_casterUnit);
+        uint32 const refund = manaCost * refundPct / 100;
+        if (refund)
+            spell->m_casterUnit->EnergizeBySpell(spell->m_casterUnit, spell->m_spellInfo->Id, refund, POWER_MANA);
+    }
+};
+
+
 // Tortoise spell_shaman.cpp:1689
 struct spell_spirit_armor : public AuraScript
 {
@@ -1734,6 +1759,7 @@ void Addmod_spells_shamanScripts()
     RegisterAuraScript("spell_shaman_mana_tide", &GetAuraScript<spell_shaman_mana_tide>);
     RegisterSpellScript("spell_shaman_feral_spirit", &GetSpellScript<spell_shaman_feral_spirit>);
     RegisterAuraScript("spell_shaman_calming_river", &GetAuraScript<spell_shaman_calming_river>);
+    RegisterSpellScript("spell_shaman_totemic_recall", &GetSpellScript<spell_shaman_totemic_recall>);
     RegisterAuraScript("spell_spirit_armor", &GetAuraScript<spell_spirit_armor>);
     sLog.outString("[mod-spells-shaman] Tortoise shaman spell scripts registered from the module");
 }
