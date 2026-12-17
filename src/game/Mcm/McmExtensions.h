@@ -143,6 +143,13 @@ typedef SkillRaceClassInfoEntry const* (*McmSkillRaceClassLookupFn)(uint32 skill
 void McmRegisterSkillRaceClassLookup(McmSkillRaceClassLookupFn fn);
 SkillRaceClassInfoEntry const* McmSkillRaceClassLookup(uint32 skill, uint8 race, uint8 classId);
 
+// ---- WorldSafeLocs aliases ---------------------------------------------------------------------------------------------------
+// A data set whose WorldSafeLocs.dbc numbers the locations differently gives the core's fixed ids (battleground start points
+// and graveyards) the record of its own id: LookupEntry(aliasId) returns the target's record (its ID field stays the target's).
+// Startup only (before the battleground templates load: OnLoadCustomDatabaseTable). Refused (false) when the target is not in
+// the dbc or the alias id already has a record.
+bool McmAddWorldSafeLocAlias(uint32 aliasId, uint32 targetId);
+
 typedef void (*McmAreaTriggerFn)(Player* player, uint32 triggerId);
 void McmRegisterAreaTriggerHook(McmAreaTriggerFn fn);
 void McmRunAreaTriggerHooks(Player* player, uint32 triggerId);

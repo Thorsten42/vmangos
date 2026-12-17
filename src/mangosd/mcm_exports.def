@@ -4658,6 +4658,7 @@ EXPORTS
     ?McmObjectDataFind@@YAPEAXPEBVWorldObject@@PEBD@Z
     ?McmObjectDataPut@@YAXPEAVWorldObject@@PEBDPEAXP6AX2@Z@Z
     ?McmOverrideScriptCommand@@YAXIP6A_NPEAVMap@@AEBUScriptInfo@@PEAVWorldObject@@2@ZP6A_N1PEBD@Z@Z
+    ?McmAddWorldSafeLocAlias@@YA_NII@Z
     ?McmRegisterAreaTriggerHook@@YAXP6AXPEAVPlayer@@I@Z@Z
     ?McmRegisterChannelLookup@@YAXP6APEBUChatChannelsEntry@@I@ZP6APEBU1@AEBV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@Z@Z
     ?McmRegisterCondition@@YAXHEP6A_NAEBVConditionEntry@@PEBVWorldObject@@PEBVMap@@1@ZP6A_N0@Z@Z

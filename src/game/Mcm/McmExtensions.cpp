@@ -1,6 +1,7 @@
 #include "McmExtensions.h"
 #include "McmHookCall.h"
 #include "Conditions.h"
+#include "DBCStores.h"
 #include "Log.h"
 #include "Maps/ScriptCommands.h"
 #include <map>
@@ -377,6 +378,13 @@ void McmRegisterSkillRaceClassLookup(McmSkillRaceClassLookupFn fn)
 SkillRaceClassInfoEntry const* McmSkillRaceClassLookup(uint32 skill, uint8 race, uint8 classId)
 {
     return g_skillRaceClassLookup ? g_skillRaceClassLookup(skill, race, classId) : nullptr;
+}
+
+bool McmAddWorldSafeLocAlias(uint32 aliasId, uint32 targetId)
+{
+    if (Sealed("WorldSafeLocs alias"))
+        return false;
+    return sWorldSafeLocsStore.AddAlias(aliasId, targetId);
 }
 
 void McmRunAreaTriggerHooks(Player* player, uint32 triggerId)

@@ -24,6 +24,8 @@
 
 #include "DBCFileLoader.h"
 
+#include <cstring>
+
 template<class T>
 class DBCStorage
 {
@@ -34,6 +36,28 @@ class DBCStorage
 
         T const* LookupEntry(uint32 id) const { return (id>=nCount)?nullptr:indexTable[id]; }
         bool InsertEntry(uint32 id, T* data) { if (id >= nCount) return false; indexTable[id] = data; return true; }
+
+        // MCM: one more id for a loaded record (the record keeps its own ID field). The index grows when the id lies past
+        // the file's highest one. Refused when the target is missing or the id already has a record.
+        bool AddAlias(uint32 id, uint32 targetId)
+        {
+            T* target = (targetId < nCount) ? indexTable[targetId] : nullptr;
+            if (!target || LookupEntry(id))
+                return false;
+            if (id >= nCount)
+            {
+                uint32 const grownCount = id + 1;
+                T** grown = reinterpret_cast<T**>(new char[grownCount * sizeof(T*)]);
+                memset(grown, 0, grownCount * sizeof(T*));
+                if (indexTable)
+                    memcpy(grown, indexTable, nCount * sizeof(T*));
+                delete[] ((char*)indexTable);
+                indexTable = grown;
+                nCount = grownCount;
+            }
+            indexTable[id] = target;
+            return true;
+        }
 
         uint32  GetNumRows() const { return nCount; }
         char const* GetFormat() const { return fmt; }
