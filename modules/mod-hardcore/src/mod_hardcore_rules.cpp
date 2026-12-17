@@ -255,6 +255,52 @@ namespace mod_hardcore
             }
         }
 
+        // quests only for hardcore characters, quests they may not take, PvP quests
+        void OnTakeQuest(McmHookPlayerCanTakeQuest* hook)
+        {
+            Player* player = static_cast<Player*>(hook->player);
+            Quest const* quest = static_cast<Quest const*>(hook->quest);
+            switch (hook->stage)
+            {
+                case 0:
+                    if (quest->HasSpecialFlag(QUEST_SPECIAL_FLAG_HARDCORE_ONLY) && !IsHc(player))
+                    {
+                        if (hook->msg)
+                            player->GetSession()->SendNotification("You are not Hardcore.");
+                        hook->result = 1;
+                    }
+                    else if (quest->HasSpecialFlag(QUEST_SPECIAL_FLAG_NOT_HARDCORE) && IsHc(player))
+                    {
+                        if (hook->msg)
+                            player->GetSession()->SendNotification("Hardcore characters cannot complete this quest.");
+                        hook->result = 1;
+                    }
+                    break;
+                case 1: // a PvP quest does not flag a hardcore character
+                    if (IsHc(player))
+                        hook->result = 1;
+                    break;
+                case 2: // the warning before a PvP quest
+                    if (IsHc(player) && quest->GetType() == QUEST_TYPE_PVP)
+                        player->GetSession()->SendNotification("This quest will flag you for PvP.");
+                    break;
+                default:
+                    break;
+            }
+        }
+
+        // no experience in battlegrounds; the reward window shows none either
+        void OnQuestXp(McmHookPlayerQuestXp* hook)
+        {
+            Player* player = static_cast<Player*>(hook->player);
+            if (IsHc(player) && player->InBattleGround())
+            {
+                hook->base_xp = 0;
+                hook->rate = 0.0f;
+                hook->give_multiplier = 0.0f;
+            }
+        }
+
         // an unflagged hardcore character doesn't flag itself by accident
         void OnUnitCanTarget(McmHookUnitCanTarget* hook)
         {
@@ -318,6 +364,8 @@ namespace mod_hardcore
         McmWantHook(MCM_HOOK_LFG_MATCH_KEY);
         McmWantHook(MCM_HOOK_PLAYER_CAN_DUEL);
         McmWantHook(MCM_HOOK_UNIT_CAN_TARGET);
+        McmWantHook(MCM_HOOK_PLAYER_CAN_TAKE_QUEST);
+        McmWantHook(MCM_HOOK_PLAYER_QUEST_XP);
         LoadConfig();
         new HardcoreRulesPlayer();
         new HardcoreRulesWorld();
@@ -362,6 +410,14 @@ namespace mod_hardcore
             case MCM_HOOK_LFG_MATCH_KEY:
                 if (auto* hook = Args<McmHookLfgMatchKey>(args))
                     OnLfgMatchKey(hook);
+                break;
+            case MCM_HOOK_PLAYER_CAN_TAKE_QUEST:
+                if (auto* hook = Args<McmHookPlayerCanTakeQuest>(args))
+                    OnTakeQuest(hook);
+                break;
+            case MCM_HOOK_PLAYER_QUEST_XP:
+                if (auto* hook = Args<McmHookPlayerQuestXp>(args))
+                    OnQuestXp(hook);
                 break;
             case MCM_HOOK_UNIT_CAN_TARGET:
                 if (auto* hook = Args<McmHookUnitCanTarget>(args))

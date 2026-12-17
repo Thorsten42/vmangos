@@ -1189,7 +1189,6 @@ class Player final: public Unit
         bool SatisfyQuestExclusiveGroup(Quest const* qInfo, bool msg) const;
         bool SatisfyQuestNextChain(Quest const* qInfo, bool msg) const;
         bool SatisfyQuestPrevChain(Quest const* qInfo, bool msg) const;
-        bool SatisfyQuestHardcore(Quest const* qInfo, bool msg) const;
         bool TakeOrReplaceQuestStartItems(uint32 questId, bool msg, bool giveQuestStartItem);
         bool GetQuestRewardStatus(uint32 questId) const;
         QuestStatusData const* GetQuestStatusData(uint32 questId) const;

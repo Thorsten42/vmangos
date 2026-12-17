@@ -13388,26 +13388,7 @@ bool Player::CanTakeQuest(Quest const* pQuest, bool msg, bool skipStatusCheck /*
            SatisfyQuestPreviousQuest(pQuest, msg) && SatisfyQuestTimed(pQuest, msg) &&
            SatisfyQuestNextChain(pQuest, msg) && SatisfyQuestPrevChain(pQuest, msg) &&
            SatisfyQuestBreadcrumbQuest(pQuest, msg) && SatisfyQuestDependentBreadcrumbQuests(pQuest, msg) &&
-           SatisfyQuestHardcore(pQuest, msg) && McmQuestAllowed(this, pQuest, 0, msg) && pQuest->IsActive();
-}
-
-bool Player::SatisfyQuestHardcore(Quest const* qInfo, bool msg) const
-{
-    if (qInfo->HasSpecialFlag(QUEST_SPECIAL_FLAG_HARDCORE_ONLY) && !IsHardcore())
-    {
-        if (msg)
-            GetSession()->SendNotification("You are not Hardcore.");
-        return false;
-    }
-
-    if (qInfo->HasSpecialFlag(QUEST_SPECIAL_FLAG_NOT_HARDCORE) && IsHardcore())
-    {
-        if (msg)
-            GetSession()->SendNotification("Hardcore characters cannot complete this quest.");
-        return false;
-    }
-
-    return true;
+           McmQuestAllowed(this, pQuest, 0, msg) && pQuest->IsActive();
 }
 
 bool Player::CanAddQuest(Quest const* pQuest, bool msg) const
@@ -13701,8 +13682,8 @@ void Player::AddQuest(Quest const* pQuest, Object* questGiver)
     else
         questStatusData.m_timer = 0;
 
-    // Set PvP flag for PvP quests (TortoiseWoW: not for hardcore characters)
-    if (pQuest->GetType() == QUEST_TYPE_PVP && !IsHardcore() && McmQuestAllowed(this, pQuest, 1, false))
+    // Set PvP flag for PvP quests (a module may keep it off)
+    if (pQuest->GetType() == QUEST_TYPE_PVP && McmQuestAllowed(this, pQuest, 1, false))
         UpdatePvP(true, true);
 
     SetQuestSlot(log_slot, questId, qtime);
@@ -14002,9 +13983,6 @@ void Player::RewardQuest(Quest const* pQuest, uint32 reward, WorldObject* questE
         xpGiveMultiplier = args.give_multiplier;
     }
     uint32 xp = uint32(xpBase * xpRate);
-    // TortoiseWoW: hardcore characters gain no experience in battlegrounds.
-    if (IsHardcoreInBattleGround())
-        xp = 0;
 
     if (GetLevel() < sWorld.getConfig(CONFIG_UINT32_MAX_PLAYER_LEVEL))
         GiveXP(xpGiveMultiplier == 1.0f ? xp : uint32(xp * xpGiveMultiplier), nullptr);

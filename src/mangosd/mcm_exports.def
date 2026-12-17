@@ -5194,7 +5194,6 @@ EXPORTS
     ?SatisfyQuestCondition@Player@@QEBA_NPEBVQuest@@_N@Z
     ?SatisfyQuestDependentBreadcrumbQuests@Player@@QEBA_NPEBVQuest@@_N@Z
     ?SatisfyQuestExclusiveGroup@Player@@QEBA_NPEBVQuest@@_N@Z
-    ?SatisfyQuestHardcore@Player@@QEBA_NPEBVQuest@@_N@Z
     ?SatisfyQuestLevel@Player@@QEBA_NPEBVQuest@@_N@Z
     ?SatisfyQuestLog@Player@@QEBA_N_N@Z
     ?SatisfyQuestNextChain@Player@@QEBA_NPEBVQuest@@_N@Z
