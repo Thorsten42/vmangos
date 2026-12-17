@@ -6739,7 +6739,6 @@ EXPORTS
     ?GetTalentSpellCost@@YAII@Z
     ?GetSpellSpecific@Spells@@YA?AW4SpellSpecific@@I@Z
     ?CalculateDuration@SpellEntry@@QEBAHPEBVWorldObject@@PEBVUnit@@PEAUAuraScript@@@Z
-    ?rand_chance@@YANXZ
     ?sSpellItemEnchantmentStore@@3V?$DBCStorage@USpellItemEnchantmentEntry@@@@A DATA
     ??0ProcSystemArguments@@QEAA@PEAVUnit@@IIIIIW4WeaponAttackType@@PEBVSpellEntry@@PEBVSpell@@@Z
     ?GetWeaponAttackType@SpellEntry@@QEBA?AW4WeaponAttackType@@XZ
