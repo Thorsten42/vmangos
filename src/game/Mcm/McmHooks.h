@@ -81,6 +81,9 @@ enum McmHookId : std::uint32_t
     MCM_HOOK_HONOR_RANK = 46,               // HonorMgr::CalculateRank / CalculateRankInfo: the rank of a number of rank points, the bounds of a rank (McmHookHonorRank)
     MCM_HOOK_HONOR_MAINTENANCE = 47,        // HonorMaintenancer::DoMaintenance: the weekly pool and every character's new rank points (McmHookHonorMaintenance)
     MCM_HOOK_GM_MODIFY_HONOR = 48,          // .modify honor <field> <amount> with a field the core does not know (McmHookGmModifyHonor)
+    MCM_HOOK_HONOR_KILL_GAIN = 49,          // HonorMgr::HonorableKillPoints / BattleGround::GetBonusHonorFromKill: the honor of one kill by the level/rank formula (McmHookHonorKillGain)
+    MCM_HOOK_HONOR_KILL_REWARD = 50,        // Player::RewardHonorOnDeath: whether a dead player gives honor, and each rewarded player's share (McmHookHonorKillReward)
+    MCM_HOOK_BG_BONUS_HONOR = 51,           // BattleGround::RewardBonusHonorToTeam: the bonus honor of a battleground objective or result (McmHookBgBonusHonor)
     MCM_HOOK_COUNT
 };
 
@@ -483,6 +486,65 @@ struct McmHookGmModifyHonor : McmHookArgs
     char const* field;              // the field the GM typed
     std::int32_t amount;
     std::uint32_t handled;          // out: 1 = the module did it and printed the answer (the core prints nothing more)
+};
+
+struct McmHookHonorKillGain : McmHookArgs
+{
+    std::uint32_t kind;             // 0 = an honorable kill of a player (HonorMgr::HonorableKillPoints); 1 = one bonus honor unit of a
+                                    // battleground (BattleGround::GetBonusHonorFromKill: a kill of a rank 1 victim at the bracket's maximum level)
+    void* killer;                   // Player* (kind 0), else nullptr
+    void* victim;                   // Player* (kind 0), else nullptr
+    void* battleground;             // BattleGround* (kind 1), else nullptr
+    std::uint32_t killer_level;
+    std::uint32_t victim_level;
+    std::uint32_t victim_rank;      // the victim's visual rank (kind 1: 1)
+    std::uint32_t total_kills;      // earlier kills of this victim by the killer today (kind 1: 0)
+    std::uint32_t group_size;       // the divisor the caller passed (1 for both kinds today)
+    float gain;                     // in: the core's honor; out: the honor (kind 1: the core keeps the whole part and multiplies it by the kills)
+};
+
+struct McmHookHonorKillReward : McmHookArgs
+{
+    std::uint32_t stage;            // 0 = a player died and the core is about to share its honor; 1 = one rewarded player's points
+    void* victim;                   // Player*: the dead player
+    void* rewarded;                 // stage 1: Player* who gets the points
+    float share;                    // stage 1: the damage share with the group rate (what the formula's honor was multiplied by)
+    std::int32_t points;            // stage 1: in: the core's points (formula x share, then x the honor gain aura, each truncated);
+                                    // out: the points given (0 or less = none)
+    std::uint32_t skip;             // stage 0: out: 1 = nobody gets honor for this death
+};
+
+// what a battleground's bonus honor is for (McmHookBgBonusHonor::reason)
+enum McmBgHonorReason : std::uint32_t
+{
+    MCM_BG_HONOR_OTHER = 0,
+    MCM_BG_HONOR_WS_FLAG_CAPTURED = 1,      // the capturing team
+    MCM_BG_HONOR_WS_WIN = 2,                // the winner
+    MCM_BG_HONOR_WS_WIN_WEEKEND = 3,        // the winner, in addition, on the battleground's weekend
+    MCM_BG_HONOR_WS_WEEKEND_COMPLETE = 4,   // both teams at the end, on the weekend
+    MCM_BG_HONOR_AB_TICK = 5,               // a team's resource tick
+    MCM_BG_HONOR_AB_WIN = 6,                // the winner (twice on the weekend, one hook each)
+    MCM_BG_HONOR_AV_BOSS = 7,               // the general killed (with the short-game modifier)
+    MCM_BG_HONOR_AV_CAPTAIN = 8,
+    MCM_BG_HONOR_AV_COMMANDER = 9,
+    MCM_BG_HONOR_AV_TOWER = 10,             // a tower destroyed
+    MCM_BG_HONOR_AV_SURVIVING_TOWERS = 11,  // at the end, by count (with the modifier)
+    MCM_BG_HONOR_AV_GRAVES = 12,            // at the end, by count (with the modifier)
+    MCM_BG_HONOR_AV_MINES = 13,             // at the end, by count (with the modifier)
+    MCM_BG_HONOR_AV_SURVIVING_CAPTAIN = 14,
+    MCM_BG_HONOR_AV_WEEKEND_COMPLETE = 15,  // both teams at the end, on the weekend
+    MCM_BG_HONOR_AV_WEEKEND_WIN = 16,       // the winner, in addition, on the weekend
+};
+
+struct McmHookBgBonusHonor : McmHookArgs
+{
+    void* battleground;             // BattleGround*
+    std::uint32_t bg_type_id;       // BattleGroundTypeId
+    std::uint32_t bracket;          // BattleGround::GetLevelRangeIndex (0 = level 1, 1 = 2-9, 2 = 10-19 ... 7 = 60)
+    std::uint32_t reason;           // McmBgHonorReason
+    std::uint32_t weekend;          // 1 = the battleground's weekend holiday is active
+    std::uint32_t team;             // Team that gets it
+    std::uint32_t honor;            // in: the core's honor; out: the honor every player of the team gets (0 = none)
 };
 
 #endif

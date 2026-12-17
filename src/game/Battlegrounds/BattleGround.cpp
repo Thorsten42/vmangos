@@ -39,6 +39,8 @@
 #include "Utilities/Random.h"
 #include "ScriptMgr.h"
 #include "ScriptObjects.h"
+#include "Mcm/McmHooks.h"
+#include "Mcm/McmHookCall.h"
 
 namespace MaNGOS
 {
@@ -592,6 +594,28 @@ void BattleGround::RewardHonorToTeam(uint32 honor, Team teamId)
     }
 }
 
+void BattleGround::RewardBonusHonorToTeam(uint32 honor, Team teamId, uint32 reason)
+{
+    // a module may set the honor of each objective and result (MCM_HOOK_BG_BONUS_HONOR, Mcm/McmHooks.h)
+    if (McmHookWanted(MCM_HOOK_BG_BONUS_HONOR))
+    {
+        McmHookBgBonusHonor mcmHook;
+        McmHookInit(mcmHook, MCM_HOOK_BG_BONUS_HONOR);
+        mcmHook.battleground = this;
+        mcmHook.bg_type_id = GetTypeID();
+        mcmHook.bracket = GetLevelRangeIndex();
+        mcmHook.reason = reason;
+        mcmHook.weekend = BattleGroundMgr::IsBgWeekend(GetTypeID()) ? 1 : 0;
+        mcmHook.team = teamId;
+        mcmHook.honor = honor;
+        McmFireHook(mcmHook);
+        honor = mcmHook.honor;
+        if (!honor)
+            return;
+    }
+    RewardHonorToTeam(honor, teamId);
+}
+
 void BattleGround::RewardReputationToTeam(uint32 factionId, uint32 reputation, Team teamId)
 {
     FactionEntry const* factionEntry = sObjectMgr.GetFactionEntry(factionId);
@@ -786,7 +810,26 @@ uint32 BattleGround::GetBonusHonorFromKill(uint32 kills) const
 {
     // BHU is determined by the CP that would be awarded to the highest level in the range
     // if they made an honorable kill on a Rank 1 target
-    return kills * (uint32)MaNGOS::Honor::GetHonorGain(GetMaxLevel(), GetMaxLevel(), 1);
+    float gain = MaNGOS::Honor::GetHonorGain(GetMaxLevel(), GetMaxLevel(), 1);
+
+    // a module may use another kill formula (MCM_HOOK_HONOR_KILL_GAIN, Mcm/McmHooks.h)
+    if (McmHookWanted(MCM_HOOK_HONOR_KILL_GAIN))
+    {
+        McmHookHonorKillGain mcmHook;
+        McmHookInit(mcmHook, MCM_HOOK_HONOR_KILL_GAIN);
+        mcmHook.kind = 1;
+        mcmHook.battleground = const_cast<BattleGround*>(this);
+        mcmHook.killer_level = GetMaxLevel();
+        mcmHook.victim_level = GetMaxLevel();
+        mcmHook.victim_rank = 1;
+        mcmHook.group_size = 1;
+        mcmHook.gain = gain;
+        McmFireHook(mcmHook);
+        gain = finiteAlways(mcmHook.gain);
+        if (gain < 0.0f)
+            gain = 0.0f;
+    }
+    return kills * (uint32)gain;
 }
 
 float BattleGround::GetHonorModifier() const

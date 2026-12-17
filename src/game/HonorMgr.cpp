@@ -1193,7 +1193,26 @@ float HonorMgr::HonorableKillPoints(Player* killer, Player* victim, uint32 group
     uint8 killerLevel = killer->GetLevel();
     uint8 victimLevel = victim->GetLevel();
 
-    return MaNGOS::Honor::GetHonorGain(killerLevel, victimLevel, victimRank, totalKills, groupSize);
+    float gain = MaNGOS::Honor::GetHonorGain(killerLevel, victimLevel, victimRank, totalKills, groupSize);
+
+    // a module may use another kill formula (MCM_HOOK_HONOR_KILL_GAIN, Mcm/McmHooks.h)
+    if (McmHookWanted(MCM_HOOK_HONOR_KILL_GAIN))
+    {
+        McmHookHonorKillGain mcmHook;
+        McmHookInit(mcmHook, MCM_HOOK_HONOR_KILL_GAIN);
+        mcmHook.kind = 0;
+        mcmHook.killer = killer;
+        mcmHook.victim = victim;
+        mcmHook.killer_level = killerLevel;
+        mcmHook.victim_level = victimLevel;
+        mcmHook.victim_rank = victimRank;
+        mcmHook.total_kills = totalKills;
+        mcmHook.group_size = groupSize;
+        mcmHook.gain = gain;
+        McmFireHook(mcmHook);
+        gain = finiteAlways(mcmHook.gain);
+    }
+    return gain;
 }
 
 void HonorMgr::SendPVPCredit(Unit const* victim, float honor, uint32 creatureRank)

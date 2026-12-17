@@ -22940,6 +22940,34 @@ void Player::RewardHonorOnDeath()
     if (HasAuraType(SPELL_AURA_NO_PVP_CREDIT)) // Honorless Target
         return;
 
+    // a module may decide that this death gives no honor (MCM_HOOK_HONOR_KILL_REWARD, Mcm/McmHooks.h)
+    bool const mcmReward = McmHookWanted(MCM_HOOK_HONOR_KILL_REWARD);
+    if (mcmReward)
+    {
+        McmHookHonorKillReward mcmHook;
+        McmHookInit(mcmHook, MCM_HOOK_HONOR_KILL_REWARD);
+        mcmHook.stage = 0;
+        mcmHook.victim = this;
+        McmFireHook(mcmHook);
+        if (mcmHook.skip)
+            return;
+    }
+    // ... and each rewarded player's points
+    auto mcmRewardPoints = [this, mcmReward](Player* rewarded, float share, uint32 points) -> uint32
+    {
+        if (!mcmReward)
+            return points;
+        McmHookHonorKillReward mcmHook;
+        McmHookInit(mcmHook, MCM_HOOK_HONOR_KILL_REWARD);
+        mcmHook.stage = 1;
+        mcmHook.victim = this;
+        mcmHook.rewarded = rewarded;
+        mcmHook.share = share;
+        mcmHook.points = int32(points);
+        McmFireHook(mcmHook);
+        return mcmHook.points > 0 ? uint32(mcmHook.points) : 0;
+    };
+
     // " you need to be alive and close by at the time of the kill to get your share of the Honor"
     // First, get damage done per group, less than 1 minute before now
     uint32 totalDamage = 0;
@@ -22986,6 +23014,7 @@ void Player::RewardHonorOnDeath()
 
             uint32 rewPoints = uint32(HonorMgr::HonorableKillPoints(rewItr, this, 1) * honorRate);
             rewPoints = uint32(rewPoints * rewItr->GetTotalAuraMultiplier(SPELL_AURA_MOD_HONOR_GAIN));
+            rewPoints = mcmRewardPoints(rewItr, honorRate, rewPoints);
             if (rewPoints)
                 rewItr->GetHonorMgr().Add(rewPoints, HONORABLE, this);
         }
@@ -22999,6 +23028,7 @@ void Player::RewardHonorOnDeath()
 
         uint32 rewPoints = uint32(HonorMgr::HonorableKillPoints(rewItr.first, this, 1) * rewItr.second / float(totalDamage));
         rewPoints = uint32(rewPoints * rewItr.first->GetTotalAuraMultiplier(SPELL_AURA_MOD_HONOR_GAIN));
+        rewPoints = mcmRewardPoints(rewItr.first, rewItr.second / float(totalDamage), rewPoints);
         if (rewPoints)
             rewItr.first->GetHonorMgr().Add(rewPoints, HONORABLE, this);
     }
