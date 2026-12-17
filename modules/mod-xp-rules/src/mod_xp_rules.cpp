@@ -1,7 +1,7 @@
 // The experience rules of TortoiseWoW where they differ from the core's: the XP of a creature kill and who gets it
 // (MCM_HOOK_CREATURE_KILL_XP, MCM_HOOK_CREATURE_KILL_TAP), the quest XP table (MCM_HOOK_PLAYER_QUEST_XP), the exploration
 // XP limits (MCM_HOOK_PLAYER_EXPLORE_XP), the rested XP pool (MCM_HOOK_PLAYER_REST), the players inside a reset raid
-// (MCM_HOOK_INSTANCE_RESET_PLAYERS), the cap of one XP gain and the .xp on/off switch of a character (OnGiveXP, imported
+// (MCM_HOOK_INSTANCE_RESET_PLAYERS), the revive of a ghost when the homebind countdown ends (MCM_HOOK_PLAYER_HOMEBIND_EXPIRE), the cap of one XP gain and the .xp on/off switch of a character (OnGiveXP, imported
 // once from characters.xp_gain when that column exists). The challenge factors stay with mod-challenge-modes: the kill formula here asks
 // them through MCM_HOOK_PLAYER_XP_RATE (McmPlayerXpRates), the same way the core does.
 #include "scriptPCH.h"
@@ -379,6 +379,21 @@ namespace mod_xp_rules
                         hook->invalidate = 1;
                     return true;
                 }
+                case MCM_HOOK_PLAYER_HOMEBIND_EXPIRE:
+                {
+                    if (args->size < sizeof(McmHookPlayerHomebindExpire))
+                        return false;
+                    auto const* hook = static_cast<McmHookPlayerHomebindExpire const*>(args);
+                    // a released ghost comes back to life with half its health and mana before the teleport home;
+                    // its corpse turns to bones (a hardcore character is not revived, as with every other resurrection)
+                    if (hook->death_state == DEAD)
+                    {
+                        Player* player = static_cast<Player*>(hook->player);
+                        player->ResurrectPlayer(0.5f);
+                        player->SpawnCorpseBones();
+                    }
+                    return true;
+                }
                 case MCM_HOOK_PLAYER_REST:
                 {
                     if (args->size < sizeof(McmHookPlayerRest))
@@ -405,8 +420,9 @@ void Addmod_xp_rulesScripts()
     McmWantHook(MCM_HOOK_PLAYER_EXPLORE_XP);
     McmWantHook(MCM_HOOK_PLAYER_REST);
     McmWantHook(MCM_HOOK_INSTANCE_RESET_PLAYERS);
+    McmWantHook(MCM_HOOK_PLAYER_HOMEBIND_EXPIRE);
     new mod_xp_rules::XpRulesWorld();
     new mod_xp_rules::XpRulesPlayer();
     new mod_xp_rules::XpRulesCommands();
-    sLog.outString("[mod-xp-rules] kill, quest, exploration and rest XP rules and the .xp command registered");
+    sLog.outString("[mod-xp-rules] kill, quest, exploration and rest XP rules, the homebind revive and the .xp command registered");
 }

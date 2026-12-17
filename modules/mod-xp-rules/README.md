@@ -16,10 +16,13 @@ The experience rules of TortoiseWoW where they differ from the vmangos core. Wit
   takes at most half its XP from it.
 - Instance reset (`MCM_HOOK_INSTANCE_RESET_PLAYERS`): every reset of a raid with players inside (group disband or join too,
   not only the global reset) makes them invalid: no kill XP and the 1-minute homebind countdown. Dungeons keep the core rule.
+- Homebind countdown (`MCM_HOOK_PLAYER_HOMEBIND_EXPIRE`): when the countdown of an invalid instance ends, a released ghost
+  is resurrected with 50 % health and mana (no sickness; a hardcore character is not) and its corpse turns to bones, then the
+  core teleports it home. A living or not yet released player is only teleported.
 - `OnGiveXP`: a single gain above 100000 XP is refused and logged; `.xp [on|off]` (players) switches the character's XP gain,
   kept as the mod-player-state variable 1001. At startup, when `characters` has an `xp_gain` column (imported characters,
   0 = XP off), every `xp_gain = 0` character without a 1001 row gets one with '1' (INSERT IGNORE: a later `.xp` stays); the
   count goes to the log. Without the column nothing happens.
 
 Challenge rules (Slow & Steady, War, Heroic, Exhaustion, ...) are in mod-challenge-modes. Needs mod-player-state. Conf:
-`mod-xp-rules.Enable`. Core API minor 49 (48 runs without the raid reset rule).
+`mod-xp-rules.Enable`. Core API minor 50 (49 runs without the homebind revive, 48 also without the raid reset rule).
