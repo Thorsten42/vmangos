@@ -1,7 +1,7 @@
 # mod-spells-shaman
 
 The Tortoise shaman spell scripts (`src/scripts/spells/spell_shaman.cpp` of the Tortoise core, 34 script
-names) as a module for the MCM core. Needs core API minor 35 (spell hooks; earthquake needs minor 29, water shield charges and improved water shield minor 31, healing way minor 34, totemic recall minor 35).
+names) as a module for the MCM core. Needs core API minor 36 (spell hooks; earthquake needs minor 29, water shield charges and improved water shield minor 31, healing way minor 34, totemic recall minor 35, thundercall minor 36).
 
 Each script is the Tortoise body, with the Tortoise file and line above its struct. Changes against
 Tortoise are only API shims: `optional` instead of `std::optional`, and the cooldown map of the core
@@ -24,7 +24,7 @@ Tortoise are only API shims: `optional` instead of `std::optional`, and the cool
 | `spell_shaman_stormhowl_trigger_elemental_shield` | 52680 | spell_shaman.cpp:1014 | ported |
 | `spell_shaman_lightning_strike_nature_damage` | 51386,52419,52421 | spell_shaman.cpp:1025 | ported |
 | `spell_shaman_stormstrike` | 52412 | spell_shaman.cpp:1050 | ported |
-| `spell_shaman_thundercall` | 52872 | spell_shaman.cpp:1064 | blocked: needs core API DynamicObject::GetAffectedCount() const (AffectedMap has no accessor) |
+| `spell_shaman_thundercall` | 52872 | spell_shaman.cpp:1064 | ported (core API DynamicObject::GetAffectedCount and the PersistentAreaAura::GetDynObject export, API minor 36) |
 | `spell_shaman_healing_way` | 29203 | spell_shaman.cpp:1084 | ported (core hook AuraScript::OnSpellHealingBonusTaken, API minor 34; caster is `SpellCaster const*`, healAmount `float` in this core) |
 | `spell_shaman_totemic_slam` | 45500 | spell_shaman.cpp:1095 | ported |
 | `spell_shaman_hex` | 45504 | spell_shaman.cpp:1122 | ported |
@@ -47,7 +47,7 @@ Tortoise are only API shims: `optional` instead of `std::optional`, and the cool
 | `spell_shaman_totemic_recall` | 45513 | spell_shaman.cpp:1666 | ported (core hook SpellScript::OnDestroyTotem, API minor 35) |
 | `spell_spirit_armor` | 45951-45953 | spell_shaman.cpp:1689 | ported |
 
-34 script names: 31 ported (1 of them partial), 1 replaces a core script (`spell_shaman_mana_tide`, which the
-core registers itself in `src/scripts/spells/spell_shaman.cpp`), 2 blocked. Blocked scripts are not
+34 script names: 32 ported (1 of them partial), 1 replaces a core script (`spell_shaman_mana_tide`, which the
+core registers itself in `src/scripts/spells/spell_shaman.cpp`), 1 blocked. Blocked scripts are not
 registered (their spell ids find no script). The core's `spell_shaman_flametongue_proc_dummy` is not a
 Tortoise name and stays as it is.

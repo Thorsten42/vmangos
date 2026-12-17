@@ -1102,6 +1102,27 @@ struct spell_shaman_stormstrike : public AuraScript
     }
 };
 
+// Tortoise spell_shaman.cpp:1064
+struct spell_shaman_thundercall : public AuraScript
+{
+    void OnPeriodicDamageCalculateAmount(Aura* aura, float& amount) override
+    {
+        if (!aura || aura->GetId() != SPELL_SHAMAN_THUNDERCALL || !aura->IsPersistent())
+            return;
+
+        DynamicObject* dynObj = static_cast<PersistentAreaAura*>(aura)->GetDynObject();
+        uint32 const affectedCount = dynObj ? dynObj->GetAffectedCount() : m_lastAffectedCount;
+        if (dynObj && affectedCount)
+            m_lastAffectedCount = affectedCount;
+
+        if (affectedCount > 1)
+            amount /= affectedCount;
+    }
+
+private:
+    uint32 m_lastAffectedCount = 0;
+};
+
 // Tortoise spell_shaman.cpp:1084
 struct spell_shaman_healing_way : public AuraScript
 {
@@ -1745,6 +1766,7 @@ void Addmod_spells_shamanScripts()
     RegisterAuraScript("spell_shaman_improved_water_shield", &GetAuraScript<spell_shaman_improved_water_shield>);
     RegisterAuraScript("spell_shaman_calming_winds", &GetAuraScript<spell_shaman_calming_winds>);
     RegisterAuraScript("spell_shaman_stormstrike", &GetAuraScript<spell_shaman_stormstrike>);
+    RegisterAuraScript("spell_shaman_thundercall", &GetAuraScript<spell_shaman_thundercall>);
     RegisterAuraScript("spell_shaman_healing_way", &GetAuraScript<spell_shaman_healing_way>);
     RegisterAuraScript("spell_shaman_lightning_shield", &GetAuraScript<spell_shaman_lightning_shield>);
     RegisterAuraScript("spell_shaman_call_of_earth", &GetAuraScript<spell_shaman_call_of_earth>);
