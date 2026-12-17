@@ -21,3 +21,5 @@ mod-miscellaneous
 mod-player-state
 mod-shell-coin
 mod-challenge-modes
+# 2026-12-17 (MCM-1387): Tortoise warrior spell scripts, build on spells-warrior
+mod-spells-warrior

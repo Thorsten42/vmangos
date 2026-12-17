@@ -1,0 +1,12 @@
+###################################################################################################
+# mod-spells-warrior module configuration
+###################################################################################################
+
+[ModuleConf]
+
+# mod-spells-warrior.Enable
+#     Register the Tortoise warrior spell scripts. When 0 the module registers nothing: the core's
+#     own warrior scripts (bloodthirst, shield slam, bloodrage, intimidating shout, sweeping
+#     strikes) stay bound and the other script names of the world database find no script.
+#     Default: 1
+mod-spells-warrior.Enable = 1
