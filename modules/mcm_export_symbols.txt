@@ -64,3 +64,6 @@ rand_chance
 =?IsOutdoors@TerrainInfo@@QEBA_NMMM@Z
 # Shaman spell scripts: PersistentAreaAura::GetDynObject
 =?GetDynObject@PersistentAreaAura@@QEBAPEAVDynamicObject@@XZ
+# Registered battleground types: the out-of-line halves of GetBattleGroundTypeIdByMapId / GetBattleGrounMapIdByTypeId
+GetRegisteredBattleGroundTypeIdByMapId
+GetRegisteredBattleGroundMapIdByTypeId

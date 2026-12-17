@@ -302,6 +302,17 @@ class BattleGroundMgr
         static BattleGroundQueueTypeId BgQueueTypeId(BattleGroundTypeId bgTypeId);
         static BattleGroundTypeId BgTemplateId(BattleGroundQueueTypeId bgQueueTypeId);
 
+        // A module adds a battleground type: its id (MAX_BUILTIN_BATTLEGROUND_TYPE_ID .. MAX_BATTLEGROUND_TYPE_ID - 1),
+        // map, queue (MAX_BUILTIN_BATTLEGROUND_QUEUE_TYPES .. MAX_BATTLEGROUND_QUEUE_TYPES - 1) and weekend holiday.
+        // Call before the battleground templates load (a BattlegroundScript constructor); the template object of
+        // the type comes from BattlegroundScript::CreateBattleground. false when an id, the map or the queue is taken.
+        static bool RegisterBattleGroundType(BattleGroundTypeId bgTypeId, uint32 mapId, BattleGroundQueueTypeId bgQueueTypeId, HolidayIds weekendHoliday);
+        static bool IsRegisteredBattleGroundType(BattleGroundTypeId bgTypeId);
+        // the registered type whose template rewards with this mark spell, BATTLEGROUND_TYPE_NONE otherwise
+        BattleGroundTypeId GetRegisteredBattleGroundTypeByMarkSpell(uint32 spellId);
+        // Queues an enter (accept = true) or leave answer to a battleground invitation as if the client sent it.
+        static void QueueBattleFieldPort(Player* player, BattleGroundTypeId bgTypeId, bool accept);
+
         static HolidayIds BgTypeToWeekendHolidayId(BattleGroundTypeId bgTypeId);
         static BattleGroundTypeId WeekendHolidayIdToBgType(HolidayIds holiday);
         static bool IsBgWeekend(BattleGroundTypeId bgTypeId);
@@ -321,6 +332,10 @@ class BattleGroundMgr
         ClientBattleGroundIdSet m_clientBattleGroundIds[MAX_BATTLEGROUND_TYPE_ID][MAX_BATTLEGROUND_BRACKETS]; // the instanceids just visible for the client
         bool   m_testing;
         std::set<uint32> m_usedRefloot;
+
+        // battlemaster entries of a type above the built-in ones that has no template are dropped
+        void RemoveBattleMastersWithoutTemplate(bool onlyAfterTemplatesLoaded);
+        bool m_templatesLoaded;
 };
 
 #define sBattleGroundMgr MaNGOS::Singleton<BattleGroundMgr>::Instance()

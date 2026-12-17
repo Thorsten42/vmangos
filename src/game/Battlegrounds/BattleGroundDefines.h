@@ -166,7 +166,9 @@ enum BattleGroundQueueTypeId
     BATTLEGROUND_QUEUE_WS       = 2,
     BATTLEGROUND_QUEUE_AB       = 3,
 };
-#define MAX_BATTLEGROUND_QUEUE_TYPES 4
+#define MAX_BUILTIN_BATTLEGROUND_QUEUE_TYPES 4
+// Queue ids from MAX_BUILTIN_BATTLEGROUND_QUEUE_TYPES on belong to registered battleground types.
+#define MAX_BATTLEGROUND_QUEUE_TYPES 8
 
 enum BattleGroundBracketId                                  // bracketId for level ranges
 {

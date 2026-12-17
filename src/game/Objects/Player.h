@@ -2354,6 +2354,7 @@ class Player final: public Unit
         BGData                    m_bgData;
     public:
         bool InBattleGround()       const                { return m_bgData.bgInstanceID != 0; }
+        bool InArena() const;                               // in a battleground whose IsArena() is true
         uint32 GetBattleGroundId()  const                { return m_bgData.bgInstanceID; }
         BattleGroundTypeId GetBattleGroundTypeId() const { return m_bgData.bgTypeID; }
         BattleGround* GetBattleGround() const;

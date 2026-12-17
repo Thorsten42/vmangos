@@ -156,7 +156,8 @@ void WorldSession::HandleCorpseQueryOpcode(NullClientPacket const& /*packet*/)
 {
     Corpse* corpse = GetPlayer()->GetCorpse();
 
-    if (!corpse)
+    // no corpse, or in an arena: not found
+    if (!corpse || GetPlayer()->InArena())
     {
         WorldPacket data(MSG_CORPSE_QUERY, 1);
         data << uint8(0);                                   // corpse not found
