@@ -52,20 +52,28 @@ struct spell_arcane_overload : public AuraScript
 // spell_special.cpp
 struct spell_arcane_bomb : public SpellScript
 {
-    void OnEffectDamageCalculate(Spell* spell, SpellEffectIndex /*effIdx*/, float& damage) const override
+    // The core has no OnEffectDamageCalculate hook (Tortoise adds the distance bonus to the spell's calculated damage), so the school damage effect is
+    // skipped on the caster and the distance bonus is dealt as its own damage of the spell's school right before the effect's base damage.
+    bool OnEffectExecute(Spell* spell, SpellEffectIndex effIdx) const override
     {
+        if (spell->m_spellInfo->Effect[effIdx] != SPELL_EFFECT_SCHOOL_DAMAGE)
+            return true;
+
         Unit* target = spell->GetUnitTarget();
         if (!target)
-            return;
+            return true;
 
         if (spell->m_casterUnit == target)
-        {
-            damage = 0;
-            return;
-        }
+            return false;
+
+        if (!spell->m_casterUnit)
+            return true;
 
         float const distance = spell->m_caster->GetDistance3dToCenter(target);
-        damage += std::max(0.0f, std::min(7000.0f, 7000.0f - (distance - 1.0f) * 6900.0f / 99.0f));
+        float const bonus = std::max(0.0f, std::min(7000.0f, 7000.0f - (distance - 1.0f) * 6900.0f / 99.0f));
+        if (bonus >= 1.0f)
+            spell->m_casterUnit->DealDamage(target, uint32(bonus), nullptr, SPELL_DIRECT_DAMAGE, spell->m_spellInfo->GetSpellSchoolMask(), spell->m_spellInfo, false, spell);
+        return true;
     }
 };
 
@@ -217,9 +225,10 @@ struct spell_pawns_advance : public AuraScript
         creature->GetCreatureListWithEntryInGrid(list, creature->GetEntry(), 100.0f);
 
         float multiplier = list.size() < 2 ? 1.0f : (list.size() - 1) * 1.3f;
-        CreatureInfo const* creatureInfo = creature->GetCreatureInfo();
-        creature->SetBaseWeaponDamage(BASE_ATTACK, MINDAMAGE, creatureInfo->dmg_min * multiplier);
-        creature->SetBaseWeaponDamage(BASE_ATTACK, MAXDAMAGE, creatureInfo->dmg_max * multiplier);
+        float defaultDmgMin = 0.0f, defaultDmgMax = 0.0f;
+        creature->GetDefaultDamageRange(defaultDmgMin, defaultDmgMax);
+        creature->SetBaseWeaponDamage(BASE_ATTACK, MINDAMAGE, defaultDmgMin * multiplier);
+        creature->SetBaseWeaponDamage(BASE_ATTACK, MAXDAMAGE, defaultDmgMax * multiplier);
         creature->UpdateDamagePhysical(BASE_ATTACK);
     }
 };
@@ -255,7 +264,7 @@ struct spell_rift_feedback : public SpellScript
         if (!spell->m_casterUnit || !target || spell->m_casterUnit == target || target->HasAura(51196))
             return false;
 
-        target->DealDamage(target, 12000, nullptr, DOT, SPELL_SCHOOL_MASK_ARCANE, spell->m_spellInfo, false, nullptr, false, false);
+        target->DealDamage(target, 12000, nullptr, DOT, SPELL_SCHOOL_MASK_ARCANE, spell->m_spellInfo, false, nullptr, false);
         return false;
     }
 };
@@ -268,7 +277,7 @@ struct spell_overflowing_hatred : public SpellScript
         if (!spell->m_casterUnit || !target || spell->m_casterUnit == target || target->GetEntry() == 59974)
             return false;
 
-        target->DealDamage(target, 6000, nullptr, DOT, SPELL_SCHOOL_MASK_FIRE, spell->m_spellInfo, false, nullptr, false, false);
+        target->DealDamage(target, 6000, nullptr, DOT, SPELL_SCHOOL_MASK_FIRE, spell->m_spellInfo, false, nullptr, false);
         return false;
     }
 };
