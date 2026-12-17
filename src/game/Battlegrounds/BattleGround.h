@@ -121,6 +121,16 @@ class BattleGround
         uint32 GetMinPlayers() const        { return m_minPlayers; }
 
         uint32 GetMinLevel() const          { return m_levelMin; }
+        // The level range of this battleground as an index whatever the template's min level: 0 = level 1, 1 = 2-9,
+        // 2 = 10-19, ..., 6 = 50-59, 7 = 60.
+        uint32 GetLevelRangeIndex() const
+        {
+            if (m_levelMin <= 1)
+                return 0;
+            if (m_levelMin < 10)
+                return 1;
+            return std::min<uint32>(m_levelMin / 10 + 1, MAX_BATTLEGROUND_BRACKETS - 1);
+        }
         uint32 GetMaxLevel() const          { return m_levelMax; }
 
         uint32 GetAllianceWinSpell() const  { return m_allianceWinSpell; }

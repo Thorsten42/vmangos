@@ -345,9 +345,9 @@ void PlayerBotMgr::Update(uint32 diff)
                 BattleGround* bg = sBattleGroundMgr.GetBattleGroundTemplate(bgTypeId);
                 ASSERT(bg);
 
-                uint32 const minLevel = bg->GetMinLevel() + 10 * bracketId;
+                uint32 const minLevel = Player::GetMinLevelForBattleGroundBracketId(BattleGroundBracketId(bracketId), bgTypeId);
                 ASSERT(minLevel <= PLAYER_MAX_LEVEL);
-                uint32 const maxLevel = std::min<uint32>(minLevel + 9, PLAYER_MAX_LEVEL);
+                uint32 const maxLevel = std::min<uint32>(Player::GetMaxLevelForBattleGroundBracketId(BattleGroundBracketId(bracketId), bgTypeId) - 1, PLAYER_MAX_LEVEL);
 
                 for (uint32 i = queuedAllianceCount[bracketId]; i < bg->GetMinPlayersPerTeam(); ++i)
                 {

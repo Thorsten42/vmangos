@@ -166,9 +166,10 @@ enum BG_AB_NodeOccupiedCredit
 uint32 const BG_AB_TickIntervals[6] = {0, 12000, 9000, 6000, 3000, 1000};
 uint32 const BG_AB_TickPoints[6] = {0, 10, 10, 10, 10, 30};
 
-// Honor granted depending on player's level
-uint32 const BG_AB_PerTickHonor[MAX_BATTLEGROUND_BRACKETS] = {41, 68, 113, 189, 198};
-uint32 const BG_AB_WinMatchHonor[MAX_BATTLEGROUND_BRACKETS] = {41, 68, 113, 189, 198};
+// Honor granted depending on player's level, by BattleGround::GetLevelRangeIndex (1, 2-9, 10-19, ..., 50-59, 60); below level 20
+// the 20-29 value
+uint32 const BG_AB_PerTickHonor[MAX_BATTLEGROUND_BRACKETS] = {41, 41, 41, 41, 68, 113, 189, 198};
+uint32 const BG_AB_WinMatchHonor[MAX_BATTLEGROUND_BRACKETS] = {41, 41, 41, 41, 68, 113, 189, 198};
 
 // WorldSafeLocs ids for 5 nodes, and for ally, and horde starting location
 uint32 const BG_AB_GraveyardIds[7] = {895, 894, 893, 897, 896, 898, 899};

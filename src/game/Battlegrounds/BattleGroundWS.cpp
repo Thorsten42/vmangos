@@ -228,7 +228,7 @@ void BattleGroundWS::EventPlayerCapturedFlag(Player* source)
         UpdateWorldState(BG_WS_FLAG_TAKEN_ALLIANCE, 0);
     }
     //for flag capture is reward distributed according level range
-    RewardHonorToTeam(BG_WSG_FlagCapturedHonor[GetBracketId()], source->GetTeam());
+    RewardHonorToTeam(BG_WSG_FlagCapturedHonor[GetLevelRangeIndex()], source->GetTeam());
 
     // despawn flags
     SpawnEvent(WS_EVENT_FLAG_A, 0, false, true);
@@ -623,21 +623,21 @@ void BattleGroundWS::EndBattleGround(Team winner)
     // Completing bonus during holidays. Factions reveive honor, win or lose.
     if (isBGWeekend)
     {
-        RewardHonorToTeam(BG_WSG_WinMatchHonorBonusCompleteHolidays[GetBracketId()], ALLIANCE);
-        RewardHonorToTeam(BG_WSG_WinMatchHonorBonusCompleteHolidays[GetBracketId()], HORDE);
+        RewardHonorToTeam(BG_WSG_WinMatchHonorBonusCompleteHolidays[GetLevelRangeIndex()], ALLIANCE);
+        RewardHonorToTeam(BG_WSG_WinMatchHonorBonusCompleteHolidays[GetLevelRangeIndex()], HORDE);
     }
     //win reward
     if (winner == ALLIANCE)
     {
-        RewardHonorToTeam(BG_WSG_WinMatchHonor[GetBracketId()], ALLIANCE);
+        RewardHonorToTeam(BG_WSG_WinMatchHonor[GetLevelRangeIndex()], ALLIANCE);
         if (isBGWeekend)
-            RewardHonorToTeam(BG_WSG_WinMatchHonorHolidays[GetBracketId()], ALLIANCE);
+            RewardHonorToTeam(BG_WSG_WinMatchHonorHolidays[GetLevelRangeIndex()], ALLIANCE);
     }
     if (winner == HORDE)
     {
-        RewardHonorToTeam(BG_WSG_WinMatchHonor[GetBracketId()], HORDE);
+        RewardHonorToTeam(BG_WSG_WinMatchHonor[GetLevelRangeIndex()], HORDE);
         if (isBGWeekend)
-            RewardHonorToTeam(BG_WSG_WinMatchHonorHolidays[GetBracketId()], HORDE);
+            RewardHonorToTeam(BG_WSG_WinMatchHonorHolidays[GetLevelRangeIndex()], HORDE);
     }
 
     BattleGround::EndBattleGround(winner);

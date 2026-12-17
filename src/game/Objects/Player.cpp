@@ -20291,37 +20291,38 @@ bool Player::GetBGAccessByLevel(BattleGroundTypeId bgTypeId) const
     return true;
 }
 
+// Brackets are 10 levels from the template's min level. A template with min level 0 has a bracket for level 1 alone, then
+// 2-9, 10-19, ..., 50-59 and 60 (8 brackets). The max level is exclusive.
 uint32 Player::GetMinLevelForBattleGroundBracketId(BattleGroundBracketId bracket_id, BattleGroundTypeId bgTypeId)
 {
-    if (bgTypeId == BATTLEGROUND_AV)
-        return 51;
-    if (bgTypeId == BATTLEGROUND_AB)
-        bracket_id = BattleGroundBracketId(uint32(bracket_id) + 1);
-
     if (bracket_id > BG_BRACKET_ID_LAST)
         bracket_id = BG_BRACKET_ID_LAST;
 
     BattleGround* bg = sBattleGroundMgr.GetBattleGroundTemplate(bgTypeId);
     ASSERT(bg);
-    if (bgTypeId == BATTLEGROUND_AB)
-        return 10 * bracket_id + bg->GetMinLevel() - 10;
-    else
-        return 10 * bracket_id + bg->GetMinLevel();
+
+    if (bg->GetMinLevel())
+        return bg->GetMinLevel() + 10 * bracket_id;
+
+    if (bracket_id == BG_BRACKET_ID_FIRST)
+        return 1;
+    if (bracket_id == 1)
+        return 2;
+    return (bracket_id - 1) * 10;
 }
 
 uint32 Player::GetMaxLevelForBattleGroundBracketId(BattleGroundBracketId bracket_id, BattleGroundTypeId bgTypeId)
 {
-    if (bgTypeId == BATTLEGROUND_AV)
-        return 61;
-    // a registered type's last bracket holds every level up to the type's max level
-    if (bgTypeId >= MAX_BUILTIN_BATTLEGROUND_TYPE_ID && bracket_id >= BG_BRACKET_ID_LAST)
+    BattleGround* bg = sBattleGroundMgr.GetBattleGroundTemplate(bgTypeId);
+    ASSERT(bg);
+
+    if (!bg->GetMinLevel())
     {
-        BattleGround* bg = sBattleGroundMgr.GetBattleGroundTemplate(bgTypeId);
-        ASSERT(bg);
-        return bg->GetMaxLevel() + 1;
+        if (bracket_id == BG_BRACKET_ID_FIRST)
+            return 2;
+        if (bracket_id == 1)
+            return 10;
     }
-    if (bracket_id >= BG_BRACKET_ID_LAST || (bgTypeId == BATTLEGROUND_AB && bracket_id == (BG_BRACKET_ID_LAST - 1)))
-        return (GetMinLevelForBattleGroundBracketId(BG_BRACKET_ID_LAST, bgTypeId) + 1);
 
     return GetMinLevelForBattleGroundBracketId(bracket_id, bgTypeId) + 10;
 }
@@ -20340,6 +20341,13 @@ BattleGroundBracketId Player::GetBattleGroundBracketIdFromLevel(BattleGroundType
         return BG_BRACKET_ID_NONE;
 
     uint32 bracket_id = (level - bg->GetMinLevel()) / 10;
+    if (!bg->GetMinLevel())
+    {
+        // level 1 has its own bracket, the others move up by one
+        if (level <= 1)
+            return BG_BRACKET_ID_FIRST;
+        ++bracket_id;
+    }
     if (bracket_id >= MAX_BATTLEGROUND_BRACKETS)
         return BG_BRACKET_ID_LAST;
 
