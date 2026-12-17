@@ -76,6 +76,7 @@ enum McmHookId : std::uint32_t
     MCM_HOOK_PLAYER_REST = 41,              // the rested XP pool: its growth, its new value and the bonus of a kill (McmHookPlayerRest)
     MCM_HOOK_CREATURE_KILL_TAP = 42,        // Unit::Kill of a creature: whether its tapper gets the kill rewards although others did most of the damage (McmHookCreatureKillTap)
     MCM_HOOK_INSTANCE_RESET_PLAYERS = 43,   // DungeonMap::Reset with players inside: whether they lose instance validity (0 kill XP, homebind countdown) (McmHookInstanceResetPlayers)
+    MCM_HOOK_PLAYER_HOMEBIND_EXPIRE = 44,   // notification: Player::UpdateHomebindTime, the homebind countdown of an invalid instance ended, before the teleport home (McmHookPlayerHomebindExpire)
     MCM_HOOK_COUNT
 };
 
@@ -418,6 +419,12 @@ struct McmHookUnitKilled : McmHookArgs
     void* killer;                   // Unit*
     void* victim;                   // Player*
     void const* spell_info;         // SpellEntry const*, may be nullptr
+};
+
+struct McmHookPlayerHomebindExpire : McmHookArgs
+{
+    void* player;                   // Player*: still in the instance; the core teleports it to its homebind right after the hook
+    std::uint32_t death_state;      // DeathState of the player when the countdown ended (3 = DEAD, a released ghost)
 };
 
 #endif

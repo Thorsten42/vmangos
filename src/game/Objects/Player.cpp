@@ -19514,6 +19514,15 @@ void Player::UpdateHomebindTime(uint32 time)
     {
         if (time >= m_homebindTimer)
         {
+            // MCM: a module may act on the player before the teleport (MCM_HOOK_PLAYER_HOMEBIND_EXPIRE, Mcm/McmHooks.h)
+            if (McmHookWanted(MCM_HOOK_PLAYER_HOMEBIND_EXPIRE))
+            {
+                McmHookPlayerHomebindExpire mcmHook;
+                McmHookInit(mcmHook, MCM_HOOK_PLAYER_HOMEBIND_EXPIRE);
+                mcmHook.player = this;
+                mcmHook.death_state = uint32(GetDeathState());
+                McmFireHook(mcmHook);
+            }
             // teleport to homebind location
             TeleportToHomebind();
             m_homebindTimer = 0;
