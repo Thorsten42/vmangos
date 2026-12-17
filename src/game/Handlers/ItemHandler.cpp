@@ -717,6 +717,14 @@ void WorldSession::SendListInventory(ObjectGuid vendorguid, uint8 menu_type)
 {
     Creature* pCreature = GetPlayer()->GetNPCIfCanInteractWith(vendorguid, UNIT_NPC_FLAG_VENDOR);
 
+    // A creature without the vendor flag may list its goods to a player a script allowed (Player::canSeeVendorList).
+    if (!pCreature && GetPlayer()->canSeeVendorList)
+    {
+        Creature* creature = GetPlayer()->GetMap()->GetAnyTypeCreature(vendorguid);
+        if (creature && creature->IsWithinDistInMap(GetPlayer(), INTERACTION_DISTANCE))
+            pCreature = creature;
+    }
+
     if (!pCreature)
     {
         sLog.Out(LOG_BASIC, LOG_LVL_DEBUG, "WORLD: SendListInventory - %s not found or you can't interact with him.", vendorguid.GetString().c_str());

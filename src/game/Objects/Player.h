@@ -2600,6 +2600,13 @@ class Player final: public Unit
         std::atomic<int32> m_hardcoreMessageLevel{-1};
         void MailHardcoreReward(uint32 itemId, char const* subject, std::string const& body);
 
+    public:
+        // A script sets it to let this player open the vendor list of a creature that has no vendor flag (checked in
+        // WorldSession::SendListInventory and Player::BuyItemFromVendor, within interaction distance).
+        bool canSeeVendorList = false;
+
+    private:
+
         // MCM: one-time layout reserve, the last member (Mcm/McmReserved.h)
         MCM_RESERVED_BLOCK;
 };

@@ -19032,6 +19032,15 @@ bool Player::BuyItemFromVendor(ObjectGuid vendorGuid, uint32 item, uint8 count, 
     }
 
     Creature* pCreature = GetNPCIfCanInteractWith(vendorGuid, UNIT_NPC_FLAG_VENDOR);
+
+    // A creature without the vendor flag may sell to a player a script allowed (canSeeVendorList).
+    if (!pCreature && canSeeVendorList)
+    {
+        Creature* creature = GetMap()->GetAnyTypeCreature(vendorGuid);
+        if (creature && creature->IsWithinDistInMap(this, INTERACTION_DISTANCE))
+            pCreature = creature;
+    }
+
     if (!pCreature)
     {
         sLog.Out(LOG_BASIC, LOG_LVL_DEBUG, "WORLD: BuyItemFromVendor - %s not found or you can't interact with him.", vendorGuid.GetString().c_str());
