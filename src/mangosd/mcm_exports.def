@@ -6744,3 +6744,4 @@ EXPORTS
     ?GetWeaponAttackType@SpellEntry@@QEBA?AW4WeaponAttackType@@XZ
     ?sLockStore@@3V?$DBCStorage@ULockEntry@@@@A DATA
     ?IsOutdoors@TerrainInfo@@QEBA_NMMM@Z
+    ?GetDynObject@PersistentAreaAura@@QEBAPEAVDynamicObject@@XZ
