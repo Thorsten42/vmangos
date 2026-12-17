@@ -1251,9 +1251,6 @@ class Player final: public Unit
         void CheckInfernoInvite();
         HardcoreInteractionResult HandleHardcoreInteraction(Player const* target, bool checkLevelDiff) const;
         static char const* HardcoreResultToString(HardcoreInteractionResult result);
-        // hides Unit::HasHCImmunity, which asks this one for a player
-        bool HasHCImmunity() const;
-        void SetHCImmunityTimer(uint32 secs) { m_hardcoreImmunityTime = time(nullptr) + secs; }
         void ScheduleHardcoreItemSave() { if (!m_hardcoreSaveItemsTimer) m_hardcoreSaveItemsTimer = 1 * IN_MILLISECONDS; }
         uint32 GetTotalDeaths() const { return m_totalDeaths; }
         bool HasCustomFlag(CustomPlayerFlags flag) const { return (m_customFlags & flag) == flag; }

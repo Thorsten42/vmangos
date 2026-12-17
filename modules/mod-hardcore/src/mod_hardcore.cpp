@@ -7,6 +7,7 @@
 #include "scriptPCH.h"
 #include "Config/Config.h"
 #include "Mcm/McmHooks.h"
+#include "mod_hardcore_internal.h"
 #include "../../mod-player-state/src/mod_player_state_api.h"
 #include "../../mod-shop/src/mod_shop_api.h"
 #include <set>
@@ -300,6 +301,8 @@ namespace mod_hardcore
 
         bool OnMcmHook(uint32 id, McmHookArgs const* args) override
         {
+            if (OnRulesHook(id, args))
+                return true;
             if (id == MCM_HOOK_PLAYER_HARDCORE_STATUS && args && args->size >= sizeof(McmHookPlayerHardcoreStatus))
             {
                 auto const* hook = static_cast<McmHookPlayerHardcoreStatus const*>(args);
@@ -370,6 +373,7 @@ void Addmod_hardcoreScripts()
     CharacterDatabase.DirectExecute("CREATE TABLE IF NOT EXISTS `character_titles` (`guid` int(10) unsigned NOT NULL DEFAULT 0, `title` int(10) unsigned NOT NULL DEFAULT 0, `active` tinyint(4) NOT NULL DEFAULT 0, PRIMARY KEY (`guid`, `title`)) ENGINE=InnoDB DEFAULT CHARSET=utf8");
     new mod_hardcore::HardcorePlayer();
     new mod_hardcore::HardcoreWorld();
+    mod_hardcore::RegisterRules();
 
     Script* newscript = new Script;
     newscript->Name = "npc_mysterious_stranger";

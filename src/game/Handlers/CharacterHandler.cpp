@@ -677,9 +677,6 @@ void WorldSession::HandlePlayerLogin(LoginQueryHolder *holder)
         pCurrChar->LoadPet();
     }
 
-    // TortoiseWoW: hardcore characters are safe for a moment after login.
-    if (pCurrChar->IsHardcore())
-        pCurrChar->SetHCImmunityTimer(20);
     pCurrChar->CheckInfernoInvite();
 
     if (pCurrChar->HasFlag(PLAYER_FLAGS, PLAYER_FLAGS_CONTESTED_PVP))

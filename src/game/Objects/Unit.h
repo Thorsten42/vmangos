@@ -1186,9 +1186,6 @@ class Unit : public SpellCaster
         bool IsInRaidWith(Unit const* unit) const;
 
         bool IsPvP() const { return HasFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_PVP); }
-        // TortoiseWoW: a hardcore character shortly after login, disconnect or a transport ride
-        // takes no environmental damage and draws no aggro. Not virtual: Unit's vtable is part of the module ABI.
-        bool HasHCImmunity() const;
         void SetPvP(bool state);
         bool IsPvPContested() const;
         void SetPvPContested(bool state);

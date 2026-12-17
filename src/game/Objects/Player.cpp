@@ -721,8 +721,8 @@ uint32 Player::EnvironmentalDamage(EnvironmentalDamageType type, uint32 damage)
     if (!IsAlive() || IsGameMaster())
         return 0;
 
-    // TortoiseWoW: no environmental damage on a transport, nor during hardcore immunity
-    if (GetTransport() || HasHCImmunity())
+    // no environmental damage on a transport
+    if (GetTransport())
         return 0;
     if (McmHookWanted(MCM_HOOK_PLAYER_ENV_DAMAGE))
     {
@@ -1020,9 +1020,9 @@ bool Player::CheckMirrorTimerActivation(MirrorTimer::Type timer) const
     switch (timer)
     {
         case MirrorTimer::FATIGUE:
-            return (IsInHighSea() && !IsTaxiFlying() && !GetTransport() && !HasHCImmunity());
+            return (IsInHighSea() && !IsTaxiFlying() && !GetTransport());
         case MirrorTimer::BREATH:
-            return (IsUnderwater() && GetWaterBreathingInterval() && !HasHCImmunity());
+            return (IsUnderwater() && GetWaterBreathingInterval());
         case MirrorTimer::FEIGNDEATH:
             return (IsFeigningDeath());
         case MirrorTimer::ENVIRONMENTAL:
@@ -1165,18 +1165,6 @@ void Player::SetHardcoreStatus(uint8 status)
         mcmHook.new_status = status;
         ScriptRegistry<WorldScript>::ForEach([&](WorldScript* script) { script->OnMcmHook(mcmHook.id, &mcmHook); });
     }
-}
-
-bool Player::HasHCImmunity() const
-{
-    if (!m_hardcoreImmunityTime)
-        return false;
-
-    if (m_hardcoreImmunityTime >= time(nullptr))
-        return true;
-
-    m_hardcoreImmunityTime = 0;
-    return false;
 }
 
 Player::HardcoreInteractionResult Player::HandleHardcoreInteraction(Player const* target, bool checkLevelDiff) const
@@ -1814,8 +1802,6 @@ void Player::OnDisconnected()
         if (GetCurrentCinematicEntry() != 0)
             CinematicEnd();
 
-        if (IsHardcore())
-            SetHCImmunityTimer(20);
         if (McmHookWanted(MCM_HOOK_PLAYER_GRACE_EVENT))
         {
             McmHookPlayerGraceEvent mcmHook;

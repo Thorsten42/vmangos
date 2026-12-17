@@ -1097,9 +1097,6 @@ void WorldSession::HandleMoverRelocation(Unit* pMover, MovementInfo& movementInf
 
     if (pMover->m_movementInfo.HasMovementFlag(MOVEFLAG_ONTRANSPORT))
     {
-        // TortoiseWoW: against fall damage from transport glitches
-        if (pPlayerMover && pPlayerMover->IsHardcore())
-            pPlayerMover->SetHCImmunityTimer(10);
         if (pPlayerMover && McmHookWanted(MCM_HOOK_PLAYER_GRACE_EVENT))
         {
             McmHookPlayerGraceEvent mcmHook;

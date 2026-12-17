@@ -30,9 +30,6 @@ int BasicAI::Permissible(Creature const* creature)
 
 bool BasicAI::IsProximityAggroAllowedFor(Unit* pTarget) const
 {
-    // TortoiseWoW: hardcore characters shortly after login, disconnect or a transport ride
-    if (pTarget->HasHCImmunity())
-        return false;
     if (McmHookWanted(MCM_HOOK_CREATURE_CAN_AGGRO))
     {
         McmHookCreatureCanAggro mcmHook;

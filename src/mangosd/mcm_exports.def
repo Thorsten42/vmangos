@@ -3822,8 +3822,6 @@ EXPORTS
     ?HasGeneratedLoot@Item@@QEBA_NXZ
     ?HasGeneratedLootSecondary@Item@@QEBA_NXZ
     ?HasGroupFlag@CreatureGroup@@QEBA_NI@Z
-    ?HasHCImmunity@Player@@QEBA_NXZ
-    ?HasHCImmunity@Unit@@QEBA_NXZ
     ?HasImmunityFlag@Creature@@QEBA_NW4CreatureImmunityFlags@@@Z
     ?HasInArc@WorldObject@@QEBA_NMMM@Z
     ?HasInArc@WorldObject@@QEBA_NPEBV1@MM@Z
@@ -5796,7 +5794,6 @@ EXPORTS
     ?SetGuidValue@Object@@QEAAXGAEBVObjectGuid@@@Z
     ?SetGuildIdInvited@Player@@QEAAXI@Z
     ?SetHCChat@Player@@QEAAX_N@Z
-    ?SetHCImmunityTimer@Player@@QEAAXI@Z
     ?SetHardcoreMessageLevel@Player@@QEAAXH@Z
     ?SetHardcoreStatus@Player@@QEAAXE@Z
     ?SetHealth@Unit@@QEAAXI@Z

@@ -1050,12 +1050,6 @@ uint32 Unit::DealDamage(Unit* pVictim, uint32 damage, CleanDamage const* cleanDa
 #undef SKIP_STEALTH
 }
 
-bool Unit::HasHCImmunity() const
-{
-    Player const* pPlayer = ToPlayer();
-    return pPlayer && pPlayer->HasHCImmunity();
-}
-
 void Unit::Kill(Unit* pVictim, SpellEntry const* spellProto, bool durabilityLoss)
 {
     // find player: owner of controlled `this` or `this` itself maybe
