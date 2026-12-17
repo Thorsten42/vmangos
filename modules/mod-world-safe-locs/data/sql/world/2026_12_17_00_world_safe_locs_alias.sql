@@ -3,7 +3,7 @@
 -- same places (battleground_template start points, BattleGroundWS.h, BattleGroundAB.h/.cpp, BattleGroundAV.h/.cpp); the
 -- WS and AB locations are the same points (0 yd), the AV graveyards are TortoiseWoW's moved ones.
 -- Not here: AV Snowfall graveyard 169 -> 47. 169 is TortoiseWoW's own location on map 821 (game_graveyard_zone 5722), so it
--- cannot be given another record.
+-- cannot be given another record; it is a map alias (2026_12_17_01_world_safe_locs_map_alias.sql).
 CREATE TABLE IF NOT EXISTS `world_safe_locs_alias` (
   `id` int(10) unsigned NOT NULL COMMENT 'WorldSafeLocs id the core asks for (1.12 numbering)',
   `target_id` int(10) unsigned NOT NULL COMMENT 'WorldSafeLocs.dbc id of the data set',
