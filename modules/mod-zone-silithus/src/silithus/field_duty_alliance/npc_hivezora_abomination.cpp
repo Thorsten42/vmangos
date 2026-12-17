@@ -35,7 +35,7 @@ void npc_hivezora_abomination::MovementInform(uint32_t movementType, uint32_t po
     ++m_currentWaypoint;
     if (m_currentWaypoint < m_waypoints.size())
     {
-        m_creature->GetMotionMaster()->MovePoint(m_currentWaypoint, m_waypoints[m_currentWaypoint], MOVE_RUN_MODE, 0.f, m_waypoints[m_currentWaypoint].orientation);
+        MovePointTo(m_creature, m_currentWaypoint, m_waypoints[m_currentWaypoint], MOVE_RUN_MODE, 0.f, m_waypoints[m_currentWaypoint].orientation);
     }
 }
 
@@ -144,7 +144,7 @@ void npc_hivezora_abomination::BecomeImmune() const
 void npc_hivezora_abomination::BeginPathing()
 {
     m_currentWaypoint = 0;
-    m_creature->GetMotionMaster()->MovePoint(m_currentWaypoint, m_waypoints[m_currentWaypoint], MOVE_RUN_MODE, 0.f, m_waypoints[m_currentWaypoint].orientation);
+    MovePointTo(m_creature, m_currentWaypoint, m_waypoints[m_currentWaypoint], MOVE_RUN_MODE, 0.f, m_waypoints[m_currentWaypoint].orientation);
 }
 
 CreatureAI* npc_hivezora_abomination::GetAI(Creature* pCreature)

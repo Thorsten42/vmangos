@@ -1,4 +1,5 @@
 #include "scriptPCH.h"
+#include "mcm_compat.h"
 #include <array>
 
 namespace mod_miscellaneous
@@ -814,7 +815,7 @@ bool GossipHello_QuestRewardSwap(Player* player, Creature* creature)
                 reward.potentialItem.count = itrQuest.second->RewChoiceItemCount[i];
                 s_questRewardSwapData[player->GetGUIDLow()].push_back(reward);
 
-                std::string txt = sObjectMgr.GetItemPrototype(reward.currentItem.itemId)->Name1 + " to " + sObjectMgr.GetItemPrototype(reward.potentialItem.itemId)->Name1;
+                std::string txt = std::string(sObjectMgr.GetItemPrototype(reward.currentItem.itemId)->Name1) + " to " + sObjectMgr.GetItemPrototype(reward.potentialItem.itemId)->Name1;
                 player->ADD_GOSSIP_ITEM(GOSSIP_ICON_INTERACT_2, txt.c_str(), GOSSIP_SENDER_MAIN, s_questRewardSwapData[player->GetGUIDLow()].size());
             }
         }

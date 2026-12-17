@@ -23,6 +23,7 @@ EndScriptData
 */
 
 #include "scriptPCH.h"
+#include "mcm_compat.h"
 #include "boss_omen.h"
 #include "CritterAI.h"
 #include <array>
@@ -741,14 +742,14 @@ bool GossipHello_npc_sayge(Player* pPlayer, Creature* pCreature)
     if (pCreature->IsQuestGiver())
         pPlayer->PrepareQuestMenu(pCreature->GetGUID());
 
-    if (pPlayer->HasSpellCooldown(SPELL_INT) ||
-            pPlayer->HasSpellCooldown(SPELL_ARM) ||
-            pPlayer->HasSpellCooldown(SPELL_DMG) ||
-            pPlayer->HasSpellCooldown(SPELL_RES) ||
-            pPlayer->HasSpellCooldown(SPELL_STR) ||
-            pPlayer->HasSpellCooldown(SPELL_AGI) ||
-            pPlayer->HasSpellCooldown(SPELL_STM) ||
-            pPlayer->HasSpellCooldown(SPELL_SPI))
+    if (HasSpellCooldown(pPlayer, SPELL_INT) ||
+            HasSpellCooldown(pPlayer, SPELL_ARM) ||
+            HasSpellCooldown(pPlayer, SPELL_DMG) ||
+            HasSpellCooldown(pPlayer, SPELL_RES) ||
+            HasSpellCooldown(pPlayer, SPELL_STR) ||
+            HasSpellCooldown(pPlayer, SPELL_AGI) ||
+            HasSpellCooldown(pPlayer, SPELL_STM) ||
+            HasSpellCooldown(pPlayer, SPELL_SPI))
         pPlayer->SEND_GOSSIP_MENU(7393, pCreature->GetGUID());
     else
     {
@@ -814,42 +815,42 @@ bool GossipSelect_npc_sayge(Player* pPlayer, Creature* pCreature, uint32 uiSende
             break;
         case GOSSIP_SENDER_MAIN+1:
             pCreature->CastSpell(pPlayer, SPELL_DMG, true);
-            pPlayer->AddSpellCooldown(SPELL_DMG, 0, time(nullptr) + 7200);
+            AddSpellCooldown(pPlayer, SPELL_DMG, 0, time(nullptr) + 7200);
             SendAction_npc_sayge(pPlayer, pCreature, uiAction);
             break;
         case GOSSIP_SENDER_MAIN+2:
             pCreature->CastSpell(pPlayer, SPELL_RES, true);
-            pPlayer->AddSpellCooldown(SPELL_RES, 0, time(nullptr) + 7200);
+            AddSpellCooldown(pPlayer, SPELL_RES, 0, time(nullptr) + 7200);
             SendAction_npc_sayge(pPlayer, pCreature, uiAction);
             break;
         case GOSSIP_SENDER_MAIN+3:
             pCreature->CastSpell(pPlayer, SPELL_ARM, true);
-            pPlayer->AddSpellCooldown(SPELL_ARM, 0, time(nullptr) + 7200);
+            AddSpellCooldown(pPlayer, SPELL_ARM, 0, time(nullptr) + 7200);
             SendAction_npc_sayge(pPlayer, pCreature, uiAction);
             break;
         case GOSSIP_SENDER_MAIN+4:
             pCreature->CastSpell(pPlayer, SPELL_SPI, true);
-            pPlayer->AddSpellCooldown(SPELL_SPI, 0, time(nullptr) + 7200);
+            AddSpellCooldown(pPlayer, SPELL_SPI, 0, time(nullptr) + 7200);
             SendAction_npc_sayge(pPlayer, pCreature, uiAction);
             break;
         case GOSSIP_SENDER_MAIN+5:
             pCreature->CastSpell(pPlayer, SPELL_INT, true);
-            pPlayer->AddSpellCooldown(SPELL_INT, 0, time(nullptr) + 7200);
+            AddSpellCooldown(pPlayer, SPELL_INT, 0, time(nullptr) + 7200);
             SendAction_npc_sayge(pPlayer, pCreature, uiAction);
             break;
         case GOSSIP_SENDER_MAIN+6:
             pCreature->CastSpell(pPlayer, SPELL_STM, true);
-            pPlayer->AddSpellCooldown(SPELL_STM, 0, time(nullptr) + 7200);
+            AddSpellCooldown(pPlayer, SPELL_STM, 0, time(nullptr) + 7200);
             SendAction_npc_sayge(pPlayer, pCreature, uiAction);
             break;
         case GOSSIP_SENDER_MAIN+7:
             pCreature->CastSpell(pPlayer, SPELL_STR, true);
-            pPlayer->AddSpellCooldown(SPELL_STR, 0, time(nullptr) + 7200);
+            AddSpellCooldown(pPlayer, SPELL_STR, 0, time(nullptr) + 7200);
             SendAction_npc_sayge(pPlayer, pCreature, uiAction);
             break;
         case GOSSIP_SENDER_MAIN+8:
             pCreature->CastSpell(pPlayer, SPELL_AGI, true);
-            pPlayer->AddSpellCooldown(SPELL_AGI, 0, time(nullptr) + 7200);
+            AddSpellCooldown(pPlayer, SPELL_AGI, 0, time(nullptr) + 7200);
             SendAction_npc_sayge(pPlayer, pCreature, uiAction);
             break;
     }

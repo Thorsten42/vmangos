@@ -142,7 +142,7 @@ struct boss_kruulAI : public ScriptedAI
         {
             if (DoCastSpellIfCan(m_creature->GetVictim(), SPELL_REMORSELESS_STRIKES) == CAST_OK)
             {
-                m_creature->SendAttackStateUpdate(HITINFO_AFFECTS_VICTIM, m_creature->GetVictim(), 0, SPELL_SCHOOL_MASK_NORMAL, 0, 0, 0, VICTIMSTATE_NORMAL, 0);
+                m_creature->SendAttackStateUpdate(HITINFO_AFFECTS_VICTIM, m_creature->GetVictim(), SPELL_SCHOOL_MASK_NORMAL, 0, 0, 0, VICTIMSTATE_NORMAL, 0);
                 m_remorselessStrikesTimer = 4000;
             }
         }

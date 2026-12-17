@@ -1,4 +1,6 @@
 #include "scriptPCH.h"
+#include "mcm_compat.h"
+#include "Bag.h"
 #include "Utilities/EventProcessor.h"
 #include <algorithm>
 
@@ -6,11 +8,6 @@ namespace mod_miscellaneous
 {
 
 
-template <typename EntityT, typename Functor>
-void DoAfterTime(EntityT* entity, uint32 p_time, Functor&& function)
-{
-    entity->m_Events.AddEvent(new LambdaBasicEvent<Functor>(std::move(function)), entity->m_Events.CalculateTime(p_time));
-}
 
 
 class DemorphAfterTime : public BasicEvent 
@@ -223,7 +220,7 @@ bool ItemUseSpell_hairdye(Player* pPlayer, Item* pItem, const SpellCastTargets&)
     case 80664: color = pPlayer->GetGender() == GENDER_MALE ? 0 : 4; break; // Black 
     }
     pPlayer->SetByteValue(PLAYER_BYTES, 3, color);
-    pPlayer->UpdateAppearance();
+    UpdateAppearance(pPlayer);
     return false;
 }
 
@@ -510,7 +507,7 @@ bool ItemUseSpell_item_supercharged_chronoboon_displacer(Player* pPlayer, Item* 
 		{
 			DoAfterTime(pPlayer, 1500, [player = pPlayer, spellId = spellInfo->Id]()
 			{
-				player->RemoveSpellCooldown(spellId, true);
+				RemoveSpellCooldown(player, spellId, true);
 			});
 		}
 	}
@@ -529,7 +526,7 @@ bool ItemUseSpell_item_chronoboon_displacer(Player* pPlayer, Item* pItem, const 
 		{
 			DoAfterTime(pPlayer, 1500, [player = pPlayer, spellId = spellInfo->Id]()
 			{
-				player->RemoveSpellCooldown(spellId, true);
+				RemoveSpellCooldown(player, spellId, true);
 			}
 			);
 		}
@@ -584,7 +581,7 @@ bool ItemUseSpell_item_warlock_soulwell_ritual(Player* pPlayer, Item* pItem, con
 
 		DoAfterTime(pPlayer, 1500, [player = pPlayer, spellId = spellInfo->Id]()
 		{
-			player->RemoveSpellCooldown(spellId, true);
+			RemoveSpellCooldown(player, spellId, true);
 		});
 	}
 	return true;
@@ -629,15 +626,15 @@ struct go_survival_tent : public GameObjectAI
             if (m_uiUpdateTimer < uiDiff)
             {
                 std::list<Player*> players;
-                MaNGOS::AnyPlayerInObjectRangeCheck check(me, 10.0f);
-                MaNGOS::PlayerListSearcher<MaNGOS::AnyPlayerInObjectRangeCheck> searcher(players, check);
+                AnyPlayerInObjectRangeCheck check(me, 10.0f);
+                MaNGOS::PlayerListSearcher<AnyPlayerInObjectRangeCheck> searcher(players, check);
 
                 Cell::VisitWorldObjects(me, searcher, 10.0f);
 
                 for (Player* pPlayer : players)
                 {
                     pPlayer->SetFlag(PLAYER_FLAGS, PLAYER_FLAGS_RESTING);
-                    pPlayer->AddRestBonus(sObjectMgr.GetXPForLevel(pPlayer->GetLevel()) * Player::RESTED_XP_TENT_RATE, pPlayer->GetRestBonusCap(Player::RESTED_XP_TENT_CAP));
+                    AddTentRestBonus(pPlayer);
                 }
                 m_uiUpdateTimer = 1000;
             }
@@ -679,8 +676,8 @@ struct go_campfire_rested : public GameObjectAI
             if (m_uiUpdateTimer < uiDiff)
             {
                 std::list<Player*> players;
-                MaNGOS::AnyPlayerInObjectRangeCheck check(me, 5.0f);
-                MaNGOS::PlayerListSearcher<MaNGOS::AnyPlayerInObjectRangeCheck> searcher(players, check);
+                AnyPlayerInObjectRangeCheck check(me, 5.0f);
+                MaNGOS::PlayerListSearcher<AnyPlayerInObjectRangeCheck> searcher(players, check);
 
                 Cell::VisitWorldObjects(me, searcher, 5.0f);
 
@@ -1060,8 +1057,8 @@ struct refreshment_portal_clicks : public GameObjectAI
         if (m_uiUpdateTimer < uiDiff)
         {
             std::list<Player*> players;
-            MaNGOS::AnyPlayerInObjectRangeCheck check(me, 5.0f, true, false);
-            MaNGOS::PlayerListSearcher<MaNGOS::AnyPlayerInObjectRangeCheck> searcher(players, check);
+            AnyPlayerInObjectRangeCheck check(me, 5.0f, true, false);
+            MaNGOS::PlayerListSearcher<AnyPlayerInObjectRangeCheck> searcher(players, check);
 
             Cell::VisitWorldObjects(me, searcher, 1.0f);
 
@@ -1232,8 +1229,8 @@ struct soulwell_portal_clicks : public GameObjectAI
         if (m_uiUpdateTimer < uiDiff)
         {
             std::list<Player*> players;
-            MaNGOS::AnyPlayerInObjectRangeCheck check(me, 5.0f, true, false);
-            MaNGOS::PlayerListSearcher<MaNGOS::AnyPlayerInObjectRangeCheck> searcher(players, check);
+            AnyPlayerInObjectRangeCheck check(me, 5.0f, true, false);
+            MaNGOS::PlayerListSearcher<AnyPlayerInObjectRangeCheck> searcher(players, check);
 
             Cell::VisitWorldObjects(me, searcher, 1.0f);
 
@@ -1391,7 +1388,7 @@ bool GossipHello_npc_shivering_moonkin(Player* pPlayer, Creature* pCreature)
     if (pCreature->HasAura(MOONKIN_FED))
     {
         pCreature->MonsterSay(66114);
-        pCreature->SendPlaySpellVisual(SPELL_VISUAL_KIT_DRINK);
+        pCreature->SendPlaySpellVisualKit(SPELL_VISUAL_KIT_DRINK);
     }
     else
     {
@@ -1417,7 +1414,7 @@ bool GossipSelect_npc_shivering_moonkin(Player* pPlayer, Creature* pCreature, ui
     {
         pCreature->MonsterSay(66114);
         pCreature->MonsterTextEmote(90319);
-        pCreature->SendPlaySpellVisual(SPELL_VISUAL_KIT_DRINK);
+        pCreature->SendPlaySpellVisualKit(SPELL_VISUAL_KIT_DRINK);
         pPlayer->AddItem(51248); // Add Snow Covered Feather
         if (pPlayer->HasItemCount(EGGNOG_ITEM, 1, false))
         {
@@ -1545,7 +1542,7 @@ bool GossipSelect_npc_vip_invite(Player* pPlayer, Creature* pCreature, uint32 /*
         auto faction1 = sObjectMgr.GetFactionEntry(21); // Booty Bay
         if (faction1)
         {
-            pPlayer->GetReputationMgr().SetSingleReputation(faction1, -12000);
+            SetSingleReputation(pPlayer, faction1, -12000);
 
             if (CreatureInfo const* cInfo = sObjectMgr.GetCreatureTemplate(60333))
                 pPlayer->KilledMonster(cInfo, ObjectGuid());
@@ -3285,7 +3282,7 @@ struct go_shadowforge_cage : public GameObjectAI
         GameObjectAI::SetData(id, value);
     }
 
-    virtual const char* GetDebugInfo() override
+    virtual const char* GetDebugInfo()
     {
         sprintf(DebugInfo, "BackTimer %u", BackTimer);
         return DebugInfo;
@@ -5417,8 +5414,8 @@ struct npc_zuljinAI : public ScriptedAI
                 eventInProgress = true;
 
                 std::list<Player*> players;
-                MaNGOS::AnyPlayerInObjectRangeCheck check(me, 2.0f, true, false);
-                MaNGOS::PlayerListSearcher<MaNGOS::AnyPlayerInObjectRangeCheck> searcher(players, check);
+                AnyPlayerInObjectRangeCheck check(me, 2.0f, true, false);
+                MaNGOS::PlayerListSearcher<AnyPlayerInObjectRangeCheck> searcher(players, check);
                 Cell::VisitWorldObjects(me, searcher, 2.0f);
                 for (Player* pPlayer : players)
                     if (pPlayer->GetQuestStatus(65008) == QUEST_STATUS_INCOMPLETE)

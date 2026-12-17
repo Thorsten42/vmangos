@@ -173,7 +173,7 @@ struct go_wind_stoneAI : public GameObjectAI
         return textId;
     }
 
-    bool OnActivateBySpell(WorldObject* caster, uint32 spellId, uint32 action) override
+    bool OnActivateBySpell(SpellCaster* caster, uint32 spellId, uint32 action) override
     {
         uint32 npcEntry = 0;
         static constexpr uint32 templars[] = { 15209, 15211, 15212, 15307 };

@@ -1,4 +1,5 @@
 #include "scriptPCH.h"
+#include "mcm_compat.h"
 #include "Chat.h"
 #include "ptr.hpp"
 #include "ItemPrototype.h"
@@ -16,7 +17,7 @@ struct ptr_npc_keklordAI : public ScriptedAI
 
     void Reset() override
     {
-        if (sWorld.getConfig(CONFIG_BOOL_PTR))
+        if (IsPtr())
         {
             m_creature->SetFlag(UNIT_NPC_FLAGS, UNIT_NPC_FLAG_GOSSIP);
         }
@@ -26,7 +27,7 @@ struct ptr_npc_keklordAI : public ScriptedAI
 
     void UpdateAI(const uint32 uiDiff) override
     {
-        if (!sWorld.getConfig(CONFIG_BOOL_PTR) && m_creature->HasFlag(UNIT_NPC_FLAGS, UNIT_NPC_FLAG_GOSSIP))
+        if (!IsPtr() && m_creature->HasFlag(UNIT_NPC_FLAGS, UNIT_NPC_FLAG_GOSSIP))
         {
             m_creature->RemoveFlag(UNIT_NPC_FLAGS, UNIT_NPC_FLAG_GOSSIP);
         }
@@ -42,7 +43,7 @@ struct ptr_npc_vendorAI : public ScriptedAI
 
     void Reset() override
     {
-        if (sWorld.getConfig(CONFIG_BOOL_PTR))
+        if (IsPtr())
         {
             m_creature->SetFlag(UNIT_NPC_FLAGS, UNIT_NPC_FLAG_VENDOR);
         }
@@ -52,7 +53,7 @@ struct ptr_npc_vendorAI : public ScriptedAI
 
     void UpdateAI(const uint32 uiDiff) override
     {
-        if (!sWorld.getConfig(CONFIG_BOOL_PTR) && m_creature->HasFlag(UNIT_NPC_FLAGS, UNIT_NPC_FLAG_VENDOR))
+        if (!IsPtr() && m_creature->HasFlag(UNIT_NPC_FLAGS, UNIT_NPC_FLAG_VENDOR))
         {
             m_creature->RemoveFlag(UNIT_NPC_FLAGS, UNIT_NPC_FLAG_VENDOR);
         }
@@ -162,7 +163,7 @@ bool GossipHello_ptr_npc_keklord(Player* pPlayer, Creature* pCreature)
     if (!pPlayer || !pCreature)
         return false;
 
-    if (!sWorld.getConfig(CONFIG_BOOL_PTR))
+    if (!IsPtr())
         return false;
 
     switch (pPlayer->GetClass())
