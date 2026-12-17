@@ -49,3 +49,5 @@ mod-generic-spell-ai
 mod-arena
 # 2026-12-17: minimap addon battleground queue (TW_BGQueue), core API minor 46
 mod-bg-queue
+# 2026-12-17: experience rules of TortoiseWoW (kill, group, quest, exploration, rest), core API minor 48+
+mod-xp-rules
