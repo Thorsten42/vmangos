@@ -387,6 +387,34 @@ bool McmAddWorldSafeLocAlias(uint32 aliasId, uint32 targetId)
     return sWorldSafeLocsStore.AddAlias(aliasId, targetId);
 }
 
+namespace
+{
+    // (core id, map the caller expects) -> dbc id; written at start-up only, read-only once the registries are sealed
+    std::map<std::pair<uint32, uint32>, uint32>& WorldSafeLocMapAliases() { static std::map<std::pair<uint32, uint32>, uint32> m; return m; }
+}
+
+bool McmAddWorldSafeLocMapAlias(uint32 id, uint32 mapId, uint32 targetId)
+{
+    if (Sealed("WorldSafeLocs map alias"))
+        return false;
+    WorldSafeLocsEntry const* target = sWorldSafeLocsStore.LookupEntry(targetId);
+    if (!target || target->map_id != mapId)
+        return false;
+    return WorldSafeLocMapAliases().emplace(std::make_pair(id, mapId), targetId).second;
+}
+
+WorldSafeLocsEntry const* McmWorldSafeLocOnMap(uint32 id, uint32 mapId)
+{
+    auto const& aliases = WorldSafeLocMapAliases();
+    if (!aliases.empty())
+    {
+        auto itr = aliases.find(std::make_pair(id, mapId));
+        if (itr != aliases.end())
+            return sWorldSafeLocsStore.LookupEntry(itr->second);
+    }
+    return sWorldSafeLocsStore.LookupEntry(id);
+}
+
 void McmRunAreaTriggerHooks(Player* player, uint32 triggerId)
 {
     for (McmAreaTriggerFn fn : AreaTriggerHooks())

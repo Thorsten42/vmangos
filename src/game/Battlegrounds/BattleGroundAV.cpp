@@ -23,6 +23,7 @@
 #include "BattleGround.h"
 #include "BattleGroundAV.h"
 #include "Mcm/McmHooks.h"
+#include "Mcm/McmExtensions.h"
 #include "BattleGroundMgr.h"
 #include "Creature.h"
 #include "GameObject.h"
@@ -1461,7 +1462,7 @@ WorldSafeLocsEntry const* BattleGroundAV::GetClosestGraveYard(Player* player)
 
     BattleGroundAVTeamIndex teamIdx = GetAVTeamIndexByTeamId(player->GetTeam());
     // Defaut graveyard is ghost in the starting-cave
-    WorldSafeLocsEntry const* graveyard = sWorldSafeLocsStore.LookupEntry(BG_AV_GraveyardIds[teamIdx + 7]);
+    WorldSafeLocsEntry const* graveyard = McmWorldSafeLocOnMap(BG_AV_GraveyardIds[teamIdx + 7], GetMapId());
     if (graveyard)
         minDist = (graveyard->x - x) * (graveyard->x - x) + (graveyard->y - y) * (graveyard->y - y);
 
@@ -1473,7 +1474,7 @@ WorldSafeLocsEntry const* BattleGroundAV::GetClosestGraveYard(Player* player)
         {
             if (m_nodes[i].owner != teamIdx || m_nodes[i].state != POINT_CONTROLLED)
                 continue;
-            WorldSafeLocsEntry const* entry = sWorldSafeLocsStore.LookupEntry(BG_AV_GraveyardIds[i]);
+            WorldSafeLocsEntry const* entry = McmWorldSafeLocOnMap(BG_AV_GraveyardIds[i], GetMapId());
             if (!entry)
                 continue;
             float dist = (entry->x - x) * (entry->x - x) + (entry->y - y) * (entry->y - y);
