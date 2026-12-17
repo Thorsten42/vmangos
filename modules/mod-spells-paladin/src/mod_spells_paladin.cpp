@@ -296,9 +296,65 @@ struct spell_paladin_judgement_of_command_dummy : public SpellScript
     }
 };
 
-// Tortoise spell_paladin.cpp:276 spell_paladin_judgement_of_the_crusader is not ported: it calls
-// Player::CastItemCombatSpell(target, attType, chanceMultiplier), the core's overload has no chance
-// multiplier. Needs core API Player::CastItemCombatSpell(Unit*, WeaponAttackType, float chanceMultiplier).
+// Tortoise spell_paladin.cpp:276
+struct spell_paladin_judgement_of_the_crusader : public SpellScript
+{
+    bool OnEffectExecute(Spell* spell, SpellEffectIndex effIdx) const override
+    {
+        if (spell->m_spellInfo->Effect[effIdx] != SPELL_EFFECT_DUMMY)
+            return true;
+
+        Unit* target = spell->GetUnitTarget();
+        Player* player = spell->m_caster->ToPlayer();
+        if (!target || !player)
+            return false;
+
+        bool hasProc = false;
+        if (Item* item = player->GetWeaponForAttack(BASE_ATTACK, true, true))
+        {
+            float chanceMultiplier = spell->m_currentBasePoints[effIdx];
+            for (auto const& spellData : item->GetProto()->Spells)
+            {
+                if (!spellData.SpellId || spellData.SpellTrigger != ITEM_SPELLTRIGGER_CHANCE_ON_HIT)
+                    continue;
+
+                hasProc = true;
+
+                if (SpellEntry const* spellInfo = sSpellMgr.GetSpellEntry(spellData.SpellId))
+                {
+                    if (spellInfo->Id == SPELL_PALADIN_ITEM_SHAHRAM ||
+                        spellInfo->Id == SPELL_PALADIN_ITEM_ARMOR_SHATTER ||
+                        spellInfo->Id == SPELL_PALADIN_ITEM_ANCESTORS_VENGEANCE ||
+                        spellInfo->Id == SPELL_PALADIN_ITEM_SPELL_VULNERABILITY ||
+                        spellInfo->Id == SPELL_PALADIN_ITEM_ROLFENS_FURY ||
+                        spellInfo->IsCCSpell() ||
+                        spellInfo->HasAura(SPELL_AURA_MOD_CONFUSE) ||
+                        spellInfo->HasAura(SPELL_AURA_MOD_DECREASE_SPEED) ||
+                        spellInfo->HasAura(SPELL_AURA_MOD_CASTING_SPEED_NOT_STACK))
+                        chanceMultiplier *= 0.2f;
+                    else if (spellInfo->IsAreaOfEffectSpell())
+                        chanceMultiplier *= 0.5f;
+                }
+            }
+
+            if (chanceMultiplier < 2.0f)
+                chanceMultiplier = 2.0f;
+
+            player->CastItemCombatSpell(target, BASE_ATTACK, chanceMultiplier);
+        }
+
+        if (!hasProc)
+        {
+            if (SpellEntry const* judgement = sSpellMgr.GetSpellEntry(SPELL_PALADIN_JUDGEMENT))
+            {
+                uint32 manaCost = Spell::CalculatePowerCost(judgement, player);
+                player->ModifyPower(POWER_MANA, manaCost);
+            }
+        }
+
+        return false;
+    }
+};
 
 // Tortoise spell_paladin.cpp:335
 struct spell_paladin_holy_shock : public SpellScript
@@ -1096,6 +1152,7 @@ void Addmod_spells_paladinScripts()
     RegisterSpellScript("spell_paladin_hammer_of_wrath", &GetSpellScript<spell_paladin_hammer_of_wrath>);
     RegisterSpellScript("spell_paladin_judgement_of_command", &GetSpellScript<spell_paladin_judgement_of_command>);
     RegisterSpellScript("spell_paladin_judgement_of_command_dummy", &GetSpellScript<spell_paladin_judgement_of_command_dummy>);
+    RegisterSpellScript("spell_paladin_judgement_of_the_crusader", &GetSpellScript<spell_paladin_judgement_of_the_crusader>);
     RegisterSpellScript("spell_paladin_holy_shock", &GetSpellScript<spell_paladin_holy_shock>);
     RegisterSpellScript("spell_paladin_holy_strike", &GetSpellScript<spell_paladin_holy_strike>);
     RegisterSpellScript("spell_paladin_mending_light", &GetSpellScript<spell_paladin_mending_light>);
