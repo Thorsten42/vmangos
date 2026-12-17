@@ -719,6 +719,16 @@ struct spell_frostfire : public AuraScript
     }
 };
 
+// Tortoise spell_special.cpp:725 (fork/1181dev)
+// For creature spells whose data carries the non-combat attribute while their caster's script casts them in combat.
+struct spell_cast_in_combat : public SpellScript
+{
+    bool OnCanCastNonCombatSpellInCombat(Spell* /*spell*/) const override
+    {
+        return true;
+    }
+};
+
 // Tortoise spell_special.cpp:723
 struct spell_snowball_knockback : public SpellScript
 {
@@ -763,6 +773,7 @@ void RegisterSpecialScripts()
     RegisterAuraScript("spell_wisdom_of_the_makaru", &GetAuraScript<spell_wisdom_of_the_makaru>);
     RegisterAuraScript("spell_frostfire", &GetAuraScript<spell_frostfire>);
     RegisterSpellScript("spell_snowball_knockback", &GetSpellScript<spell_snowball_knockback>);
+    RegisterSpellScript("spell_cast_in_combat", &GetSpellScript<spell_cast_in_combat>);
     RegisterAuraScript("spell_burning_blood_visual", &GetAuraScript<spell_burning_blood_visual>);
     RegisterAuraScript("spell_dust_of_disappearance", &GetAuraScript<spell_dust_of_disappearance>);
     RegisterAuraScript("spell_inactive_tracker", &GetAuraScript<spell_inactive_tracker>);
