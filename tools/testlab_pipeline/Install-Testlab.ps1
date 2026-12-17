@@ -1564,7 +1564,7 @@ function Invoke-DatabasePrep {
     # Optional install step "bots-data" (off by default; config "bots_data": true): the TortoiseBots data tables.
     if ($Context.BotsData) {
         $botsSqlDir = Join-Path $Context.DbRepoDir "sql\optional\bots"
-        foreach ($botsFile in @("ai_playerbot_tables.sql", "tortoise_bots_hire_gear.sql")) {
+        foreach ($botsFile in @("ai_playerbot_tables.sql", "tortoise_bots_hire_gear.sql", "bots_hire_npcs.sql")) {
             $botsPath = Join-Path $botsSqlDir $botsFile
             if (-not (Test-Path -LiteralPath $botsPath -PathType Leaf)) {
                 throw ("bots-data: package file not found: {0}" -f $botsPath)
