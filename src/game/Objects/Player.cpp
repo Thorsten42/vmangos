@@ -1613,6 +1613,18 @@ void Player::Update(uint32 update_diff, uint32 p_time)
     {
         m_regenTimer -= update_diff;
         RegenerateAll();
+
+        // a player must not get a world buff that is still suspended
+        if (IsInWorld())
+        {
+            if (update_diff >= m_worldBuffCheckTimer)
+            {
+                RemoveWorldBuffsIfAlreadySuspended();
+                m_worldBuffCheckTimer = 3 * MINUTE * IN_MILLISECONDS;
+            }
+            else
+                m_worldBuffCheckTimer -= update_diff;
+        }
     }
     else
     {
@@ -21901,6 +21913,223 @@ void Player::SetControlledBy(Unit* pWho)
 void Player::SetIgnoringTitles(bool ignore)
 {
     m_isIgnoringTitles = ignore;
+}
+
+// World buffs the Chronoboon Displacer suspends (and the Supercharged one restores).
+static constexpr uint32 MAX_WORLD_BUFFS = 15;
+static constexpr uint32 WorldBuffs[MAX_WORLD_BUFFS]
+{
+    22888, // Rallying Cry of the Dragonslayer
+    24425, // Spirit of Zandalar
+    22818, // Mol'dar's Moxie
+    22817, // Fengus' Ferocity
+    22820, // Slip'kik's Savvy
+    15366, // Songflower Serenade
+    23768, // Sayge's Dark Fortune of Damage (base points 0 = % damage)
+    23736, // Sayge's Dark Fortune of Agility
+    23767, // Sayge's Dark Fortune of Armor
+    23766, // Sayge's Dark Fortune of Intelligence
+    23769, // Sayge's Dark Fortune of Resistance
+    23738, // Sayge's Dark Fortune of Spirit
+    23737, // Sayge's Dark Fortune of Stamina
+    23735, // Sayge's Dark Fortune of Strength
+    16609, // Warchief's Blessing
+};
+
+static constexpr uint32 ITEM_CHRONOBOON_DISPLACER = 83000;
+static constexpr uint32 ITEM_SUPERCHARGED_CHRONOBOON_DISPLACER = 83001;
+static constexpr uint32 SPELL_CHRONOBOON_VISUAL = 14867;
+static constexpr uint32 SPELL_SAYGE_DARK_FORTUNE_OF_DAMAGE = 23768;
+
+static bool IsWorldBuff(uint32 spellId)
+{
+    for (uint32 buff : WorldBuffs)
+        if (buff == spellId)
+            return true;
+    return false;
+}
+
+static char const* GetWorldBuffName(uint32 spellId)
+{
+    SpellEntry const* spellInfo = sSpellMgr.GetSpellEntry(spellId);
+    return spellInfo ? spellInfo->SpellName[0].c_str() : "";
+}
+
+// Chronoboon: saves the world buffs of the player in character_aura_suspended and removes them from him.
+bool Player::SuspendWorldBuffs()
+{
+    if (HasItemCount(ITEM_SUPERCHARGED_CHRONOBOON_DISPLACER, 1, true))
+    {
+        ChatHandler(this).SendSysMessage("You already have suspended world effects.");
+        return false;
+    }
+
+    if (IsInCombat())
+    {
+        GetSession()->SendNotification("You can't use that while in combat.");
+        return false;
+    }
+    if (InBattleGround())
+    {
+        GetSession()->SendNotification("You can't use that while in a Battleground.");
+        return false;
+    }
+
+    SpellAuraHolderMap const& auraHolders = GetSpellAuraHolderMap();
+    if (auraHolders.empty())
+        return false;
+
+    std::string suspendMessage;
+    bool suspendedCleared = false;
+    AuraSaveStruct s;
+    for (auto const& itr : auraHolders)
+    {
+        if (!SaveAura(itr.second, s) || !IsWorldBuff(s.spellId))
+            continue;
+
+        if (!suspendedCleared)
+        {
+            // at least one world buff: the earlier suspended set is dropped
+            CharacterDatabase.DirectPExecute("DELETE FROM `character_aura_suspended` WHERE `guid` = '%u'", GetGUIDLow());
+            ChatHandler(this).SendSysMessage("All previously suspended world effects have been cleared.");
+            suspendedCleared = true;
+        }
+
+        static SqlStatementID insertAuras;
+        SqlStatement stmt = CharacterDatabase.CreateStatement(insertAuras, "INSERT INTO `character_aura_suspended` (`guid`, `caster_guid`, `item_guid`, `spell`, `stacks`, `charges`, "
+                "`base_points0`, `base_points1`, `base_points2`, `periodic_time0`, `periodic_time1`, `periodic_time2`, `max_duration`, `duration`, `effect_index_mask`) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+        stmt.addUInt32(GetGUIDLow());
+        stmt.addUInt64(s.casterGuid.GetRawValue());
+        stmt.addUInt32(s.itemLowGuid);
+        stmt.addUInt32(s.spellId);
+        stmt.addUInt32(s.stacks);
+        stmt.addUInt8(s.charges);
+        for (float damage : s.damage)
+            stmt.addFloat(damage);
+        for (uint32 periodicTime : s.periodicTime)
+            stmt.addUInt32(periodicTime);
+        stmt.addInt32(s.maxDuration);
+        stmt.addInt32(s.duration);
+        stmt.addInt8(s.effIndexMask);
+        stmt.Execute();
+
+        suspendMessage += std::string("Suspended ") + GetWorldBuffName(s.spellId);
+        if (s.spellId == SPELL_SAYGE_DARK_FORTUNE_OF_DAMAGE)
+            suspendMessage += " " + std::to_string(int32(s.damage[0])) + "%";
+        suspendMessage += " (" + std::to_string(int32(s.duration / MINUTE / IN_MILLISECONDS)) + "m).\n";
+    }
+
+    if (suspendMessage.empty())
+    {
+        ChatHandler(this).SendSysMessage("No world effects found.");
+        return false;
+    }
+
+    for (uint32 buff : WorldBuffs)
+        RemoveAurasDueToSpell(buff);
+
+    ChatHandler(this).SendSysMessage(suspendMessage.c_str());
+    ChatHandler(this).SendSysMessage("While a world effect is suspended, you cannot benefit from it.");
+
+    // the Chronoboon Displacer becomes the Supercharged one that restores them
+    DestroyItemCount(ITEM_CHRONOBOON_DISPLACER, 1, true);
+    SaveInventoryAndGoldToDB();
+    AddItem(ITEM_SUPERCHARGED_CHRONOBOON_DISPLACER);
+
+    CastSpell(this, SPELL_CHRONOBOON_VISUAL, true);
+    return true;
+}
+
+// The world buffs saved in character_aura_suspended are applied again and deleted from the table.
+bool Player::RestoreSuspendedWorldBuffs()
+{
+    if (IsInCombat())
+    {
+        GetSession()->SendNotification("You can't use that while in combat.");
+        return false;
+    }
+    if (InBattleGround())
+    {
+        GetSession()->SendNotification("You can't use that while in a Battleground.");
+        return false;
+    }
+    if (GetMap() && GetMap()->IsRaid())
+    {
+        GetSession()->SendNotification("You can't use that in raid dungeons.");
+        return false;
+    }
+
+    std::unique_ptr<QueryResult> auras = CharacterDatabase.PQuery("SELECT `caster_guid`, `item_guid`, `spell`, `stacks`, `charges`, `base_points0`, `base_points1`, `base_points2`, "
+            "`periodic_time0`, `periodic_time1`, `periodic_time2`, `max_duration`, `duration`, `effect_index_mask` FROM `character_aura_suspended` WHERE `guid` = '%u'", GetGUIDLow());
+
+    if (!auras)
+    {
+        ChatHandler(this).SendSysMessage("No suspended world effects found.");
+        DestroyItemCount(ITEM_SUPERCHARGED_CHRONOBOON_DISPLACER, 1, true);
+        SaveInventoryAndGoldToDB();
+        return true;
+    }
+
+    do
+    {
+        Field* fields = auras->Fetch();
+        AuraSaveStruct s;
+        s.casterGuid = ObjectGuid(fields[0].GetUInt64());
+        s.itemLowGuid = fields[1].GetUInt32();
+        s.spellId = fields[2].GetUInt32();
+        s.stacks = fields[3].GetUInt32();
+        s.charges = fields[4].GetUInt32();
+        for (uint8 i = 0; i < MAX_EFFECT_INDEX; ++i)
+        {
+            s.damage[i] = fields[i + 5].GetFloat();
+            s.periodicTime[i] = fields[i + 8].GetUInt32();
+        }
+        s.maxDuration = fields[11].GetInt32();
+        s.duration = fields[12].GetInt32();
+        s.effIndexMask = fields[13].GetUInt8();
+
+        LoadAura(s, 0);
+
+        CharacterDatabase.PExecute("DELETE FROM `character_aura_suspended` WHERE `guid` = %u AND `spell` = %u", GetGUIDLow(), s.spellId);
+
+        std::string fortunePercent;
+        if (s.spellId == SPELL_SAYGE_DARK_FORTUNE_OF_DAMAGE)
+            fortunePercent = " " + std::to_string(int32(s.damage[0])) + "%";
+
+        ChatHandler(this).PSendSysMessage("Restored %s%s (%sm).", GetWorldBuffName(s.spellId), fortunePercent.c_str(),
+            std::to_string(int32(s.duration / MINUTE / IN_MILLISECONDS)).c_str());
+    }
+    while (auras->NextRow());
+
+    DestroyItemCount(ITEM_SUPERCHARGED_CHRONOBOON_DISPLACER, 1, true);
+    SaveInventoryAndGoldToDB();
+
+    CastSpell(this, SPELL_CHRONOBOON_VISUAL, true);
+    return true;
+}
+
+// A player with the Supercharged Chronoboon Displacer loses the world buffs he got while they are still suspended.
+void Player::RemoveWorldBuffsIfAlreadySuspended()
+{
+    if (!HasItemCount(ITEM_SUPERCHARGED_CHRONOBOON_DISPLACER, 1, true))
+        return;
+
+    std::vector<uint32> toRemove;
+    for (uint32 buff : WorldBuffs)
+    {
+        if (!HasAura(buff))
+            continue;
+        std::unique_ptr<QueryResult> suspended = CharacterDatabase.PQuery("SELECT `spell` FROM `character_aura_suspended` WHERE `guid` = '%u' AND `spell` = '%u'", GetGUIDLow(), buff);
+        if (suspended)
+            toRemove.push_back(buff);
+    }
+
+    for (uint32 buff : toRemove)
+    {
+        RemoveAurasDueToSpell(buff);
+        ChatHandler(this).PSendSysMessage("Cannot benefit from %s, world effect already suspended.", GetWorldBuffName(buff));
+    }
 }
 
 bool Player::ChangeRace(uint8 newRace)

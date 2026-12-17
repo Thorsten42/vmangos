@@ -1256,6 +1256,10 @@ class Player final: public Unit
         void SetHCImmunityTimer(uint32 secs) { m_hardcoreImmunityTime = time(nullptr) + secs; }
         void ScheduleHardcoreItemSave() { if (!m_hardcoreSaveItemsTimer) m_hardcoreSaveItemsTimer = 1 * IN_MILLISECONDS; }
         uint32 GetTotalDeaths() const { return m_totalDeaths; }
+        // Chronoboon Displacer: the world buffs are saved in `character_aura_suspended` and removed / applied again.
+        bool SuspendWorldBuffs();
+        bool RestoreSuspendedWorldBuffs();
+        void RemoveWorldBuffsIfAlreadySuspended();
         bool IsIgnoringTitles() const { return m_isIgnoringTitles; }
         void SetIgnoringTitles(bool ignore);
         bool HasCustomFlag(CustomPlayerFlags flag) const { return (m_customFlags & flag) == flag; }
@@ -2590,6 +2594,7 @@ class Player final: public Unit
         uint8 m_hardcoreStatus = HARDCORE_MODE_STATUS_NONE;
         uint32 m_totalDeaths = 0;
         uint32 m_customFlags = 0;
+        uint32 m_worldBuffCheckTimer = 0;               // ms until the next check for world buffs that are suspended
         bool m_isIgnoringTitles = false;                // `characters`.`ignore_titles`: the honor rank title is not shown
         uint32 m_hardcoreKickTimer = 0;
         uint32 m_hardcoreSaveItemsTimer = 0;
