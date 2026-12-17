@@ -238,6 +238,43 @@ namespace mod_hardcore
                     if (HasImmunity(target))
                         hook->result = 1;
                     break;
+                case 1: // the warlock's Infernal (89) and Doomguard (11859) leave hardcore characters alone
+                {
+                    uint32 const entry = static_cast<Creature const*>(hook->creature)->GetEntry();
+                    if ((entry == 89 || entry == 11859) && IsHc(target))
+                        hook->result = 1;
+                    break;
+                }
+                case 3: // civilians don't call guards on hardcore characters
+                case 4: // no charm on hardcore characters
+                    if (IsHc(target))
+                        hook->result = 1;
+                    break;
+                default:
+                    break;
+            }
+        }
+
+        // an unflagged hardcore character doesn't flag itself by accident
+        void OnUnitCanTarget(McmHookUnitCanTarget* hook)
+        {
+            Player const* casterPlayer = static_cast<Player const*>(hook->caster_player);
+            if (!casterPlayer || casterPlayer->IsPvP() || !IsHc(casterPlayer))
+                return;
+            Unit const* target = static_cast<Unit const*>(hook->target);
+            switch (hook->stage)
+            {
+                case 0: // an explicitly selected spell target
+                    if (static_cast<WorldObject const*>(hook->caster)->IsPlayer() && target->IsPvP() && target->IsCharmerOrOwnerPlayerOrPlayerItself())
+                        hook->result = 1;
+                    break;
+                case 1: // a friendly area spell leaves out flagged players
+                    if (target->IsPlayer() && target->IsPvP())
+                        hook->result = 1;
+                    break;
+                case 2: // the target is a flagged player
+                    hook->result = 1;
+                    break;
                 default:
                     break;
             }
@@ -280,6 +317,7 @@ namespace mod_hardcore
         McmWantHook(MCM_HOOK_AUCTION_MAIL_SEND);
         McmWantHook(MCM_HOOK_LFG_MATCH_KEY);
         McmWantHook(MCM_HOOK_PLAYER_CAN_DUEL);
+        McmWantHook(MCM_HOOK_UNIT_CAN_TARGET);
         LoadConfig();
         new HardcoreRulesPlayer();
         new HardcoreRulesWorld();
@@ -324,6 +362,10 @@ namespace mod_hardcore
             case MCM_HOOK_LFG_MATCH_KEY:
                 if (auto* hook = Args<McmHookLfgMatchKey>(args))
                     OnLfgMatchKey(hook);
+                break;
+            case MCM_HOOK_UNIT_CAN_TARGET:
+                if (auto* hook = Args<McmHookUnitCanTarget>(args))
+                    OnUnitCanTarget(hook);
                 break;
             case MCM_HOOK_PLAYER_CAN_DUEL:
                 if (auto* hook = Args<McmHookPlayerCanDuel>(args))
