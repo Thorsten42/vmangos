@@ -1,7 +1,7 @@
 # mod-spells-shaman
 
 The Tortoise shaman spell scripts (`src/scripts/spells/spell_shaman.cpp` of the Tortoise core, 34 script
-names) as a module for the MCM core. Needs core API minor 29 (spell hooks; earthquake needs minor 29).
+names) as a module for the MCM core. Needs core API minor 31 (spell hooks; earthquake needs minor 29, water shield charges and improved water shield minor 31).
 
 Each script is the Tortoise body, with the Tortoise file and line above its struct. Changes against
 Tortoise are only API shims: `optional` instead of `std::optional`, and the cooldown map of the core
@@ -14,11 +14,11 @@ Tortoise are only API shims: `optional` instead of `std::optional`, and the cool
 |---|---|---|---|
 | `spell_shaman_thunderhead` | 45508 | spell_shaman.cpp:837 | ported |
 | `spell_shaman_lightning_shield` | 324,325,905,945,8134,10431,10432 | spell_shaman.cpp:856 | ported |
-| `spell_shaman_water_shield` | 45527,51533-51536 | spell_shaman.cpp:884 | ported, partial: OnAuraChargesChanged (mana regen refresh when a charge is used) not ported, needs core hook SpellAuraHolder charge-change callback in AuraScript |
+| `spell_shaman_water_shield` | 45527,51533-51536 | spell_shaman.cpp:884 | ported (OnAuraChargesChanged needs core hook AuraScript::OnAuraChargesChanged, API minor 31) |
 | `spell_shaman_earth_shield` | 45525,51525-51526 | spell_shaman.cpp:908 | ported |
 | `spell_shaman_improved_fire_totems` | 16086,16544 | spell_shaman.cpp:920 | ported |
 | `spell_shaman_stoneskin` | 8072,8156-8157,10403-10405 | spell_shaman.cpp:937 | ported |
-| `spell_shaman_improved_water_shield` | 51369-51371 | spell_shaman.cpp:953 | blocked: needs core hook AuraScript::OnManaRegenCalculate(Aura*, float& baseRegen, float& mp5Regen) called from Player::UpdateManaRegen |
+| `spell_shaman_improved_water_shield` | 51369-51371 | spell_shaman.cpp:953 | ported (core hook AuraScript::OnManaRegenCalculate, API minor 31) |
 | `spell_shaman_calming_winds` | 51383-51385 | spell_shaman.cpp:977 | ported |
 | `spell_shaman_lightning_strike_shield` | 52679 | spell_shaman.cpp:1003 | ported |
 | `spell_shaman_stormhowl_trigger_elemental_shield` | 52680 | spell_shaman.cpp:1014 | ported |
@@ -47,7 +47,7 @@ Tortoise are only API shims: `optional` instead of `std::optional`, and the cool
 | `spell_shaman_totemic_recall` | 45513 | spell_shaman.cpp:1666 | blocked: needs core hook SpellScript::OnDestroyTotem(Spell*, Totem*) in the totemic recall effect |
 | `spell_spirit_armor` | 45951-45953 | spell_shaman.cpp:1689 | ported |
 
-34 script names: 28 ported (2 of them partial), 1 replaces a core script (`spell_shaman_mana_tide`, which the
-core registers itself in `src/scripts/spells/spell_shaman.cpp`), 5 blocked. Blocked scripts are not
+34 script names: 29 ported (1 of them partial), 1 replaces a core script (`spell_shaman_mana_tide`, which the
+core registers itself in `src/scripts/spells/spell_shaman.cpp`), 4 blocked. Blocked scripts are not
 registered (their spell ids find no script). The core's `spell_shaman_flametongue_proc_dummy` is not a
 Tortoise name and stays as it is.

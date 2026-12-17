@@ -606,6 +606,15 @@ uint32 GetWaterShieldMaxCharges(Unit* owner, SpellAuraHolder* holder)
     return charges;
 }
 
+// Tortoise spell_shaman.cpp:597
+uint32 GetWaterShieldCharges(Unit const* owner)
+{
+    Unit* mutableOwner = const_cast<Unit*>(owner);
+    if (SpellAuraHolder* holder = GetActiveWaterShieldHolder(mutableOwner))
+        return holder->GetAuraCharges();
+
+    return 0;
+}
 
 uint32 GetEarthShieldMaxCharges(Unit* owner, SpellAuraHolder* holder)
 {
@@ -783,6 +792,19 @@ int32 GetEnhancingTotemsStoneskinPct(Unit const* owner)
     return 0;
 }
 
+// Tortoise spell_shaman.cpp:782
+bool IsImprovedWaterShieldSpell(uint32 spellId)
+{
+    switch (spellId)
+    {
+        case SPELL_SHAMAN_IMPROVED_WATER_SHIELD_R1:
+        case SPELL_SHAMAN_IMPROVED_WATER_SHIELD_R2:
+        case SPELL_SHAMAN_IMPROVED_WATER_SHIELD_R3:
+            return true;
+        default:
+            return false;
+    }
+}
 
 bool IsCalmingWindsSpellModTarget(SpellEntry const* spellInfo)
 {
@@ -889,6 +911,11 @@ struct spell_shaman_water_shield : public AuraScript
             aura->GetTarget()->UpdateManaRegen();
     }
 
+    void OnAuraChargesChanged(SpellAuraHolder* holder) override
+    {
+        if (holder && holder->GetTarget())
+            holder->GetTarget()->UpdateManaRegen();
+    }
 
     optional<SpellAuraProcResult> OnProc(Unit* owner, Unit* /*victim*/, uint32 /*damage*/, int32 /*originalAmount*/, Aura* aura, SpellEntry const* /*procSpell*/, uint32 /*procFlag*/, uint32 /*procEx*/, uint32 /*cooldown*/) override
     {
@@ -948,6 +975,31 @@ struct spell_shaman_stoneskin : public AuraScript
     }
 };
 
+
+// Tortoise spell_shaman.cpp:953
+struct spell_shaman_improved_water_shield : public AuraScript
+{
+    void OnManaRegenCalculate(Aura* aura, float& baseRegen, float& mp5Regen) override
+    {
+        if (!aura || aura->GetEffIndex() != EFFECT_INDEX_1 || !IsImprovedWaterShieldSpell(aura->GetId()))
+            return;
+
+        uint32 const charges = GetWaterShieldCharges(aura->GetTarget());
+        if (!charges)
+            return;
+
+        if (SpellEntry const* talent = aura->GetSpellProto())
+            mp5Regen += float(talent->CalculateSimpleValue(EFFECT_INDEX_0)) / 5.0f;
+
+        int32 const pctTenths = std::max<int32>(aura->GetModifier()->m_amount, 0);
+        if (pctTenths)
+        {
+            float const multiplier = (1000.0f + pctTenths * charges) / 1000.0f;
+            baseRegen *= multiplier;
+            mp5Regen *= multiplier;
+        }
+    }
+};
 
 // Tortoise spell_shaman.cpp:977
 struct spell_shaman_calming_winds : public AuraScript
@@ -1645,6 +1697,7 @@ void Addmod_spells_shamanScripts()
     RegisterAuraScript("spell_shaman_earth_shield", &GetAuraScript<spell_shaman_earth_shield>);
     RegisterAuraScript("spell_shaman_improved_fire_totems", &GetAuraScript<spell_shaman_improved_fire_totems>);
     RegisterAuraScript("spell_shaman_stoneskin", &GetAuraScript<spell_shaman_stoneskin>);
+    RegisterAuraScript("spell_shaman_improved_water_shield", &GetAuraScript<spell_shaman_improved_water_shield>);
     RegisterAuraScript("spell_shaman_calming_winds", &GetAuraScript<spell_shaman_calming_winds>);
     RegisterAuraScript("spell_shaman_stormstrike", &GetAuraScript<spell_shaman_stormstrike>);
     RegisterAuraScript("spell_shaman_lightning_shield", &GetAuraScript<spell_shaman_lightning_shield>);

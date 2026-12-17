@@ -1,7 +1,7 @@
 # mod-spells-mage
 
 The Tortoise mage spell scripts (`src/scripts/spells/spell_mage.cpp` of the Tortoise core, 24 script
-names) as a module for the MCM core. Needs core API minor 23 (the spell and aura script hooks of minor 22,
+names) as a module for the MCM core. Needs core API minor 31 (brilliance_aura: `Player::GetManaRegen`; the spell and aura script hooks of minor 22,
 among them `OnPeriodicDamageBeforeDeal`, `OnPeriodicDamageAfterDeal`, `OnPeriodicTick`, and
 `Aura::GetInitialAbsorbAmount`).
 
@@ -32,14 +32,14 @@ two differences listed under Differences (cold snap, arcane rupture buff).
 | `spell_mage_arcane_rupture_buff` | 52502 | spell_mage.cpp:652 | ported (extra modifier tracked in the module) |
 | `spell_mage_arcane_power` | 12042 | spell_mage.cpp:678 | ported |
 | `spell_mage_arcane_meditation` | 18462-18464 | spell_mage.cpp:761 | ported |
-| `spell_mage_brilliance_aura` | 45408 | spell_mage.cpp:788 | blocked: needs `Player::GetManaRegen()` (reads `Player::m_modManaRegen`, no accessor or export in the core) |
+| `spell_mage_brilliance_aura` | 45408 | spell_mage.cpp:788 | ported (core `Player::GetManaRegen()` and public `GetRegenMPPerSpirit` on Player, API minor 31) |
 | `spell_mage_amplify_dampen_magic` | 604,1008 | spell_mage.cpp:843 | ported |
 | `spell_mage_amplify_dampen_magic_aura` | 8450-8451,8455,10169 | spell_mage.cpp:900 | ported |
 | `spell_mage_magic_attunement` | 11247 | spell_mage.cpp:918 | ported |
 
-23 of 24 names registered (counting `spell_mage_icicles` once, spell and aura script on one name); 2 replace
+24 of 24 names registered (counting `spell_mage_icicles` once, spell and aura script on one name); 2 replace
 the script of the same name that the core registers itself (`src/scripts/spells/spell_mage.cpp`): cold_snap,
-ignite. 1 blocked: brilliance_aura.
+ignite. None blocked.
 
 ## How the replacement works
 
