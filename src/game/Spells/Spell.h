@@ -596,10 +596,14 @@ class Spell
         float GetTotalEffectHealing() const { return m_healing; }
         void SetTotalEffectDamage(float damage) { m_damage = damage; }
         void SetTotalEffectHealing(float healing) { m_healing = healing; }
+
+        // The cast item is destroyed when the cast takes its item, even when it is not expendable or has charges left
+        void ForceConsumeCastItem() { m_forceConsumeItem = true; }
     protected:
         // appended at the end of the class so the layout of the members above does not move
         std::vector<SpellEntry const*> m_TriggerSpells;     // cast by the caster with the original targets at a successful finish
         std::vector<SpellEntry const*> m_preCastSpells;     // cast by the caster on each target at spell hit before the effects apply
+        bool m_forceConsumeItem = false;                    // set by a script: TakeCastItem destroys the cast item
 };
 
 enum ReplenishType
