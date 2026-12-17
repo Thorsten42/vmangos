@@ -58,8 +58,17 @@ def class_of(sym):
         return m.group(1), False
     m = re.match(r'\?[A-Za-z_]\w*@([A-Za-z_]\w*)@@(.)', sym)
     if m:
-        return m.group(1), m.group(2) in '23'           # 2 = static member data
+        return m.group(1), m.group(2) in '0123'         # 0/1/2 = private/protected/public static member data
     return None
+
+def is_data_symbol(sym):
+    """True when sym names a variable (static member data, namespace-level variable, vftable), not a function.
+    MSVC writes the storage class right after the qualified name: 0/1/2 = private/protected/public static member,
+    3 = global or namespace variable. Exported without DATA such a symbol gets a code thunk in the import library: a
+    module that reads it through an inline accessor links and reads the thunk instead of the variable."""
+    if sym.startswith('??_7'):
+        return True
+    return re.match(r'\?[A-Za-z_]\w*(?:@[A-Za-z_]\w*)*@@[0-3]', sym) is not None
 
 def singleton_of(sym):
     # Instance() and the two statics the inline Instance() of the header reads (a module inlines it)
@@ -212,6 +221,9 @@ def main():
     result = dict(selected)
     for s in committed:
         result.setdefault(s, committed[s])
+    for s in result:                  # a variable is DATA whichever rule (or pin) brought it in
+        result[s] = result[s] or is_data_symbol(s)
+    no_data = sorted(s for s in committed if is_data_symbol(s) and not committed[s])
     dropped = gone if a.drop_gone else gone_lambda
     for s in dropped:
         result.pop(s, None)
@@ -245,8 +257,11 @@ def main():
                 print('  new on regeneration: %s' % s)
         for s in sorted(missing):
             print('  MISSING (needed by %s): %s' % (', '.join(missing[s]), s))
-        if missing:
-            print('check FAILED: %d core symbols that modules need are not in %s' % (len(missing), a.out))
+        for s in no_data:
+            print('  NO DATA (a variable exported as a function): %s' % s)
+        if missing or no_data:
+            print('check FAILED: %d core symbols that modules need are not in %s, %d variables lack DATA'
+                  % (len(missing), a.out, len(no_data)))
             return 1
         print('check passed: every core symbol the built modules need is in %s' % a.out)
         return 0

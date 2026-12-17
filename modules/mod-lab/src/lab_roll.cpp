@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cstdio>
+#include <mutex>
 
 namespace LabRoll
 {
@@ -39,12 +40,14 @@ namespace LabRoll
 
         std::vector<RollRow> g_roll;                // lab only: a handful of rows, written by the GM command
         std::vector<PickRow> g_pick;
+        std::mutex g_lock;                          // both lists: the command writes them, map threads consume rows
     }
 
     bool ForceRoll(uint32 entry, uint32 lo, uint32 hi, uint32 value, uint32 uses)
     {
         if (lo > hi)
             return false;
+        std::lock_guard<std::mutex> guard(g_lock);
         for (RollRow& r : g_roll)
             if (r.entry == entry && r.lo == lo && r.hi == hi)
             {
@@ -60,6 +63,7 @@ namespace LabRoll
     {
         if (playerName.empty())
             return false;
+        std::lock_guard<std::mutex> guard(g_lock);
         for (PickRow& r : g_pick)
             if (r.entry == entry && r.name == playerName)
             {
@@ -72,6 +76,7 @@ namespace LabRoll
 
     void Clear(uint32 entry)
     {
+        std::lock_guard<std::mutex> guard(g_lock);
         if (!entry)
         {
             g_roll.clear();
@@ -86,6 +91,7 @@ namespace LabRoll
 
     std::string List()
     {
+        std::lock_guard<std::mutex> guard(g_lock);
         if (g_roll.empty() && g_pick.empty())
             return "lab roll: none";
         std::string out = "lab roll:";
@@ -105,7 +111,10 @@ namespace LabRoll
 
     static bool TryForceRange(uint32 lo, uint32 hi, uint32& out)
     {
-        if (g_roll.empty() || !McmLabRollEntry())
+        if (!McmLabRollEntry())
+            return false;
+        std::lock_guard<std::mutex> guard(g_lock);
+        if (g_roll.empty())
             return false;
         for (size_t i = 0; i < g_roll.size(); ++i)
         {
@@ -124,7 +133,10 @@ namespace LabRoll
 
     static Unit* TryForcePickImpl(std::vector<Unit*> const& suitable)
     {
-        if (g_pick.empty() || !McmLabRollEntry())
+        if (!McmLabRollEntry())
+            return nullptr;
+        std::lock_guard<std::mutex> guard(g_lock);
+        if (g_pick.empty())
             return nullptr;
         for (size_t i = 0; i < g_pick.size(); ++i)
         {

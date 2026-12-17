@@ -8522,7 +8522,8 @@ int32 Player::GetXPRestBonus(uint32 xp)
     if (McmHookWanted(MCM_HOOK_PLAYER_REST))
     {
         restedBonus = int32(McmPlayerRest(this, 2, 0, 0, 0, xp, float(restedBonus), nullptr));
-        takeFromPool = restedBonus >= 0;
+        // a positive bonus comes from the pool; a zero bonus keeps the stock decision
+        takeFromPool = restedBonus > 0 || (restedBonus == 0 && takeFromPool);
     }
 
     if (takeFromPool)
@@ -19253,8 +19254,8 @@ void Player::LeaveBattleground(bool teleportToEntryPoint)
         // nor more Waiting to Resurrect
         RemoveAurasDueToSpell(2584);
 
-        // leaving a running arena match counts as a death, so the match can end
-        if (bg->IsArena() && bg->GetStatus() == STATUS_IN_PROGRESS)
+        // leaving a running arena match alive counts as a death, so the match can end (a dead leaver was counted when he died)
+        if (bg->IsArena() && bg->GetStatus() == STATUS_IN_PROGRESS && IsAlive())
             bg->UpdatePlayerScore(this, SCORE_DEATHS, 1);
 
         if (!IsGameMaster() &&
@@ -22558,7 +22559,11 @@ void Player::RewardHonorOnDeath()
         mcmHook.victim = this;
         McmFireHook(mcmHook);
         if (mcmHook.skip)
+        {
+            // the damage of this death must not be credited at the next one
+            m_damageTakenHistory.clear();
             return;
+        }
     }
     // ... and each rewarded player's points
     auto mcmRewardPoints = [this, mcmReward](Player* rewarded, float share, uint32 points) -> uint32

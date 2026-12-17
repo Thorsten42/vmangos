@@ -714,6 +714,10 @@ namespace mod_sunnyglade
 
                 BattleGround::HandleKillPlayer(player, killer);
 
+                // The core passes no killer when a creature kills the player.
+                if (!killer)
+                    return;
+
                 player->RemoveFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_SKINNABLE);
 
                 auto TransferItem = [player, killer](uint32 itemId, uint32 minCount)

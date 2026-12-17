@@ -44,7 +44,11 @@ struct LabCommandAccess
     {
         time_t const real = time(nullptr);
         std::tm realTm = {};
+#ifdef _WIN32
         localtime_s(&realTm, &real);
+#else
+        localtime_r(&real, &realTm);
+#endif
         char buf[32];
         std::strftime(buf, sizeof(buf), "%Y-%m-%d %H:%M:%S", &realTm);
         ch->PSendSysMessage("Real clock: %s", buf);
