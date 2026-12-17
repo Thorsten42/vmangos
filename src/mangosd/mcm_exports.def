@@ -596,6 +596,7 @@ EXPORTS
     ?AddObjectToRemoveList@WorldObject@@QEAAXXZ
     ?AddOrUpdateExtraTarget@ScriptedEvent@@QEAAXPEBVWorldObject@@IIII@Z
     ?AddPetAura@Unit@@QEAAXPEBVPetAura@@@Z
+    ?AddPrecastSpell@Spell@@QEAAXI@Z
     ?AddQuest@Player@@QEAAXPEBVQuest@@PEAVObject@@@Z
     ?AddQueuedSession@World@@QEAAXPEAVWorldSession@@@Z
     ?AddRelocatedUnit@Map@@QEAAXPEAVUnit@@@Z
@@ -633,6 +634,7 @@ EXPORTS
     ?AddToWorld@Pet@@UEAAXXZ
     ?AddToWorld@Player@@UEAAXXZ
     ?AddToWorld@Unit@@UEAAXXZ
+    ?AddTriggeredSpell@Spell@@QEAAXI@Z
     ?AddUniqueUse@GameObject@@QEAAXPEAVPlayer@@@Z
     ?AddUnitMovementFlag@WorldObject@@QEAAXI@Z
     ?AddUnitState@Unit@@QEAAXI@Z
@@ -871,6 +873,7 @@ EXPORTS
     ?CastItemUseSpell@Player@@QEAAXPEAVItem@@AEBVSpellCastTargets@@@Z
     ?CastPetAura@Pet@@QEAAXPEBVPetAura@@@Z
     ?CastPetAuras@Pet@@QEAAX_N@Z
+    ?CastPreCastSpells@Spell@@QEAAXPEAVUnit@@@Z
     ?CastSpawnSpell@Creature@@QEAAXXZ
     ?CastSpell@SpellCaster@@QEAA?AW4SpellCastResult@@MMMI_NPEAVItem@@PEAVAura@@VObjectGuid@@PEBVSpellEntry@@@Z
     ?CastSpell@SpellCaster@@QEAA?AW4SpellCastResult@@MMMPEBVSpellEntry@@_NPEAVItem@@PEAVAura@@VObjectGuid@@0@Z
@@ -880,6 +883,7 @@ EXPORTS
     ?CastSpellOnHostileCasterInRange@Creature@@QEAA_NIMM_N@Z
     ?CastSpellOnNearestVictim@Creature@@QEAA_NIMM_N@Z
     ?CastStop@Unit@@QEAAXI@Z
+    ?CastTriggerSpells@Spell@@QEAAXXZ
     ?CastedCreatureOrGO@Player@@QEAAXIVObjectGuid@@I_N@Z
     ?ChangeEntry@Item@@QEAA_NPEBUItemPrototype@@@Z
     ?ChangeItemsForRace@Player@@QEAA_NEE@Z
@@ -1043,6 +1047,7 @@ EXPORTS
     ?DealDamage@SpellCaster@@UEAAIPEAVUnit@@IPEBUCleanDamage@@W4DamageEffectType@@W4SpellSchoolMask@@PEBVSpellEntry@@_NPEAVSpell@@5@Z
     ?DealDamage@Unit@@UEAAIPEAV1@IPEBUCleanDamage@@W4DamageEffectType@@W4SpellSchoolMask@@PEBVSpellEntry@@_NPEAVSpell@@5@Z
     ?DealDamageMods@SpellCaster@@QEAAXPEAVUnit@@AEAIPEAI@Z
+    ?DealDamageWithoutThreat@Unit@@QEAAIPEAV1@IPEBUCleanDamage@@W4DamageEffectType@@W4SpellSchoolMask@@PEBVSpellEntry@@_NPEAVSpell@@5@Z
     ?DealHeal@SpellCaster@@QEAAHPEAVUnit@@IPEBVSpellEntry@@_N@Z
     ?DealMeleeDamage@Unit@@QEAAXPEBUCalcDamageInfo@@_N@Z
     ?DealSpellDamage@SpellCaster@@QEAAXPEAUSpellNonMeleeDamage@@_N@Z
@@ -4834,6 +4839,7 @@ EXPORTS
     ?OnRemoveFromWorld@CreatureAI@@UEAAXXZ
     ?OnRespawn@CreatureGroup@@QEAAXPEAVCreature@@@Z
     ?OnScriptEventHappened@CreatureAI@@UEAAXIIPEAVWorldObject@@@Z
+    ?OnSpellCritChanceCalculate@Spell@@QEAAXPEBVUnit@@AEAM@Z
     ?OnSpellLaunch@Spell@@QEAAXXZ
     ?OnUnitDeath@ZoneScript@@UEAAXPEAVUnit@@0PEBVSpellEntry@@@Z
     ?OpenLogFile@Log@@AEBAPEAU_iobuf@@PEBD0_N1@Z
