@@ -12,9 +12,12 @@
 -- variant gets its own: the priest the priest staff, the shaman Amberseal Keeper, the mage the
 -- red staff he holds today.
 --
+-- Written in the vmangos shape of creature_equip_template (entry, probability, item1..3, patch_min,
+-- patch_max); the rows are also in the migrated repo data, this keeps them on a base without them.
+--
 -- Idempotent: each row is set by its entry, and set again on a re-run.
 
-REPLACE INTO `creature_equip_template` (`entry`, `equipentry1`, `equipentry2`, `equipentry3`) VALUES
-(12070, 2176, 0, 0),   -- priest: Monster - Staff, Ornate Priest Staff
-(12071, 17113, 0, 0),  -- shaman: Amberseal Keeper
-(12072, 14618, 0, 0);  -- mage: Monster - Staff, Jeweled Red Staff Low Red Flame
+REPLACE INTO `creature_equip_template` (`entry`, `probability`, `item1`, `item2`, `item3`, `patch_min`, `patch_max`) VALUES
+(12070, 1, 2176, 0, 0, 0, 10),   -- priest: Monster - Staff, Ornate Priest Staff
+(12071, 1, 17113, 0, 0, 0, 10),  -- shaman: Amberseal Keeper
+(12072, 1, 14618, 0, 0, 0, 10);  -- mage: Monster - Staff, Jeweled Red Staff Low Red Flame
