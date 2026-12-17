@@ -1,4 +1,5 @@
 #include "scriptPCH.h"
+#include "vault_helpers.h"
 
 namespace mod_stormwind_vaults
 {
@@ -60,7 +61,7 @@ struct boss_damian_the_ripperAI final : ScriptedAI {
             }
 
             WorldLocation behindPosition;
-            randomPlayer->GetPointBehindObject(behindPosition, 2.5f);
+            GetPointBehindObject(randomPlayer, behindPosition, 2.5f);
 
             // Teleport
             me->NearTeleportTo(behindPosition);
@@ -282,7 +283,7 @@ private:
      */
     void EventCastGougeHandler() {
         const auto randomPlayer = GetRandomPlayerInRange(4.5f, true, nullptr);
-        if (randomPlayer == nullptr || !randomPlayer->isFacing(me->GetPosition())) {
+        if (randomPlayer == nullptr || !IsFacing(randomPlayer, me->GetPosition())) {
             _eventQueue.Repeat(Milliseconds(400));
             return;
         }

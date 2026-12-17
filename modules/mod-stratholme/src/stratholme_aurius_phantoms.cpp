@@ -56,7 +56,16 @@ struct npc_auriusAI : public ScriptedAI
             //m_creature->GetMotionMaster()->MoveIdle();
             m_creature->RemoveAurasWithInterruptFlags(AURA_INTERRUPT_FLAG_IMMUNE_OR_LOST_SELECTION);
             m_creature->InterruptNonMeleeSpells(true);
-            m_creature->GetHostileRefManager().deleteReferences();
+            // HostileRefManager::deleteReferences() is not exported to modules: the same loop, from the inline parts
+            HostileRefManager& hostileRefs = m_creature->GetHostileRefManager();
+            HostileReference* hostileRef = hostileRefs.getFirst();
+            while (hostileRef)
+            {
+                HostileReference* nextRef = hostileRef->next();
+                hostileRef->removeReference();
+                delete hostileRef;
+                hostileRef = nextRef;
+            }
         }
     }
 

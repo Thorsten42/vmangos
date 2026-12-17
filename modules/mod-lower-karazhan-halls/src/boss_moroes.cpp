@@ -496,17 +496,15 @@ void boss_moroesAI::TryCastShuffleKick(const uint32 uiDiff, const uint32 MinDela
 
 void boss_moroesAI::RestorePhaseOneHealth()
 {
+	// The creature's own full health, as Creature::InitStatsForLevel computes it: the class/level stats' health
+	// times the template's health_multiplier and the rank's health rate.
 	const CreatureInfo* cinfo = m_creature->GetCreatureInfo();
-	uint32 minlevel = std::min(cinfo->level_max, cinfo->level_min);
-	uint32 maxlevel = std::max(cinfo->level_max, cinfo->level_min);
-	uint32 level = minlevel == maxlevel ? minlevel : urand(minlevel, maxlevel);
+	CreatureClassLevelStats const* pCLS = m_creature->GetClassLevelStats();
+	if (!pCLS)
+		return;
 
 	float healthmod = m_creature->_GetHealthMod(cinfo->rank);
-	float rellevel = maxlevel == minlevel ? 0 : (float(level - minlevel)) / (maxlevel - minlevel);
-
-	uint32 minhealth = std::min(cinfo->health_max, cinfo->health_min);
-	uint32 maxhealth = std::max(cinfo->health_max, cinfo->health_min);
-	uint32 health = uint32(healthmod * (minhealth + uint32(rellevel * (maxhealth - minhealth))));
+	uint32 health = std::max(1u, uint32(roundf(healthmod * pCLS->health * cinfo->health_multiplier)));
 
 	m_creature->SetMaxHealth(health);
 	m_creature->SetHealth(health);

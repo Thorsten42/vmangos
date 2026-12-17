@@ -9,10 +9,9 @@ Taken from the core:
 - `src/scripts/miscellaneous/easter_egg_loot.cpp` -- the egg's use spell (the weighted loot roll)
   and the egg hunter's refund gossip.
 
-What stays in the core, on purpose: the per-character loot table `playerEggLoot`, `currentEggId`
-and `LoadPlayerEggLoot()` (declared in `Player.h`, defined in `World.cpp`). The core loads them at
-start and `Player.cpp` refunds from them when a hardcore character dies, and a core cannot link to a
-module. The module's scripts fill and read the same table through the core's exports.
+The MCM core has no loot ledger, so the module keeps its own: the per-character table `playerEggLoot` and
+`currentEggId` are loaded from `character_egg_loot` when the module registers its scripts, and the shop price
+weights come from world `shop_items`. The core's hardcore-death refund from the ledger is not part of the MCM core.
 
 ## The switch
 

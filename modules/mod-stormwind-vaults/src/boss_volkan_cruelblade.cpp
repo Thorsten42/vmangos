@@ -1,4 +1,5 @@
 #include "scriptPCH.h"
+#include "vault_helpers.h"
 
 namespace mod_stormwind_vaults
 {
@@ -163,7 +164,7 @@ private:
         player->GetPosition(playerPosition);
 
         WorldLocation behindPosition;
-        player->GetPointBehindObject(behindPosition, 2.5f);
+        GetPointBehindObject(player, behindPosition, 2.5f);
 
         DoCastAOE(SpellBlinkVisual);
         me->MonsterSendTextToZone("Behind you!", CHAT_MSG_MONSTER_YELL);

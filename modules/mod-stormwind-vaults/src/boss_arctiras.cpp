@@ -42,10 +42,10 @@ struct boss_ArctirasAI : public GenericSpellMob
 		constexpr uint32_t FrostballCD = 3 * IN_MILLISECONDS + 500;
 		// ref: https://classicdb.ch/?spell=17503
 		GenericAISpell& Frostbolt = AddSpell(SPELL_FROSTBOLT, FrostballCD, FrostballCD, GENERIC_TARGET_VICTIM);
-		Frostbolt.SpellCastFlag = CF_TRIGGERED + CF_IGNORE_LOS;
+		Frostbolt.SpellCastFlag = CF_TRIGGERED; // CF_IGNORE_LOS is a Tortoise-core cast flag; a triggered cast skips the cast checks
 		// ref: https://classicdb.ch/?spell=12888
 		GenericAISpell& CauseInsanity = AddSpell(SPELL_CAUSE_INSANITY, 16 * IN_MILLISECONDS, 16 * IN_MILLISECONDS, GENERIC_TARGET_HOSTILE_RAND_NOT_TOP);
-		CauseInsanity.SpellCastFlag = CF_TRIGGERED + CF_IGNORE_LOS;
+		CauseInsanity.SpellCastFlag = CF_TRIGGERED;
 		Finalize();
 	}
 
@@ -53,7 +53,8 @@ struct boss_ArctirasAI : public GenericSpellMob
 	{
 		GenericSpellMob::Reset();
 		me->AddUnitState(UNIT_STAT_ROOT);
-		me->AddUnitState(UNIT_STAT_CANT_ROTATE);
+		// UNIT_STAT_CANT_ROTATE is a Tortoise-core state the MCM core does not read; Arctiras only stays rooted
+
 		Stage = eArctirasStages::Stage0_WaitFor60;
 	}
 
