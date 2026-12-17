@@ -46,3 +46,7 @@ MoneyToString
 =?GetCastTime@SpellEntry@@QEBAIPEBVSpellCaster@@PEAVSpell@@@Z
 # Paladin spell scripts: Spells::GetSpellSpecific (free function in a namespace)
 =?GetSpellSpecific@Spells@@YA?AW4SpellSpecific@@I@Z
+# Druid spell scripts: ProcSystemArguments constructor, SpellEntry::GetWeaponAttackType, rand_chance (inline roll_chance_f)
+=??0ProcSystemArguments@@QEAA@PEAVUnit@@IIIIIW4WeaponAttackType@@PEBVSpellEntry@@PEBVSpell@@@Z
+=?GetWeaponAttackType@SpellEntry@@QEBA?AW4WeaponAttackType@@XZ
+=?rand_chance@@YANXZ
