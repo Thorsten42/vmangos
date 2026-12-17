@@ -1,5 +1,5 @@
 # MCM ABI layout, MSVC x64 (tools/mcm/abi_dump.py). Do not edit; regenerate. strict: no change within an API major; loose: tail growth only.
-Aura size 80 loose
+Aura size 88 loose
   at 0 {vfptr}
   at 8 m_exclusive
   at 9 m_applied
@@ -11,6 +11,7 @@ Aura size 80 loose
   at 56 m_periodicTick
   at 68 m_in_use
   at 72 m_spellAuraHolder
+  at 80 m_initialAbsorbAmount
 vtable Aura
   slot 0 Aura::{dtor}
   slot 1 Aura::UpdateForAffected
@@ -35,6 +36,22 @@ vtable AuraScript
   slot 13 AuraScript::OnPeriodicDummy
   slot 14 AuraScript::OnPeriodicTickEnd
   slot 15 AuraScript::OnAreaAuraCheckTarget
+  slot 16 AuraScript::OnDispel
+  slot 17 AuraScript::OnAfterShapeshift
+  slot 18 AuraScript::OnPeriodicDamageCalculateAmount
+  slot 19 AuraScript::OnPeriodicDamageBeforeDeal
+  slot 20 AuraScript::OnPeriodicDamageAfterDeal
+  slot 21 AuraScript::OnPeriodicHealingBonus
+  slot 22 AuraScript::OnThreatCalculate
+  slot 23 AuraScript::OnPeriodicTick
+  slot 24 AuraScript::OnManaRegenCalculate
+  slot 25 AuraScript::OnAuraChargesChanged
+  slot 26 AuraScript::OnSpellHealingBonusTaken
+  slot 27 AuraScript::OnCastSpeedChanged
+  slot 28 AuraScript::BlocksShapeshift
+  slot 29 AuraScript::GetShapeshiftExitSpell
+  slot 30 AuraScript::OnTransformDisplay
+  slot 31 AuraScript::OnCharmStateChanged
 ChatHandler size 24 strict
   at 0 {vfptr}
   at 8 m_session
@@ -137,7 +154,7 @@ vtable Corpse
   slot 40 WorldObject::IsUnderwater
   slot 41 WorldObject::GetZoneScript
   slot 42 WorldObject::SetWorldMask
-Creature size 6192 loose
+Creature size 6216 loose
   at 0 (base class Unit)
   at 0 (base class SpellCaster)
   at 0 (base class WorldObject)
@@ -281,45 +298,50 @@ Creature size 6192 loose
   at 5888 ObjectGuid m_lootRecipientGuid
   at 5896 m_lootGroupRecipientId
   at 5900 m_corpseDecayTimer
-  at 5904 m_respawnTime
-  at 5912 m_respawnDelay
-  at 5916 m_corpseDelay
-  at 5920 m_wanderDistance
-  at 5928 m_combatStartTime
-  at 5936 m_combatResetCount
-  at 5940 CreatureSubtype m_subtype
-  at 5944 MovementGeneratorType m_defaultMovementType
-  at 5948 m_equipmentId
-  at 5952 m_mountId
-  at 5956 m_isDeadByDefault
-  at 5957 m_AI_locked
-  at 5958 m_creatureStateFlags
-  at 5960 m_temporaryFactionFlags
-  at 5964 m_reputationId
-  at 5968 m_gossipMenuId
-  at 5972 SpellSchoolMask m_meleeDamageSchoolMask
-  at 5976 m_originalEntry
-  at 5984 m_creatureGroup
-  at 5992 ObjectGuid m_followTarget
-  at 6000 m_combatStartX
-  at 6004 m_combatStartY
-  at 6008 m_combatStartZ
-  at 6012 Position m_homePosition
-  at 6028 ReactStates m_reactState
-  at 6032 Position m_summonPos
-  at 6048 ?$shared_ptr@_J m_lastLeashExtensionTime
-  at 6064 m_playerDamageTaken
-  at 6068 m_nonPlayerDamageTaken
-  at 6072 m_callForHelpTimer
-  at 6076 m_callForHelpDist
-  at 6080 m_leashDistance
-  at 6084 m_detectionDistance
-  at 6088 ?$GridReference@VCreature@@ m_gridRef
-  at 6128 m_creatureInfo
-  at 6136 m_creatureData
-  at 6144 m_creatureDataAddon
-  at 6152 m_mcmReserved
-  at 6184 m_mcmExt
+  at 5904 CreatureHold m_hold
+  at 5908 m_scriptUnitStates
+  at 5912 ObjectGuid m_scriptEscortGuid
+  at 5920 m_scriptEscortNoPull
+  at 5924 m_scriptEscortAssistRange
+  at 5928 m_respawnTime
+  at 5936 m_respawnDelay
+  at 5940 m_corpseDelay
+  at 5944 m_wanderDistance
+  at 5952 m_combatStartTime
+  at 5960 m_combatResetCount
+  at 5964 CreatureSubtype m_subtype
+  at 5968 MovementGeneratorType m_defaultMovementType
+  at 5972 m_equipmentId
+  at 5976 m_mountId
+  at 5980 m_isDeadByDefault
+  at 5981 m_AI_locked
+  at 5982 m_creatureStateFlags
+  at 5984 m_temporaryFactionFlags
+  at 5988 m_reputationId
+  at 5992 m_gossipMenuId
+  at 5996 SpellSchoolMask m_meleeDamageSchoolMask
+  at 6000 m_originalEntry
+  at 6008 m_creatureGroup
+  at 6016 ObjectGuid m_followTarget
+  at 6024 m_combatStartX
+  at 6028 m_combatStartY
+  at 6032 m_combatStartZ
+  at 6036 Position m_homePosition
+  at 6052 ReactStates m_reactState
+  at 6056 Position m_summonPos
+  at 6072 ?$shared_ptr@_J m_lastLeashExtensionTime
+  at 6088 m_playerDamageTaken
+  at 6092 m_nonPlayerDamageTaken
+  at 6096 m_callForHelpTimer
+  at 6100 m_callForHelpDist
+  at 6104 m_leashDistance
+  at 6108 m_detectionDistance
+  at 6112 ?$GridReference@VCreature@@ m_gridRef
+  at 6152 m_creatureInfo
+  at 6160 m_creatureData
+  at 6168 m_creatureDataAddon
+  at 6176 m_mcmReserved
+  at 6208 m_mcmExt
 vtable Creature
   slot 0 Creature::{dtor}
   slot 1 Creature::AddToWorld
@@ -457,11 +479,14 @@ vtable CreatureAI
   slot 30 CreatureAI::CorpseRemoved
   slot 31 CreatureAI::AttackStart
   slot 32 CreatureAI::UpdateAI
-  slot 33 CreatureAI::UpdateAI_corpse
-  slot 34 CreatureAI::OnMoveInStealth
-  slot 35 CreatureAI::CanBeLooted
-  slot 36 CreatureAI::FillLoot
-CreatureInfo size 382 strict
+  slot 33 CreatureAI::InformGuid
+  slot 34 CreatureAI::DoAction
+  slot 35 CreatureAI::DoAction
+  slot 36 CreatureAI::UpdateAI_corpse
+  slot 37 CreatureAI::OnMoveInStealth
+  slot 38 CreatureAI::CanBeLooted
+  slot 39 CreatureAI::FillLoot
+CreatureInfo size 386 strict
   at 0 entry
   at 4 ?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@ name
   at 36 ?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@ subname
@@ -526,8 +551,9 @@ CreatureInfo size 382 strict
   at 362 immunity_flags
   at 366 static_flags1
   at 370 static_flags2
-  at 374 flags_extra
-  at 378 script_id
+  at 374 unit_flags_residual
+  at 378 flags_extra
+  at 382 script_id
 DynamicObject size 432 loose
   at 0 (base class WorldObject)
   at 0 (base class Object)
@@ -798,26 +824,27 @@ vtable InstanceData
   slot 14 ZoneScript::OnCreatureRespawn
   slot 15 ZoneScript::OnCreatureDeath
   slot 16 ZoneScript::OnCreatureSpellHit
-  slot 17 ZoneScript::OnPlayerEnter
-  slot 18 ZoneScript::OnPlayerLeave
-  slot 19 InstanceData::Update
-  slot 20 ZoneScript::HandleKill
-  slot 21 ZoneScript::AwardKillBonus
-  slot 22 ZoneScript::HandleDropFlag
-  slot 23 ZoneScript::HandleGossipOption
-  slot 24 ZoneScript::OnUnitDeath
-  slot 25 ZoneScript::SendRemoveWorldStates
-  slot 26 InstanceData::Initialize
-  slot 27 InstanceData::Load
-  slot 28 InstanceData::Create
-  slot 29 InstanceData::Save
-  slot 30 InstanceData::IsEncounterInProgress
-  slot 31 InstanceData::CustomSpellCasted
-  slot 32 InstanceData::GetData64
-  slot 33 InstanceData::SetData64
-  slot 34 InstanceData::GetData
-  slot 35 InstanceData::SetData
-  slot 36 InstanceData::CheckConditionCriteriaMeet
+  slot 17 ZoneScript::OnCreatureSpellHit
+  slot 18 ZoneScript::OnPlayerEnter
+  slot 19 ZoneScript::OnPlayerLeave
+  slot 20 InstanceData::Update
+  slot 21 ZoneScript::HandleKill
+  slot 22 ZoneScript::AwardKillBonus
+  slot 23 ZoneScript::HandleDropFlag
+  slot 24 ZoneScript::HandleGossipOption
+  slot 25 ZoneScript::OnUnitDeath
+  slot 26 ZoneScript::SendRemoveWorldStates
+  slot 27 InstanceData::Initialize
+  slot 28 InstanceData::Load
+  slot 29 InstanceData::Create
+  slot 30 InstanceData::Save
+  slot 31 InstanceData::IsEncounterInProgress
+  slot 32 InstanceData::CustomSpellCasted
+  slot 33 InstanceData::GetData64
+  slot 34 InstanceData::SetData64
+  slot 35 InstanceData::GetData
+  slot 36 InstanceData::SetData
+  slot 37 InstanceData::CheckConditionCriteriaMeet
 Item size 352 loose
   at 0 (base class Object)
   at 0 {vfptr}
@@ -860,7 +887,7 @@ vtable Item
   slot 13 Item::SaveToDB
   slot 14 Item::LoadFromDB
   slot 15 Item::DeleteFromDB
-Map size 171528 loose
+Map size 171584 loose
   at 0 (base class GridRefManager<class NGrid<16,class Player,struct TypeList<class Player,struct TypeList<class Creature,struct TypeList<class Corpse,struct TypeList<class Camera,class TypeNull> > > >,struct TypeList<class GameObject,struct TypeList<class Creature,struct TypeList<class DynamicObject,struct TypeList<class Corpse,class TypeNull> > > > > >)
   at 0 (base class RefManager<class GridRefManager<class NGrid<16,class Player,struct TypeList<class Player,struct TypeList<class Creature,struct TypeList<class Corpse,struct TypeList<class Camera,class TypeNull> > > >,struct TypeList<class GameObject,struct TypeList<class Creature,struct TypeList<class DynamicObject,struct TypeList<class Corpse,class TypeNull> > > > > >,class NGrid<16,class Player,struct TypeList<class Player,struct TypeList<class Creature,struct TypeList<class Corpse,struct TypeList<class Camera,class TypeNull> > > >,struct TypeList<class GameObject,struct TypeList<class Creature,struct TypeList<class DynamicObject,struct TypeList<class Corpse,class TypeNull> > > > > >)
   at 0 {vfptr}
@@ -920,30 +947,36 @@ Map size 171528 loose
   at 169224 ?$set@PEAVWorldObject@@U?$less@PEAVWorldObject@@@std@@V?$allocator@PEAVWorldObject@@@3@ m_objectsToRemove
   at 169240 mutex m_scriptSchedule_lock
   at 169320 ?$multimap@_JUScriptAction@@U?$less@_J@std@@V?$allocator@U?$pair@$$CB_JUScriptAction@@@std@@@3@ m_scriptSchedule
-  at 169336 ?$unordered_map@I_JU?$hash@I@std@@U?$equal_to@I@2@V?$allocator@U?$pair@$$CBI_J@std@@@2@ m_areaTriggerCooldowns
-  at 169400 m_data
-  at 169408 m_scriptId
-  at 169416 mutex m_guidGenerators_lock
-  at 169496 ?$ObjectGuidGenerator@$0PBDA@ m_CreatureGuids
-  at 169544 ?$ObjectGuidGenerator@$0PBBA@ m_GameObjectGuids
-  at 169592 ?$ObjectGuidGenerator@$0GAAA@ m_transportGuids
-  at 169640 ?$ObjectGuidGenerator@$0PBAA@ m_DynObjectGuids
-  at 169688 ?$ObjectGuidGenerator@$0PBEA@ m_PetGuids
-  at 169736 m_lastMapUpdate
-  at 169740 m_lastPlayerLeftTime
-  at 169744 m_lastPlayersUpdate
-  at 169748 m_inactivePlayersSkippedUpdates
-  at 169752 m_lastCellsUpdate
-  at 169760 CreatureLinkingHolder m_creatureLinkingHolder
-  at 169808 CreatureGroupsManager m_creatureGroupManager
-  at 169824 m_weatherSystem
-  at 169832 ?$unordered_map@_KIU?$hash@_K@std@@U?$equal_to@_K@2@V?$allocator@U?$pair@$$CB_KI@std@@@2@ m_mCreatureSummonLimit
-  at 169896 ?$unordered_map@_KIU?$hash@_K@std@@U?$equal_to@_K@2@V?$allocator@U?$pair@$$CB_KI@std@@@2@ m_mCreatureSummonCount
-  at 169960 ?$map@IUScriptedEvent@@U?$less@I@std@@V?$allocator@U?$pair@$$CBIUScriptedEvent@@@std@@@3@ m_mScriptedEvents
-  at 169976 m_uiScriptedEventsTimer
-  at 169984 m_ScriptCommands
-  at 171488 m_mcmReserved
-  at 171520 m_mcmExt
+  at 169336 ?$multimap@_KUScriptAction@@U?$less@_K@std@@V?$allocator@U?$pair@$$CB_KUScriptAction@@@std@@@3@ m_scriptScheduleMs
+  at 169352 m_lastScriptsProcessMs
+  at 169360 m_prevUpdateMs
+  at 169368 ?$atomic@_K m_periodStartMs
+  at 169376 ?$atomic@_K m_runningStepKey
+  at 169384 ?$atomic@I m_scriptStepDepth
+  at 169392 ?$unordered_map@I_JU?$hash@I@std@@U?$equal_to@I@2@V?$allocator@U?$pair@$$CBI_J@std@@@2@ m_areaTriggerCooldowns
+  at 169456 m_data
+  at 169464 m_scriptId
+  at 169472 mutex m_guidGenerators_lock
+  at 169552 ?$ObjectGuidGenerator@$0PBDA@ m_CreatureGuids
+  at 169600 ?$ObjectGuidGenerator@$0PBBA@ m_GameObjectGuids
+  at 169648 ?$ObjectGuidGenerator@$0GAAA@ m_transportGuids
+  at 169696 ?$ObjectGuidGenerator@$0PBAA@ m_DynObjectGuids
+  at 169744 ?$ObjectGuidGenerator@$0PBEA@ m_PetGuids
+  at 169792 m_lastMapUpdate
+  at 169796 m_lastPlayerLeftTime
+  at 169800 m_lastPlayersUpdate
+  at 169804 m_inactivePlayersSkippedUpdates
+  at 169808 m_lastCellsUpdate
+  at 169816 CreatureLinkingHolder m_creatureLinkingHolder
+  at 169864 CreatureGroupsManager m_creatureGroupManager
+  at 169880 m_weatherSystem
+  at 169888 ?$unordered_map@_KIU?$hash@_K@std@@U?$equal_to@_K@2@V?$allocator@U?$pair@$$CB_KI@std@@@2@ m_mCreatureSummonLimit
+  at 169952 ?$unordered_map@_KIU?$hash@_K@std@@U?$equal_to@_K@2@V?$allocator@U?$pair@$$CB_KI@std@@@2@ m_mCreatureSummonCount
+  at 170016 ?$map@IUScriptedEvent@@U?$less@I@std@@V?$allocator@U?$pair@$$CBIUScriptedEvent@@@std@@@3@ m_mScriptedEvents
+  at 170032 m_uiScriptedEventsTimer
+  at 170040 m_ScriptCommands
+  at 171544 m_mcmReserved
+  at 171576 m_mcmExt
 vtable Map
   slot 0 Map::{dtor}
   slot 1 Map::Add
@@ -991,7 +1024,7 @@ vtable Object
   slot 11 Object::HasInvolvedQuest
 ObjectGuid size 8 strict
   at 0 m_guid
-Pet size 6416 loose
+Pet size 6440 loose
   at 0 (base class Creature)
   at 0 (base class Unit)
   at 0 (base class SpellCaster)
@@ -1136,65 +1169,70 @@ Pet size 6416 loose
   at 5888 ObjectGuid m_lootRecipientGuid
   at 5896 m_lootGroupRecipientId
   at 5900 m_corpseDecayTimer
-  at 5904 m_respawnTime
-  at 5912 m_respawnDelay
-  at 5916 m_corpseDelay
-  at 5920 m_wanderDistance
-  at 5928 m_combatStartTime
-  at 5936 m_combatResetCount
-  at 5940 CreatureSubtype m_subtype
-  at 5944 MovementGeneratorType m_defaultMovementType
-  at 5948 m_equipmentId
-  at 5952 m_mountId
-  at 5956 m_isDeadByDefault
-  at 5957 m_AI_locked
-  at 5958 m_creatureStateFlags
-  at 5960 m_temporaryFactionFlags
-  at 5964 m_reputationId
-  at 5968 m_gossipMenuId
-  at 5972 SpellSchoolMask m_meleeDamageSchoolMask
-  at 5976 m_originalEntry
-  at 5984 m_creatureGroup
-  at 5992 ObjectGuid m_followTarget
-  at 6000 m_combatStartX
-  at 6004 m_combatStartY
-  at 6008 m_combatStartZ
-  at 6012 Position m_homePosition
-  at 6028 ReactStates m_reactState
-  at 6032 Position m_summonPos
-  at 6048 ?$shared_ptr@_J m_lastLeashExtensionTime
-  at 6064 m_playerDamageTaken
-  at 6068 m_nonPlayerDamageTaken
-  at 6072 m_callForHelpTimer
-  at 6076 m_callForHelpDist
-  at 6080 m_leashDistance
-  at 6084 m_detectionDistance
-  at 6088 ?$GridReference@VCreature@@ m_gridRef
-  at 6128 m_creatureInfo
-  at 6136 m_creatureData
-  at 6144 m_creatureDataAddon
-  at 6152 m_mcmReserved
-  at 6184 m_mcmExt
-  at 6192 ?$unordered_map@IUPetSpell@@U?$hash@I@std@@U?$equal_to@I@3@V?$allocator@U?$pair@$$CBIUPetSpell@@@std@@@3@ m_petSpells
-  at 6256 ?$map@IIU?$less@I@std@@V?$allocator@U?$pair@$$CBII@std@@@2@ m_teachspells
-  at 6272 ?$vector@IV?$allocator@I@std@@ m_autospells
-  at 6296 m_trainingPoints
-  at 6300 m_resetTalentsCost
-  at 6304 m_resetTalentsTime
-  at 6312 m_removed
-  at 6320 ?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@ m_name
-  at 6352 m_focusTimer
-  at 6356 m_happinessTimer
-  at 6360 m_loyaltyTimer
-  at 6364 PetType m_petType
-  at 6368 m_duration
-  at 6372 m_loyaltyPoints
-  at 6376 m_bonusdamage
-  at 6384 m_auraUpdateMask
-  at 6392 m_loading
-  at 6400 m_pTmpCache
-  at 6408 m_unSummoned
-  at 6412 m_followAngle
+  at 5904 CreatureHold m_hold
+  at 5908 m_scriptUnitStates
+  at 5912 ObjectGuid m_scriptEscortGuid
+  at 5920 m_scriptEscortNoPull
+  at 5924 m_scriptEscortAssistRange
+  at 5928 m_respawnTime
+  at 5936 m_respawnDelay
+  at 5940 m_corpseDelay
+  at 5944 m_wanderDistance
+  at 5952 m_combatStartTime
+  at 5960 m_combatResetCount
+  at 5964 CreatureSubtype m_subtype
+  at 5968 MovementGeneratorType m_defaultMovementType
+  at 5972 m_equipmentId
+  at 5976 m_mountId
+  at 5980 m_isDeadByDefault
+  at 5981 m_AI_locked
+  at 5982 m_creatureStateFlags
+  at 5984 m_temporaryFactionFlags
+  at 5988 m_reputationId
+  at 5992 m_gossipMenuId
+  at 5996 SpellSchoolMask m_meleeDamageSchoolMask
+  at 6000 m_originalEntry
+  at 6008 m_creatureGroup
+  at 6016 ObjectGuid m_followTarget
+  at 6024 m_combatStartX
+  at 6028 m_combatStartY
+  at 6032 m_combatStartZ
+  at 6036 Position m_homePosition
+  at 6052 ReactStates m_reactState
+  at 6056 Position m_summonPos
+  at 6072 ?$shared_ptr@_J m_lastLeashExtensionTime
+  at 6088 m_playerDamageTaken
+  at 6092 m_nonPlayerDamageTaken
+  at 6096 m_callForHelpTimer
+  at 6100 m_callForHelpDist
+  at 6104 m_leashDistance
+  at 6108 m_detectionDistance
+  at 6112 ?$GridReference@VCreature@@ m_gridRef
+  at 6152 m_creatureInfo
+  at 6160 m_creatureData
+  at 6168 m_creatureDataAddon
+  at 6176 m_mcmReserved
+  at 6208 m_mcmExt
+  at 6216 ?$unordered_map@IUPetSpell@@U?$hash@I@std@@U?$equal_to@I@3@V?$allocator@U?$pair@$$CBIUPetSpell@@@std@@@3@ m_petSpells
+  at 6280 ?$map@IIU?$less@I@std@@V?$allocator@U?$pair@$$CBII@std@@@2@ m_teachspells
+  at 6296 ?$vector@IV?$allocator@I@std@@ m_autospells
+  at 6320 m_trainingPoints
+  at 6324 m_resetTalentsCost
+  at 6328 m_resetTalentsTime
+  at 6336 m_removed
+  at 6344 ?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@ m_name
+  at 6376 m_focusTimer
+  at 6380 m_happinessTimer
+  at 6384 m_loyaltyTimer
+  at 6388 PetType m_petType
+  at 6392 m_duration
+  at 6396 m_loyaltyPoints
+  at 6400 m_bonusdamage
+  at 6408 m_auraUpdateMask
+  at 6416 m_loading
+  at 6424 m_pTmpCache
+  at 6432 m_unSummoned
+  at 6436 m_followAngle
 vtable Pet
   slot 0 Pet::{dtor}
   slot 1 Pet::AddToWorld
@@ -1289,7 +1327,7 @@ vtable Pet
   slot 90 Pet::GetPetAutoSpellSize
   slot 91 Pet::GetPetAutoSpellOnPos
   slot 92 Pet::GetFollowAngle
-Player size 9240 loose
+Player size 9296 loose
   at 0 (base class Unit)
   at 0 (base class SpellCaster)
   at 0 (base class WorldObject)
@@ -1567,8 +1605,19 @@ Player size 9240 loose
   at 9184 m_auraUpdateMask
   at 9192 m_LFGAreaId
   at 9196 m_guildIdInvited
-  at 9200 m_mcmReserved
-  at 9232 m_mcmExt
+  at 9200 m_unusedLayoutPad2
+  at 9204 m_totalDeaths
+  at 9208 m_customFlags
+  at 9212 m_unusedLayoutPad0
+  at 9216 m_unusedLayoutPad1
+  at 9220 m_unusedLayoutPad3
+  at 9224 m_unusedLayoutPad4
+  at 9232 m_unusedLayoutPad5
+  at 9240 m_unusedLayoutPad6
+  at 9244 canSeeVendorList
+  at 9248 ObjectGuid m_currentChampionGuid
+  at 9256 m_mcmReserved
+  at 9288 m_mcmExt
 vtable Player
   slot 0 Player::{dtor}
   slot 1 Player::AddToWorld
@@ -1656,7 +1705,7 @@ vtable Player
   slot 83 Player::CanWalk
   slot 84 Player::CanFly
   slot 85 Player::CanSwim
-Script size 232 strict
+Script size 248 strict
   at 0 ?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@ Name
   at 32 pGossipHello
   at 40 pGOGossipHello
@@ -1683,6 +1732,8 @@ Script size 232 strict
   at 208 GetInstanceData
   at 216 GetSpellScript
   at 224 GetAuraScript
+  at 232 pItemUse
+  at 240 pItemUseSpell
 ScriptInfo size 80 strict
   at 0 id
   at 4 delay
@@ -1839,13 +1890,16 @@ vtable ScriptedAI
   slot 30 CreatureAI::CorpseRemoved
   slot 31 CreatureAI::AttackStart
   slot 32 BasicAI::UpdateAI
-  slot 33 CreatureAI::UpdateAI_corpse
-  slot 34 CreatureAI::OnMoveInStealth
-  slot 35 CreatureAI::CanBeLooted
-  slot 36 CreatureAI::FillLoot
-  slot 37 ScriptedAI::Reset
-  slot 38 ScriptedAI::ResetCreature
-  slot 39 ScriptedAI::Aggro
+  slot 33 CreatureAI::InformGuid
+  slot 34 CreatureAI::DoAction
+  slot 35 CreatureAI::DoAction
+  slot 36 CreatureAI::UpdateAI_corpse
+  slot 37 CreatureAI::OnMoveInStealth
+  slot 38 CreatureAI::CanBeLooted
+  slot 39 CreatureAI::FillLoot
+  slot 40 ScriptedAI::Reset
+  slot 41 ScriptedAI::ResetCreature
+  slot 42 ScriptedAI::Aggro
 ScriptedInstance size 184 strict
   at 0 (base class InstanceData)
   at 0 (base class ZoneScript)
@@ -1873,27 +1927,28 @@ vtable ScriptedInstance
   slot 14 ZoneScript::OnCreatureRespawn
   slot 15 ZoneScript::OnCreatureDeath
   slot 16 ZoneScript::OnCreatureSpellHit
-  slot 17 ZoneScript::OnPlayerEnter
-  slot 18 ZoneScript::OnPlayerLeave
-  slot 19 InstanceData::Update
-  slot 20 ZoneScript::HandleKill
-  slot 21 ZoneScript::AwardKillBonus
-  slot 22 ZoneScript::HandleDropFlag
-  slot 23 ZoneScript::HandleGossipOption
-  slot 24 ZoneScript::OnUnitDeath
-  slot 25 ZoneScript::SendRemoveWorldStates
-  slot 26 InstanceData::Initialize
-  slot 27 InstanceData::Load
-  slot 28 InstanceData::Create
-  slot 29 InstanceData::Save
-  slot 30 InstanceData::IsEncounterInProgress
-  slot 31 InstanceData::CustomSpellCasted
-  slot 32 InstanceData::GetData64
-  slot 33 InstanceData::SetData64
-  slot 34 InstanceData::GetData
-  slot 35 InstanceData::SetData
-  slot 36 InstanceData::CheckConditionCriteriaMeet
-Spell size 664 loose
+  slot 17 ZoneScript::OnCreatureSpellHit
+  slot 18 ZoneScript::OnPlayerEnter
+  slot 19 ZoneScript::OnPlayerLeave
+  slot 20 InstanceData::Update
+  slot 21 ZoneScript::HandleKill
+  slot 22 ZoneScript::AwardKillBonus
+  slot 23 ZoneScript::HandleDropFlag
+  slot 24 ZoneScript::HandleGossipOption
+  slot 25 ZoneScript::OnUnitDeath
+  slot 26 ZoneScript::SendRemoveWorldStates
+  slot 27 InstanceData::Initialize
+  slot 28 InstanceData::Load
+  slot 29 InstanceData::Create
+  slot 30 InstanceData::Save
+  slot 31 InstanceData::IsEncounterInProgress
+  slot 32 InstanceData::CustomSpellCasted
+  slot 33 InstanceData::GetData64
+  slot 34 InstanceData::SetData64
+  slot 35 InstanceData::GetData
+  slot 36 InstanceData::SetData
+  slot 37 InstanceData::CheckConditionCriteriaMeet
+Spell size 720 loose
   at 0 m_spellInfo
   at 8 m_originalSpellInfo
   at 16 m_triggeredBySpellInfo
@@ -1901,7 +1956,8 @@ Spell size 664 loose
   at 32 m_currentBasePoints
   at 48 m_CastItem
   at 56 SpellCastTargets m_targets
-  at 184 m_isClientStarted
+  at 184 m_scriptDamageRatio
+  at 188 m_isClientStarted
   at 192 ?$list@PEAUSpellModifier@@V?$allocator@PEAUSpellModifier@@@std@@ m_appliedMods
   at 208 SpellSchoolMask m_spellSchoolMask
   at 216 m_caster
@@ -1965,6 +2021,9 @@ Spell size 664 loose
   at 580 m_IsTriggeredSpell
   at 584 m_triggeredByAuraSpell
   at 592 m_executeLogInfo
+  at 664 ?$vector@PEBVSpellEntry@@V?$allocator@PEBVSpellEntry@@@std@@ m_TriggerSpells
+  at 688 ?$vector@PEBVSpellEntry@@V?$allocator@PEBVSpellEntry@@@std@@ m_preCastSpells
+  at 712 m_forceConsumeItem
 SpellAuraHolder size 144 loose
   at 0 m_auras
   at 24 _heartBeatRandValue
@@ -2110,7 +2169,26 @@ vtable SpellScript
   slot 12 SpellScript::OnSummon
   slot 13 SpellScript::OnSummon
   slot 14 SpellScript::OnSuccessfulDispel
-TemporarySummon size 6224 loose
+  slot 15 SpellScript::OnFinish
+  slot 16 SpellScript::OnComboPointsSpent
+  slot 17 SpellScript::OnTargetMapFilled
+  slot 18 SpellScript::OnPrepareProcFlags
+  slot 19 SpellScript::OnBeforeProc
+  slot 20 SpellScript::OnAfterHeal
+  slot 21 SpellScript::OnEffectDamageCalculate
+  slot 22 SpellScript::OnEffectHealCalculate
+  slot 23 SpellScript::OnEffectExecuted
+  slot 24 SpellScript::OnSpellCritChanceCalculate
+  slot 25 SpellScript::OnCalculatePowerCost
+  slot 26 SpellScript::OnTakePower
+  slot 27 SpellScript::OnTakeAmmo
+  slot 28 SpellScript::OnCanCastNonCombatSpellInCombat
+  slot 29 SpellScript::OnCheckMount
+  slot 30 SpellScript::OnDestroyTotem
+  slot 31 SpellScript::OnSetTargetDestination
+  slot 32 SpellScript::OnSuccessfulSpecificDispel
+  slot 33 SpellScript::OnSummonBeforeAdd
+TemporarySummon size 6248 loose
   at 0 (base class Creature)
   at 0 (base class Unit)
   at 0 (base class SpellCaster)
@@ -2255,51 +2333,56 @@ TemporarySummon size 6224 loose
   at 5888 ObjectGuid m_lootRecipientGuid
   at 5896 m_lootGroupRecipientId
   at 5900 m_corpseDecayTimer
-  at 5904 m_respawnTime
-  at 5912 m_respawnDelay
-  at 5916 m_corpseDelay
-  at 5920 m_wanderDistance
-  at 5928 m_combatStartTime
-  at 5936 m_combatResetCount
-  at 5940 CreatureSubtype m_subtype
-  at 5944 MovementGeneratorType m_defaultMovementType
-  at 5948 m_equipmentId
-  at 5952 m_mountId
-  at 5956 m_isDeadByDefault
-  at 5957 m_AI_locked
-  at 5958 m_creatureStateFlags
-  at 5960 m_temporaryFactionFlags
-  at 5964 m_reputationId
-  at 5968 m_gossipMenuId
-  at 5972 SpellSchoolMask m_meleeDamageSchoolMask
-  at 5976 m_originalEntry
-  at 5984 m_creatureGroup
-  at 5992 ObjectGuid m_followTarget
-  at 6000 m_combatStartX
-  at 6004 m_combatStartY
-  at 6008 m_combatStartZ
-  at 6012 Position m_homePosition
-  at 6028 ReactStates m_reactState
-  at 6032 Position m_summonPos
-  at 6048 ?$shared_ptr@_J m_lastLeashExtensionTime
-  at 6064 m_playerDamageTaken
-  at 6068 m_nonPlayerDamageTaken
-  at 6072 m_callForHelpTimer
-  at 6076 m_callForHelpDist
-  at 6080 m_leashDistance
-  at 6084 m_detectionDistance
-  at 6088 ?$GridReference@VCreature@@ m_gridRef
-  at 6128 m_creatureInfo
-  at 6136 m_creatureData
-  at 6144 m_creatureDataAddon
-  at 6152 m_mcmReserved
-  at 6184 m_mcmExt
-  at 6192 TempSummonType m_type
-  at 6196 m_timer
-  at 6200 m_lifetime
-  at 6208 ObjectGuid m_summoner
-  at 6216 m_justDied
-  at 6217 m_unSummonInformed
+  at 5904 CreatureHold m_hold
+  at 5908 m_scriptUnitStates
+  at 5912 ObjectGuid m_scriptEscortGuid
+  at 5920 m_scriptEscortNoPull
+  at 5924 m_scriptEscortAssistRange
+  at 5928 m_respawnTime
+  at 5936 m_respawnDelay
+  at 5940 m_corpseDelay
+  at 5944 m_wanderDistance
+  at 5952 m_combatStartTime
+  at 5960 m_combatResetCount
+  at 5964 CreatureSubtype m_subtype
+  at 5968 MovementGeneratorType m_defaultMovementType
+  at 5972 m_equipmentId
+  at 5976 m_mountId
+  at 5980 m_isDeadByDefault
+  at 5981 m_AI_locked
+  at 5982 m_creatureStateFlags
+  at 5984 m_temporaryFactionFlags
+  at 5988 m_reputationId
+  at 5992 m_gossipMenuId
+  at 5996 SpellSchoolMask m_meleeDamageSchoolMask
+  at 6000 m_originalEntry
+  at 6008 m_creatureGroup
+  at 6016 ObjectGuid m_followTarget
+  at 6024 m_combatStartX
+  at 6028 m_combatStartY
+  at 6032 m_combatStartZ
+  at 6036 Position m_homePosition
+  at 6052 ReactStates m_reactState
+  at 6056 Position m_summonPos
+  at 6072 ?$shared_ptr@_J m_lastLeashExtensionTime
+  at 6088 m_playerDamageTaken
+  at 6092 m_nonPlayerDamageTaken
+  at 6096 m_callForHelpTimer
+  at 6100 m_callForHelpDist
+  at 6104 m_leashDistance
+  at 6108 m_detectionDistance
+  at 6112 ?$GridReference@VCreature@@ m_gridRef
+  at 6152 m_creatureInfo
+  at 6160 m_creatureData
+  at 6168 m_creatureDataAddon
+  at 6176 m_mcmReserved
+  at 6208 m_mcmExt
+  at 6216 TempSummonType m_type
+  at 6220 m_timer
+  at 6224 m_lifetime
+  at 6232 ObjectGuid m_summoner
+  at 6240 m_justDied
+  at 6241 m_unSummonInformed
 vtable TemporarySummon
   slot 0 TemporarySummon::{dtor}
   slot 1 Creature::AddToWorld
@@ -2399,7 +2482,7 @@ ThreatManager size 64 loose
   at 8 iOwner
   at 16 ThreatContainer iThreatContainer
   at 40 ThreatContainer iThreatOfflineContainer
-Totem size 6200 loose
+Totem size 6224 loose
   at 0 (base class Creature)
   at 0 (base class Unit)
   at 0 (base class SpellCaster)
@@ -2544,47 +2627,52 @@ Totem size 6200 loose
   at 5888 ObjectGuid m_lootRecipientGuid
   at 5896 m_lootGroupRecipientId
   at 5900 m_corpseDecayTimer
-  at 5904 m_respawnTime
-  at 5912 m_respawnDelay
-  at 5916 m_corpseDelay
-  at 5920 m_wanderDistance
-  at 5928 m_combatStartTime
-  at 5936 m_combatResetCount
-  at 5940 CreatureSubtype m_subtype
-  at 5944 MovementGeneratorType m_defaultMovementType
-  at 5948 m_equipmentId
-  at 5952 m_mountId
-  at 5956 m_isDeadByDefault
-  at 5957 m_AI_locked
-  at 5958 m_creatureStateFlags
-  at 5960 m_temporaryFactionFlags
-  at 5964 m_reputationId
-  at 5968 m_gossipMenuId
-  at 5972 SpellSchoolMask m_meleeDamageSchoolMask
-  at 5976 m_originalEntry
-  at 5984 m_creatureGroup
-  at 5992 ObjectGuid m_followTarget
-  at 6000 m_combatStartX
-  at 6004 m_combatStartY
-  at 6008 m_combatStartZ
-  at 6012 Position m_homePosition
-  at 6028 ReactStates m_reactState
-  at 6032 Position m_summonPos
-  at 6048 ?$shared_ptr@_J m_lastLeashExtensionTime
-  at 6064 m_playerDamageTaken
-  at 6068 m_nonPlayerDamageTaken
-  at 6072 m_callForHelpTimer
-  at 6076 m_callForHelpDist
-  at 6080 m_leashDistance
-  at 6084 m_detectionDistance
-  at 6088 ?$GridReference@VCreature@@ m_gridRef
-  at 6128 m_creatureInfo
-  at 6136 m_creatureData
-  at 6144 m_creatureDataAddon
-  at 6152 m_mcmReserved
-  at 6184 m_mcmExt
-  at 6192 TotemType m_type
-  at 6196 m_duration
+  at 5904 CreatureHold m_hold
+  at 5908 m_scriptUnitStates
+  at 5912 ObjectGuid m_scriptEscortGuid
+  at 5920 m_scriptEscortNoPull
+  at 5924 m_scriptEscortAssistRange
+  at 5928 m_respawnTime
+  at 5936 m_respawnDelay
+  at 5940 m_corpseDelay
+  at 5944 m_wanderDistance
+  at 5952 m_combatStartTime
+  at 5960 m_combatResetCount
+  at 5964 CreatureSubtype m_subtype
+  at 5968 MovementGeneratorType m_defaultMovementType
+  at 5972 m_equipmentId
+  at 5976 m_mountId
+  at 5980 m_isDeadByDefault
+  at 5981 m_AI_locked
+  at 5982 m_creatureStateFlags
+  at 5984 m_temporaryFactionFlags
+  at 5988 m_reputationId
+  at 5992 m_gossipMenuId
+  at 5996 SpellSchoolMask m_meleeDamageSchoolMask
+  at 6000 m_originalEntry
+  at 6008 m_creatureGroup
+  at 6016 ObjectGuid m_followTarget
+  at 6024 m_combatStartX
+  at 6028 m_combatStartY
+  at 6032 m_combatStartZ
+  at 6036 Position m_homePosition
+  at 6052 ReactStates m_reactState
+  at 6056 Position m_summonPos
+  at 6072 ?$shared_ptr@_J m_lastLeashExtensionTime
+  at 6088 m_playerDamageTaken
+  at 6092 m_nonPlayerDamageTaken
+  at 6096 m_callForHelpTimer
+  at 6100 m_callForHelpDist
+  at 6104 m_leashDistance
+  at 6108 m_detectionDistance
+  at 6112 ?$GridReference@VCreature@@ m_gridRef
+  at 6152 m_creatureInfo
+  at 6160 m_creatureData
+  at 6168 m_creatureDataAddon
+  at 6176 m_mcmReserved
+  at 6208 m_mcmExt
+  at 6216 TotemType m_type
+  at 6220 m_duration
 vtable Totem
   slot 0 Totem::{dtor}
   slot 1 Creature::AddToWorld
@@ -2990,12 +3078,13 @@ vtable ZoneScript
   slot 14 ZoneScript::OnCreatureRespawn
   slot 15 ZoneScript::OnCreatureDeath
   slot 16 ZoneScript::OnCreatureSpellHit
-  slot 17 ZoneScript::OnPlayerEnter
-  slot 18 ZoneScript::OnPlayerLeave
-  slot 19 ZoneScript::Update
-  slot 20 ZoneScript::HandleKill
-  slot 21 ZoneScript::AwardKillBonus
-  slot 22 ZoneScript::HandleDropFlag
-  slot 23 ZoneScript::HandleGossipOption
-  slot 24 ZoneScript::OnUnitDeath
-  slot 25 ZoneScript::SendRemoveWorldStates
+  slot 17 ZoneScript::OnCreatureSpellHit
+  slot 18 ZoneScript::OnPlayerEnter
+  slot 19 ZoneScript::OnPlayerLeave
+  slot 20 ZoneScript::Update
+  slot 21 ZoneScript::HandleKill
+  slot 22 ZoneScript::AwardKillBonus
+  slot 23 ZoneScript::HandleDropFlag
+  slot 24 ZoneScript::HandleGossipOption
+  slot 25 ZoneScript::OnUnitDeath
+  slot 26 ZoneScript::SendRemoveWorldStates

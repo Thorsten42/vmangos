@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""MCM API gate for ELF/Mach-O builds (Linux): usage api_check_nm.py <module_api.def> <mangosd binary> <module.so>... [--nm nm]
+"""MCM API gate for ELF/Mach-O builds (Linux): usage api_check_nm.py <mcm_exports.def> <mangosd binary> <module.so>... [--nm nm]
 
 The core links with -rdynamic there, so a module binds to ANY core symbol and the loader refuses nothing. This reads, per module,
 `nm -D --undefined-only` (demangled), keeps the symbols the core really defines (`nm -D --defined-only` of mangosd) and names each one
-whose `Class::Method` is not an entry of cmake/module_api.def. The def holds MSVC-decorated names; they are reduced to the same
+whose `Class::Method` is not an entry of the export list (src/mangosd/mcm_exports.def). The def holds MSVC-decorated names; they are reduced to the same
 `Class::Method` form (template arguments, parameters and return types dropped), so overloads compare as one name. Exit 1 when a
 module reaches past the frozen API.
 """
@@ -84,9 +84,9 @@ def main():
         miss = sorted(k for k in und if k in core_defined and k not in api and '::' in k)
         if miss:
             bad = 1
-            print('module_api_check: %s asks the core for %d name%s module_api.def does not list:' % (m, len(miss), '' if len(miss) == 1 else 's'))
+            print('module_api_check: %s asks the core for %d name%s the export list does not list:' % (m, len(miss), '' if len(miss) == 1 else 's'))
             for k in miss[:50]: print('  ' + k)
-    print('module_api_check (nm): %s' % ('FAIL' if bad else 'every core symbol the modules bind to is in module_api.def'))
+    print('module_api_check (nm): %s' % ('FAIL' if bad else 'every core symbol the modules bind to is in the export list'))
     return bad
 
 

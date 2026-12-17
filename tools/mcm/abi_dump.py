@@ -18,6 +18,7 @@ ENUMS = {  # enum name -> header that declares it (relative to src/game)
     'UnitMoveType': 'Objects/UnitDefines.h', 'UnitState': 'Objects/UnitDefines.h', 'MovementGeneratorType': 'Movement/MovementDefines.h',
     'SelectFlags': 'AI/CreatureAI.h', 'CastFlags': 'AI/CreatureAI.h', 'ConditionType': 'ObjectMgr.h', 'GossipOptionIcon': 'GossipDef.h',
     'NPCFlags': 'Objects/UnitDefines.h', 'CreatureTypeFlags': 'Objects/Creature.h',
+    'McmHookId': 'Mcm/McmHooks.h',
 }
 
 
@@ -100,7 +101,7 @@ def compiler_values(root, enums, generated, headers):
     vc = os.environ.get('MCM_VCVARS', r'C:\Program Files\Microsoft Visual Studio\18\Community\VC\Auxiliary\Build\vcvars64.bat')
     bat = os.path.join(tmp, 'mcm_enum_values.bat')
     out = os.path.join(tmp, 'mcm_enum_values.out')
-    open(bat, 'w').write('@echo off\ncall "%s" >nul\ncl /nologo /std:c++20 /EHsc /MD /bigobj /Zc:implicitNoexcept- /w /Fo:"%s\mcm_enum_values.obj" /Fe:"%s" @"%s" "%s" /link /FORCE:UNRESOLVED > "%s" 2>&1\n"%s" > "%s.vals"\n'
+    open(bat, 'w').write('@echo off\ncall "%s" >nul\ncl /nologo /std:c++20 /EHsc /MD /bigobj /Zc:implicitNoexcept- /w /Fo:"%s\\mcm_enum_values.obj" /Fe:"%s" @"%s" "%s" /link /FORCE:UNRESOLVED > "%s" 2>&1\n"%s" > "%s.vals"\n'
                          % (vc, tmp, exe, rsp, src, out, exe, out))
     subprocess.run(['cmd', '/c', bat], check=False)
     vals = {}
