@@ -1765,6 +1765,9 @@ void Spell::DoSpellHitOnUnit(Unit* unit, uint32 effectMask)
     m_diminishGroup = m_spellInfo->GetDiminishingReturnsGroup(m_triggeredByAuraSpell);
     m_diminishLevel = unit->GetDiminishing(m_diminishGroup);
 
+    // Apply additional spell effects to target
+    CastPreCastSpells(unit);
+
     if (m_spellInfo->IsSpellAppliesAura(effectMask))
     {
         // Increase Diminishing on unit, current informations for actually casts will use values above
@@ -4436,6 +4439,10 @@ void Spell::finish(bool ok)
         }
     }
 
+    // call triggered spell only at successful cast (after clear combo points -> for add some if need)
+    if (!m_TriggerSpells.empty())
+        CastTriggerSpells();
+
     if (m_caster->IsPlayer())
     {
         m_caster->ToPlayer()->RemoveSpellMods(this);
@@ -7030,6 +7037,45 @@ SpellCastResult Spell::CheckRange(bool strict)
     }
 
     return SPELL_CAST_OK;
+}
+
+void Spell::AddTriggeredSpell(uint32 spellId)
+{
+    SpellEntry const* spellInfo = sSpellMgr.GetSpellEntry(spellId);
+    if (!spellInfo)
+    {
+        sLog.Out(LOG_BASIC, LOG_LVL_ERROR, "Spell::AddTriggeredSpell: unknown spell id %u used as triggered spell for spell %u", spellId, m_spellInfo->Id);
+        return;
+    }
+
+    m_TriggerSpells.push_back(spellInfo);
+}
+
+void Spell::AddPrecastSpell(uint32 spellId)
+{
+    SpellEntry const* spellInfo = sSpellMgr.GetSpellEntry(spellId);
+    if (!spellInfo)
+    {
+        sLog.Out(LOG_BASIC, LOG_LVL_ERROR, "Spell::AddPrecastSpell: unknown spell id %u used as pre-cast spell for spell %u", spellId, m_spellInfo->Id);
+        return;
+    }
+
+    m_preCastSpells.push_back(spellInfo);
+}
+
+void Spell::CastTriggerSpells()
+{
+    for (auto const spellInfo : m_TriggerSpells)
+    {
+        Spell* spell = m_casterUnit ? new Spell(m_casterUnit, spellInfo, true, m_originalCasterGUID) : new Spell(m_casterGo, spellInfo, true, m_originalCasterGUID);
+        spell->prepare(m_targets); // use original spell original targets
+    }
+}
+
+void Spell::CastPreCastSpells(Unit* target)
+{
+    for (auto const spellInfo : m_preCastSpells)
+        m_caster->CastSpell(target, spellInfo, true, m_CastItem);
 }
 
 void Spell::OnSpellCritChanceCalculate(Unit const* victim, float& critChance)

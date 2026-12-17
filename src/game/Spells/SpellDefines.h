@@ -654,6 +654,8 @@ enum AuraState
     AURA_STATE_HEALTHLESS_15_PERCENT        = 9,
     AURA_STATE_HEALTHLESS_10_PERCENT        = 10,
     AURA_STATE_HEALTHLESS_5_PERCENT         = 11,
+    AURA_STATE_SPELL_RESISTED               = 13,           // custom: the caster recently had a spell resisted (value as in the Tortoise core, SpellDefines.h:546)
+    AURA_STATE_TARGET_DODGED                = 14,           // custom: the target recently dodged an attack of the caster (SpellDefines.h:547)
 };
 
 // Spell mechanics

@@ -204,6 +204,7 @@ enum ClassFlag
     CF_DRUID_SWIFTMEND                      = 33,   // CM1 00000002
     CF_DRUID_DISPELLS                       = 34,   // CM1 00000004
     CF_DRUID_GROWL                          = 35,   // CM1 00000008
+    CF_DRUID_SAVAGE_BITE                    = 37,   // CM1 00000020
 
     // -- Rogue (8)
     CF_ROGUE_THROW                          = 0,    // CM0 00000001
@@ -310,6 +311,7 @@ enum ClassFlag
     CF_PALADIN_UNK32                        = 32,   // CM1 00000001 no 1.12 paladin spell has it
     CF_PALADIN_PURIFY_CLEANSE               = 33,   // CM1 00000002 Purify & Cleanse
     CF_PALADIN_JUDGEMENT_OF_COMMAND         = 34,   // CM1 00000004
+    CF_PALADIN_CRUSADER_STRIKE              = 35,   // CM1 00000008
 
     // -- Shaman (11)
     CF_SHAMAN_LIGHTNING_BOLT                = 0,    // CM0 00000001

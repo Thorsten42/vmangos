@@ -579,6 +579,20 @@ class Spell
         {
             m_executeLogInfo[i].push_back(info);
         }
+
+    public:
+        // Scripts can queue extra spells: a pre-cast spell is cast on each target before the effects apply,
+        // a triggered spell is cast with the original targets after the cast finished successfully.
+        void AddTriggeredSpell(SpellEntry const* spellInfo) { m_TriggerSpells.push_back(spellInfo); }
+        void AddPrecastSpell(SpellEntry const* spellInfo) { m_preCastSpells.push_back(spellInfo); }
+        void AddTriggeredSpell(uint32 spellId);
+        void AddPrecastSpell(uint32 spellId);
+        void CastTriggerSpells();
+        void CastPreCastSpells(Unit* target);
+    protected:
+        // appended at the end of the class so the layout of the members above does not move
+        std::vector<SpellEntry const*> m_TriggerSpells;     // cast by the caster with the original targets at a successful finish
+        std::vector<SpellEntry const*> m_preCastSpells;     // cast by the caster on each target at spell hit before the effects apply
 };
 
 enum ReplenishType
