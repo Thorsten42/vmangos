@@ -196,8 +196,14 @@ catches a missing source DB, a missing dump file, a bad `work_prefix`, an unknow
 
 ## 7. Linux twin
 
-`setup-testlab.sh` stays on the v1 contract. It refuses a v2 config (selection `all`,
-`modules.off`, a non-stock world source, gates on) with a pointer to the Windows installer.
-It now reads the rows counts from `EXPECTED.txt` as well. Porting the v2 steps, including
-the pipeline source step (`source_dump` import or `build_repo_world.py`), is a follow-up:
-written down here, not written or run on Linux.
+`setup-testlab.sh` carries the same v2 contract as `Install-Testlab.ps1`: the same config keys
+(selection `all`, `modules.off`, `database.world.source` pipeline/dump/stock, the pipeline
+`source_db` / `tortoise_sql_dir` / `source_dump`, `module_sql`, `gates`), the same step order, the
+same `--check-only` plan text (switch aliases such as `-CheckOnly` still work), and the same
+`tools/db/*.py` calls through `dbtool_shim.py` with Linux paths. Added switch: `--no-gates`.
+
+Status: written, not run. Proven so far: `bash -n`, and `--check-only` printing the same
+preflight and plan text as the PowerShell `-CheckOnly` for the pipeline (source DB present, dump
+import, SQL build), dump and stock routes and for `modules.off`. Not proven: any real install on
+Linux (build, DB steps, gates, boot gate). Differences on purpose: no `-A x64` generator
+platform, `runtime_dll_dir` is ignored with a note, libraries are `lib<name>.so`.
