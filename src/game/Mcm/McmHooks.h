@@ -92,6 +92,7 @@ enum McmHookId : std::uint32_t
     MCM_HOOK_PLAYER_SAVE = 57,              // notification: Player::SaveToDB inside its transaction, after the characters row was written (McmHookPlayerSave)
     MCM_HOOK_CHAR_ENUM_FLAGS = 58,          // the character list: the character flags of one entry before they are sent (McmHookCharEnumFlags)
     MCM_HOOK_UNIT_ATTACK_OUTCOME = 59,      // notification: Unit::ProcSkillsAndReactives, a melee or ranged attack was a crit, parry, dodge or block, after the core's reactive states (McmHookUnitAttackOutcome)
+    MCM_HOOK_BG_PREMATURE_WINNER = 60,      // BattleGround::Update: the winner when the premature finish timer of a battleground runs out (McmHookBgPrematureWinner)
     MCM_HOOK_COUNT
 };
 
@@ -612,6 +613,13 @@ struct McmHookUnitAttackOutcome : McmHookArgs
     std::uint32_t is_victim;        // 1 = unit was attacked, 0 = unit attacked
     std::uint32_t att_type;         // WeaponAttackType
     std::uint32_t spell_id;         // the attack's spell, 0 for a white swing
+};
+
+struct McmHookBgPrematureWinner : McmHookArgs
+{
+    void* battleground;             // BattleGround*
+    std::uint32_t bg_type_id;       // BattleGroundTypeId
+    std::uint32_t winner;           // in: the core's winner (the team that still has the minimum players, else TEAM_NONE 0); out: the Team that wins (0 = none)
 };
 
 #endif

@@ -334,6 +334,18 @@ void BattleGround::Update(uint32 diff)
             else if (GetPlayersCountByTeam(HORDE) >= GetMinPlayersPerTeam())
                 winner = HORDE;
 
+            // a module may name another winner (MCM_HOOK_BG_PREMATURE_WINNER, Mcm/McmHooks.h)
+            if (McmHookWanted(MCM_HOOK_BG_PREMATURE_WINNER))
+            {
+                McmHookBgPrematureWinner mcmHook;
+                McmHookInit(mcmHook, MCM_HOOK_BG_PREMATURE_WINNER);
+                mcmHook.battleground = this;
+                mcmHook.bg_type_id = GetTypeID();
+                mcmHook.winner = winner;
+                McmFireHook(mcmHook);
+                winner = Team(mcmHook.winner);
+            }
+
             EndBattleGround(winner);
             m_prematureCountDown = false;
         }

@@ -2134,8 +2134,9 @@ void Spell::EffectOpenLock(SpellEffectIndex effIdx)
             // in battleground check
             if (BattleGround *bg = player->GetBattleGround())
             {
-                // check if it's correct bg
-                if (bg->GetTypeID() == BATTLEGROUND_AB || bg->GetTypeID() == BATTLEGROUND_AV)
+                // check if it's correct bg (a module battleground type gets the click too)
+                if (bg->GetTypeID() == BATTLEGROUND_AB || bg->GetTypeID() == BATTLEGROUND_AV ||
+                    BattleGroundMgr::IsRegisteredBattleGroundType(bg->GetTypeID()))
                     bg->EventPlayerClickedOnFlag(player, gameObjTarget);
                 return;
             }

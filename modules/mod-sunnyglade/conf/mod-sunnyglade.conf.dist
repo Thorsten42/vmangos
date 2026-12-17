@@ -1,0 +1,19 @@
+###################################################################################################
+# mod-sunnyglade module configuration
+###################################################################################################
+
+[ModuleConf]
+
+# mod-sunnyglade.Enable
+#     Register the Sunnyglade Valley battleground (type 5, map 27) and the creature scripts
+#     npc_sv_herald, npc_sv_human_leader, npc_sv_orc_leader, npc_sv_trash_mobs. When 0 nothing is
+#     registered: battleground_template row 5 is skipped with a DB error line and the battlemasters
+#     13761 and 20123 lose their battlemaster entry.
+#     Default: 1
+mod-sunnyglade.Enable = 1
+
+# mod-sunnyglade.MaxSparks
+#     The Time Sparks both teams together must turn in at the herald before the two leaders
+#     (Marshal Greywall, Warlord Blackskull) spawn for the final fight.
+#     Default: 100
+mod-sunnyglade.MaxSparks = 100

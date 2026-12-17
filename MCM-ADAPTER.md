@@ -51,6 +51,8 @@ Charm and dispel scripts (minor 59): `AuraScript::OnCharmStateChanged(aura, cast
 
 Guardian summon (minor 60): `SpellScript::OnSummonBeforeAdd(spell, summon, summonIndex)` is called by the guardian summon effect for each guardian after the core set it up (level, stats, follow angle, AI) and right before it is added to the map; `summonIndex` counts the guardians of the cast from 0. An appended virtual with an empty default: without a script that overrides it nothing changes.
 
+Module battleground hooks (minor 61): `MCM_HOOK_BG_PREMATURE_WINNER` (60, `McmHookBgPrematureWinner`: `battleground`, `bg_type_id`, `winner`) fires when the premature finish timer of a battleground runs out, after the core picked the winner; a module may set `winner` (a `Team` value, 0 = no winner) for its own type. The button banner click (`Spell::EffectOpenLock` to `EventPlayerClickedOnFlag`) now also reaches a battleground type registered by a module, not only AB and AV. Exports: class `HonorMgr`. Without a module that wants the hook and registers a type nothing changes.
+
 ## Extension registries
 Script commands and conditions use ids from 1000 up (`McmRegisterScriptCommand`, `McmRegisterCondition`, `McmRegisterScriptLoader`). A duplicate id is refused, the first registration stands. The registries are sealed after the first world start hook; later registrations are refused with a log line.
 
