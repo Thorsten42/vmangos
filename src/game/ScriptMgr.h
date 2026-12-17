@@ -215,6 +215,10 @@ struct SpellScript
     // Hooks below are appended (API minor 35): all keep the default behaviour.
     // called in Spell::EffectDestroyAllTotems for each totem of the caster, before the totem is unsummoned
     virtual void OnDestroyTotem(Spell* /*spell*/, Totem* /*totem*/) const {}
+    // Hooks below are appended (API minor 39): all keep the default behaviour.
+    // called where a TARGET_LOCATION_CASTER_TARGET_POSITION spell takes its destination from the unit target:
+    // true lets the core set it, false means the script has set (or deliberately left unset) the destination
+    virtual bool OnSetTargetDestination(Spell* /*spell*/, Unit* /*target*/) const { return true; }
 };
 
 struct AuraScript
