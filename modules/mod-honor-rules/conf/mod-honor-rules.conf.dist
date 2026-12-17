@@ -69,3 +69,35 @@ mod-honor-rules.SpellHonorFactor = 0.1
 #     1 = a player kill in the Gurubashi Arena ring that counts for honor gives a Bloody Coin (50015).
 #     Default: 1
 mod-honor-rules.ArenaCoin = 1
+
+# mod-honor-rules.CapRankPointsOnUpdate
+#     1 = rank points above the maximum of the character's level are cut at every honor update (login, kill, command),
+#     not only when honor is added or at the weekly maintenance.
+#     Default: 1
+mod-honor-rules.CapRankPointsOnUpdate = 1
+
+# mod-honor-rules.CityProtector
+#     1 = at the weekly maintenance the city protector of each race is the character with the most honorable kills of the
+#     week just closed (instead of the core's standing #1); a city protector without the City Protector's Medallion (50056)
+#     gets it by mail at login. Needs PvP.CityProtector = 1 in mangosd.conf (the title and the flag are the core's).
+#     Default: 1
+mod-honor-rules.CityProtector = 1
+
+# mod-honor-rules.BountyQuests
+#     1 = quests 39981 "Slay the Honorable" and 39980 "Slay the Dishonorable": at world start the character with the most
+#     honorable / dishonorable kills on the latest day of the honor records becomes the target; killing the target completes
+#     the quest; the weekly maintenance takes both quests from every character.
+#     Default: 1
+mod-honor-rules.BountyQuests = 1
+
+# mod-honor-rules.BattleGround.Rate.Reputation.AV / .WS / .AB
+#     Factor on every battleground reputation reward (truncated, at least 1; other battlegrounds 1).
+#     Default: 0.85 / 1.15 / 1.15
+mod-honor-rules.BattleGround.Rate.Reputation.AV = 0.85
+mod-honor-rules.BattleGround.Rate.Reputation.WS = 1.15
+mod-honor-rules.BattleGround.Rate.Reputation.AB = 1.15
+
+# mod-honor-rules.BattleGround.AB.WeekendReputation
+#     Reputation of an Arathi Basin resource tick while its weekend holiday is active, before the rate (0 = the core's 10).
+#     Default: 20
+mod-honor-rules.BattleGround.AB.WeekendReputation = 20

@@ -13,6 +13,14 @@
 //   MCM_HOOK_BG_BONUS_HONOR      the battleground tables, the Arathi weekend tick, the rate of each battleground
 //   MCM_HOOK_HONOR_ADD           honor from a spell effect is a tenth of its base points, rounded up
 //   PvP kill in the Gurubashi Arena ring   a Bloody Coin
+// The rest of the honor week:
+//   MCM_HOOK_HONOR_UPDATE        rank points above the level's maximum are cut at every update (login, kill, command)
+//   MCM_HOOK_HONOR_PERIOD_END    the city protector of each race is the character with the most honorable kills of the
+//                                week just closed; the two PvP bounty quests are taken from everybody
+//   MCM_HOOK_BG_REPUTATION       the reputation rate of each battleground, the Arathi tick on its weekend
+//   world start                  the targets of the PvP bounty quests: the most honorable and dishonorable kills on the
+//                                latest day of the honor records
+//   PvP kill of a target         completes the bounty quest; login of a city protector: the medallion by mail
 #include "scriptPCH.h"
 #include "ScriptObjects.h"
 #include "Mcm/McmHooks.h"
@@ -21,11 +29,16 @@
 #include "HonorMgr.h"
 #include "Formulas.h"
 #include "BattleGround.h"
+#include "BattleGroundMgr.h"
+#include "Mail.h"
+#include "ObjectMgr.h"
+#include "QuestDef.h"
 #include "../../mod-custom-merchant/src/mod_custom_merchant_currency.h"
 
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <map>
 
 namespace mod_honor_rules
 {
@@ -64,11 +77,26 @@ namespace mod_honor_rules
     float g_rateWS = 1.25f;
     float g_rateAB = 1.25f;
     bool g_arenaCoin = true;
+    bool g_capRankPoints = true;
+    bool g_cityProtector = true;
+    bool g_bountyQuests = true;
+    float g_repRateAV = 0.85f;
+    float g_repRateWS = 1.15f;
+    float g_repRateAB = 1.15f;
+    uint32 g_abWeekendRep = 20;
 
     uint32 const SPELL_RESURRECTION_SICKNESS = 15007;
     uint32 const AREA_GURUBASHI_ARENA_RING = 2177;
     uint32 const ITEM_BLOODY_COIN = 50015;
     uint32 const SOUND_COIN = 1204;
+    uint32 const QUEST_BOUNTY_MOST_HK = 39981;
+    uint32 const QUEST_BOUNTY_MOST_DK = 39980;
+    uint32 const ITEM_CITY_PROTECTOR_MEDALLION = 50056;
+    uint32 const NPC_MEDALLION_SENDER = 4968;
+
+    // the bounty quest targets (low guids, 0 = none), set at world start
+    uint32 g_mostHkGuid = 0;
+    uint32 g_mostDkGuid = 0;
 
     // by BattleGround::GetLevelRangeIndex: 1, 2-9, 10-19, 20-29, 30-39, 40-49, 50-59, 60
     uint32 const BRACKETS = 8;
@@ -367,12 +395,151 @@ namespace mod_honor_rules
         return true;
     }
 
+    // rank points are never above what the level allows (only positive ones; an import or a command can leave more)
+    void OnHonorUpdate(McmHookHonorUpdate* hook)
+    {
+        Player* player = static_cast<Player*>(hook->player);
+        if (!player || hook->rank_points <= 0.0f)
+            return;
+        hook->rank_points = std::min(MaximumRpAtLevel(player->GetLevel()), hook->rank_points);
+    }
+
+    // each race's city protector: the character with the most honorable kills last week (the column the core has just written)
+    void AssignCityProtectors()
+    {
+        CharacterDatabase.DirectPExecute("UPDATE `characters` SET `extra_flags` = `extra_flags` & ~%u", PLAYER_EXTRA_CITY_PROTECTOR);
+        for (uint32 race = 1; race < MAX_RACES; ++race)
+        {
+            std::unique_ptr<QueryResult> result = CharacterDatabase.PQuery("SELECT `guid`, `honor_last_week_hk` FROM `characters` "
+                "WHERE `honor_last_week_hk` > 0 AND `race` = %u ORDER BY `honor_last_week_hk` DESC LIMIT 1", race);
+            if (!result)
+                continue;
+            Field* fields = result->Fetch();
+            uint32 guid = fields[0].GetUInt32();
+            sLog.Out(LOG_HONOR, LOG_LVL_BASIC, "[MAINTENANCE] City protector of race %u: character %u (%u honorable kills last week).",
+                race, guid, fields[1].GetUInt32());
+            CharacterDatabase.DirectPExecute("UPDATE `characters` SET `extra_flags` = `extra_flags` | %u WHERE `guid` = %u",
+                PLAYER_EXTRA_CITY_PROTECTOR, guid);
+        }
+    }
+
+    void OnPeriodEnd(McmHookHonorPeriodEnd* hook)
+    {
+        if (hook->stage == 0)
+        {
+            if (g_cityProtector)
+                hook->skip = 1;
+            return;
+        }
+        if (g_cityProtector && hook->city_protector)
+            AssignCityProtectors();
+        if (g_bountyQuests)
+            CharacterDatabase.DirectPExecute("DELETE FROM `character_queststatus` WHERE `quest` IN (%u, %u)", QUEST_BOUNTY_MOST_DK, QUEST_BOUNTY_MOST_HK);
+    }
+
+    void OnBgReputation(McmHookBgReputation* hook)
+    {
+        uint32 reputation = hook->reputation;
+        float rate = 1.0f;
+        switch (hook->bg_type_id)
+        {
+            case BATTLEGROUND_AV: rate = g_repRateAV; break;
+            case BATTLEGROUND_WS: rate = g_repRateWS; break;
+            case BATTLEGROUND_AB:
+                rate = g_repRateAB;
+                // the only reputation of Arathi Basin is its resource tick
+                if (hook->weekend && g_abWeekendRep)
+                    reputation = g_abWeekendRep;
+                break;
+            default: break;
+        }
+        hook->reputation = std::max(1u, uint32(reputation * rate));
+    }
+
+    // the bounty quest targets: the most honorable / dishonorable kills on the latest day of the honor records
+    // (a tie goes to the lowest guid)
+    void LoadBountyTargets()
+    {
+        uint32 maxDay = 0;
+        std::map<uint32, uint32> hkRanking;
+        std::map<uint32, uint32> dkRanking;
+        if (std::unique_ptr<QueryResult> result = CharacterDatabase.Query("SELECT `guid`, `type`, `date` FROM `character_honor_cp`"))
+        {
+            do
+            {
+                Field* fields = result->Fetch();
+                uint32 guid = fields[0].GetUInt32();
+                uint32 type = fields[1].GetUInt32();
+                uint32 date = fields[2].GetUInt32();
+                if (date > maxDay)
+                {
+                    maxDay = date;
+                    hkRanking.clear();
+                    dkRanking.clear();
+                }
+                else if (date < maxDay)
+                    continue;
+                if (type == HONORABLE)
+                    ++hkRanking[guid];
+                else if (type == DISHONORABLE)
+                    ++dkRanking[guid];
+            }
+            while (result->NextRow());
+        }
+
+        auto best = [](std::map<uint32, uint32> const& ranking)
+        {
+            std::pair<uint32, uint32> most(0, 0);
+            for (auto const& itr : ranking)
+                if (itr.second > most.second)
+                    most = itr;
+            return most.first;
+        };
+        g_mostHkGuid = best(hkRanking);
+        g_mostDkGuid = best(dkRanking);
+        sLog.Out(LOG_BASIC, LOG_LVL_MINIMAL, "[mod-honor-rules] bounty targets on day %u: most honorable kills %u, most dishonorable kills %u",
+            maxDay, g_mostHkGuid, g_mostDkGuid);
+
+        auto setEndText = [](uint32 questId, uint32 guid)
+        {
+            if (!guid)
+                return;
+            PlayerCacheData const* data = sObjectMgr.GetPlayerDataByGUID(guid);
+            Quest* quest = const_cast<Quest*>(sObjectMgr.GetQuestTemplate(questId));
+            if (data && quest)
+                quest->SetEndText("End " + data->sName + "'s life.");
+        };
+        setEndText(QUEST_BOUNTY_MOST_HK, g_mostHkGuid);
+        setEndText(QUEST_BOUNTY_MOST_DK, g_mostDkGuid);
+    }
+
+    // a city protector without the medallion (bags or bank) gets it by mail at login
+    void MailCityProtectorMedallion(Player* player)
+    {
+        if (player->HasItemCount(ITEM_CITY_PROTECTOR_MEDALLION, 1, true))
+            return;
+        Item* item = Item::CreateItem(ITEM_CITY_PROTECTOR_MEDALLION, 1, player->GetObjectGuid());
+        if (!item)
+            return;
+        item->SaveToDB();
+        MailDraft("City Protector", sObjectMgr.CreateItemText("Defend the weak, protect both young and old, never desert your friends. "
+            "Give justice to all, be fearless in battle and always ready to defend the right."))
+            .AddItem(item)
+            .SendMailTo(MailReceiver(player), MailSender(MAIL_CREATURE, NPC_MEDALLION_SENDER, MAIL_STATIONERY_DEFAULT), MAIL_CHECK_MASK_COPIED, 0, 30 * DAY);
+    }
+
     class HonorRulesWorld : public WorldScript
     {
     public:
         HonorRulesWorld() : WorldScript("mod-honor-rules_world", { WORLDHOOK_ON_LOAD_CUSTOM_DATABASE_TABLE }) {}
 
-        void OnLoadCustomDatabaseTable() override { mod_custom_merchant::EnsurePvpCurrencyTable(); }
+        void OnLoadCustomDatabaseTable() override
+        {
+            mod_custom_merchant::EnsurePvpCurrencyTable();
+            // after the quests and the character cache, before the weekly maintenance
+            if (g_bountyQuests)
+                LoadBountyTargets();
+        }
 
         bool OnMcmHook(uint32 id, McmHookArgs const* args) override
         {
@@ -417,6 +584,21 @@ namespace mod_honor_rules
                         return false;
                     OnBgBonusHonor(const_cast<McmHookBgBonusHonor*>(static_cast<McmHookBgBonusHonor const*>(args)));
                     return true;
+                case MCM_HOOK_HONOR_PERIOD_END:
+                    if (args->size < sizeof(McmHookHonorPeriodEnd))
+                        return false;
+                    OnPeriodEnd(const_cast<McmHookHonorPeriodEnd*>(static_cast<McmHookHonorPeriodEnd const*>(args)));
+                    return true;
+                case MCM_HOOK_HONOR_UPDATE:
+                    if (args->size < sizeof(McmHookHonorUpdate))
+                        return false;
+                    OnHonorUpdate(const_cast<McmHookHonorUpdate*>(static_cast<McmHookHonorUpdate const*>(args)));
+                    return true;
+                case MCM_HOOK_BG_REPUTATION:
+                    if (args->size < sizeof(McmHookBgReputation))
+                        return false;
+                    OnBgReputation(const_cast<McmHookBgReputation*>(static_cast<McmHookBgReputation const*>(args)));
+                    return true;
             }
             return false;
         }
@@ -425,16 +607,33 @@ namespace mod_honor_rules
     class HonorRulesPlayer : public PlayerScript
     {
     public:
-        HonorRulesPlayer() : PlayerScript("mod-honor-rules_player", { PLAYERHOOK_ON_ADDON_MESSAGE, PLAYERHOOK_ON_PVP_KILL }) {}
+        HonorRulesPlayer() : PlayerScript("mod-honor-rules_player", { PLAYERHOOK_ON_ADDON_MESSAGE, PLAYERHOOK_ON_PVP_KILL, PLAYERHOOK_ON_LOGIN }) {}
 
-        // a kill in the Gurubashi Arena ring that counts for honor: a Bloody Coin
         void OnPVPKill(Player* killer, Player* killed) override
         {
-            if (!g_arenaCoin || !killer || !killed || killer->GetAreaId() != AREA_GURUBASHI_ARENA_RING || !killer->IsHonorOrXPTarget(killed))
+            if (!killer || !killed)
                 return;
-            ChatHandler(killer).PSendSysMessage("|cffff8040Arena Spectator throws you a coin.|r");
-            killer->PlayDirectSound(SOUND_COIN, killer);
-            killer->AddItem(ITEM_BLOODY_COIN, 1);
+            // a kill in the Gurubashi Arena ring that counts for honor: a Bloody Coin
+            if (g_arenaCoin && killer->GetAreaId() == AREA_GURUBASHI_ARENA_RING && killer->IsHonorOrXPTarget(killed))
+            {
+                ChatHandler(killer).PSendSysMessage("|cffff8040Arena Spectator throws you a coin.|r");
+                killer->PlayDirectSound(SOUND_COIN, killer);
+                killer->AddItem(ITEM_BLOODY_COIN, 1);
+            }
+            // killing a bounty target completes the quest for the killer (when it is in the quest log)
+            if (g_bountyQuests)
+            {
+                if (g_mostHkGuid && killed->GetGUIDLow() == g_mostHkGuid)
+                    killer->AreaExploredOrEventHappens(QUEST_BOUNTY_MOST_HK);
+                if (g_mostDkGuid && killed->GetGUIDLow() == g_mostDkGuid)
+                    killer->AreaExploredOrEventHappens(QUEST_BOUNTY_MOST_DK);
+            }
+        }
+
+        void OnLogin(Player* player) override
+        {
+            if (g_cityProtector && player && player->IsCityProtector())
+                MailCityProtectorMedallion(player);
         }
 
         // "TW_HONOR\tC2S_HONOR_REQUEST" (guild addon message): answer with the spendable honor
@@ -470,6 +669,13 @@ void Addmod_honor_rulesScripts()
     mod_honor_rules::g_rateWS = sConfig.GetFloatDefault("mod-honor-rules.BattleGround.Rate.WS", 1.25f);
     mod_honor_rules::g_rateAB = sConfig.GetFloatDefault("mod-honor-rules.BattleGround.Rate.AB", 1.25f);
     mod_honor_rules::g_arenaCoin = sConfig.GetBoolDefault("mod-honor-rules.ArenaCoin", true);
+    mod_honor_rules::g_capRankPoints = sConfig.GetBoolDefault("mod-honor-rules.CapRankPointsOnUpdate", true);
+    mod_honor_rules::g_cityProtector = sConfig.GetBoolDefault("mod-honor-rules.CityProtector", true);
+    mod_honor_rules::g_bountyQuests = sConfig.GetBoolDefault("mod-honor-rules.BountyQuests", true);
+    mod_honor_rules::g_repRateAV = sConfig.GetFloatDefault("mod-honor-rules.BattleGround.Rate.Reputation.AV", 0.85f);
+    mod_honor_rules::g_repRateWS = sConfig.GetFloatDefault("mod-honor-rules.BattleGround.Rate.Reputation.WS", 1.15f);
+    mod_honor_rules::g_repRateAB = sConfig.GetFloatDefault("mod-honor-rules.BattleGround.Rate.Reputation.AB", 1.15f);
+    mod_honor_rules::g_abWeekendRep = sConfig.GetIntDefault("mod-honor-rules.BattleGround.AB.WeekendReputation", 20);
     McmWantHook(MCM_HOOK_HONOR_ADD);
     McmWantHook(MCM_HOOK_HONOR_RANK);
     McmWantHook(MCM_HOOK_HONOR_MAINTENANCE);
@@ -479,6 +685,11 @@ void Addmod_honor_rulesScripts()
         McmWantHook(MCM_HOOK_HONOR_KILL_GAIN);
     McmWantHook(MCM_HOOK_HONOR_KILL_REWARD);
     McmWantHook(MCM_HOOK_BG_BONUS_HONOR);
+    if (mod_honor_rules::g_capRankPoints)
+        McmWantHook(MCM_HOOK_HONOR_UPDATE);
+    if (mod_honor_rules::g_cityProtector || mod_honor_rules::g_bountyQuests)
+        McmWantHook(MCM_HOOK_HONOR_PERIOD_END);
+    McmWantHook(MCM_HOOK_BG_REPUTATION);
     new mod_honor_rules::HonorRulesWorld();
     new mod_honor_rules::HonorRulesPlayer();
     sLog.outString("[mod-honor-rules] immediate rank points, the fixed rank table, decay with the highest-rank floor, spendable honor (weekly cap %u) and TW_HONOR registered",
@@ -486,4 +697,7 @@ void Addmod_honor_rulesScripts()
     sLog.outString("[mod-honor-rules] kill factor %.2f, open world x%.2f, battleground rates AV %.2f WS %.2f AB %.2f, spell honor x%.2f",
         mod_honor_rules::g_killExpFactor, mod_honor_rules::g_openWorldMultiplier, mod_honor_rules::g_rateAV, mod_honor_rules::g_rateWS,
         mod_honor_rules::g_rateAB, mod_honor_rules::g_spellHonorFactor);
+    sLog.outString("[mod-honor-rules] city protector by last week's kills %s, bounty quests %s, reputation rates AV %.2f WS %.2f AB %.2f, Arathi weekend tick %u",
+        mod_honor_rules::g_cityProtector ? "on" : "off", mod_honor_rules::g_bountyQuests ? "on" : "off", mod_honor_rules::g_repRateAV,
+        mod_honor_rules::g_repRateWS, mod_honor_rules::g_repRateAB, mod_honor_rules::g_abWeekendRep);
 }
