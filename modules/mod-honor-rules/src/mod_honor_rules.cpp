@@ -5,7 +5,7 @@
 //   MCM_HOOK_HONOR_RANK          the rank table (CalculateRank / CalculateRankInfo)
 //   MCM_HOOK_HONOR_MAINTENANCE   no weekly pool and no standing; decay with the highest-rank floor and the level cap
 //   MCM_HOOK_PLAYER_HONOR_RANK_DISPLAY   the honor bar, clamped to the rank's range
-//   MCM_HOOK_GM_MODIFY_HONOR     .modify honor currency <amount>
+//   MCM_HOOK_GM_MODIFY_HONOR     .modify honor currency <amount>; .modify honor rank up to 19 (the core stops at 18)
 //   TW_HONOR addon request       the spendable honor of the character
 // The amounts honor is earned in:
 //   MCM_HOOK_HONOR_KILL_GAIN     the kill formula (a tenth of the 1.12 factor, rounded up) for kills and battleground bonus units
@@ -27,6 +27,7 @@
 #include "Mcm/McmHooks.h"
 #include "Config/Config.h"
 #include "Chat.h"
+#include "Language.h"
 #include "HonorMgr.h"
 #include "Formulas.h"
 #include "BattleGround.h"
@@ -37,6 +38,7 @@
 #include "../../mod-custom-merchant/src/mod_custom_merchant_currency.h"
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <cstring>
 #include <map>
@@ -90,6 +92,7 @@ namespace mod_honor_rules
     uint32 const AREA_GURUBASHI_ARENA_RING = 2177;
     uint32 const ITEM_BLOODY_COIN = 50015;
     uint32 const SOUND_COIN = 1204;
+    int32 const GM_HONOR_RANK_LIMIT = 20;   // .modify honor rank takes 0 .. 19
     uint32 const QUEST_BOUNTY_MOST_HK = 39981;
     uint32 const QUEST_BOUNTY_MOST_DK = 39980;
     uint32 const ITEM_CITY_PROTECTOR_MEDALLION = 50056;
@@ -395,16 +398,35 @@ namespace mod_honor_rules
         killer->AddItem(ITEM_BLOODY_COIN, 1);
     }
 
+    // the core's abbreviation rule for a field: "cur" is "currency", any case
+    bool IsFieldAbbr(char const* typed, char const* name)
+    {
+        if (!*typed)
+            return false;
+        for (; *typed; ++typed, ++name)
+            if (!*name || tolower(static_cast<unsigned char>(*typed)) != tolower(static_cast<unsigned char>(*name)))
+                return false;
+        return true;
+    }
+
     bool OnModifyHonor(McmHookGmModifyHonor* hook)
     {
         if (!hook->field || !hook->handler || !hook->target)
             return false;
-        // the same abbreviation rule as the core's fields: "cur" is "currency"
-        std::size_t len = strlen(hook->field);
-        if (!len || len > strlen("currency") || strncmp(hook->field, "currency", len) != 0)
-            return false;
         ChatHandler* handler = static_cast<ChatHandler*>(hook->handler);
         Player* target = static_cast<Player*>(hook->target);
+        // the core sets ranks below HONOR_RANK_COUNT itself and asks for the higher ones: the same byte and answer
+        if (IsFieldAbbr(hook->field, "rank"))
+        {
+            if (hook->amount < 0 || hook->amount >= GM_HONOR_RANK_LIMIT)
+                return false;
+            target->SetByteValue(PLAYER_BYTES_3, PLAYER_BYTES_3_OFFSET_HONOR_RANK, uint8(hook->amount));
+            handler->PSendSysMessage(LANG_COMMAND_MODIFY_HONOR, hook->field, target->GetName(), hook->amount);
+            hook->handled = 1;
+            return true;
+        }
+        if (!IsFieldAbbr(hook->field, "currency"))
+            return false;
         uint32 honor = mod_custom_merchant::ModifySpendableHonor(target, hook->amount);
         handler->PSendSysMessage("Honor currency of %s is now %u.", target->GetName(), honor);
         hook->handled = 1;

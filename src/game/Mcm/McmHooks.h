@@ -80,7 +80,7 @@ enum McmHookId : std::uint32_t
     MCM_HOOK_HONOR_ADD = 45,                // HonorMgr::Add: honor a player gets, before it is recorded (McmHookHonorAdd)
     MCM_HOOK_HONOR_RANK = 46,               // HonorMgr::CalculateRank / CalculateRankInfo: the rank of a number of rank points, the bounds of a rank (McmHookHonorRank)
     MCM_HOOK_HONOR_MAINTENANCE = 47,        // HonorMaintenancer::DoMaintenance: the weekly pool and every character's new rank points (McmHookHonorMaintenance)
-    MCM_HOOK_GM_MODIFY_HONOR = 48,          // .modify honor <field> <amount> with a field the core does not know (McmHookGmModifyHonor)
+    MCM_HOOK_GM_MODIFY_HONOR = 48,          // .modify honor <field> <amount> with a field the core does not know, or a rank above the core's range (McmHookGmModifyHonor)
     MCM_HOOK_HONOR_KILL_GAIN = 49,          // HonorMgr::HonorableKillPoints / BattleGround::GetBonusHonorFromKill: the honor of one kill by the level/rank formula (McmHookHonorKillGain)
     MCM_HOOK_HONOR_KILL_REWARD = 50,        // Player::RewardHonorOnDeath: whether a dead player gives honor, and each rewarded player's share (McmHookHonorKillReward)
     MCM_HOOK_BG_BONUS_HONOR = 51,           // BattleGround::RewardBonusHonorToTeam: the bonus honor of a battleground objective or result (McmHookBgBonusHonor)
@@ -487,7 +487,7 @@ struct McmHookGmModifyHonor : McmHookArgs
 {
     void* handler;                  // ChatHandler*
     void* target;                   // Player*: the selected player
-    char const* field;              // the field the GM typed
+    char const* field;              // the field the GM typed; also "rank" (abbreviated as typed) with a rank of HONOR_RANK_COUNT or more, which the core refuses
     std::int32_t amount;
     std::uint32_t handled;          // out: 1 = the module did it and printed the answer (the core prints nothing more)
 };
