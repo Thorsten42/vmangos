@@ -7013,33 +7013,33 @@ EXPORTS
     ?isValidChatMessage@ChatHandler@@QEAA_NAEBV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@Z
     ?isWeapon@Item@@QEBA_NXZ
     ?loaded@Map@@AEBA_NAEBU?$CoordPair@$0EA@@@@Z
-    ?m_ExitCode@World@@0EA
-    ?m_MaxVisibleDistanceInBG@World@@0MA
-    ?m_MaxVisibleDistanceInFlight@World@@0MA
-    ?m_MaxVisibleDistanceInInstances@World@@0MA
-    ?m_MaxVisibleDistanceOnContinents@World@@0MA
-    ?m_VisibleObjectGreyDistance@World@@0MA
-    ?m_VisibleUnitGreyDistance@World@@0MA
-    ?m_currentDiff@World@@0IA
-    ?m_currentMSTime@World@@0IA
-    ?m_currentTime@World@@0V?$time_point@Usystem_clock@chrono@std@@V?$duration@_JU?$ratio@$00$0DOI@@std@@@23@@chrono@std@@A
-    ?m_iPrevTime@WorldTimer@@0IA
-    ?m_iTime@WorldTimer@@0IA
-    ?m_loadCommandTable@ChatHandler@@0_NA
-    ?m_rbacAccountBannedPermissions@ChatHandler@@0V?$map@IIU?$less@I@std@@V?$allocator@U?$pair@$$CBII@std@@@2@@std@@A
-    ?m_rbacAccountGrantedPermissions@ChatHandler@@0V?$map@IIU?$less@I@std@@V?$allocator@U?$pair@$$CBII@std@@@2@@std@@A
-    ?m_rbacPermissionNames@ChatHandler@@0V?$map@IV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@U?$less@I@2@V?$allocator@U?$pair@$$CBIV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@std@@@2@@std@@A
-    ?m_relocation_ai_notify_delay@World@@0IA
-    ?m_relocation_lower_limit_sq@World@@0MA
-    ?m_stopEvent@World@@0_NC
+    ?m_ExitCode@World@@0EA DATA
+    ?m_MaxVisibleDistanceInBG@World@@0MA DATA
+    ?m_MaxVisibleDistanceInFlight@World@@0MA DATA
+    ?m_MaxVisibleDistanceInInstances@World@@0MA DATA
+    ?m_MaxVisibleDistanceOnContinents@World@@0MA DATA
+    ?m_VisibleObjectGreyDistance@World@@0MA DATA
+    ?m_VisibleUnitGreyDistance@World@@0MA DATA
+    ?m_currentDiff@World@@0IA DATA
+    ?m_currentMSTime@World@@0IA DATA
+    ?m_currentTime@World@@0V?$time_point@Usystem_clock@chrono@std@@V?$duration@_JU?$ratio@$00$0DOI@@std@@@23@@chrono@std@@A DATA
+    ?m_iPrevTime@WorldTimer@@0IA DATA
+    ?m_iTime@WorldTimer@@0IA DATA
+    ?m_loadCommandTable@ChatHandler@@0_NA DATA
+    ?m_rbacAccountBannedPermissions@ChatHandler@@0V?$map@IIU?$less@I@std@@V?$allocator@U?$pair@$$CBII@std@@@2@@std@@A DATA
+    ?m_rbacAccountGrantedPermissions@ChatHandler@@0V?$map@IIU?$less@I@std@@V?$allocator@U?$pair@$$CBII@std@@@2@@std@@A DATA
+    ?m_rbacPermissionNames@ChatHandler@@0V?$map@IV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@U?$less@I@2@V?$allocator@U?$pair@$$CBIV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@std@@@2@@std@@A DATA
+    ?m_relocation_ai_notify_delay@World@@0IA DATA
+    ?m_relocation_lower_limit_sq@World@@0MA DATA
+    ?m_stopEvent@World@@0_NC DATA
     ?m_worldLoopCounter@World@@2U?$atomic@I@std@@A DATA
     ?markCell@Map@@QEAAXI@Z
     ?modifyThreatPercent@ThreatManager@@QEAAXPEAVUnit@@H@Z
     ?needReportToTarget@ChatHandler@@MEBA_NPEAVPlayer@@@Z
     ?next@HostileReference@@QEAAPEAV1@XZ
     ?playerLink@ChatHandler@@QEBA?AV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AEBV23@@Z
-    ?playerNameToMasterPlayerPointer@ObjectAccessor@@0V?$map@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@PEAVMasterPlayer@@U?$less@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@2@V?$allocator@U?$pair@$$CBV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@PEAVMasterPlayer@@@std@@@2@@std@@A
-    ?playerNameToPlayerPointer@ObjectAccessor@@0V?$map@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@PEAVPlayer@@U?$less@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@2@V?$allocator@U?$pair@$$CBV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@PEAVPlayer@@@std@@@2@@std@@A
+    ?playerNameToMasterPlayerPointer@ObjectAccessor@@0V?$map@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@PEAVMasterPlayer@@U?$less@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@2@V?$allocator@U?$pair@$$CBV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@PEAVMasterPlayer@@@std@@@2@@std@@A DATA
+    ?playerNameToPlayerPointer@ObjectAccessor@@0V?$map@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@PEAVPlayer@@U?$less@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@2@V?$allocator@U?$pair@$$CBV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@PEAVPlayer@@@std@@@2@@std@@A DATA
     ?prepare@Spell@@QEAA?AW4SpellCastResult@@PEAVAura@@I@Z
     ?prepare@Spell@@QEAA?AW4SpellCastResult@@VSpellCastTargets@@PEAVAura@@I@Z
     ?prepareDataForTriggerSystem@Spell@@IEAAXXZ
