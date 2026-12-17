@@ -6695,3 +6695,13 @@ EXPORTS
     ?GetSharedSavedVar@@YAIIW4TeamId@@@Z
     ?GetTeamStock@@YAIIW4TeamId@@@Z
     ?sGossipScripts@@3V?$map@IV?$multimap@IUScriptInfo@@U?$less@I@std@@V?$allocator@U?$pair@$$CBIUScriptInfo@@@std@@@3@@std@@U?$less@I@2@V?$allocator@U?$pair@$$CBIV?$multimap@IUScriptInfo@@U?$less@I@std@@V?$allocator@U?$pair@$$CBIUScriptInfo@@@std@@@3@@std@@@std@@@2@@std@@A DATA
+    ?ApplyRaceChange@Player@@QEAA_NEEII@Z
+    ?ChangeRace@Player@@QEAA_NEEII@Z
+    ?IsEnabled@Pet@@QEBA_NXZ
+    ?IsIgnoringTitles@Player@@QEBA_NXZ
+    ?MoneyToString@@YA?AV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@I@Z
+    ?RemoveTransmogsToItem@Player@@QEAAXI@Z
+    ?RemoveWorldBuffsIfAlreadySuspended@Player@@QEAAXXZ
+    ?RestoreSuspendedWorldBuffs@Player@@QEAA_NXZ
+    ?SetIgnoringTitles@Player@@QEAAX_N@Z
+    ?SuspendWorldBuffs@Player@@QEAA_NXZ
