@@ -6,6 +6,8 @@
 // the way in.
 #include "scriptPCH.h"
 #include "Config/Config.h"
+#include "../../mod-player-state/src/mod_player_state_api.h"
+#include <string>
 
 namespace mod_hardcore
 {
@@ -35,6 +37,37 @@ namespace mod_hardcore
         }
         return false;
     }
+
+    class HardcorePlayer : public PlayerScript
+    {
+    public:
+        HardcorePlayer() : PlayerScript("mod-hardcore_player", { PLAYERHOOK_ON_LOGIN, PLAYERHOOK_ON_SAVE }) {}
+
+        void OnLogin(Player* player) override
+        {
+            // .hcmessages survives the relog: Tortoise keeps it in character_variables (PlayerVariables::HardcoreMessageLevel)
+            if (auto level = GetPlayerVariable(player, PlayerVariables::HardcoreMessageLevel))
+            {
+                int32 const value = atoi(level->c_str());
+                if (value > 0)
+                    player->SetHardcoreMessageLevel(value);
+            }
+        }
+
+        // A level set with .hcmessages is written with the character; the same row mod-player-state reads.
+        void OnSave(Player* player) override
+        {
+            uint32 const level = player->GetHardcoreMessageLevel(0);
+            if (!level)
+                return;
+            auto saved = GetPlayerVariable(player, PlayerVariables::HardcoreMessageLevel);
+            if (saved && uint32(atoi(saved->c_str())) == level)
+                return;
+            CharacterDatabase.PExecute("REPLACE INTO `character_variables` (`lowGuid`, `variableType`, `value`) VALUES (%u, %u, '%u')",
+                player->GetGUIDLow(), uint32(PlayerVariables::HardcoreMessageLevel), level);
+            mod_player_state::GetState(player).vars[uint32(PlayerVariables::HardcoreMessageLevel)] = std::to_string(level);
+        }
+    };
 }
 
 void Addmod_hardcoreScripts()
@@ -46,6 +79,8 @@ void Addmod_hardcoreScripts()
         sLog.outString("[mod-hardcore] disabled by mod-hardcore.Enable -- no script registered");
         return;
     }
+
+    new mod_hardcore::HardcorePlayer();
 
     Script* newscript = new Script;
     newscript->Name = "npc_mysterious_stranger";
