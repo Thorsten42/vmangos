@@ -55,3 +55,5 @@ mod-xp-rules
 mod-custom-merchant
 # 2026-12-17: honor rules: immediate rank points, fixed rank table, decay floor, spendable honor, TW_HONOR; core API minor 51, needs mod-custom-merchant
 mod-honor-rules
+# 2026-12-17: WorldSafeLocs aliases for a TortoiseWoW dbc (WS/AB/AV start points and graveyards); core API minor 53
+mod-world-safe-locs
