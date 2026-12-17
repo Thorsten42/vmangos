@@ -2131,7 +2131,10 @@ bool GossipSelect_ArenaMaster(Player* player, Creature* creature, uint32 sender,
     {
     case 1:
     case 2:
-        player->AddToArenaQueue(action == 2);
+        // The MCM core has no arena (Blood Ring) yet: the queue join is an open gap (MCM-1385 item 5),
+        // so the player is told instead of being silently ignored.
+        ChatHandler(player->GetSession()).SendSysMessage("The arena is not open on this server yet.");
+        sLog.Out(LOG_BASIC, LOG_LVL_MINIMAL, "[mod-miscellaneous] arena queue refused for guid %u (no arena in this core)", player->GetGUIDLow());
         break;
     }
 
