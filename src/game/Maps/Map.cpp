@@ -60,6 +60,7 @@
 #include "ScriptObjects.h"
 #include "Mcm/McmExtensions.h"
 #include "Mcm/McmLab.h"
+#include "Mcm/McmHookCall.h"
 
 Map::~Map()
 {
@@ -2439,7 +2440,22 @@ bool DungeonMap::Reset(InstanceResetMethod method)
         }
         else
         {
-            if (method == INSTANCE_RESET_GLOBAL)
+            bool invalidate = method == INSTANCE_RESET_GLOBAL;
+            // MCM: a module may decide whether the players inside lose instance validity (MCM_HOOK_INSTANCE_RESET_PLAYERS, Mcm/McmHooks.h)
+            if (McmHookWanted(MCM_HOOK_INSTANCE_RESET_PLAYERS))
+            {
+                McmHookInstanceResetPlayers mcmReset;
+                McmHookInit(mcmReset, MCM_HOOK_INSTANCE_RESET_PLAYERS);
+                mcmReset.map = this;
+                mcmReset.map_id = GetId();
+                mcmReset.instance_id = GetInstanceId();
+                mcmReset.method = uint32(method);
+                mcmReset.is_raid = IsRaid() ? 1 : 0;
+                mcmReset.invalidate = invalidate ? 1 : 0;
+                McmFireHook(mcmReset);
+                invalidate = mcmReset.invalidate != 0;
+            }
+            if (invalidate)
             {
                 // set the homebind timer for players inside (1 minute)
                 for (const auto& itr : m_mapRefManager)
