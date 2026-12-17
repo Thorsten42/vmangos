@@ -18,7 +18,15 @@ The experience rules of TortoiseWoW where they differ from the vmangos core. Wit
   not only the global reset) makes them invalid: no kill XP and the 1-minute homebind countdown. Dungeons keep the core rule.
 - Homebind countdown (`MCM_HOOK_PLAYER_HOMEBIND_EXPIRE`): when the countdown of an invalid instance ends, a released ghost
   is resurrected with 50 % health and mana (no sickness; a hardcore character is not) and its corpse turns to bones, then the
-  core teleports it home. A living or not yet released player is only teleported.
+  core teleports it home. A living or not yet released player is only teleported. Every end of the countdown is logged:
+  `[mod-xp-rules] homebind expire: <name> death_state=<n> revived=<0|1>` (death_state 3 = a released ghost).
+- Test commands (administrators, also registered when `mod-xp-rules.Enable = 0`), on the named player, else the selected
+  player, else yourself; the target must not be in GM mode (`.gm off`; a game master gets no countdown):
+  - `.xprules ghost [name]`: kills the target if alive and releases its spirit where it stands (the core's release without
+    the graveyard teleport), so the ghost stays inside the instance.
+  - `.xprules homebind [seconds] [name]`: inside a dungeon or raid, makes the target's instance invalid and starts the
+    core's homebind countdown cut to `seconds` (default 10, 1..60). The countdown then ends in the core
+    (`Player::UpdateHomebindTime`): hook, revive, teleport home.
 - `OnGiveXP`: a single gain above 100000 XP is refused and logged; `.xp [on|off]` (players) switches the character's XP gain,
   kept as the mod-player-state variable 1001. At startup, when `characters` has an `xp_gain` column (imported characters,
   0 = XP off), every `xp_gain = 0` character without a 1001 row gets one with '1' (INSERT IGNORE: a later `.xp` stays); the
