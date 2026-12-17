@@ -1,0 +1,28 @@
+###################################################################################################
+# mod-honor-rules module configuration
+###################################################################################################
+
+[ModuleConf]
+
+# mod-honor-rules.Enable
+#     Immediate rank points instead of the weekly pool: earned honor gives 10 rank points per honor at once (capped by
+#     level), a fixed rank point table, a weekly decay that never drops below the highest rank reached, dishonorable
+#     kills that may make the rank points negative, spendable honor with a weekly cap (the currency table of
+#     mod-custom-merchant) and the TW_HONOR addon message. When 0 nothing is registered and the core's weekly pool stays.
+#     Default: 1
+mod-honor-rules.Enable = 1
+
+# mod-honor-rules.Rate
+#     Factor on every honor gain but dishonorable kills, before it becomes rank points and spendable honor.
+#     Default: 1
+mod-honor-rules.Rate = 1
+
+# mod-honor-rules.WeeklyHonorCap
+#     Spendable honor a character can earn per honor week (0 = no cap). Past the cap a kill still gives rank points.
+#     Default: 20000
+mod-honor-rules.WeeklyHonorCap = 20000
+
+# mod-honor-rules.RacialLeaderHonor
+#     Honor for killing a racial leader (0 = the core's value).
+#     Default: 49
+mod-honor-rules.RacialLeaderHonor = 49

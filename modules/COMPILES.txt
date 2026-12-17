@@ -53,3 +53,5 @@ mod-bg-queue
 mod-xp-rules
 # 2026-12-17: custom merchant (TW_Merchant) and the spendable PvP currency other modules credit
 mod-custom-merchant
+# 2026-12-17: honor rules: immediate rank points, fixed rank table, decay floor, spendable honor, TW_HONOR; core API minor 51, needs mod-custom-merchant
+mod-honor-rules
