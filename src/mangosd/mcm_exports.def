@@ -6145,6 +6145,7 @@ EXPORTS
     ?SetFloatValue@Object@@QEAAXGM@Z
     ?SetFly@Player@@UEAAX_N@Z
     ?SetFly@Unit@@UEAAX_N@Z
+    ?SetFlying@Player@@QEAAX_N@Z
     ?SetFollowAngle@Pet@@QEAAXM@Z
     ?SetFollowComplete@FollowerAI@@QEAAX_N@Z
     ?SetFollowPaused@FollowerAI@@QEAAX_N@Z
