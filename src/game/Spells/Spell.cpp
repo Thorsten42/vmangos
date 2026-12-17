@@ -5590,6 +5590,10 @@ SpellCastResult Spell::CheckCast(bool strict)
             }
             else if (IsExplicitlySelectedUnitTarget(j) && !m_spellInfo->CanTargetAliveState(target->IsAlive()))
                 return SPELL_FAILED_BAD_TARGETS;
+            // TortoiseWoW: an unflagged hardcore character cannot target flagged players
+            else if (m_caster->IsPlayer() && static_cast<Player const*>(m_caster)->IsHardcore() && !static_cast<Player const*>(m_caster)->IsPvP() &&
+                     IsExplicitlySelectedUnitTarget(j) && target->IsPvP() && target->IsCharmerOrOwnerPlayerOrPlayerItself())
+                return SPELL_FAILED_BAD_TARGETS;
         }
 
         // check creature type
@@ -8063,9 +8067,23 @@ public:
                         continue;
                     break;
                 case SPELL_TARGETS_FRIENDLY:
+                {
                     if (!i_originalCaster->IsFriendlyTo(unit))
                         continue;
+
+                    // TortoiseWoW: a friendly area spell of an unflagged hardcore
+                    // character leaves out flagged players, as helping them would
+                    // flag the caster. The same for everyone's Cozy Fire.
+                    Player const* pCasterPlayer = i_originalCaster->ToPlayer();
+                    if (!pCasterPlayer && i_originalCaster->ToGameObject())
+                        if (Unit const* pOwner = i_originalCaster->ToGameObject()->GetOwner())
+                            pCasterPlayer = pOwner->ToPlayer();
+
+                    if (pCasterPlayer && unit->IsPlayer() && !pCasterPlayer->IsPvP() && unit->IsPvP() &&
+                        (pCasterPlayer->IsHardcore() || i_spell.m_spellInfo->Id == 7353 || i_spell.m_spellInfo->Id == 7358))
+                        continue;
                     break;
+                }
                 case SPELL_TARGETS_AOE_DAMAGE:
                 {
                     if (i_originalCaster->IsFriendlyTo(unit))

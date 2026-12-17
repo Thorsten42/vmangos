@@ -845,8 +845,19 @@ uint32 Unit::DealDamage(Unit* pVictim, uint32 damage, CleanDamage const* cleanDa
         }
     }
 
+    // TortoiseWoW: the warlock's Infernal (89) and Doomguard (14385) turn on
+    // their summoner; against hardcore characters they hit and last a tenth.
+    if (IsCreature() && (GetEntry() == 89 || GetEntry() == 14385) && pVictim->IsPlayer() && pVictim->ToPlayer()->IsHardcore())
+        damage /= 10;
+    else if (IsPlayer() && ToPlayer()->IsHardcore() && pVictim->IsCreature() && (pVictim->GetEntry() == 89 || pVictim->GetEntry() == 14385))
+        damage *= 10;
+
     if (health <= damage && pVictim->GetInvincibilityHpThreshold() == 0)
     {
+        // TortoiseWoW: no hardcore death while the server lags
+        if (pVictim->IsPlayer() && pVictim->ToPlayer()->IsHardcore() && sWorld.HitsDiffThreshold())
+            return 0;
+
         DEBUG_FILTER_LOG(LOG_FILTER_DAMAGE, "DealDamage: victim just died");
         Kill(pVictim, spellProto, durabilityLoss);
 
@@ -997,6 +1008,12 @@ uint32 Unit::DealDamage(Unit* pVictim, uint32 damage, CleanDamage const* cleanDa
 #undef SKIP_STEALTH
 }
 
+bool Unit::HasHCImmunity() const
+{
+    Player const* pPlayer = ToPlayer();
+    return pPlayer && pPlayer->HasHCImmunity();
+}
+
 void Unit::Kill(Unit* pVictim, SpellEntry const* spellProto, bool durabilityLoss)
 {
     // find player: owner of controlled `this` or `this` itself maybe
@@ -1119,6 +1136,13 @@ void Unit::Kill(Unit* pVictim, SpellEntry const* spellProto, bool durabilityLoss
         else if (pPlayerTap)
             pPlayerTap->RewardSinglePlayerAtKill(pVictim);
     }
+    // TortoiseWoW: a hardcore character's death is announced and logged.
+    if (pPlayerVictim && pPlayerVictim->IsHardcore() && !(spellProto && spellProto->Id == 27965))
+    {
+        pPlayerVictim->AnnounceHardcoreDeath(this);
+        pPlayerVictim->LogHardcoreDeath();
+    }
+
     if (pPlayerVictim)
         pPlayerVictim->RewardHonorOnDeath();
 

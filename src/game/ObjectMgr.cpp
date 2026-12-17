@@ -686,14 +686,14 @@ void ObjectMgr::LoadPlayerCacheData(uint32 lowGuid)
 
         result = CharacterDatabase.Query(
             //       0       1       2        3         4          5       6        7          8      9             10            11            12             13
-            "SELECT `guid`, `race`, `class`, `gender`, `account`, `name`, `level`, `zone`, `map`, `position_x`, `position_y`, `position_z`, `orientation`, `current_taxi_path` FROM `characters`;");
+            "SELECT `guid`, `race`, `class`, `gender`, `account`, `name`, `level`, `zone`, `map`, `position_x`, `position_y`, `position_z`, `orientation`, `current_taxi_path`, `mortality_status` FROM `characters`;");
     }
     else
     {
         // load a single character (likely just restored)
         result = CharacterDatabase.PQuery(
             //       0       1       2        3         4          5       6        7          8      9             10            11            12             13
-            "SELECT `guid`, `race`, `class`, `gender`, `account`, `name`, `level`, `zone`, `map`, `position_x`, `position_y`, `position_z`, `orientation`, `current_taxi_path` FROM `characters` WHERE `guid`=%u;", lowGuid);
+            "SELECT `guid`, `race`, `class`, `gender`, `account`, `name`, `level`, `zone`, `map`, `position_x`, `position_y`, `position_z`, `orientation`, `current_taxi_path`, `mortality_status` FROM `characters` WHERE `guid`=%u;", lowGuid);
     }
 
     uint32 totalCount = 0;
@@ -727,6 +727,7 @@ void ObjectMgr::LoadPlayerCacheData(uint32 lowGuid)
 
             UpdatePlayerCachedPosition(data, fields[8].GetUInt32(), fields[9].GetFloat(), fields[10].GetFloat(),
                 fields[11].GetFloat(), fields[12].GetFloat(), !fields[13].GetCppString().empty());
+            data->uiHardcoreStatus = fields[14].GetUInt8();
         }
         ++totalCount;
     }
@@ -894,6 +895,7 @@ void ObjectMgr::UpdatePlayerCache(Player* pPlayer)
         return;
     if (pPlayer->GetSession())
         UpdatePlayerCache(data, pPlayer->GetRace(), pPlayer->GetClass(), pPlayer->GetGender(), pPlayer->GetSession()->GetAccountId(), pPlayer->GetName(), pPlayer->GetLevel(), pPlayer->GetCachedZoneId());
+    data->uiHardcoreStatus = pPlayer->GetHardcoreStatus();
 
     UpdatePlayerCachedPosition(data, pPlayer->GetMapId(), pPlayer->GetPositionX(), pPlayer->GetPositionY(), pPlayer->GetPositionZ(), pPlayer->GetOrientation(), pPlayer->IsTaxiFlying());
 }
@@ -8231,6 +8233,30 @@ void ObjectMgr::LoadGameObjectTemplate(uint32 entry)
 
     sLog.Out(LOG_BASIC, LOG_LVL_MINIMAL, ">> Loaded %u gameobject definitions", result->GetRowCount());
     sLog.Out(LOG_BASIC, LOG_LVL_MINIMAL, "");
+}
+
+uint32 ObjectMgr::AddRuntimeGameObjectTemplate(std::unique_ptr<GameObjectInfo> pInfo)
+{
+    std::lock_guard<std::mutex> lock(m_runtimeGameObjectInfoMutex);
+
+    // The client keeps a template it has seen under its entry, also over a
+    // server restart. Entries follow the clock, so one is not used again for
+    // years and a new template is not shown with an old one's name.
+    uint32 entry = RUNTIME_GAMEOBJECT_ENTRY_START +
+        uint32(time(nullptr) / MINUTE) % (RUNTIME_GAMEOBJECT_ENTRY_END - RUNTIME_GAMEOBJECT_ENTRY_START);
+    while (m_runtimeGameObjectInfoMap.count(entry) || m_gameObjectInfoMap.count(entry))
+        entry = entry < RUNTIME_GAMEOBJECT_ENTRY_END ? entry + 1 : RUNTIME_GAMEOBJECT_ENTRY_START;
+
+    pInfo->id = entry;
+    m_runtimeGameObjectInfoMap[entry] = std::move(pInfo);
+    return entry;
+}
+
+GameObjectInfo const* ObjectMgr::GetRuntimeGameObjectTemplate(uint32 id) const
+{
+    std::lock_guard<std::mutex> lock(m_runtimeGameObjectInfoMutex);
+    auto itr = m_runtimeGameObjectInfoMap.find(id);
+    return itr != m_runtimeGameObjectInfoMap.end() ? itr->second.get() : nullptr;
 }
 
 void ObjectMgr::LoadGameObjectInfo(Field* fields)
