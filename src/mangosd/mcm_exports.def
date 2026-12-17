@@ -3065,7 +3065,6 @@ EXPORTS
     ?HandleHCChatCommand@ChatHandler@@IEAA_NPEAD@Z
     ?HandleHCMessagesCommand@ChatHandler@@IEAA_NPEAD@Z
     ?HandleHardcoreDeath@Player@@QEAAXXZ
-    ?HandleHardcoreInteraction@Group@@QEBA_NPEBVPlayer@@@Z
     ?HandleHardcoreInteraction@Player@@QEBA?AW4HardcoreInteractionResult@1@PEBV1@_N@Z
     ?HandleHardcoreLevelUp@Player@@QEAAXI@Z
     ?HandleHasteAuraProc@Unit@@QEAA?AW4SpellAuraProcResult@@PEAV1@IIPEAVAura@@PEBVSpellEntry@@III@Z
@@ -4120,7 +4119,6 @@ EXPORTS
     ?IsHC60@Player@@QEBA_NXZ
     ?IsHCChat@Player@@QEBA_NXZ
     ?IsHardcore@Player@@QEBA_NXZ
-    ?IsHardcoreDuelDisabled@World@@QEBA_NXZ
     ?IsHardcoreInBattleGround@Player@@QEBA_NXZ
     ?IsHasDelayedTeleport@Player@@AEBA_NXZ
     ?IsHighRankOfSpell@SpellMgr@@QEBA_NII@Z

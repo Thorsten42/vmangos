@@ -656,14 +656,6 @@ void WorldSession::HandleInitiateTradeOpcode(WorldPackets::Trade::InitiateTrade 
         return;
     }
 
-    // TortoiseWoW: hardcore characters trade only with each other
-    auto const hardcoreResult = _player->HandleHardcoreInteraction(pOther, true);
-    if (hardcoreResult != Player::HardcoreInteractionResult::Allowed)
-    {
-        SendNotification("%s", Player::HardcoreResultToString(hardcoreResult));
-        SendTradeStatus(TRADE_STATUS_TRIAL_ACCOUNT);
-        return;
-    }
     if (McmHookWanted(MCM_HOOK_PLAYER_CAN_TRADE))
     {
         McmHookPlayerCanTrade mcmHook;

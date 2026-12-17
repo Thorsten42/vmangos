@@ -624,7 +624,6 @@ void World::LoadConfigSettings(bool reload)
 
     // TortoiseWoW's hardcore mode
     m_hardcoreDiffProtection = sConfig.GetIntDefault("Hardcore.DiffProtection", 1100);
-    m_hardcoreDisableDuel = sConfig.GetBoolDefault("Hardcore.Disable.Duel", false);
 
     setConfig(CONFIG_BOOL_ALLOW_TWO_SIDE_ACCOUNTS,            "AllowTwoSide.Accounts", false);
     setConfig(CONFIG_BOOL_ALLOW_TWO_SIDE_INTERACTION_CHAT,    "AllowTwoSide.Interaction.Chat", false);

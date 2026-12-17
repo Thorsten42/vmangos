@@ -74,14 +74,6 @@ void WorldSession::HandleGroupInviteOpcode(WorldPackets::Group::GroupInvite cons
         return;
     }
 
-    // TortoiseWoW: hardcore characters group only with each other
-    auto const hardcoreResult = GetPlayer()->HandleHardcoreInteraction(player, true);
-    if (hardcoreResult != Player::HardcoreInteractionResult::Allowed)
-    {
-        SendPartyResult(PARTY_OP_INVITE, packet.memberName, ERR_BAD_PLAYER_NAME_S);
-        SendNotification("%s", Player::HardcoreResultToString(hardcoreResult));
-        return;
-    }
     if (McmHookWanted(MCM_HOOK_PLAYER_CAN_GROUP_INVITE))
     {
         McmHookPlayerCanGroupInvite mcmHook;
@@ -137,13 +129,6 @@ void WorldSession::HandleGroupInviteOpcode(WorldPackets::Group::GroupInvite cons
             return;
         }
 
-        // TortoiseWoW: hardcore characters group only with each other
-        if (!group->HandleHardcoreInteraction(player))
-        {
-            SendPartyResult(PARTY_OP_INVITE, packet.memberName, ERR_BAD_PLAYER_NAME_S);
-            SendNotification("You are able to group up only with other Hardcore characters as long as the difference between your levels isn't higher than 5.");
-            return;
-        }
         if (McmHookWanted(MCM_HOOK_PLAYER_CAN_GROUP_INVITE))
         {
             McmHookPlayerCanGroupInvite mcmHook;
@@ -217,12 +202,6 @@ void WorldSession::HandleGroupAcceptOpcode(NullClientPacket const& /*packet*/)
         return;
     }
 
-    // TortoiseWoW: hardcore characters group only with each other
-    if (!group->HandleHardcoreInteraction(GetPlayer()))
-    {
-        SendNotification("You are able to group up only with other Hardcore characters as long as the difference between your levels isn't higher than 5.");
-        return;
-    }
     if (McmHookWanted(MCM_HOOK_PLAYER_CAN_GROUP_INVITE))
     {
         McmHookPlayerCanGroupInvite mcmHook;

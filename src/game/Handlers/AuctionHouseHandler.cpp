@@ -41,12 +41,6 @@
 // void called when player click on auctioneer npc
 void WorldSession::HandleAuctionHelloOpcode(WorldPackets::AuctionHouse::AuctionHello const& packet)
 {
-    // TortoiseWoW
-    if (GetPlayer()->IsHardcore())
-    {
-        SendNotification("Hardcore characters can not trade, nor buy on Auction House.");
-        return;
-    }
     if (McmHookWanted(MCM_HOOK_PLAYER_CAN_USE_AUCTION))
     {
         McmHookPlayerCanUseAuction mcmHook;
@@ -172,9 +166,6 @@ void WorldSession::SendAuctionOutbiddedMail(AuctionEntry* auction, uint32 oldBid
     if (!oldBidder)
         oldBidder_accId = sObjectMgr.GetPlayerAccountIdByGUID(oldBidder_guid);
 
-    // TortoiseWoW: the bid of a character that is hardcore by now is not paid back.
-    if (AuctionHouseMgr::IsHardcoreCharacter(oldBidder_guid))
-        return;
     if (McmAuctionMailSkipped(oldBidder_guid.GetRawValue(), MCM_AUCTION_MAIL_OUTBID))
         return;
 
@@ -203,8 +194,6 @@ void WorldSession::SendAuctionCancelledToBidderMail(AuctionEntry* auction)
     if (!bidder)
         bidder_accId = sObjectMgr.GetPlayerAccountIdByGUID(bidder_guid);
 
-    if (AuctionHouseMgr::IsHardcoreCharacter(bidder_guid))
-        return;
     if (McmAuctionMailSkipped(bidder_guid.GetRawValue(), MCM_AUCTION_MAIL_CANCELLED_BIDDER))
         return;
 

@@ -1,6 +1,7 @@
 // mod-hardcore: the rules of the hardcore mode, on the hooks of the core.
 #include "mod_hardcore_internal.h"
 #include "Mcm/McmHooks.h"
+#include "Config/Config.h"
 
 namespace mod_hardcore
 {
@@ -45,6 +46,188 @@ namespace mod_hardcore
             }
         }
 
+        // ---- the config (conf/mod-hardcore.conf) ----
+        bool g_disableDuel = false;
+
+        void LoadConfig()
+        {
+            g_disableDuel = sConfig.GetBoolDefault("Hardcore.Disable.Duel", false);
+        }
+
+        // ---- hardcore characters trade, mail and group only with each other ----
+        enum class Interaction
+        {
+            Allowed = 1,
+            NotHardcore,
+            TargetNotHardcore,
+            LevelLimitExceeded
+        };
+
+        Interaction Check(Player const* player, Player const* target, bool checkLevelDiff)
+        {
+            bool const hc = IsHc(player);
+            bool const targetHc = IsHc(target);
+            if (!hc && !targetHc)
+                return Interaction::Allowed;
+            if (!hc)
+                return Interaction::NotHardcore;
+            if (!targetHc)
+                return Interaction::TargetNotHardcore;
+            if (checkLevelDiff && std::abs(int32(player->GetLevel()) - int32(target->GetLevel())) > 5)
+                return Interaction::LevelLimitExceeded;
+            return Interaction::Allowed;
+        }
+
+        char const* ToString(Interaction result)
+        {
+            switch (result)
+            {
+                case Interaction::LevelLimitExceeded:
+                    return "Level difference between you and player exceeds 5.";
+                case Interaction::NotHardcore:
+                    return "Player is a Hardcore character while you are not.";
+                case Interaction::TargetNotHardcore:
+                    return "You are a Hardcore character while player is not.";
+                default:
+                    return "";
+            }
+        }
+
+        // every member, online or not, may group with the invitee
+        bool GroupAllows(Group const* group, Player const* invitee)
+        {
+            for (auto const& slot : group->GetMemberSlots())
+            {
+                if (Player const* member = sObjectMgr.GetPlayer(slot.guid))
+                {
+                    if (Check(member, invitee, true) != Interaction::Allowed)
+                        return false;
+                    continue;
+                }
+
+                PlayerCacheData const* cache = sObjectMgr.GetPlayerDataByGUID(slot.guid.GetCounter());
+                if (!cache)
+                    continue;
+
+                if (!IsHardcoreStatus(StatusOfGuid(slot.guid.GetCounter())))
+                {
+                    if (IsHc(invitee))
+                        return false;
+                }
+                else if (!IsHc(invitee) || std::abs(int32(invitee->GetLevel()) - int32(cache->uiLevel)) > 5)
+                    return false;
+            }
+            return true;
+        }
+
+        char const* const GROUP_REFUSED = "You are able to group up only with other Hardcore characters as long as the difference between your levels isn't higher than 5.";
+
+        void OnGroupInvite(McmHookPlayerCanGroupInvite* hook)
+        {
+            Player* player = static_cast<Player*>(hook->player);
+            Player* target = static_cast<Player*>(hook->target);
+            Group const* group = static_cast<Group const*>(hook->group);
+            switch (hook->stage)
+            {
+                case 0:
+                {
+                    Interaction const result = Check(player, target, true);
+                    if (result != Interaction::Allowed)
+                    {
+                        player->GetSession()->SendPartyResult(PARTY_OP_INVITE, target->GetName(), ERR_BAD_PLAYER_NAME_S);
+                        player->GetSession()->SendNotification("%s", ToString(result));
+                        hook->result = 1;
+                    }
+                    break;
+                }
+                case 1:
+                    if (group && !GroupAllows(group, target))
+                    {
+                        player->GetSession()->SendPartyResult(PARTY_OP_INVITE, target->GetName(), ERR_BAD_PLAYER_NAME_S);
+                        player->GetSession()->SendNotification("%s", GROUP_REFUSED);
+                        hook->result = 1;
+                    }
+                    break;
+                case 2:
+                    if (group && !GroupAllows(group, player))
+                    {
+                        player->GetSession()->SendNotification("%s", GROUP_REFUSED);
+                        hook->result = 1;
+                    }
+                    break;
+                default:
+                    break;
+            }
+        }
+
+        void OnTrade(McmHookPlayerCanTrade* hook)
+        {
+            Player* player = static_cast<Player*>(hook->player);
+            Interaction const result = Check(player, static_cast<Player*>(hook->other), true);
+            if (result == Interaction::Allowed)
+                return;
+            player->GetSession()->SendNotification("%s", ToString(result));
+            player->GetSession()->SendTradeStatus(TRADE_STATUS_TRIAL_ACCOUNT);
+            hook->result = 1;
+        }
+
+        // mail of hardcore characters carries no money nor items
+        void OnSendMail(McmHookPlayerCanSendMail* hook)
+        {
+            Player* player = static_cast<Player*>(hook->player);
+            if (!player)
+                return;
+            if (IsHc(player))
+            {
+                player->GetSession()->SendMailResult(0, MAIL_SEND, MAIL_ERR_DISABLED_FOR_TRIAL_ACC);
+                player->GetSession()->SendNotification("Hardcore characters can use mail, but with no attachments.");
+                hook->result = 1;
+                return;
+            }
+            if (IsHardcoreStatus(StatusOfGuid(ObjectGuid(hook->receiver_guid).GetCounter())))
+            {
+                player->GetSession()->SendMailResult(0, MAIL_SEND, MAIL_ERR_RECIPIENT_NOT_FOUND);
+                player->GetSession()->SendNotification("Hardcore characters can not receive attachments and gold in mail.");
+                hook->result = 1;
+            }
+        }
+
+        void OnUseAuction(McmHookPlayerCanUseAuction* hook)
+        {
+            Player* player = static_cast<Player*>(hook->player);
+            if (!IsHc(player))
+                return;
+            player->GetSession()->SendNotification("Hardcore characters can not trade, nor buy on Auction House.");
+            hook->result = 1;
+        }
+
+        // no auction mail (money back, the item, the earnings) to a hardcore character: what it carried is lost
+        void OnAuctionMail(McmHookAuctionMailSend* hook)
+        {
+            if (IsHardcoreStatus(StatusOfGuid(ObjectGuid(hook->character_guid).GetCounter())))
+                hook->skip = 1;
+        }
+
+        // hardcore characters meet only each other in the queue (bit 0 of the key)
+        void OnLfgMatchKey(McmHookLfgMatchKey* hook)
+        {
+            if (IsHc(static_cast<Player const*>(hook->player)))
+                hook->key |= 1;
+        }
+
+        void OnDuel(McmHookPlayerCanDuel* hook)
+        {
+            Player* player = static_cast<Player*>(hook->player);
+            Player* target = static_cast<Player*>(hook->target);
+            if (!g_disableDuel)
+                return;
+            bool const hc = IsHc(player);
+            if (!hc && !IsHc(target))
+                return;
+            ChatHandler(hc ? player : target).SendSysMessage("Hardcore players are not allowed to duel.");
+            hook->result = 1;
+        }
+
         void OnCreatureCanAggro(McmHookCreatureCanAggro* hook)
         {
             Unit const* target = static_cast<Unit const*>(hook->target);
@@ -60,6 +243,17 @@ namespace mod_hardcore
             }
         }
     }
+
+    class HardcoreRulesWorld : public WorldScript
+    {
+    public:
+        HardcoreRulesWorld() : WorldScript("mod-hardcore_rules_world", { WORLDHOOK_ON_AFTER_CONFIG_LOAD }) {}
+
+        void OnAfterConfigLoad(bool /*reload*/) override
+        {
+            LoadConfig();
+        }
+    };
 
     class HardcoreRulesPlayer : public PlayerScript
     {
@@ -79,7 +273,16 @@ namespace mod_hardcore
         McmWantHook(MCM_HOOK_PLAYER_GRACE_EVENT);
         McmWantHook(MCM_HOOK_PLAYER_ENV_DAMAGE);
         McmWantHook(MCM_HOOK_CREATURE_CAN_AGGRO);
+        McmWantHook(MCM_HOOK_PLAYER_CAN_GROUP_INVITE);
+        McmWantHook(MCM_HOOK_PLAYER_CAN_TRADE);
+        McmWantHook(MCM_HOOK_PLAYER_CAN_SEND_MAIL);
+        McmWantHook(MCM_HOOK_PLAYER_CAN_USE_AUCTION);
+        McmWantHook(MCM_HOOK_AUCTION_MAIL_SEND);
+        McmWantHook(MCM_HOOK_LFG_MATCH_KEY);
+        McmWantHook(MCM_HOOK_PLAYER_CAN_DUEL);
+        LoadConfig();
         new HardcoreRulesPlayer();
+        new HardcoreRulesWorld();
     }
 
     bool OnRulesHook(uint32 id, McmHookArgs const* args)
@@ -97,6 +300,34 @@ namespace mod_hardcore
             case MCM_HOOK_CREATURE_CAN_AGGRO:
                 if (auto* hook = Args<McmHookCreatureCanAggro>(args))
                     OnCreatureCanAggro(hook);
+                break;
+            case MCM_HOOK_PLAYER_CAN_GROUP_INVITE:
+                if (auto* hook = Args<McmHookPlayerCanGroupInvite>(args))
+                    OnGroupInvite(hook);
+                break;
+            case MCM_HOOK_PLAYER_CAN_TRADE:
+                if (auto* hook = Args<McmHookPlayerCanTrade>(args))
+                    OnTrade(hook);
+                break;
+            case MCM_HOOK_PLAYER_CAN_SEND_MAIL:
+                if (auto* hook = Args<McmHookPlayerCanSendMail>(args))
+                    OnSendMail(hook);
+                break;
+            case MCM_HOOK_PLAYER_CAN_USE_AUCTION:
+                if (auto* hook = Args<McmHookPlayerCanUseAuction>(args))
+                    OnUseAuction(hook);
+                break;
+            case MCM_HOOK_AUCTION_MAIL_SEND:
+                if (auto* hook = Args<McmHookAuctionMailSend>(args))
+                    OnAuctionMail(hook);
+                break;
+            case MCM_HOOK_LFG_MATCH_KEY:
+                if (auto* hook = Args<McmHookLfgMatchKey>(args))
+                    OnLfgMatchKey(hook);
+                break;
+            case MCM_HOOK_PLAYER_CAN_DUEL:
+                if (auto* hook = Args<McmHookPlayerCanDuel>(args))
+                    OnDuel(hook);
                 break;
             default:
                 break;

@@ -10,3 +10,9 @@
 #     rewarded, but nobody becomes hardcore through it.
 #     Default: 1
 mod-hardcore.Enable = 1
+
+# Hardcore.Disable.Duel
+#     Hardcore characters cannot accept or be accepted for a duel.
+#     Default: 0 (duels allowed)
+#              1 (no duels)
+Hardcore.Disable.Duel = 0

@@ -894,8 +894,6 @@ class World
         static uint32 GetCurrentDiff() { return m_currentDiff; }
         // TortoiseWoW: the world has been updating too slowly for hardcore characters to die fairly.
         bool HitsDiffThreshold() const { return m_diffThresholdHits > 0; }
-        // TortoiseWoW: Hardcore.Disable.Duel
-        bool IsHardcoreDuelDisabled() const { return m_hardcoreDisableDuel; }
 
         // Manually override timer update secs to force a faster update
         void SetWorldUpdateTimer(WorldTimers timer, uint32 current);
@@ -1022,7 +1020,6 @@ class World
         // value would move the config arrays modules read inline.
         std::atomic<uint32> m_diffThresholdHits{0};
         uint32 m_hardcoreDiffProtection = 1100;
-        bool m_hardcoreDisableDuel = false;
 };
 
 extern uint32 realmID;
