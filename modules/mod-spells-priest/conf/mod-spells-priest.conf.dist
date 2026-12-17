@@ -1,0 +1,12 @@
+###################################################################################################
+# mod-spells-priest module configuration
+###################################################################################################
+
+[ModuleConf]
+
+# mod-spells-priest.Enable
+#     Register the Tortoise priest spell scripts. When 0 the module registers nothing: the core's
+#     own priest scripts (power word shield, holy nova) stay bound and the other script names of
+#     the world database find no script.
+#     Default: 1
+mod-spells-priest.Enable = 1
