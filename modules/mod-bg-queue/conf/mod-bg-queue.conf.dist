@@ -1,0 +1,19 @@
+###################################################################################################
+# mod-bg-queue module configuration
+###################################################################################################
+
+[ModuleConf]
+
+# mod-bg-queue.Enable
+#     Answer the minimap addon's "TW_BGQueue <name>" message (guild chat, addon language) with the
+#     battleground list window of Warsong Gulch, Arathi Basin, Alterac Valley or the arena, as a
+#     battlemaster would. When 0 the message goes on to the other addon handlers / the guild.
+#     Default: 1
+mod-bg-queue.Enable = 1
+
+# mod-bg-queue.Experience
+#     At the end of every battleground give experience: 5 % of the level's experience to the
+#     winners and 2.5 % to the others, divided by (level / 10) above level 20 and by 3 in the
+#     arena. Heroic, Vagrant's Endeavor, Craftmaster and hardcore characters get none.
+#     Default: 1
+mod-bg-queue.Experience = 1
