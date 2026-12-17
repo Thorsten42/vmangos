@@ -1,0 +1,13 @@
+###################################################################################################
+# mod-world-safe-locs module configuration
+###################################################################################################
+
+[ModuleConf]
+
+# mod-world-safe-locs.Enable
+#     At startup give the 1.12 WorldSafeLocs ids the core's battlegrounds use (battleground_template
+#     start points, the WS/AB/AV graveyards) the records of TortoiseWoW's renumbered WorldSafeLocs.dbc,
+#     from the table `world_safe_locs_alias`. When 0, Warsong Gulch, Arathi Basin and Alterac Valley
+#     are not created on a TortoiseWoW dbc ("nonexistent WorldSafeLocs.dbc id").
+#     Default: 1
+mod-world-safe-locs.Enable = 1

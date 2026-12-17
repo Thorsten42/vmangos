@@ -1,0 +1,53 @@
+// WorldSafeLocs aliases: TortoiseWoW's WorldSafeLocs.dbc numbers the locations 1..174, while the core's battlegrounds use the
+// 1.12 ids (battleground_template start points 610/611, 769/770, 889/890 and the fixed graveyard ids of WS, AB and AV). Every
+// row of `world_safe_locs_alias` gives such an id the record of the data set's own id, before the battleground templates load.
+#include "scriptPCH.h"
+#include "Config/Config.h"
+#include "ScriptObjects.h"
+#include "Mcm/McmExtensions.h"
+
+namespace
+{
+    void LoadAliases()
+    {
+        std::unique_ptr<QueryResult> result(WorldDatabase.Query("SELECT `id`, `target_id` FROM `world_safe_locs_alias`"));
+        if (!result)
+        {
+            sLog.outString("[mod-world-safe-locs] no rows in world_safe_locs_alias");
+            return;
+        }
+
+        uint32 added = 0;
+        do
+        {
+            Field* fields = result->Fetch();
+            uint32 const id = fields[0].GetUInt32();
+            uint32 const targetId = fields[1].GetUInt32();
+            if (McmAddWorldSafeLocAlias(id, targetId))
+                ++added;
+            else
+                sLog.Out(LOG_DBERROR, LOG_LVL_MINIMAL, "Table `world_safe_locs_alias`: id %u -> %u refused (the target is not in WorldSafeLocs.dbc or the id already has a record), skipped.", id, targetId);
+        } while (result->NextRow());
+
+        sLog.outString("[mod-world-safe-locs] Loaded %u WorldSafeLocs aliases.", added);
+    }
+
+    class ModWorldSafeLocsWorld : public WorldScript
+    {
+    public:
+        ModWorldSafeLocsWorld() : WorldScript("mod-world-safe-locs_world", { WORLDHOOK_ON_LOAD_CUSTOM_DATABASE_TABLE }) {}
+
+        // runs after the dbc stores and before BattleGroundMgr::CreateInitialBattleGrounds
+        void OnLoadCustomDatabaseTable() override { LoadAliases(); }
+    };
+}
+
+void Addmod_world_safe_locsScripts()
+{
+    if (!sConfig.GetBoolDefault("mod-world-safe-locs.Enable", true))
+    {
+        sLog.outString("[mod-world-safe-locs] disabled by mod-world-safe-locs.Enable");
+        return;
+    }
+    new ModWorldSafeLocsWorld();
+}
