@@ -56,6 +56,7 @@
 #include "MovementBroadcaster.h"
 #include "PlayerBroadcaster.h"
 #include "Utilities/Random.h"
+#include "Mcm/McmHookCall.h"
 
 ////////////////////////////////////////////////////////////
 // Methods of class MovementInfo
@@ -3884,6 +3885,18 @@ bool WorldObject::IsValidAttackTarget(Unit const* target, bool checkAlive) const
             // TortoiseWoW: a hardcore character doesn't flag itself by accident
             if (playerAffectingAttacker->IsHardcore() && !playerAffectingAttacker->IsPvP())
                 return false;
+            if (McmHookWanted(MCM_HOOK_UNIT_CAN_TARGET))
+            {
+                McmHookUnitCanTarget mcmHook;
+                McmHookInit(mcmHook, MCM_HOOK_UNIT_CAN_TARGET);
+                mcmHook.caster = this;
+                mcmHook.caster_player = playerAffectingAttacker;
+                mcmHook.target = target;
+                mcmHook.stage = 2;
+                McmFireHook(mcmHook);
+                if (mcmHook.result)
+                    return false;
+            }
             return true;
         }
 

@@ -50,6 +50,7 @@
 #include "Geometry.h"
 #include "Anticheat.h"
 #include "Utilities/Random.h"
+#include "Mcm/McmHookCall.h"
 
 using namespace Spells;
 
@@ -5650,6 +5651,19 @@ SpellCastResult Spell::CheckCast(bool strict)
             else if (m_caster->IsPlayer() && static_cast<Player const*>(m_caster)->IsHardcore() && !static_cast<Player const*>(m_caster)->IsPvP() &&
                      IsExplicitlySelectedUnitTarget(j) && target->IsPvP() && target->IsCharmerOrOwnerPlayerOrPlayerItself())
                 return SPELL_FAILED_BAD_TARGETS;
+            else if (IsExplicitlySelectedUnitTarget(j) && McmHookWanted(MCM_HOOK_UNIT_CAN_TARGET))
+            {
+                McmHookUnitCanTarget mcmHook;
+                McmHookInit(mcmHook, MCM_HOOK_UNIT_CAN_TARGET);
+                mcmHook.caster = m_caster;
+                mcmHook.caster_player = m_caster->ToPlayer();
+                mcmHook.target = target;
+                mcmHook.spell_info = m_spellInfo;
+                mcmHook.stage = 0;
+                McmFireHook(mcmHook);
+                if (mcmHook.result)
+                    return SPELL_FAILED_BAD_TARGETS;
+            }
         }
 
         // check creature type
@@ -8223,6 +8237,19 @@ public:
                     if (pCasterPlayer && unit->IsPlayer() && !pCasterPlayer->IsPvP() && unit->IsPvP() &&
                         (pCasterPlayer->IsHardcore() || i_spell.m_spellInfo->Id == 7353 || i_spell.m_spellInfo->Id == 7358))
                         continue;
+                    if (McmHookWanted(MCM_HOOK_UNIT_CAN_TARGET))
+                    {
+                        McmHookUnitCanTarget mcmHook;
+                        McmHookInit(mcmHook, MCM_HOOK_UNIT_CAN_TARGET);
+                        mcmHook.caster = i_originalCaster;
+                        mcmHook.caster_player = pCasterPlayer;
+                        mcmHook.target = unit;
+                        mcmHook.spell_info = i_spell.m_spellInfo;
+                        mcmHook.stage = 1;
+                        McmFireHook(mcmHook);
+                        if (mcmHook.result)
+                            continue;
+                    }
                     break;
                 }
                 case SPELL_TARGETS_AOE_DAMAGE:

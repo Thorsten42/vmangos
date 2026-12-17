@@ -41,6 +41,7 @@
 #include "AccountMgr.h"
 #include "TransactionLog.h"
 #include "Database/DatabaseImpl.h"
+#include "Mcm/McmHookCall.h"
 
 void WorldSession::SendMailResult(uint32 mailId, MailResponseType mailAction, MailResponseResult mailError, uint32 equipError, uint32 item_guid, uint32 item_count)
 {
@@ -217,6 +218,19 @@ void WorldSession::HandleSendMail(WorldPackets::Mail::SendMail const& packet)
             SendMailResult(0, MAIL_SEND, MAIL_ERR_RECIPIENT_NOT_FOUND);
             SendNotification("Hardcore characters can not receive attachments and gold in mail.");
             return;
+        }
+        if (McmHookWanted(MCM_HOOK_PLAYER_CAN_SEND_MAIL))
+        {
+            McmHookPlayerCanSendMail mcmHook;
+            McmHookInit(mcmHook, MCM_HOOK_PLAYER_CAN_SEND_MAIL);
+            mcmHook.player = GetPlayer();
+            mcmHook.receiver_guid = req->receiver.GetRawValue();
+            mcmHook.money = uint32(req->money);
+            mcmHook.cod = uint32(req->COD);
+            mcmHook.has_item = req->itemGuid.IsEmpty() ? 0 : 1;
+            McmFireHook(mcmHook);
+            if (mcmHook.result)
+                return;
         }
     }
 

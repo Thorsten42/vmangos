@@ -18,6 +18,7 @@
 #include "Creature.h"
 #include "Map.h"
 #include "GuardMgr.h"
+#include "Mcm/McmHookCall.h"
 
 BasicAI::BasicAI(Creature* c) : CreatureAI(c), m_bCanSummonGuards(c->CanSummonGuards())
 {}
@@ -32,6 +33,17 @@ bool BasicAI::IsProximityAggroAllowedFor(Unit* pTarget) const
     // TortoiseWoW: hardcore characters shortly after login, disconnect or a transport ride
     if (pTarget->HasHCImmunity())
         return false;
+    if (McmHookWanted(MCM_HOOK_CREATURE_CAN_AGGRO))
+    {
+        McmHookCreatureCanAggro mcmHook;
+        McmHookInit(mcmHook, MCM_HOOK_CREATURE_CAN_AGGRO);
+        mcmHook.creature = m_creature;
+        mcmHook.target = pTarget;
+        mcmHook.stage = 0;
+        McmFireHook(mcmHook);
+        if (mcmHook.result)
+            return false;
+    }
 
     if (m_creature->HasStaticFlag(CREATURE_STATIC_FLAG_ONLY_ATTACK_PVP_ENABLING) &&
         !pTarget->IsPvP() && pTarget->IsCharmerOrOwnerPlayerOrPlayerItself())

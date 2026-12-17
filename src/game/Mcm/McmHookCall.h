@@ -42,4 +42,29 @@ inline bool McmFireHook(T& args)
     return handled;
 }
 
+// MCM_HOOK_AUCTION_MAIL_SEND: true = no auction mail of this kind to this character
+inline bool McmAuctionMailSkipped(uint64 characterGuid, uint32 kind)
+{
+    if (!McmHookWanted(MCM_HOOK_AUCTION_MAIL_SEND))
+        return false;
+    McmHookAuctionMailSend args;
+    McmHookInit(args, MCM_HOOK_AUCTION_MAIL_SEND);
+    args.character_guid = characterGuid;
+    args.kind = kind;
+    McmFireHook(args);
+    return args.skip != 0;
+}
+
+// MCM_HOOK_LFG_MATCH_KEY: the key a queued player or group leader is matched by (0 without a module)
+inline uint32 McmLfgMatchKey(void* player)
+{
+    if (!McmHookWanted(MCM_HOOK_LFG_MATCH_KEY))
+        return 0;
+    McmHookLfgMatchKey args;
+    McmHookInit(args, MCM_HOOK_LFG_MATCH_KEY);
+    args.player = player;
+    McmFireHook(args);
+    return args.key;
+}
+
 #endif

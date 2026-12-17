@@ -34,6 +34,7 @@
 #include "ScriptObjects.h"
 
 #include <G3D/Quat.h>
+#include "Mcm/McmHookCall.h"
 
 ShipTransport::ShipTransport(TransportTemplate const& transportTemplate) : GenericTransport(), m_transportTemplate(transportTemplate), m_isMoving(true), m_pendingStop(false), m_startProgress(0)
 {
@@ -177,6 +178,14 @@ bool ShipTransport::TeleportTransport(uint32 newMapid, float x, float y, float z
                 // TortoiseWoW: no fall damage right after the transport's teleport
                 if (player->IsHardcore())
                     player->SetHCImmunityTimer(20);
+                if (McmHookWanted(MCM_HOOK_PLAYER_GRACE_EVENT))
+                {
+                    McmHookPlayerGraceEvent mcmHook;
+                    McmHookInit(mcmHook, MCM_HOOK_PLAYER_GRACE_EVENT);
+                    mcmHook.player = player;
+                    mcmHook.stage = 0;
+                    McmFireHook(mcmHook);
+                }
 
                 player->RemoveSpellsCausingAura(SPELL_AURA_MOD_CONFUSE);
                 player->RemoveSpellsCausingAura(SPELL_AURA_MOD_FEAR);

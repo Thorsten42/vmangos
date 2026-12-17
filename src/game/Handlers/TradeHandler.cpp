@@ -33,6 +33,7 @@
 #include "Map.h"
 #include "TradeData.h"
 #include "TransactionLog.h"
+#include "Mcm/McmHookCall.h"
 
 void WorldSession::SendTradeStatus(TradeStatus status)
 {
@@ -662,6 +663,16 @@ void WorldSession::HandleInitiateTradeOpcode(WorldPackets::Trade::InitiateTrade 
         SendNotification("%s", Player::HardcoreResultToString(hardcoreResult));
         SendTradeStatus(TRADE_STATUS_TRIAL_ACCOUNT);
         return;
+    }
+    if (McmHookWanted(MCM_HOOK_PLAYER_CAN_TRADE))
+    {
+        McmHookPlayerCanTrade mcmHook;
+        McmHookInit(mcmHook, MCM_HOOK_PLAYER_CAN_TRADE);
+        mcmHook.player = _player;
+        mcmHook.other = pOther;
+        McmFireHook(mcmHook);
+        if (mcmHook.result)
+            return;
     }
 
     // OK start trade

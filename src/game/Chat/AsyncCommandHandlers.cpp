@@ -34,6 +34,7 @@
 #include "ObjectGuid.h"
 #include "AsyncCommandHandlers.h"
 #include "Anticheat.h"
+#include "Mcm/McmHookCall.h"
 
 void PInfoHandler::HandlePInfoCommand(WorldSession* session, Player* target, ObjectGuid& target_guid, std::string& name)
 {
@@ -221,6 +222,16 @@ void PInfoHandler::HandleResponse(WorldSession* session, PInfoData* data)
     if (Guild* guild = sGuildMgr.GetPlayerGuild(data->m_targetGuid))
         cHandler.PSendSysMessage("Guild: %s", cHandler.playerLink(guild->GetName()).c_str());
     cHandler.PSendSysMessage("Hardcore status: %s", HardcoreStatusToString(data->m_hardcoreStatus));
+    if (McmHookWanted(MCM_HOOK_PINFO_EXTRA_LINE))
+    {
+        McmHookPinfoExtraLine mcmHook;
+        McmHookInit(mcmHook, MCM_HOOK_PINFO_EXTRA_LINE);
+        mcmHook.handler = &cHandler;
+        mcmHook.target_guid = data->m_targetGuid.GetRawValue();
+        mcmHook.account_id = data->m_accountId;
+        mcmHook.online = data->m_online ? 1 : 0;
+        McmFireHook(mcmHook);
+    }
 
     if (!data->m_wardenClock.empty())
         cHandler.SendSysMessage(data->m_wardenClock.c_str());

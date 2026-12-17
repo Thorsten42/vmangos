@@ -31,6 +31,7 @@
 #include "SpellAuraDefines.h"
 #include "Map.h"
 #include "Utilities/Random.h"
+#include "Mcm/McmHookCall.h"
 
 int PetAI::Permissible(Creature const* creature)
 {
@@ -709,6 +710,17 @@ bool PetAI::CanAttack(Unit* target)
     if ((m_creature->GetEntry() == 89 || m_creature->GetEntry() == 11859) &&
         target->IsPlayer() && static_cast<Player const*>(target)->IsHardcore())
         return false;
+    if (McmHookWanted(MCM_HOOK_CREATURE_CAN_AGGRO))
+    {
+        McmHookCreatureCanAggro mcmHook;
+        McmHookInit(mcmHook, MCM_HOOK_CREATURE_CAN_AGGRO);
+        mcmHook.creature = m_creature;
+        mcmHook.target = target;
+        mcmHook.stage = 1;
+        McmFireHook(mcmHook);
+        if (mcmHook.result)
+            return false;
+    }
 
     if (!target->IsAlive())
     {

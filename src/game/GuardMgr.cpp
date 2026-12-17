@@ -23,6 +23,7 @@
 #include "DBCStores.h"
 #include "Log.h"
 #include "Policies/SingletonImp.h"
+#include "Mcm/McmHookCall.h"
 
 INSTANTIATE_SINGLETON_1(GuardMgr);
 
@@ -427,6 +428,17 @@ bool GuardMgr::SummonGuard(Creature* pCivilian, Unit* pEnemy)
     if (Player const* pPlayer = pEnemy->ToPlayer())
         if (pPlayer->IsHardcore())
             return false;
+    if (McmHookWanted(MCM_HOOK_CREATURE_CAN_AGGRO))
+    {
+        McmHookCreatureCanAggro mcmHook;
+        McmHookInit(mcmHook, MCM_HOOK_CREATURE_CAN_AGGRO);
+        mcmHook.creature = pCivilian;
+        mcmHook.target = pEnemy;
+        mcmHook.stage = 3;
+        McmFireHook(mcmHook);
+        if (mcmHook.result)
+            return false;
+    }
 
     uint32 const areaId = pCivilian->GetAreaId();
 

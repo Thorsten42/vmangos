@@ -89,6 +89,7 @@
 #include "world/world_event_wareffort.h"
 
 #include <climits>
+#include "Mcm/McmHookCall.h"
 
 #define ZONE_UPDATE_INTERVAL (1*IN_MILLISECONDS)
 
@@ -723,6 +724,19 @@ uint32 Player::EnvironmentalDamage(EnvironmentalDamageType type, uint32 damage)
     // TortoiseWoW: no environmental damage on a transport, nor during hardcore immunity
     if (GetTransport() || HasHCImmunity())
         return 0;
+    if (McmHookWanted(MCM_HOOK_PLAYER_ENV_DAMAGE))
+    {
+        McmHookPlayerEnvDamage mcmHook;
+        McmHookInit(mcmHook, MCM_HOOK_PLAYER_ENV_DAMAGE);
+        mcmHook.player = this;
+        mcmHook.stage = 0;
+        mcmHook.type = uint32(type);
+        mcmHook.damage = damage;
+        McmFireHook(mcmHook);
+        if (mcmHook.veto)
+            return 0;
+        damage = mcmHook.damage;
+    }
 
     // Absorb, resist some environmental damage type
     uint32 absorb = 0;
@@ -991,6 +1005,18 @@ void Player::UpdateMirrorTimers(uint32 diff, bool send/* = true*/)
 
 bool Player::CheckMirrorTimerActivation(MirrorTimer::Type timer) const
 {
+    if ((timer == MirrorTimer::FATIGUE || timer == MirrorTimer::BREATH) && McmHookWanted(MCM_HOOK_PLAYER_ENV_DAMAGE))
+    {
+        McmHookPlayerEnvDamage mcmHook;
+        McmHookInit(mcmHook, MCM_HOOK_PLAYER_ENV_DAMAGE);
+        mcmHook.player = const_cast<Player*>(this);
+        mcmHook.stage = 1;
+        mcmHook.type = uint32(timer);
+        McmFireHook(mcmHook);
+        if (mcmHook.veto)
+            return false;
+    }
+
     switch (timer)
     {
         case MirrorTimer::FATIGUE:
@@ -1790,6 +1816,14 @@ void Player::OnDisconnected()
 
         if (IsHardcore())
             SetHCImmunityTimer(20);
+        if (McmHookWanted(MCM_HOOK_PLAYER_GRACE_EVENT))
+        {
+            McmHookPlayerGraceEvent mcmHook;
+            McmHookInit(mcmHook, MCM_HOOK_PLAYER_GRACE_EVENT);
+            mcmHook.player = this;
+            mcmHook.stage = 2;
+            McmFireHook(mcmHook);
+        }
     }
 
     // Player should be leave from channels
@@ -4798,7 +4832,10 @@ void Player::DeleteFromDB(ObjectGuid playerGuid, uint32 accountId, bool updateRe
         mcmHook.guid_low = lowGuid;
         mcmHook.hardcore_status = data ? data->uiHardcoreStatus : 0;
         mcmHook.final_delete = charDelete_method == 0 ? 1 : 0;
+        mcmHook.force_final = 0;
         ScriptRegistry<WorldScript>::ForEach([&](WorldScript* script) { script->OnMcmHook(mcmHook.id, &mcmHook); });
+        if (mcmHook.force_final)
+            charDelete_method = 0;
     }
 
     // convert corpse to bones if exist (to prevent exiting Corpse in World without DB entry)
@@ -5078,6 +5115,19 @@ void Player::BuildPlayerRepop()
         SetDeathState(DEAD);
         return;
     }
+    if (McmHookWanted(MCM_HOOK_PLAYER_BUILD_REPOP))
+    {
+        McmHookPlayerBuildRepop mcmHook;
+        McmHookInit(mcmHook, MCM_HOOK_PLAYER_BUILD_REPOP);
+        mcmHook.player = this;
+        McmFireHook(mcmHook);
+        if (mcmHook.no_corpse)
+        {
+            m_deathTimer = 0;
+            SetDeathState(DEAD);
+            return;
+        }
+    }
 
     // the player cannot have a corpse already, only bones which are not returned by GetCorpse
     Corpse* corpse;
@@ -5136,6 +5186,16 @@ void Player::ResurrectPlayer(float restore_percent, bool applySickness, bool for
     // TortoiseWoW: a hardcore character has only one life.
     if (IsHardcore() && !forceHardcore)
         return;
+    if (McmHookWanted(MCM_HOOK_PLAYER_CAN_RESURRECT))
+    {
+        McmHookPlayerCanResurrect mcmHook;
+        McmHookInit(mcmHook, MCM_HOOK_PLAYER_CAN_RESURRECT);
+        mcmHook.player = this;
+        mcmHook.force = forceHardcore ? 1 : 0;
+        McmFireHook(mcmHook);
+        if (mcmHook.result)
+            return;
+    }
 
     // Interrupt resurrect spells
     InterruptSpellsCastedOnMe(false, true);
@@ -5203,7 +5263,16 @@ void Player::KillPlayer()
     //SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_NOT_IN_PVP);
 
     SetUInt32Value(UNIT_DYNAMIC_FLAGS, UNIT_DYNFLAG_NONE);
-    if (IsHardcore())
+    bool noReleaseWindow = IsHardcore();
+    if (!noReleaseWindow && McmHookWanted(MCM_HOOK_PLAYER_RELEASE_WINDOW))
+    {
+        McmHookPlayerReleaseWindow mcmHook;
+        McmHookInit(mcmHook, MCM_HOOK_PLAYER_RELEASE_WINDOW);
+        mcmHook.player = this;
+        McmFireHook(mcmHook);
+        noReleaseWindow = mcmHook.no_release != 0;
+    }
+    if (noReleaseWindow)
         ApplyModByteFlag(PLAYER_FIELD_BYTES, PLAYER_FIELD_BYTES_OFFSET_FLAGS, PLAYER_FIELD_BYTE_NO_RELEASE_WINDOW, true);
     else
         ApplyModByteFlag(PLAYER_FIELD_BYTES, PLAYER_FIELD_BYTES_OFFSET_FLAGS, PLAYER_FIELD_BYTE_RELEASE_TIMER, !sMapStorage.LookupEntry<MapEntry>(GetMapId())->Instanceable());
@@ -13205,6 +13274,21 @@ bool Player::CanSeeStartQuest(Quest const* pQuest) const
     return false;
 }
 
+// MCM_HOOK_PLAYER_CAN_TAKE_QUEST: false when a module refuses (stage 0: the quest, 1: the PvP flag of a PvP quest)
+static bool McmQuestAllowed(Player const* player, Quest const* pQuest, uint32 stage, bool msg)
+{
+    if (!McmHookWanted(MCM_HOOK_PLAYER_CAN_TAKE_QUEST))
+        return true;
+    McmHookPlayerCanTakeQuest mcmHook;
+    McmHookInit(mcmHook, MCM_HOOK_PLAYER_CAN_TAKE_QUEST);
+    mcmHook.player = const_cast<Player*>(player);
+    mcmHook.quest = pQuest;
+    mcmHook.stage = stage;
+    mcmHook.msg = msg ? 1 : 0;
+    McmFireHook(mcmHook);
+    return mcmHook.result == 0;
+}
+
 bool Player::CanTakeQuest(Quest const* pQuest, bool msg, bool skipStatusCheck /*false*/) const
 {
     if (pQuest->GetMaxLevel() && pQuest->GetMaxLevel() < GetLevel())
@@ -13216,7 +13300,7 @@ bool Player::CanTakeQuest(Quest const* pQuest, bool msg, bool skipStatusCheck /*
            SatisfyQuestPreviousQuest(pQuest, msg) && SatisfyQuestTimed(pQuest, msg) &&
            SatisfyQuestNextChain(pQuest, msg) && SatisfyQuestPrevChain(pQuest, msg) &&
            SatisfyQuestBreadcrumbQuest(pQuest, msg) && SatisfyQuestDependentBreadcrumbQuests(pQuest, msg) &&
-           SatisfyQuestHardcore(pQuest, msg) && pQuest->IsActive();
+           SatisfyQuestHardcore(pQuest, msg) && McmQuestAllowed(this, pQuest, 0, msg) && pQuest->IsActive();
 }
 
 bool Player::SatisfyQuestHardcore(Quest const* qInfo, bool msg) const
@@ -13530,7 +13614,7 @@ void Player::AddQuest(Quest const* pQuest, Object* questGiver)
         questStatusData.m_timer = 0;
 
     // Set PvP flag for PvP quests (TortoiseWoW: not for hardcore characters)
-    if (pQuest->GetType() == QUEST_TYPE_PVP && !IsHardcore())
+    if (pQuest->GetType() == QUEST_TYPE_PVP && !IsHardcore() && McmQuestAllowed(this, pQuest, 1, false))
         UpdatePvP(true, true);
 
     SetQuestSlot(log_slot, questId, qtime);
@@ -21657,7 +21741,22 @@ void Player::HandleFall(MovementInfo const& movementInfo)
                 if (IsHardcore())
                     damage /= 10;
 
-                EnvironmentalDamage(DAMAGE_FALL, damage);
+                bool fallVeto = false;
+                if (McmHookWanted(MCM_HOOK_PLAYER_ENV_DAMAGE))
+                {
+                    McmHookPlayerEnvDamage mcmHook;
+                    McmHookInit(mcmHook, MCM_HOOK_PLAYER_ENV_DAMAGE);
+                    mcmHook.player = this;
+                    mcmHook.stage = 3;
+                    mcmHook.type = uint32(DAMAGE_FALL);
+                    mcmHook.damage = damage;
+                    McmFireHook(mcmHook);
+                    fallVeto = mcmHook.veto != 0;
+                    damage = mcmHook.damage;
+                }
+
+                if (!fallVeto)
+                    EnvironmentalDamage(DAMAGE_FALL, damage);
             }
 
             // Z given by moveinfo, LastZ, FallTime, WaterZ, MapZ, Damage, Safefall reduction

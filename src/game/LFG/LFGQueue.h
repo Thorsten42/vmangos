@@ -38,6 +38,7 @@ struct LFGPlayerQueueInfo
     std::string name;
     uint8 playerClass = 0;
     std::vector<std::pair<LfgRoles, LfgRolePriority>> rolePriority;
+    uint32 matchKey = 0;    // MCM_HOOK_LFG_MATCH_KEY: only equal keys are matched
 
     void CalculateRoles(Classes playerClass);
     void CalculateTalentRoles(Player* player);
@@ -53,6 +54,7 @@ struct LFGGroupQueueInfo
     bool isHardcore = false;
     uint32 groupTimer = 0;
     uint32 playerCount = 0;
+    uint32 matchKey = 0;    // MCM_HOOK_LFG_MATCH_KEY: only equal keys are matched
 };
 
 class LFGQueue
@@ -74,7 +76,7 @@ class LFGQueue
         void AddGroup(LFGGroupQueueInfo const& groupInfo, uint32 groupId);
         void AddPlayer(LFGPlayerQueueInfo const& playerInfo, ObjectGuid playerGuid);
     private:
-        void FindInArea(std::vector<ObjectGuid>& players, uint32 area, uint32 team, bool isHardcore, ObjectGuid const& exclude);
+        void FindInArea(std::vector<ObjectGuid>& players, uint32 area, uint32 team, bool isHardcore, uint32 matchKey, ObjectGuid const& exclude);
         bool FindRoleToGroup(ObjectGuid playerGuid, uint32 groupId, LfgRoles role);
 
         typedef std::map<ObjectGuid, LFGPlayerQueueInfo> QueuedPlayersMap;

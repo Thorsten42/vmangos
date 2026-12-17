@@ -41,6 +41,7 @@
 #include "Anticheat.h"
 #include "AccountMgr.h"
 #include "ScriptObjects.h"
+#include "Mcm/McmHookCall.h"
 
 bool WorldSession::SanitizeChatMessage(std::string& msg, uint32 lang, uint32 msgType)
 {
@@ -731,6 +732,18 @@ void WorldSession::HandleChatMessageOpcode(WorldPackets::Chat::ChatMessage const
 
         default:
         {
+            if (McmHookWanted(MCM_HOOK_PLAYER_CHAT_UNKNOWN_TYPE))
+            {
+                McmHookPlayerChatUnknownType mcmHook;
+                McmHookInit(mcmHook, MCM_HOOK_PLAYER_CHAT_UNKNOWN_TYPE);
+                mcmHook.player = _player;
+                mcmHook.type = uint32(packet.type);
+                mcmHook.lang = uint32(packet.lang);
+                mcmHook.message = packet.message.c_str();
+                McmFireHook(mcmHook);
+                if (mcmHook.handled)
+                    return;
+            }
             sLog.Out(LOG_BASIC, LOG_LVL_ERROR, "CHAT: Unknown message type %u, lang: %u sent by %s", packet.type, packet.lang, _player->GetName());
             return;
         }

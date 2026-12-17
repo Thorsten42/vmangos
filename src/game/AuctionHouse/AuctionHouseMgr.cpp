@@ -37,6 +37,7 @@
 #include "TransactionLog.h"
 #include "Policies/SingletonImp.h"
 #include "ScriptObjects.h"
+#include "Mcm/McmHookCall.h"
 
 INSTANTIATE_SINGLETON_1(AuctionHouseMgr);
 
@@ -212,7 +213,7 @@ void AuctionHouseMgr::SendAuctionWonMail(AuctionEntry* auction)
         bidder_accId = sObjectMgr.GetPlayerAccountIdByGUID(bidder_guid);
 
     // receiver exist
-    if ((bidder || bidder_accId) && !IsHardcoreCharacter(bidder_guid))
+    if ((bidder || bidder_accId) && !IsHardcoreCharacter(bidder_guid) && !McmAuctionMailSkipped(bidder_guid.GetRawValue(), MCM_AUCTION_MAIL_WON))
     {
         std::ostringstream msgAuctionWonSubject;
         msgAuctionWonSubject << auction->itemTemplate << ":0:" << AUCTION_WON;
@@ -258,6 +259,8 @@ void AuctionHouseMgr::SendAuctionSuccessfulMail(AuctionEntry* auction)
         owner_accId = sObjectMgr.GetPlayerAccountIdByGUID(owner_guid);
 
     if (IsHardcoreCharacter(owner_guid))
+        return;
+    if (McmAuctionMailSkipped(owner_guid.GetRawValue(), MCM_AUCTION_MAIL_SUCCESSFUL))
         return;
 
     // owner exist
@@ -309,7 +312,7 @@ void AuctionHouseMgr::SendAuctionExpiredMail(AuctionEntry* auction)
         owner_accId = sObjectMgr.GetPlayerAccountIdByGUID(owner_guid);
 
     // owner exist
-    if ((owner || owner_accId) && !IsHardcoreCharacter(owner_guid))
+    if ((owner || owner_accId) && !IsHardcoreCharacter(owner_guid) && !McmAuctionMailSkipped(owner_guid.GetRawValue(), MCM_AUCTION_MAIL_EXPIRED))
     {
         std::ostringstream subject;
         subject << auction->itemTemplate << ":0:" << AUCTION_EXPIRED;

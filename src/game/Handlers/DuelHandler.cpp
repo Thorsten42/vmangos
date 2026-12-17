@@ -29,6 +29,7 @@
 #include "ScriptObjects.h"
 #include "Chat.h"
 #include "World.h"
+#include "Mcm/McmHookCall.h"
 
 void WorldSession::HandleDuelAcceptedOpcode(WorldPackets::Duel::DuelAccepted const& /*packet*/)
 {
@@ -46,6 +47,16 @@ void WorldSession::HandleDuelAcceptedOpcode(WorldPackets::Duel::DuelAccepted con
     {
         ChatHandler(pl->IsHardcore() ? pl : plTarget).SendSysMessage("Hardcore players are not allowed to duel.");
         return;
+    }
+    if (McmHookWanted(MCM_HOOK_PLAYER_CAN_DUEL))
+    {
+        McmHookPlayerCanDuel mcmHook;
+        McmHookInit(mcmHook, MCM_HOOK_PLAYER_CAN_DUEL);
+        mcmHook.player = pl;
+        mcmHook.target = plTarget;
+        McmFireHook(mcmHook);
+        if (mcmHook.result)
+            return;
     }
 
     time_t now = time(nullptr);

@@ -115,7 +115,8 @@ void LFGQueue::Update()
                     // and that mortal (hardcore) players only meet each other
                     if (qPlayer->second.team == qGroup->second.team &&
                         qPlayer->second.areaId == qGroup->second.areaId &&
-                        qPlayer->second.isHardcore == qGroup->second.isHardcore)
+                        qPlayer->second.isHardcore == qGroup->second.isHardcore &&
+                        qPlayer->second.matchKey == qGroup->second.matchKey)
                     {
                         bool groupFound = false;
                         // Find any role that this player matches and that the group requires. If none,
@@ -173,7 +174,7 @@ void LFGQueue::Update()
             QueuedPlayersMap::iterator leader = m_queuedPlayers.begin();
 
             std::vector<ObjectGuid> playersInArea;
-            FindInArea(playersInArea, leader->second.areaId, leader->second.team, leader->second.isHardcore, leader->first);
+            FindInArea(playersInArea, leader->second.areaId, leader->second.team, leader->second.isHardcore, leader->second.matchKey, leader->first);
 
             // 4 players + the leader
             if (playersInArea.size() >= m_groupSize - 1)
@@ -281,14 +282,14 @@ void LFGQueue::AddPlayer(LFGPlayerQueueInfo const& playerInfo, ObjectGuid player
     });
 }
 
-void LFGQueue::FindInArea(std::vector<ObjectGuid>& players, uint32 area, uint32 team, bool isHardcore, ObjectGuid const& exclude)
+void LFGQueue::FindInArea(std::vector<ObjectGuid>& players, uint32 area, uint32 team, bool isHardcore, uint32 matchKey, ObjectGuid const& exclude)
 {
     for (const auto& itr : m_queuedPlayers)
     {
         if (itr.first == exclude)
             continue;
 
-        if (itr.second.areaId == area && itr.second.team == team && itr.second.isHardcore == isHardcore)
+        if (itr.second.areaId == area && itr.second.team == team && itr.second.isHardcore == isHardcore && itr.second.matchKey == matchKey)
             players.push_back(itr.first);
     }
 }
@@ -311,7 +312,7 @@ bool LFGQueue::FindRoleToGroup(ObjectGuid playerGuid, uint32 groupId, LfgRoles r
 
             // Ignore players queuing for a different dungeon or from opposite factions
             if (qPlayer->second.areaId != itr.second.areaId || qPlayer->second.team != itr.second.team ||
-                qPlayer->second.isHardcore != itr.second.isHardcore)
+                qPlayer->second.isHardcore != itr.second.isHardcore || qPlayer->second.matchKey != itr.second.matchKey)
                 continue;
 
             // Compare priority/queue time to players that can fill the same role

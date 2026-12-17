@@ -64,6 +64,7 @@
 #include "Utilities/Random.h"
 
 #include <limits>
+#include "Mcm/McmHookCall.h"
 
 //#define DEBUG_DEBUFF_LIMIT
 
@@ -863,12 +864,37 @@ uint32 Unit::DealDamage(Unit* pVictim, uint32 damage, CleanDamage const* cleanDa
         damage /= 10;
     else if (IsPlayer() && ToPlayer()->IsHardcore() && pVictim->IsCreature() && (pVictim->GetEntry() == 89 || pVictim->GetEntry() == 14385))
         damage *= 10;
+    if (McmHookWanted(MCM_HOOK_UNIT_DEAL_DAMAGE))
+    {
+        McmHookUnitDealDamage mcmHook;
+        McmHookInit(mcmHook, MCM_HOOK_UNIT_DEAL_DAMAGE);
+        mcmHook.attacker = this;
+        mcmHook.victim = pVictim;
+        mcmHook.spell_info = spellProto;
+        mcmHook.stage = 0;
+        mcmHook.damage = damage;
+        McmFireHook(mcmHook);
+        damage = mcmHook.damage;
+    }
 
     if (health <= damage && pVictim->GetInvincibilityHpThreshold() == 0)
     {
         // TortoiseWoW: no hardcore death while the server lags
         if (pVictim->IsPlayer() && pVictim->ToPlayer()->IsHardcore() && sWorld.HitsDiffThreshold())
             return 0;
+        if (McmHookWanted(MCM_HOOK_UNIT_DEAL_DAMAGE))
+        {
+            McmHookUnitDealDamage mcmHook;
+            McmHookInit(mcmHook, MCM_HOOK_UNIT_DEAL_DAMAGE);
+            mcmHook.attacker = this;
+            mcmHook.victim = pVictim;
+            mcmHook.spell_info = spellProto;
+            mcmHook.stage = 1;
+            mcmHook.damage = damage;
+            McmFireHook(mcmHook);
+            if (mcmHook.veto)
+                return 0;
+        }
 
         DEBUG_FILTER_LOG(LOG_FILTER_DAMAGE, "DealDamage: victim just died");
         Kill(pVictim, spellProto, durabilityLoss);
@@ -1157,6 +1183,15 @@ void Unit::Kill(Unit* pVictim, SpellEntry const* spellProto, bool durabilityLoss
     {
         pPlayerVictim->AnnounceHardcoreDeath(this);
         pPlayerVictim->LogHardcoreDeath();
+    }
+    if (pPlayerVictim && McmHookWanted(MCM_HOOK_UNIT_KILLED))
+    {
+        McmHookUnitKilled mcmHook;
+        McmHookInit(mcmHook, MCM_HOOK_UNIT_KILLED);
+        mcmHook.killer = this;
+        mcmHook.victim = pPlayerVictim;
+        mcmHook.spell_info = spellProto;
+        McmFireHook(mcmHook);
     }
 
     if (pPlayerVictim)
