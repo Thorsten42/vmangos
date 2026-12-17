@@ -1,7 +1,7 @@
 // The experience rules of TortoiseWoW where they differ from the core's: the XP of a creature kill and who gets it
 // (MCM_HOOK_CREATURE_KILL_XP, MCM_HOOK_CREATURE_KILL_TAP), the quest XP table (MCM_HOOK_PLAYER_QUEST_XP), the exploration
-// XP limits (MCM_HOOK_PLAYER_EXPLORE_XP), the rested XP pool (MCM_HOOK_PLAYER_REST), the cap of one XP gain and the .xp
-// on/off switch of a character (OnGiveXP). The challenge factors stay with mod-challenge-modes: the kill formula here asks
+// XP limits (MCM_HOOK_PLAYER_EXPLORE_XP), the rested XP pool (MCM_HOOK_PLAYER_REST), the players inside a reset raid
+// (MCM_HOOK_INSTANCE_RESET_PLAYERS), the cap of one XP gain and the .xp on/off switch of a character (OnGiveXP). The challenge factors stay with mod-challenge-modes: the kill formula here asks
 // them through MCM_HOOK_PLAYER_XP_RATE (McmPlayerXpRates), the same way the core does.
 #include "scriptPCH.h"
 #include "ScriptObjects.h"
@@ -337,6 +337,17 @@ namespace mod_xp_rules
                         hook->xp = 0;
                     return true;
                 }
+                case MCM_HOOK_INSTANCE_RESET_PLAYERS:
+                {
+                    if (args->size < sizeof(McmHookInstanceResetPlayers))
+                        return false;
+                    auto* hook = const_cast<McmHookInstanceResetPlayers*>(static_cast<McmHookInstanceResetPlayers const*>(args));
+                    // a raid reset (group disband or join included, not only the global one) leaves the players inside
+                    // invalid: no kill XP and the homebind countdown
+                    if (hook->is_raid)
+                        hook->invalidate = 1;
+                    return true;
+                }
                 case MCM_HOOK_PLAYER_REST:
                 {
                     if (args->size < sizeof(McmHookPlayerRest))
@@ -362,6 +373,7 @@ void Addmod_xp_rulesScripts()
     McmWantHook(MCM_HOOK_PLAYER_QUEST_XP);
     McmWantHook(MCM_HOOK_PLAYER_EXPLORE_XP);
     McmWantHook(MCM_HOOK_PLAYER_REST);
+    McmWantHook(MCM_HOOK_INSTANCE_RESET_PLAYERS);
     new mod_xp_rules::XpRulesWorld();
     new mod_xp_rules::XpRulesPlayer();
     new mod_xp_rules::XpRulesCommands();

@@ -14,8 +14,10 @@ The experience rules of TortoiseWoW where they differ from the vmangos core. Wit
 - Rest (`MCM_HOOK_PLAYER_REST`): the pool grows by a level's XP per 1,152,000 s (x the rest rates), fast online in an inn
   (0.000575 x the level's XP per second, up to half a level), is capped at 0.75 of a level and empty at the last level; a kill
   takes at most half its XP from it.
+- Instance reset (`MCM_HOOK_INSTANCE_RESET_PLAYERS`): every reset of a raid with players inside (group disband or join too,
+  not only the global reset) makes them invalid: no kill XP and the 1-minute homebind countdown. Dungeons keep the core rule.
 - `OnGiveXP`: a single gain above 100000 XP is refused and logged; `.xp [on|off]` (players) switches the character's XP gain,
   kept as the mod-player-state variable 1001.
 
 Challenge rules (Slow & Steady, War, Heroic, Exhaustion, ...) are in mod-challenge-modes. Needs mod-player-state. Conf:
-`mod-xp-rules.Enable`. Core API minor 48.
+`mod-xp-rules.Enable`. Core API minor 49 (48 runs without the raid reset rule).
