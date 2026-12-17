@@ -262,6 +262,139 @@ namespace mod_xp_rules
         return true;
     }
 
+    // The test commands of the homebind revive (.xprules ghost / .xprules homebind, administrators only). They put a player
+    // into the state the revive needs and leave the rest to the core: the countdown runs out in Player::UpdateHomebindTime,
+    // which fires MCM_HOOK_PLAYER_HOMEBIND_EXPIRE and teleports the player home.
+    struct XpRulesTestArgs
+    {
+        Player* target = nullptr;
+        uint32 seconds = 0;
+        bool hasSeconds = false;
+        bool ok = false;
+    };
+
+    // [seconds] [name] in any order; the target is the named player, else the selected player, else the caller.
+    XpRulesTestArgs ParseTestArgs(ChatHandler* handler, char* args)
+    {
+        XpRulesTestArgs out;
+        Player* me = handler->GetSession() ? handler->GetSession()->GetPlayer() : nullptr;
+        std::string name;
+        std::string const all = args ? args : "";
+        size_t pos = 0;
+        while (pos < all.size())
+        {
+            size_t const start = all.find_first_not_of(' ', pos);
+            if (start == std::string::npos)
+                break;
+            size_t const end = all.find(' ', start);
+            std::string const tok = all.substr(start, end == std::string::npos ? std::string::npos : end - start);
+            pos = end == std::string::npos ? all.size() : end;
+            if (tok.size() <= 4 && tok.find_first_not_of("0123456789") == std::string::npos)
+            {
+                out.seconds = uint32(std::stoul(tok));
+                out.hasSeconds = true;
+            }
+            else
+                name = tok;
+        }
+        if (!name.empty())
+        {
+            out.target = ObjectAccessor::FindPlayerByName(name.c_str());
+            if (!out.target)
+            {
+                handler->PSendSysMessage("[mod-xp-rules] no player named %s is online", name.c_str());
+                return out;
+            }
+        }
+        else if (me)
+        {
+            out.target = me->GetSelectionGuid().IsPlayer() ? ObjectAccessor::FindPlayer(me->GetSelectionGuid()) : nullptr;
+            if (!out.target)
+                out.target = me;
+        }
+        if (!out.target || !out.target->IsInWorld())
+        {
+            handler->SendSysMessage("[mod-xp-rules] no target: select a player or give a name");
+            out.target = nullptr;
+            return out;
+        }
+        // a game master never gets the homebind countdown (Player::UpdateHomebindTime resets it)
+        if (out.target->IsGameMaster())
+        {
+            handler->PSendSysMessage("[mod-xp-rules] %s is in GM mode: .gm off first (a game master gets no homebind countdown)", out.target->GetName());
+            return out;
+        }
+        out.ok = true;
+        return out;
+    }
+
+    // .xprules ghost [name]: the target dies (if alive) and releases its spirit where it stands, the way the core's release
+    // does (KillPlayer for a fresh death, BuildPlayerRepop) but without the teleport to the graveyard: the ghost stays inside.
+    bool HandleGhostCommand(ChatHandler* handler, char* args)
+    {
+        XpRulesTestArgs const a = ParseTestArgs(handler, args);
+        if (!a.ok)
+            return true;
+        Player* target = a.target;
+        if (target->HasFlag(PLAYER_FLAGS, PLAYER_FLAGS_GHOST) || target->GetDeathState() == DEAD)
+        {
+            handler->PSendSysMessage("[mod-xp-rules] %s is already a ghost (death_state=%u)", target->GetName(), uint32(target->GetDeathState()));
+            return true;
+        }
+        if (target->IsAlive())
+            target->DealDamage(target, target->GetHealth(), nullptr, DIRECT_DAMAGE, SPELL_SCHOOL_MASK_NORMAL, nullptr, false);
+        if (target->IsAlive())
+        {
+            handler->PSendSysMessage("[mod-xp-rules] %s did not die (god mode or an absorb): nothing done", target->GetName());
+            return true;
+        }
+        if (target->GetDeathState() == JUST_DIED)
+            target->KillPlayer();
+        target->BuildPlayerRepop();
+        handler->PSendSysMessage("[mod-xp-rules] %s is a ghost in place: map %u, death_state=%u", target->GetName(), target->GetMapId(), uint32(target->GetDeathState()));
+        sLog.outString("[mod-xp-rules] test ghost: %s released in place on map %u (death_state=%u)", target->GetName(), target->GetMapId(), uint32(target->GetDeathState()));
+        return true;
+    }
+
+    // .xprules homebind [seconds] [name]: the target's instance becomes invalid and the core's homebind countdown starts,
+    // cut to <seconds> (10 by default, 1..60). Player::UpdateHomebindTime is the core's own function: the first call starts
+    // the 60 s countdown (and its client message), the second one counts it down to <seconds>; from then on the world update
+    // runs it out.
+    bool HandleHomebindCommand(ChatHandler* handler, char* args)
+    {
+        XpRulesTestArgs const a = ParseTestArgs(handler, args);
+        if (!a.ok)
+            return true;
+        Player* target = a.target;
+        uint32 const seconds = a.hasSeconds ? a.seconds : 10;
+        if (seconds < 1 || seconds > 60)
+        {
+            handler->SendSysMessage("[mod-xp-rules] seconds must be 1..60");
+            return true;
+        }
+        Map* map = target->GetMap();
+        if (!map || !map->IsDungeon())
+        {
+            handler->PSendSysMessage("[mod-xp-rules] %s is not inside a dungeon or raid (map %u): no homebind countdown there", target->GetName(), target->GetMapId());
+            return true;
+        }
+        if (!target->m_instanceValid)
+        {
+            handler->PSendSysMessage("[mod-xp-rules] %s's instance is already invalid: the countdown is running (at most 60 s)", target->GetName());
+            return true;
+        }
+        target->m_instanceValid = false;
+        target->UpdateHomebindTime(0);                       // starts the 60 s countdown
+        if (seconds < 60)
+        {
+            target->UpdateHomebindTime((60 - seconds) * IN_MILLISECONDS);
+            target->SendRaidGroupOnlyError(seconds * IN_MILLISECONDS, ERR_RAID_GROUP_REQUIRED);
+        }
+        handler->PSendSysMessage("[mod-xp-rules] homebind countdown of %s: %u s (death_state=%u, map %u)", target->GetName(), seconds, uint32(target->GetDeathState()), target->GetMapId());
+        sLog.outString("[mod-xp-rules] test homebind: %s countdown %u s on map %u (death_state=%u)", target->GetName(), seconds, target->GetMapId(), uint32(target->GetDeathState()));
+        return true;
+    }
+
     ChatCommand Row(char const* name, uint8 sec, bool console, bool (*fn)(ChatHandler*, char*), char const* help)
     {
         ChatCommand c(name, sec, console, nullptr, help, nullptr);
@@ -277,8 +410,25 @@ namespace mod_xp_rules
         std::vector<ChatCommand> GetCommands() const override
         {
             static ChatCommand table[] = { Row("xp", SEC_PLAYER, false, &HandleXpCommand, "Syntax: .xp [on|off]\nShows or switches the experience gain of your character."), End() };
-            return { table[0] };
+            return { table[0], TestCommands() };
         }
+
+        static ChatCommand TestCommands()
+        {
+            static ChatCommand sub[] = {
+                Row("ghost", SEC_ADMINISTRATOR, false, &HandleGhostCommand, "Syntax: .xprules ghost [name]\nKills the player (named, else selected, else you) if alive and releases its spirit in place, without the graveyard teleport."),
+                Row("homebind", SEC_ADMINISTRATOR, false, &HandleHomebindCommand, "Syntax: .xprules homebind [seconds] [name]\nMakes the instance of the player (named, else selected, else you) invalid and starts the core's homebind countdown, cut to seconds (default 10, 1..60)."),
+                End() };
+            return ChatCommand("xprules", SEC_ADMINISTRATOR, false, nullptr, "", sub);
+        }
+    };
+
+    // Only the test commands, when the module is off (the countdown then ends with the core's plain teleport home).
+    class XpRulesTestCommands : public CommandScript
+    {
+    public:
+        XpRulesTestCommands() : CommandScript("mod-xp-rules_test_commands") {}
+        std::vector<ChatCommand> GetCommands() const override { return { XpRulesCommands::TestCommands() }; }
     };
 
     class XpRulesPlayer : public PlayerScript
@@ -384,14 +534,18 @@ namespace mod_xp_rules
                     if (args->size < sizeof(McmHookPlayerHomebindExpire))
                         return false;
                     auto const* hook = static_cast<McmHookPlayerHomebindExpire const*>(args);
+                    Player* player = static_cast<Player*>(hook->player);
                     // a released ghost comes back to life with half its health and mana before the teleport home;
                     // its corpse turns to bones (a hardcore character is not revived, as with every other resurrection)
+                    bool revived = false;
                     if (hook->death_state == DEAD)
                     {
-                        Player* player = static_cast<Player*>(hook->player);
                         player->ResurrectPlayer(0.5f);
-                        player->SpawnCorpseBones();
+                        revived = player->IsAlive();
+                        if (revived)
+                            player->SpawnCorpseBones();
                     }
+                    sLog.outString("[mod-xp-rules] homebind expire: %s death_state=%u revived=%u", player->GetName(), hook->death_state, revived ? 1u : 0u);
                     return true;
                 }
                 case MCM_HOOK_PLAYER_REST:
@@ -411,7 +565,8 @@ void Addmod_xp_rulesScripts()
 {
     if (!sConfig.GetBoolDefault("mod-xp-rules.Enable", true))
     {
-        sLog.outString("[mod-xp-rules] disabled by mod-xp-rules.Enable -- no script registered");
+        new mod_xp_rules::XpRulesTestCommands();
+        sLog.outString("[mod-xp-rules] disabled by mod-xp-rules.Enable -- only the .xprules test commands registered");
         return;
     }
     McmWantHook(MCM_HOOK_CREATURE_KILL_XP);
@@ -424,5 +579,5 @@ void Addmod_xp_rulesScripts()
     new mod_xp_rules::XpRulesWorld();
     new mod_xp_rules::XpRulesPlayer();
     new mod_xp_rules::XpRulesCommands();
-    sLog.outString("[mod-xp-rules] kill, quest, exploration and rest XP rules, the homebind revive and the .xp command registered");
+    sLog.outString("[mod-xp-rules] kill, quest, exploration and rest XP rules, the homebind revive, the .xp and .xprules commands registered");
 }
