@@ -49,6 +49,8 @@ Attack outcome (minor 58): `MCM_HOOK_UNIT_ATTACK_OUTCOME` (59) is a notification
 
 Charm and dispel scripts (minor 59): `AuraScript::OnCharmStateChanged(aura, caster, target, apply)` is called for the first effect of every scripted aura of the charmer and of the charmed unit when `Aura::HandleModCharm` sets a charm up (apply, at its end) or ends it (before the charmer is cleared; the caster is the charmer when the aura's caster is gone and may be nullptr). `SpellScript::OnSuccessfulSpecificDispel(spell, effIdx, removedAura, removedAuraCasterGuid, dispelCount)` is called by the dispel effect for each dispelled aura after it was removed; `OnSuccessfulDispel` still follows once for the whole dispel. Both are appended virtuals with an empty default (a module built before minor 59 must be rebuilt before it derives from these classes on this core, as for the earlier appended hooks). Without a script that overrides them nothing changes.
 
+Guardian summon (minor 60): `SpellScript::OnSummonBeforeAdd(spell, summon, summonIndex)` is called by the guardian summon effect for each guardian after the core set it up (level, stats, follow angle, AI) and right before it is added to the map; `summonIndex` counts the guardians of the cast from 0. An appended virtual with an empty default: without a script that overrides it nothing changes.
+
 ## Extension registries
 Script commands and conditions use ids from 1000 up (`McmRegisterScriptCommand`, `McmRegisterCondition`, `McmRegisterScriptLoader`). A duplicate id is refused, the first registration stands. The registries are sealed after the first world start hook; later registrations are refused with a log line.
 

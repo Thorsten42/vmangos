@@ -2939,6 +2939,9 @@ void Spell::EffectSummonGuardian(SpellEffectIndex effIdx)
         spawnCreature->AIM_Initialize();
         spawnCreature->LoadCreatureAddon();
 
+        if (m_spellScript)
+            m_spellScript->OnSummonBeforeAdd(this, spawnCreature, count);
+
         map->Add((Creature*)spawnCreature);
         m_casterUnit->AddGuardian(spawnCreature);
 

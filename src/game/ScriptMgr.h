@@ -55,6 +55,7 @@ class GameObjectAI;
 class InstanceData;
 class Item;
 class Map;
+class Pet;
 class Quest;
 class SpellAuraHolder;
 class SpellCaster;
@@ -222,6 +223,11 @@ struct SpellScript
     // Hooks below are appended (API minor 59): all keep the default behaviour.
     // called by the dispel effect for each dispelled aura, after it was removed (OnSuccessfulDispel follows once for all)
     virtual void OnSuccessfulSpecificDispel(Spell* /*spell*/, SpellEffectIndex /*effIdx*/, uint32 /*removedAura*/, ObjectGuid const& /*removedAuraCasterGuid*/, uint32 /*dispelCount*/) const {}
+
+    // Hooks below are appended (API minor 60): all keep the default behaviour.
+    // called by the guardian summon effect for each guardian after the core set it up, right before it is added to the
+    // map; summonIndex counts the guardians of this cast from 0
+    virtual void OnSummonBeforeAdd(Spell* /*spell*/, Pet* /*summon*/, uint32 /*summonIndex*/) const {}
 };
 
 struct AuraScript
