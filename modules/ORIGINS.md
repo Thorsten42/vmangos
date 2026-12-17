@@ -38,6 +38,7 @@ One line per module directory in `modules/`.
 - `mod-frostmane-hollow` — copied unchanged from Tortoise core `modules/`, commit `c5a42880f`.
 - `mod-gilneas-city` — copied unchanged from Tortoise core `modules/`, commit `c5a42880f`.
 - `mod-gnomeregan` — copied unchanged from Tortoise core `modules/`, commit `c5a42880f`.
+- `mod-hardcore` — written for the MCM core (hardcore mode entry; script from a contributor's `th/tortoise-1181` `npc_mysterious_stranger`, spawns from Tortoise `sql/tools/restore_deprecated_npcs.sql`).
 - `mod-hateforge-quarry` — copied unchanged from Tortoise core `modules/`, commit `c5a42880f`.
 - `mod-karazhan-crypt` — copied unchanged from Tortoise core `modules/`, commit `c5a42880f`.
 - `mod-lower-karazhan-halls` — copied unchanged from Tortoise core `modules/`, commit `c5a42880f`.
