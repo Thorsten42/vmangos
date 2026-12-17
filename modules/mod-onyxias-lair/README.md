@@ -26,4 +26,14 @@ Lost with the C++ is the whole fight: Onyxia is a plain melee mob with no spells
 - **unloaded** (`module unload mod-onyxias-lair` on a running server, or `mod-onyxias-lair.Enable = 0` for the next
   start): the names find no script, and the core gives the creatures their `ai_name`.
 
+## Axelus spell scripts
+
+`src/axelus_searing_chains.cpp` registers `spell_axelus_searing_chains` and `spell_axelus_searing_chains_aura` (Tortoise
+`boss_axelus.cpp:174` and `:228`). The creature AI `broodcommander_axelus` is not in this module; these two names need
+only the spell code, so only that was taken.
+
+Blocked: `spell_onyxia_fireball` (Tortoise `boss_onyxia.cpp:1085`) needs
+`SpellScript::OnSetTargetDestination(Spell*, Unit* target)` const returning bool (false = no destination is set), which
+the core does not have.
+
 Made by trt's `scripts/am1_modules.py`.
