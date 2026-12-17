@@ -16,7 +16,7 @@ private:
     static constexpr uint32_t SPELL_FEAR = 25815;
 
     static constexpr uint32_t HUNTERKILLER_WAYPOINTS_NUMBER = 16;
-    static inline Movement::Location HunterKillerWaypoint[HUNTERKILLER_WAYPOINTS_NUMBER] =
+    static inline Location HunterKillerWaypoint[HUNTERKILLER_WAYPOINTS_NUMBER] =
     {
         { -7769.14f, 549.365f, -44.1111f, 0.868761f},
         { -7762.88f, 564.709f, -45.9125f, 1.17899f},
@@ -100,7 +100,7 @@ public:
                 {
                     float X = 0.0f;
                     float Y = 0.0f;
-                    m_creature->GetMotionMaster()->MovePoint(0, HunterKillerWaypoint[m_uiWaypoint]);
+                    MovePointTo(m_creature, 0, HunterKillerWaypoint[m_uiWaypoint]);
                     X = m_creature->GetPositionX() - HunterKillerWaypoint[m_uiWaypoint].x;
                     Y = m_creature->GetPositionY() - HunterKillerWaypoint[m_uiWaypoint].y;
                     m_uiMoveTimer = sqrt((X * X) + (Y * Y)) / (m_creature->GetSpeed(MOVE_WALK) * 0.003f);

@@ -144,12 +144,12 @@ public:
     {
         if (Creature* pMerok = m_creature->GetMap()->GetCreature(m_uiMerokGUID))
         {
-            pMerok->GetMotionMaster()->MovePoint(0, Silithus::Locations::MEROK_SPAWN);
+            MovePointTo(pMerok, 0, Silithus::Locations::MEROK_SPAWN);
         }
 
         if (Creature* pShai = m_creature->GetMap()->GetCreature(m_uiShaiGUID))
         {
-            pShai->GetMotionMaster()->MovePoint(0, Silithus::Locations::SHAI_SPAWN);
+            MovePointTo(pShai, 0, Silithus::Locations::SHAI_SPAWN);
         }
     }
 
@@ -231,12 +231,12 @@ public:
                 case 5:
                     if (Creature* pMerok = m_creature->GetMap()->GetCreature(m_uiMerokGUID))
                     {
-                        pMerok->GetMotionMaster()->MovePoint(0, Silithus::Locations::MEROK_DESTINATION);
+                        MovePointTo(pMerok, 0, Silithus::Locations::MEROK_DESTINATION);
                     }
 
                     if (Creature* pShai = m_creature->GetMap()->GetCreature(m_uiShaiGUID))
                     {
-                        pShai->GetMotionMaster()->MovePoint(0, Silithus::Locations::SHAI_DESTINATION);
+                        MovePointTo(pShai, 0, Silithus::Locations::SHAI_DESTINATION);
                     }
                     // 7 seconds till next line
                     DoScriptText(SAY_LINE_7, m_creature);

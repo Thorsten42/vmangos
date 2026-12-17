@@ -1,5 +1,6 @@
 #pragma once
 #include "scriptPCH.h"
+#include "../location.h"
 
 namespace mod_zone_silithus
 {
@@ -15,11 +16,11 @@ namespace Silithus {
     }
     namespace Locations
     {
-        static const Movement::Location HUNTERKILLER_SPAWN = { -7765.0f, 536.0f, -43.0f, 0.8f };
-        static const Movement::Location MEROK_SPAWN = { -7537.149902f, 731.184021f, -16.418100f, 0.0f };
-        static const Movement::Location MEROK_DESTINATION = { -7542.45f, 720.155f, -15.6801f, 0.0f };
-        static const Movement::Location SHAI_SPAWN = { -7556.600098f, 749.007019f, -17.578800f, 0.0f };
-        static const Movement::Location SHAI_DESTINATION = { -7553.46f, 720.924f, -16.715f, 0.0f };
+        static const Location HUNTERKILLER_SPAWN = { -7765.0f, 536.0f, -43.0f, 0.8f };
+        static const Location MEROK_SPAWN = { -7537.149902f, 731.184021f, -16.418100f, 0.0f };
+        static const Location MEROK_DESTINATION = { -7542.45f, 720.155f, -15.6801f, 0.0f };
+        static const Location SHAI_SPAWN = { -7556.600098f, 749.007019f, -17.578800f, 0.0f };
+        static const Location SHAI_DESTINATION = { -7553.46f, 720.924f, -16.715f, 0.0f };
     }
     namespace QuestEntries
     {

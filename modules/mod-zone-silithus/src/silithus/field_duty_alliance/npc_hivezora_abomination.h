@@ -4,6 +4,7 @@
 #include <AI/AbilityTimer.h>
 
 #include "scriptPCH.h"
+#include "../location.h"
 
 namespace mod_zone_silithus
 {
@@ -13,7 +14,7 @@ namespace mod_zone_silithus
 struct npc_hivezora_abomination : public ScriptedAI
 {
     uint32_t m_currentWaypoint;
-    std::vector <Movement::Location> m_waypoints;
+    std::vector <Location> m_waypoints;
 
     AbilityTimer m_gcdTimer = AbilityTimer(0, 1500, 1500, 0);
     AbilityTimer m_abominationSpitTimer = AbilityTimer(25262, 10000, 20000);

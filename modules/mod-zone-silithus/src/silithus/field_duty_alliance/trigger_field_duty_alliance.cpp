@@ -130,7 +130,7 @@ void trigger_field_duty_alliance::SetEventStateWaitingForStart()
     {
         if (arcanistNozzlespring->m_creature->IsAlive())
         {
-            arcanistNozzlespring->m_creature->GetMotionMaster()->MovePoint(0, Silithus::Locations::SPAWN_ARCANIST_NOZZLESPRING, MOVE_RUN_MODE, 0, Silithus::Locations::SPAWN_ARCANIST_NOZZLESPRING.orientation);
+            MovePointTo(arcanistNozzlespring->m_creature, 0, Silithus::Locations::SPAWN_ARCANIST_NOZZLESPRING, MOVE_RUN_MODE, 0, Silithus::Locations::SPAWN_ARCANIST_NOZZLESPRING.orientation);
         }
     }
     if (auto const sergeantCarnes = FindSergeantCarnes())
@@ -153,7 +153,7 @@ void trigger_field_duty_alliance::SetEventStateWaitingForStart()
         {
             const auto pos = footman->GetCreatureData()->position;
             footman->GetMotionMaster()->MovePoint(0, pos.x, pos.y, pos.z, MOVE_RUN_MODE, 0, pos.o);
-            footman->SetCallsForHelp(true);
+            SetCallsForHelp(footman, true);
             footman->SetNoCallAssistance(false);
         }
     }
@@ -187,7 +187,10 @@ Creature* trigger_field_duty_alliance::SpawnCaptainBlackanvil()
     }
     const auto blackanvil = m_creature->SummonCreature(
         Silithus::Creatures::ENTRY_CAPTAIN_BLACKANVIL,
-        Silithus::Locations::SPAWN_CAPTAIN_BLACKANVIL,
+        Silithus::Locations::SPAWN_CAPTAIN_BLACKANVIL.x,
+        Silithus::Locations::SPAWN_CAPTAIN_BLACKANVIL.y,
+        Silithus::Locations::SPAWN_CAPTAIN_BLACKANVIL.z,
+        Silithus::Locations::SPAWN_CAPTAIN_BLACKANVIL.orientation,
         TEMPSUMMON_DEAD_DESPAWN,
         0);
     if (!blackanvil)
@@ -195,7 +198,7 @@ Creature* trigger_field_duty_alliance::SpawnCaptainBlackanvil()
     m_cachedBlackanvilGuid = blackanvil->GetGUID();
     blackanvil->RemoveFlag(UNIT_NPC_FLAGS, UNIT_NPC_FLAG_GOSSIP);
     blackanvil->RemoveFlag(UNIT_NPC_FLAGS, UNIT_NPC_FLAG_QUESTGIVER);
-    blackanvil->SetCallsForHelp(false);
+    SetCallsForHelp(blackanvil, false);
     blackanvil->SetNoCallAssistance(true);
     return blackanvil;
 }
@@ -208,7 +211,10 @@ Creature* trigger_field_duty_alliance::SpawnHiveZoraAbomination()
     }
     const auto abomination = m_creature->SummonCreature(
         Silithus::Creatures::ENTRY_HIVEZORA_ABOMINATION,
-        Silithus::Locations::SPAWN_HIVEZORA_ABOMINATION,
+        Silithus::Locations::SPAWN_HIVEZORA_ABOMINATION.x,
+        Silithus::Locations::SPAWN_HIVEZORA_ABOMINATION.y,
+        Silithus::Locations::SPAWN_HIVEZORA_ABOMINATION.z,
+        Silithus::Locations::SPAWN_HIVEZORA_ABOMINATION.orientation,
         TEMPSUMMON_DEAD_DESPAWN,
         0);
     if (!abomination)
@@ -276,7 +282,7 @@ void trigger_field_duty_alliance::UpdateAI(const uint32_t delta)
             {
                 if (arcanistNozzlespring->m_creature->IsAlive())
                 {
-                    arcanistNozzlespring->m_creature->GetMotionMaster()->MovePoint(0, Silithus::Locations::SPAWN_ARCANIST_NOZZLESPRING, MOVE_RUN_MODE, 0, Silithus::Locations::SPAWN_ARCANIST_NOZZLESPRING.orientation);
+                    MovePointTo(arcanistNozzlespring->m_creature, 0, Silithus::Locations::SPAWN_ARCANIST_NOZZLESPRING, MOVE_RUN_MODE, 0, Silithus::Locations::SPAWN_ARCANIST_NOZZLESPRING.orientation);
                     arcanistNozzlespring->m_creature->CombatStop(true);
                 }
             }
@@ -291,7 +297,7 @@ void trigger_field_duty_alliance::UpdateAI(const uint32_t delta)
             }
             if (auto const janelaStouthammer = FindJanelaStouthammer())
             {
-                janelaStouthammer->m_creature->GetMotionMaster()->MovePoint(0, Silithus::Locations::SPAWN_JANELA_STOUTHAMMER, MOVE_RUN_MODE, 0, Silithus::Locations::SPAWN_JANELA_STOUTHAMMER.orientation);
+                MovePointTo(janelaStouthammer->m_creature, 0, Silithus::Locations::SPAWN_JANELA_STOUTHAMMER, MOVE_RUN_MODE, 0, Silithus::Locations::SPAWN_JANELA_STOUTHAMMER.orientation);
                 janelaStouthammer->m_creature->CombatStop(true);
             }
 
@@ -303,7 +309,7 @@ void trigger_field_duty_alliance::UpdateAI(const uint32_t delta)
                 {
                     const auto pos = footman->GetCreatureData()->position;
                     footman->GetMotionMaster()->MovePoint(0, pos.x, pos.y, pos.z, MOVE_RUN_MODE, 0, pos.o);
-                    footman->SetCallsForHelp(true);
+                    SetCallsForHelp(footman, true);
                     footman->SetNoCallAssistance(false);
                     footman->CombatStop(true);
                 }
@@ -328,7 +334,7 @@ void trigger_field_duty_alliance::UpdateAI(const uint32_t delta)
                 m_eventForceResetTimer.Reset();
                 m_eventPulseTimer.SetCooldown(10000);
                 m_eventStage = FinishedBlackanvilBecomesQuestgiver;
-                blackanvil->m_creature->GetMotionMaster()->MovePoint(0, Silithus::Locations::DESTINATION_CAPTAIN_BLACKANVIL_CIRCLE, MOVE_WALK_MODE, 0, Silithus::Locations::DESTINATION_CAPTAIN_BLACKANVIL_CIRCLE.orientation);
+                MovePointTo(blackanvil->m_creature, 0, Silithus::Locations::DESTINATION_CAPTAIN_BLACKANVIL_CIRCLE, MOVE_WALK_MODE, 0, Silithus::Locations::DESTINATION_CAPTAIN_BLACKANVIL_CIRCLE.orientation);
             }
         }
         else if (m_eventStage == FinishedBlackanvilBecomesQuestgiver && m_eventPulseTimer.IsReady())
@@ -483,7 +489,7 @@ void trigger_field_duty_alliance::UpdateAI(const uint32_t delta)
             if (janelaStouthammer && soldier)
             {
                 janelaStouthammer->m_creature->SetFacingTo(Silithus::Locations::SPAWN_JANELA_STOUTHAMMER.orientation);
-                soldier->GetMotionMaster()->MovePoint(0, Silithus::Locations::FETCH_CAPTAIN_BLACKANVIL, MOVE_RUN_MODE, 0, Silithus::Locations::FETCH_CAPTAIN_BLACKANVIL.orientation);
+                MovePointTo(soldier, 0, Silithus::Locations::FETCH_CAPTAIN_BLACKANVIL, MOVE_RUN_MODE, 0, Silithus::Locations::FETCH_CAPTAIN_BLACKANVIL.orientation);
                 SpawnCaptainBlackanvil();
                 m_eventPulseTimer.SetCooldown(4000);
                 m_eventForceResetTimer.Reset();
@@ -522,13 +528,13 @@ void trigger_field_duty_alliance::UpdateAI(const uint32_t delta)
             const auto arcanist = FindArcanistNozzlespring();
             if (blackanvil && soldier && sergeant && arcanist)
             {
-                blackanvil->m_creature->GetMotionMaster()->MovePoint(0, Silithus::Locations::DESTINATION_CAPTAIN_BLACKANVIL_BEHIND_JANELA, MOVE_WALK_MODE, 0, Silithus::Locations::SPAWN_JANELA_STOUTHAMMER.orientation);
+                MovePointTo(blackanvil->m_creature, 0, Silithus::Locations::DESTINATION_CAPTAIN_BLACKANVIL_BEHIND_JANELA, MOVE_WALK_MODE, 0, Silithus::Locations::SPAWN_JANELA_STOUTHAMMER.orientation);
                 DoScriptText(Silithus::ScriptTexts::SCRIPT_TEXT_BLACKANVIL_BETTER_BE_IMPORTANT, blackanvil->m_creature);
-                soldier->GetMotionMaster()->MovePoint(0, Silithus::Locations::DESTINATION_SOLDIER_SLOT_4, MOVE_RUN_MODE, 0, Silithus::Locations::DESTINATION_SOLDIER_SLOT_4.orientation);
+                MovePointTo(soldier, 0, Silithus::Locations::DESTINATION_SOLDIER_SLOT_4, MOVE_RUN_MODE, 0, Silithus::Locations::DESTINATION_SOLDIER_SLOT_4.orientation);
 
                 // Arcanist Nozzlespring and Sergeant Carnes should walk to their positions
-                sergeant->GetMotionMaster()->MovePoint(0, Silithus::Locations::DESTINATION_SERGEANT_CARNES, MOVE_WALK_MODE, 0, Silithus::Locations::DESTINATION_SERGEANT_CARNES.orientation);
-                arcanist->m_creature->GetMotionMaster()->MovePoint(0, Silithus::Locations::DESTINATION_ARCANIST_NOZZLESPRING, MOVE_WALK_MODE, 0, Silithus::Locations::DESTINATION_ARCANIST_NOZZLESPRING.orientation);
+                MovePointTo(sergeant, 0, Silithus::Locations::DESTINATION_SERGEANT_CARNES, MOVE_WALK_MODE, 0, Silithus::Locations::DESTINATION_SERGEANT_CARNES.orientation);
+                MovePointTo(arcanist->m_creature, 0, Silithus::Locations::DESTINATION_ARCANIST_NOZZLESPRING, MOVE_WALK_MODE, 0, Silithus::Locations::DESTINATION_ARCANIST_NOZZLESPRING.orientation);
 
                 // Find all footmen and move them to slots 1-3
                 std::list<Creature*> footmen;
@@ -541,7 +547,7 @@ void trigger_field_duty_alliance::UpdateAI(const uint32_t delta)
                         continue;
                     }
                     ++footmanCount;
-                    Movement::Location destination;
+                    Location destination;
                     switch (footmanCount)
                     {
                     case 1:
@@ -556,7 +562,7 @@ void trigger_field_duty_alliance::UpdateAI(const uint32_t delta)
                     default:
                         continue;
                     }
-                    footman->GetMotionMaster()->MovePoint(0, destination, MOVE_RUN_MODE, 0, destination.orientation);
+                    MovePointTo(footman, 0, destination, MOVE_RUN_MODE, 0, destination.orientation);
                 }
 
                 // Find all riflemen and move them to slots 5-12
@@ -570,7 +576,7 @@ void trigger_field_duty_alliance::UpdateAI(const uint32_t delta)
                         continue;
                     }
                     ++riflemanCount;
-                    Movement::Location destination;
+                    Location destination;
                     switch (riflemanCount)
                     {
                     case 1:
@@ -600,7 +606,7 @@ void trigger_field_duty_alliance::UpdateAI(const uint32_t delta)
                     default:
                         continue;
                     }
-                    rifleman->GetMotionMaster()->MovePoint(0, destination, MOVE_RUN_MODE, 0, destination.orientation);
+                    MovePointTo(rifleman, 0, destination, MOVE_RUN_MODE, 0, destination.orientation);
                 }
 
                 m_eventPulseTimer.SetCooldown(10000);
@@ -624,7 +630,7 @@ void trigger_field_duty_alliance::UpdateAI(const uint32_t delta)
             const auto blackanvil = FindCaptainBlackanvil();
             if (blackanvil)
             {
-                blackanvil->m_creature->GetMotionMaster()->MovePoint(0, Silithus::Locations::DESTINATION_CAPTAIN_BLACKANVIL_FACING_ABOMINATION, MOVE_WALK_MODE, 0, Silithus::Locations::DESTINATION_CAPTAIN_BLACKANVIL_FACING_ABOMINATION.orientation);
+                MovePointTo(blackanvil->m_creature, 0, Silithus::Locations::DESTINATION_CAPTAIN_BLACKANVIL_FACING_ABOMINATION, MOVE_WALK_MODE, 0, Silithus::Locations::DESTINATION_CAPTAIN_BLACKANVIL_FACING_ABOMINATION.orientation);
                 m_eventPulseTimer.SetCooldown(2500);
                 m_eventForceResetTimer.Reset();
                 m_eventStage = DialogBlackanvilStandReady;
@@ -657,7 +663,7 @@ void trigger_field_duty_alliance::UpdateAI(const uint32_t delta)
                     {
                         continue;
                     }
-                    footman->SetCallsForHelp(false);
+                    SetCallsForHelp(footman, false);
                     footman->SetNoCallAssistance(true);
                     footman->EnterCombatWithTarget(abomination->m_creature);
                 }
