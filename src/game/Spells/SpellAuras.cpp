@@ -292,6 +292,10 @@ Aura::Aura(SpellEntry const* spellproto, SpellEffectIndex eff, int32 *currentBas
     DEBUG_FILTER_LOG(LOG_FILTER_SPELL_CAST, "Aura: construct Spellid : %u, Aura : %u Target : %d Damage : %d", spellproto->Id, spellproto->EffectApplyAuraName[eff], spellproto->EffectImplicitTargetA[eff], damage);
 
     SetModifier(AuraType(spellproto->EffectApplyAuraName[eff]), damage, spellproto->EffectAmplitude[eff], spellproto->EffectMiscValue[eff]);
+
+    // Snapshot the starting absorb amount so a script can reference it on shield break.
+    if (m_modifier.m_auraname == SPELL_AURA_SCHOOL_ABSORB || m_modifier.m_auraname == SPELL_AURA_MANA_SHIELD)
+        m_initialAbsorbAmount = int32(m_modifier.m_amount);
     CalculatePeriodic(caster ? caster->GetSpellModOwner() : nullptr, true);
     ComputeExclusive();
     if (IsLastAuraOnHolder())
@@ -2449,6 +2453,28 @@ std::pair<unsigned int, float> GetShapeshiftDisplayInfo(ShapeshiftForm form, Uni
     return {display_id,mod};
 }
 
+// Tell the aura scripts of the unit that its shapeshift form changed (Tortoise SpellAuras.cpp:2246-2265).
+static void NotifyAuraScriptsAfterShapeshift(Unit* target, ShapeshiftForm oldForm, ShapeshiftForm newForm)
+{
+    std::vector<SpellAuraHolder*> holders;
+    holders.reserve(target->GetSpellAuraHolderMap().size());
+
+    for (auto const& itr : target->GetSpellAuraHolderMap())
+        if (!itr.second->IsDeleted() && itr.second->GetAuraScript())
+            holders.push_back(itr.second);
+
+    for (SpellAuraHolder* holder : holders)
+    {
+        if (holder->IsDeleted())
+            continue;
+
+        holder->SetInUse(true);
+        if (Aura* aura = holder->GetAuraByEffectIndex(EFFECT_INDEX_0))
+            holder->GetAuraScript()->OnAfterShapeshift(aura, oldForm, newForm);
+        holder->SetInUse(false);
+    }
+}
+
 void Aura::HandleAuraModShapeshift(bool apply, bool Real)
 {
     if (!Real)
@@ -2634,7 +2660,9 @@ void Aura::HandleAuraModShapeshift(bool apply, bool Real)
             }
         }
 
+        ShapeshiftForm const oldForm = target->GetShapeshiftForm();
         target->SetShapeshiftForm(form);
+        NotifyAuraScriptsAfterShapeshift(target, oldForm, form);
     }
     else
     {
@@ -2644,7 +2672,9 @@ void Aura::HandleAuraModShapeshift(bool apply, bool Real)
             target->SetPower(POWER_RAGE, 0);
         }
 
+        ShapeshiftForm const oldForm = target->GetShapeshiftForm();
         target->SetShapeshiftForm(FORM_NONE);
+        NotifyAuraScriptsAfterShapeshift(target, oldForm, FORM_NONE);
     }
 
     // adding/removing linked auras
@@ -5850,6 +5880,10 @@ void Aura::PeriodicTick(SpellEntry const* sProto, AuraType auraType, uint32 data
     SpellEntry const* spellProto = sProto ? sProto : GetSpellProto();
     AuraType const aura_type = sProto ? auraType : m_modifier.m_auraname;
 
+    if (!sProto)
+        if (AuraScript* script = GetAuraScript())
+            script->OnPeriodicTick(this);
+
     switch (aura_type)
     {
         case SPELL_AURA_PERIODIC_DAMAGE:
@@ -5917,6 +5951,12 @@ void Aura::PeriodicTick(SpellEntry const* sProto, AuraType auraType, uint32 data
             else if (spellProto->IsFitToFamily<SPELLFAMILY_PRIEST, CF_PRIEST_STARSHARDS>())
                 fdamage += (-1 + ((int)GetAuraTicks() - 1) / 2) * (spellProto->CalculateSimpleValue(EFFECT_INDEX_0) / 3.0);
 
+            if (GetAuraScript())
+            {
+                GetAuraScript()->OnPeriodicDamageCalculateAmount(this, fdamage);
+                fdamage = std::max(fdamage, 0.0f);
+            }
+
             // SpellDamageBonus for magic spells
             if (spellProto->DmgClass == SPELL_DAMAGE_CLASS_NONE || spellProto->DmgClass == SPELL_DAMAGE_CLASS_MAGIC)
                 fdamage = target->SpellDamageBonusTaken(pCaster, spellProto, GetEffIndex(), fdamage, DOT, GetStackAmount());
@@ -5956,7 +5996,17 @@ void Aura::PeriodicTick(SpellEntry const* sProto, AuraType auraType, uint32 data
 
             cleanDamage.absorb = absorb;
             cleanDamage.resist = resist;
-            pCaster->DealDamage(target, pdamage, &cleanDamage, DOT, spellProto->GetSpellSchoolMask(), spellProto, true, nullptr, GetHolder()->IsReflected());
+
+            bool addThreat = true;
+            if (GetAuraScript())
+                GetAuraScript()->OnPeriodicDamageBeforeDeal(this, pdamage, &cleanDamage, addThreat);
+
+            uint32 const dealtDamage = addThreat ?
+                pCaster->DealDamage(target, pdamage, &cleanDamage, DOT, spellProto->GetSpellSchoolMask(), spellProto, true, nullptr, GetHolder()->IsReflected()) :
+                pCaster->DealDamageWithoutThreat(target, pdamage, &cleanDamage, DOT, spellProto->GetSpellSchoolMask(), spellProto, true, nullptr, GetHolder()->IsReflected());
+
+            if (GetAuraScript())
+                GetAuraScript()->OnPeriodicDamageAfterDeal(this, dealtDamage, &cleanDamage);
             // Curse of Doom: If the target dies from this damage, there is a chance that a Doomguard will be summoned.
             if (spellProto->Id == 603 && !target->IsAlive() && !urand(0, 9))
                 pCaster->CastSpell(pCaster, 18662, true);
@@ -6097,6 +6147,17 @@ void Aura::PeriodicTick(SpellEntry const* sProto, AuraType auraType, uint32 data
                 fdamage = amount;
 
             uint32 pdamage = rand_ditheru(target->SpellHealingBonusTaken(pCaster, spellProto, GetEffIndex(), fdamage, DOT, GetStackAmount()));
+
+            for (auto const& itr : pCaster->GetSpellAuraHolderMap())
+            {
+                SpellAuraHolder* modHolder = itr.second;
+                if (!modHolder || modHolder->IsDeleted() || !modHolder->GetAuraScript())
+                    continue;
+
+                for (int32 i = 0; i < MAX_EFFECT_INDEX; ++i)
+                    if (Aura* modifierAura = modHolder->GetAuraByEffectIndex(SpellEffectIndex(i)))
+                        modHolder->GetAuraScript()->OnPeriodicHealingBonus(this, modifierAura, pCaster, target, pdamage);
+            }
 
             // Don't heal target if it is already at max health. We still need
             // to do procs on the tick, however

@@ -798,6 +798,9 @@ void Spell::prepareDataForTriggerSystem()
         }
     }
 
+    if (m_spellScript)
+        m_spellScript->OnPrepareProcFlags(this, m_canTrigger, m_procAttacker, m_procVictim);
+
     // some negative spells have positive effects to another or same targets
     // avoid triggering negative hit for only positive targets
     m_negativeEffectMask = 0x0;
@@ -1169,6 +1172,13 @@ void Spell::DoAllEffectOnTarget(TargetInfo *target)
     uint32 procVictim   = m_procVictim;
     uint32 procEx       = PROC_EX_NONE;
 
+    bool triggerWeaponProcs = m_casterUnit && m_casterUnit != unitTarget && m_spellInfo->CanTriggerWeaponProcs();
+    auto scriptBeforeProc = [&]()
+    {
+        if (m_spellScript)
+            m_spellScript->OnBeforeProc(this, unitTarget, missInfo, procAttacker, procVictim, procEx, triggerWeaponProcs);
+    };
+
     // Drop some attacker proc flags if this is a secondary target. Do not need to change
     // the victim proc flags.
     if (m_targetNum > 1)
@@ -1348,6 +1358,8 @@ void Spell::DoAllEffectOnTarget(TargetInfo *target)
                 }
             }
 
+            scriptBeforeProc();
+
             pRealCaster->ProcDamageAndSpell(ProcSystemArguments(unitTarget,
                !m_spellInfo->HasAttribute(SPELL_ATTR_EX3_SUPPRESS_CASTER_PROCS) ? procAttacker : PROC_FLAG_NONE,
                 m_spellInfo->HasAttribute(SPELL_ATTR_EX3_SUPPRESS_TARGET_PROCS) ? PROC_FLAG_NONE : procVictim,
@@ -1360,6 +1372,8 @@ void Spell::DoAllEffectOnTarget(TargetInfo *target)
         }
 
         int32 gain = pCaster->DealHeal(unitTarget, addhealth, m_spellInfo, crit);
+        if (m_spellScript)
+            m_spellScript->OnAfterHeal(this, unitTarget, addhealth, gain, crit);
 
         if (pRealUnitCaster)
         {
@@ -1440,6 +1454,8 @@ void Spell::DoAllEffectOnTarget(TargetInfo *target)
             procAttacker = PROC_FLAG_DEAL_MELEE_ABILITY;
             procVictim = PROC_FLAG_TAKE_MELEE_ABILITY | PROC_FLAG_TAKEN_ANY_DAMAGE;
         }
+        scriptBeforeProc();
+
         // Do triggers for unit (reflect triggers passed on hit phase for correct drop charge)
         if (m_canTrigger)
         {
@@ -1517,6 +1533,8 @@ void Spell::DoAllEffectOnTarget(TargetInfo *target)
             }
         }
 
+        scriptBeforeProc();
+
         pRealCaster->ProcDamageAndSpell(ProcSystemArguments(unitTarget,
            !m_spellInfo->HasAttribute(SPELL_ATTR_EX3_SUPPRESS_CASTER_PROCS) ? procAttacker : PROC_FLAG_NONE,
             m_spellInfo->HasAttribute(SPELL_ATTR_EX3_SUPPRESS_TARGET_PROCS) ? PROC_FLAG_NONE : procVictim,
@@ -1528,7 +1546,7 @@ void Spell::DoAllEffectOnTarget(TargetInfo *target)
             this));
     }
 
-    if (m_casterUnit && m_casterUnit != unitTarget && m_spellInfo->CanTriggerWeaponProcs())
+    if (triggerWeaponProcs)
     {
         if (m_casterUnit->IsPlayer() && unitTarget->IsAlive())
             ((Player*)m_casterUnit)->CastItemCombatSpell(unitTarget, m_spellInfo->EquippedItemClass == ITEM_CLASS_WEAPON ? m_attackType : BASE_ATTACK);
@@ -1746,6 +1764,9 @@ void Spell::DoSpellHitOnUnit(Unit* unit, uint32 effectMask)
     // Get Data Needed for Diminishing Returns, some effects may have multiple auras, so this must be done on spell hit, not aura add
     m_diminishGroup = m_spellInfo->GetDiminishingReturnsGroup(m_triggeredByAuraSpell);
     m_diminishLevel = unit->GetDiminishing(m_diminishGroup);
+
+    // Apply additional spell effects to target
+    CastPreCastSpells(unit);
 
     if (m_spellInfo->IsSpellAppliesAura(effectMask))
     {
@@ -3295,6 +3316,9 @@ void Spell::SetTargetMap(SpellEffectIndex effIndex, uint32 targetMode, UnitList&
             break;
     }
 
+    if (m_spellScript)
+        m_spellScript->OnTargetMapFilled(this, effIndex, targetMode, targetUnitMap);
+
     if (unMaxTargets && targetUnitMap.size() > unMaxTargets)
     {
         // make sure one unit is always removed per iteration
@@ -4368,6 +4392,9 @@ void Spell::finish(bool ok)
         ci->SetIsReturning(false);
     }
 
+    if (m_spellScript)
+        m_spellScript->OnFinish(this, ok);
+
     // other code related only to successfully finished spells
     if (!ok)
     {
@@ -4402,8 +4429,19 @@ void Spell::finish(bool ok)
             }
         }
         if (needDrop)
-            ((Player*)m_caster)->ClearComboPoints();
+        {
+            Player* player = (Player*)m_caster;
+            uint8 const comboPoints = player->GetComboPoints();
+            if (comboPoints && m_spellScript)
+                m_spellScript->OnComboPointsSpent(this, comboPoints);
+
+            player->ClearComboPoints();
+        }
     }
+
+    // call triggered spell only at successful cast (after clear combo points -> for add some if need)
+    if (!m_TriggerSpells.empty())
+        CastTriggerSpells();
 
     if (m_caster->IsPlayer())
     {
@@ -5064,6 +5102,13 @@ void Spell::TakePower()
     if (m_CastItem || m_triggeredByAuraSpell || IsChannelingVisual() || !m_casterUnit)
         return;
 
+    if (m_triggeredBySpellInfo && m_triggeredBySpellInfo->ScriptId)
+    {
+        std::unique_ptr<SpellScript> triggerScript(sScriptMgr.GetSpellScript(m_triggeredBySpellInfo));
+        if (triggerScript && !triggerScript->OnTakePower(this))
+            return;
+    }
+
     if (Player* pPlayer = m_casterUnit->ToPlayer())
         if (pPlayer->HasCheatOption(PLAYER_CHEAT_NO_POWER))
             return;
@@ -5141,6 +5186,9 @@ void Spell::TakeAmmo()
 {
     Player* pCaster = m_caster->ToPlayer();
     if (!pCaster)
+        return;
+
+    if (m_spellScript && !m_spellScript->OnTakeAmmo(this))
         return;
 
     // Some ranged attacks dont take any ammo
@@ -5269,6 +5317,9 @@ void Spell::HandleEffects(Unit* pUnitTarget, Item *pItemTarget, GameObject* pGOT
                 return;
 
         (*this.*SpellEffects[eff])(i);
+
+        if (m_spellScript)
+            m_spellScript->OnEffectExecuted(this, i);
     }
     else
         sLog.Out(LOG_BASIC, LOG_LVL_ERROR, "WORLD: Spell %u has effect %d at index %u > TOTAL_SPELL_EFFECTS",
@@ -6988,6 +7039,51 @@ SpellCastResult Spell::CheckRange(bool strict)
     return SPELL_CAST_OK;
 }
 
+void Spell::AddTriggeredSpell(uint32 spellId)
+{
+    SpellEntry const* spellInfo = sSpellMgr.GetSpellEntry(spellId);
+    if (!spellInfo)
+    {
+        sLog.Out(LOG_BASIC, LOG_LVL_ERROR, "Spell::AddTriggeredSpell: unknown spell id %u used as triggered spell for spell %u", spellId, m_spellInfo->Id);
+        return;
+    }
+
+    m_TriggerSpells.push_back(spellInfo);
+}
+
+void Spell::AddPrecastSpell(uint32 spellId)
+{
+    SpellEntry const* spellInfo = sSpellMgr.GetSpellEntry(spellId);
+    if (!spellInfo)
+    {
+        sLog.Out(LOG_BASIC, LOG_LVL_ERROR, "Spell::AddPrecastSpell: unknown spell id %u used as pre-cast spell for spell %u", spellId, m_spellInfo->Id);
+        return;
+    }
+
+    m_preCastSpells.push_back(spellInfo);
+}
+
+void Spell::CastTriggerSpells()
+{
+    for (auto const spellInfo : m_TriggerSpells)
+    {
+        Spell* spell = m_casterUnit ? new Spell(m_casterUnit, spellInfo, true, m_originalCasterGUID) : new Spell(m_casterGo, spellInfo, true, m_originalCasterGUID);
+        spell->prepare(m_targets); // use original spell original targets
+    }
+}
+
+void Spell::CastPreCastSpells(Unit* target)
+{
+    for (auto const spellInfo : m_preCastSpells)
+        m_caster->CastSpell(target, spellInfo, true, m_CastItem);
+}
+
+void Spell::OnSpellCritChanceCalculate(Unit const* victim, float& critChance)
+{
+    if (m_spellScript)
+        m_spellScript->OnSpellCritChanceCalculate(this, victim, critChance);
+}
+
 uint32 Spell::CalculatePowerCost(SpellEntry const* spellInfo, Unit* caster, Spell* spell, Item* castItem, bool dropModCharge)
 {
     if (!caster)
@@ -6996,6 +7092,21 @@ uint32 Spell::CalculatePowerCost(SpellEntry const* spellInfo, Unit* caster, Spel
     // item cast not used power
     if (castItem)
         return 0;
+
+    if (spellInfo->ScriptId)
+    {
+        SpellScript* script = spell && spell->m_spellInfo == spellInfo ? spell->m_spellScript : nullptr;
+        std::unique_ptr<SpellScript> ownedScript;
+        if (!script)
+        {
+            ownedScript.reset(sScriptMgr.GetSpellScript(spellInfo));
+            script = ownedScript.get();
+        }
+
+        if (script)
+            if (optional<uint32> cost = script->OnCalculatePowerCost(spellInfo, caster, spell, castItem))
+                return *cost;
+    }
 
     // Spell drain all exist power on cast (Only paladin lay of Hands)
     if (spellInfo->AttributesEx & SPELL_ATTR_EX_USE_ALL_MANA)

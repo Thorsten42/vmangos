@@ -558,6 +558,7 @@ class Aura
         bool CanProcFrom(SpellEntry const* spell, uint32 EventProcEx, uint32 procEx, bool active, bool useClassMask) const;
 
         SpellAuraHolder* GetHolder() const { return m_spellAuraHolder; }
+        int32 GetInitialAbsorbAmount() const { return m_initialAbsorbAmount; }
         AuraScript* GetAuraScript() const { return GetHolder()->GetAuraScript(); }
 
         bool IsLastAuraOnHolder();
@@ -597,6 +598,7 @@ class Aura
         uint32 m_in_use;                                    // > 0 while in Aura::ApplyModifier call/Aura::Update/etc
 
         SpellAuraHolder* const m_spellAuraHolder;
+        int32 m_initialAbsorbAmount = 0;                    // snapshot of the starting absorb amount of absorb shields (appended: keeps earlier members in place)
     private:
         void ReapplyAffectedPassiveAuras(Unit* target);
 };

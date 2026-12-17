@@ -43,6 +43,7 @@ using nonstd::optional;
 
 struct AreaTriggerEntry;
 class Aura;
+struct CleanDamage;
 class Object;
 class Unit;
 class Player;
@@ -176,6 +177,33 @@ struct SpellScript
     virtual void OnSummon(Spell* /*spell*/, GameObject* /*summon*/) const {}
     // called from dispel effect handler if we successfully remove a debuff
     virtual void OnSuccessfulDispel(Spell* /*spell*/, SpellEffectIndex /*effIdx*/) const {}
+    // Hooks below are appended (API minor 22): all are no-op by default.
+    // called at the end of Spell::finish for success and failure (OnSuccessfulFinish is success only)
+    virtual void OnFinish(Spell* /*spell*/, bool /*ok*/) const {}
+    // called when a finisher spent combo points, before they are cleared
+    virtual void OnComboPointsSpent(Spell* /*spell*/, uint8 /*comboPoints*/) const {}
+    // called after the target list of an effect was resolved, allows editing the list
+    virtual void OnTargetMapFilled(Spell* /*spell*/, SpellEffectIndex /*effIdx*/, uint32 /*targetMode*/, std::list<Unit*>& /*targets*/) const {}
+    // called at the end of Spell::Prepare proc flag setup
+    virtual void OnPrepareProcFlags(Spell* /*spell*/, bool& /*canTrigger*/, uint32& /*procAttacker*/, uint32& /*procVictim*/) const {}
+    // called in Spell::DoAllEffectOnTarget right before the proc system is fed (heal, damage, dispel)
+    virtual void OnBeforeProc(Spell* /*spell*/, Unit* /*target*/, SpellMissInfo /*missInfo*/, uint32& /*procAttacker*/, uint32& /*procVictim*/, uint32& /*procEx*/, bool& /*triggerWeaponProcs*/) const {}
+    // called after a heal landed, gain is the effective heal (overheal excluded)
+    virtual void OnAfterHeal(Spell* /*spell*/, Unit* /*target*/, uint32 /*heal*/, int32 /*gain*/, bool /*crit*/) const {}
+    // called in the school damage and weapon damage effect handlers before the damage is added, damage may be modified
+    virtual void OnEffectDamageCalculate(Spell* /*spell*/, SpellEffectIndex /*effIdx*/, float& /*damage*/) const {}
+    // called in the heal effect handler before bonuses, return false to skip the default heal
+    virtual bool OnEffectHealCalculate(Spell* /*spell*/, SpellEffectIndex /*effIdx*/, int32& /*heal*/) const { return true; }
+    // called after the effect handler ran (counterpart of OnEffectExecute)
+    virtual void OnEffectExecuted(Spell* /*spell*/, SpellEffectIndex /*effIdx*/) const {}
+    // called when the crit chance of the spell is calculated, before spell mods
+    virtual void OnSpellCritChanceCalculate(Spell* /*spell*/, Unit const* /*victim*/, float& /*critChance*/) const {}
+    // called in Spell::CalculatePowerCost, a returned value replaces the cost
+    virtual optional<uint32> OnCalculatePowerCost(SpellEntry const* /*spellInfo*/, Unit* /*caster*/, Spell* /*spell*/, Item* /*castItem*/) const { return optional<uint32>(); }
+    // called in Spell::TakePower, return false to skip taking power
+    virtual bool OnTakePower(Spell* /*spell*/) const { return true; }
+    // called in Spell::TakeAmmo, return false to skip taking ammo
+    virtual bool OnTakeAmmo(Spell* /*spell*/) const { return true; }
 };
 
 struct AuraScript
@@ -214,6 +242,21 @@ struct AuraScript
     virtual bool OnAreaAuraCheckTarget(Aura const* aura, Unit* target) { return true; }
     // called by the dispel effect for each dispelled holder, before the holder is removed (appended last: keeps the vtable of older modules valid)
     virtual void OnDispel(SpellAuraHolder* /*holder*/, Unit* /*target*/, Spell* /*dispelSpell*/, uint32 /*dispelCount*/) {}
+    // Hooks below are appended (API minor 22): all are no-op by default.
+    // called on every aura script of the unit after its shapeshift form changed
+    virtual void OnAfterShapeshift(Aura* /*aura*/, ShapeshiftForm /*oldForm*/, ShapeshiftForm /*newForm*/) {}
+    // called in the periodic damage tick before the damage bonuses (SPELL_AURA_PERIODIC_DAMAGE(_PERCENT))
+    virtual void OnPeriodicDamageCalculateAmount(Aura* /*aura*/, float& /*amount*/) {}
+    // called right before the periodic damage is dealt; addThreat false deals the tick without threat
+    virtual void OnPeriodicDamageBeforeDeal(Aura* /*aura*/, uint32 /*damage*/, CleanDamage const* /*cleanDamage*/, bool& /*addThreat*/) {}
+    // called after the periodic damage was dealt, damage is the damage really dealt
+    virtual void OnPeriodicDamageAfterDeal(Aura* /*aura*/, uint32 /*damage*/, CleanDamage const* /*cleanDamage*/) {}
+    // called for every aura of the caster on each periodic heal tick, modifierAura is one aura effect of the script owner
+    virtual void OnPeriodicHealingBonus(Aura* /*periodicAura*/, Aura* /*modifierAura*/, Unit* /*caster*/, Unit* /*target*/, uint32& /*amount*/) {}
+    // called for every aura of the hated unit when threat is calculated
+    virtual void OnThreatCalculate(Aura* /*aura*/, SpellEntry const* /*threatSpell*/, SpellSchoolMask /*schoolMask*/, float& /*threat*/) {}
+    // called at the start of every periodic tick of the aura itself
+    virtual void OnPeriodicTick(Aura* /*aura*/) {}
 };
 
 struct Script
