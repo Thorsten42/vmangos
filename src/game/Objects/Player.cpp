@@ -20981,13 +20981,27 @@ void Player::RewardSinglePlayerAtKill(Unit const* pVictim)
         if (pVictim->GetTypeId() == TYPEID_UNIT)
             KilledMonster(((Creature*)pVictim)->GetCreatureInfo(), pVictim->GetObjectGuid());
     }
-    else if (pVictim->IsPlayer())
+    else
     {
-        Player* playerVictim = const_cast<Player*>(pVictim->ToPlayer());
-        ScriptRegistry<PlayerScript>::ForEachEnabledHook(PLAYERHOOK_ON_PVP_KILL, [&](PlayerScript* script)
+        if (pVictim->IsPlayer())
         {
-            script->OnPVPKill(this, playerVictim);
-        });
+            Player* playerVictim = const_cast<Player*>(pVictim->ToPlayer());
+            ScriptRegistry<PlayerScript>::ForEachEnabledHook(PLAYERHOOK_ON_PVP_KILL, [&](PlayerScript* script)
+            {
+                script->OnPVPKill(this, playerVictim);
+            });
+        }
+
+        // a module may reward the kill of a player or of a unit a player controls (MCM_HOOK_PVP_KILL_REWARD, Mcm/McmHooks.h)
+        if (McmHookWanted(MCM_HOOK_PVP_KILL_REWARD))
+        {
+            McmHookPvpKillReward mcmHook;
+            McmHookInit(mcmHook, MCM_HOOK_PVP_KILL_REWARD);
+            mcmHook.killer = this;
+            mcmHook.victim = const_cast<Unit*>(pVictim);
+            mcmHook.victim_is_player = pVictim->IsPlayer() ? 1 : 0;
+            McmFireHook(mcmHook);
+        }
     }
 }
 

@@ -66,7 +66,8 @@ mod-honor-rules.BattleGround.Rate.AB = 1.25
 mod-honor-rules.SpellHonorFactor = 0.1
 
 # mod-honor-rules.ArenaCoin
-#     1 = a player kill in the Gurubashi Arena ring that counts for honor gives a Bloody Coin (50015).
+#     1 = a solo kill in the Gurubashi Arena ring of a player, or of a creature a player charms or owns, that counts
+#     for honor gives a Bloody Coin (50015).
 #     Default: 1
 mod-honor-rules.ArenaCoin = 1
 

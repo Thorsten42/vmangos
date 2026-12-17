@@ -2539,8 +2539,22 @@ bool ChatHandler::HandleModifyHonorCommand(char* args)
     }
     else if (hasStringAbbr(field, "rank"))
     {
-        if (amount < 0 || amount >= HONOR_RANK_COUNT)
+        if (amount < 0)
             return false;
+        if (amount >= HONOR_RANK_COUNT)
+        {
+            // a module may allow a higher rank (MCM_HOOK_GM_MODIFY_HONOR, Mcm/McmHooks.h)
+            if (!McmHookWanted(MCM_HOOK_GM_MODIFY_HONOR))
+                return false;
+            McmHookGmModifyHonor mcmHook;
+            McmHookInit(mcmHook, MCM_HOOK_GM_MODIFY_HONOR);
+            mcmHook.handler = this;
+            mcmHook.target = target;
+            mcmHook.field = field;
+            mcmHook.amount = amount;
+            McmFireHook(mcmHook);
+            return mcmHook.handled != 0;
+        }
         target->SetByteValue(PLAYER_BYTES_3, PLAYER_BYTES_3_OFFSET_HONOR_RANK, amount);
     }
     else if (hasStringAbbr(field, "todaykills"))

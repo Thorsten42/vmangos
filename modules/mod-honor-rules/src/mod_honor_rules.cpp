@@ -5,14 +5,15 @@
 //   MCM_HOOK_HONOR_RANK          the rank table (CalculateRank / CalculateRankInfo)
 //   MCM_HOOK_HONOR_MAINTENANCE   no weekly pool and no standing; decay with the highest-rank floor and the level cap
 //   MCM_HOOK_PLAYER_HONOR_RANK_DISPLAY   the honor bar, clamped to the rank's range
-//   MCM_HOOK_GM_MODIFY_HONOR     .modify honor currency <amount>
+//   MCM_HOOK_GM_MODIFY_HONOR     .modify honor currency <amount>; .modify honor rank up to 19 (the core stops at 18)
 //   TW_HONOR addon request       the spendable honor of the character
 // The amounts honor is earned in:
 //   MCM_HOOK_HONOR_KILL_GAIN     the kill formula (a tenth of the 1.12 factor, rounded up) for kills and battleground bonus units
 //   MCM_HOOK_HONOR_KILL_REWARD   no honor in raids or for a victim with Resurrection Sickness; x1.5 in the open world
 //   MCM_HOOK_BG_BONUS_HONOR      the battleground tables, the Arathi weekend tick, the rate of each battleground
 //   MCM_HOOK_HONOR_ADD           honor from a spell effect is a tenth of its base points, rounded up
-//   PvP kill in the Gurubashi Arena ring   a Bloody Coin
+//   MCM_HOOK_PVP_KILL_REWARD     a Bloody Coin for a solo kill in the Gurubashi Arena ring of a player or of a creature a
+//                                player charms or owns that counts for honor
 // The rest of the honor week:
 //   MCM_HOOK_HONOR_UPDATE        rank points above the level's maximum are cut at every update (login, kill, command)
 //   MCM_HOOK_HONOR_PERIOD_END    the city protector of each race is the character with the most honorable kills of the
@@ -26,6 +27,7 @@
 #include "Mcm/McmHooks.h"
 #include "Config/Config.h"
 #include "Chat.h"
+#include "Language.h"
 #include "HonorMgr.h"
 #include "Formulas.h"
 #include "BattleGround.h"
@@ -36,6 +38,7 @@
 #include "../../mod-custom-merchant/src/mod_custom_merchant_currency.h"
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <cstring>
 #include <map>
@@ -89,6 +92,7 @@ namespace mod_honor_rules
     uint32 const AREA_GURUBASHI_ARENA_RING = 2177;
     uint32 const ITEM_BLOODY_COIN = 50015;
     uint32 const SOUND_COIN = 1204;
+    int32 const GM_HONOR_RANK_LIMIT = 20;   // .modify honor rank takes 0 .. 19
     uint32 const QUEST_BOUNTY_MOST_HK = 39981;
     uint32 const QUEST_BOUNTY_MOST_DK = 39980;
     uint32 const ITEM_CITY_PROTECTOR_MEDALLION = 50056;
@@ -379,16 +383,50 @@ namespace mod_honor_rules
         hook->bar = HonorBar(rankPoints, CalculateRank(rankPoints));
     }
 
+    // a solo kill in the Gurubashi Arena ring of a player, or of a creature a player charms or owns, that counts for honor
+    // (a pet, guardian or totem does not: IsHonorOrXPTarget): a Bloody Coin
+    void OnPvpKillReward(McmHookPvpKillReward const* hook)
+    {
+        Player* killer = static_cast<Player*>(hook->killer);
+        Unit* victim = static_cast<Unit*>(hook->victim);
+        if (!g_arenaCoin || !killer || !victim)
+            return;
+        if (killer->GetAreaId() != AREA_GURUBASHI_ARENA_RING || !killer->IsHonorOrXPTarget(victim))
+            return;
+        ChatHandler(killer).PSendSysMessage("|cffff8040Arena Spectator throws you a coin.|r");
+        killer->PlayDirectSound(SOUND_COIN, killer);
+        killer->AddItem(ITEM_BLOODY_COIN, 1);
+    }
+
+    // the core's abbreviation rule for a field: "cur" is "currency", any case
+    bool IsFieldAbbr(char const* typed, char const* name)
+    {
+        if (!*typed)
+            return false;
+        for (; *typed; ++typed, ++name)
+            if (!*name || tolower(static_cast<unsigned char>(*typed)) != tolower(static_cast<unsigned char>(*name)))
+                return false;
+        return true;
+    }
+
     bool OnModifyHonor(McmHookGmModifyHonor* hook)
     {
         if (!hook->field || !hook->handler || !hook->target)
             return false;
-        // the same abbreviation rule as the core's fields: "cur" is "currency"
-        std::size_t len = strlen(hook->field);
-        if (!len || len > strlen("currency") || strncmp(hook->field, "currency", len) != 0)
-            return false;
         ChatHandler* handler = static_cast<ChatHandler*>(hook->handler);
         Player* target = static_cast<Player*>(hook->target);
+        // the core sets ranks below HONOR_RANK_COUNT itself and asks for the higher ones: the same byte and answer
+        if (IsFieldAbbr(hook->field, "rank"))
+        {
+            if (hook->amount < 0 || hook->amount >= GM_HONOR_RANK_LIMIT)
+                return false;
+            target->SetByteValue(PLAYER_BYTES_3, PLAYER_BYTES_3_OFFSET_HONOR_RANK, uint8(hook->amount));
+            handler->PSendSysMessage(LANG_COMMAND_MODIFY_HONOR, hook->field, target->GetName(), hook->amount);
+            hook->handled = 1;
+            return true;
+        }
+        if (!IsFieldAbbr(hook->field, "currency"))
+            return false;
         uint32 honor = mod_custom_merchant::ModifySpendableHonor(target, hook->amount);
         handler->PSendSysMessage("Honor currency of %s is now %u.", target->GetName(), honor);
         hook->handled = 1;
@@ -599,6 +637,11 @@ namespace mod_honor_rules
                         return false;
                     OnBgReputation(const_cast<McmHookBgReputation*>(static_cast<McmHookBgReputation const*>(args)));
                     return true;
+                case MCM_HOOK_PVP_KILL_REWARD:
+                    if (args->size < sizeof(McmHookPvpKillReward))
+                        return false;
+                    OnPvpKillReward(static_cast<McmHookPvpKillReward const*>(args));
+                    return false;   // a notification: every module sees it
             }
             return false;
         }
@@ -613,13 +656,6 @@ namespace mod_honor_rules
         {
             if (!killer || !killed)
                 return;
-            // a kill in the Gurubashi Arena ring that counts for honor: a Bloody Coin
-            if (g_arenaCoin && killer->GetAreaId() == AREA_GURUBASHI_ARENA_RING && killer->IsHonorOrXPTarget(killed))
-            {
-                ChatHandler(killer).PSendSysMessage("|cffff8040Arena Spectator throws you a coin.|r");
-                killer->PlayDirectSound(SOUND_COIN, killer);
-                killer->AddItem(ITEM_BLOODY_COIN, 1);
-            }
             // killing a bounty target completes the quest for the killer (when it is in the quest log)
             if (g_bountyQuests)
             {
@@ -690,6 +726,8 @@ void Addmod_honor_rulesScripts()
     if (mod_honor_rules::g_cityProtector || mod_honor_rules::g_bountyQuests)
         McmWantHook(MCM_HOOK_HONOR_PERIOD_END);
     McmWantHook(MCM_HOOK_BG_REPUTATION);
+    if (mod_honor_rules::g_arenaCoin)
+        McmWantHook(MCM_HOOK_PVP_KILL_REWARD);
     new mod_honor_rules::HonorRulesWorld();
     new mod_honor_rules::HonorRulesPlayer();
     sLog.outString("[mod-honor-rules] immediate rank points, the fixed rank table, decay with the highest-rank floor, spendable honor (weekly cap %u) and TW_HONOR registered",

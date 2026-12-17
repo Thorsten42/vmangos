@@ -23,7 +23,8 @@ Honor rules with immediate rank points instead of the vmangos weekly pool. Witho
   `TW_HONOR\tS2C_HONOR_RESPONSE;<honor>`; the client asks with `TW_HONOR\tC2S_HONOR_REQUEST`.
 - GM: `.modify honor currency <amount>` (`MCM_HOOK_GM_MODIFY_HONOR`) adds (or with a negative amount takes) spendable honor of
   the selected player, never below 0: "Honor currency of <name> is now <n>." `.merchantcurrency <honor> [conquest]` stays.
-  `.honor add <n>` gives honor of the type "other" through the same rules.
+  `.honor add <n>` gives honor of the type "other" through the same rules. `.modify honor rank <n>` takes 0 to 19 (the core
+  alone stops at 18): the rank byte only, no rank points or title change, the core's answer line; 20 or more is refused.
 - Aura 195 (`SPELL_AURA_MOD_HONOR_GAIN`) is in the core: it multiplies the honor of an honorable kill before this module sees it.
 - Kill formula (`MCM_HOOK_HONOR_KILL_GAIN`): `ceil(levelCoeff x sameVictim x KillExpFactor x e^(0.05331 x victim rank) x
   levelDiff / groupSize)` with `KillExpFactor` 18.83 (the 1.12 formula uses 188.3); levelCoeff 1 at 60, 0.9545 at 50-59,
@@ -47,8 +48,10 @@ Honor rules with immediate rank points instead of the vmangos weekly pool. Witho
   The arena (mod-arena) pays through the core's plain team reward and keeps its own 20 / 5.
 - Spell effect "add honor" (honor type quest): `max(1, ceil(base points x SpellHonorFactor))`, factor 0.1 (spell 31420 bp
   198 -> 20).
-- A player kill inside the Gurubashi Arena ring (area 2177) that counts for honor gives a Bloody Coin 50015 with the line
-  "Arena Spectator throws you a coin." (`ArenaCoin`). A pet's or a charmed creature's victim gives none (no hook there).
+- A solo kill (no group) inside the Gurubashi Arena ring (area 2177, the killer's area) of a player, or of a creature a player
+  charms or owns, that counts for honor (`IsHonorOrXPTarget`: not grey, not a totem, not a pet or guardian, kill XP not 0)
+  gives a Bloody Coin 50015 with the line "Arena Spectator throws you a coin." and sound 1204 (`ArenaCoin`,
+  `MCM_HOOK_PVP_KILL_REWARD`). A kill by the killer's pet counts for its owner.
 - Rank points cap (`MCM_HOOK_HONOR_UPDATE`): at every honor update (login, kill, command) positive rank points above the
   level's maximum are cut to it (`CapRankPointsOnUpdate`).
 - City protector (`MCM_HOOK_HONOR_PERIOD_END`, `CityProtector`, needs `PvP.CityProtector = 1` in mangosd.conf): at the weekly
