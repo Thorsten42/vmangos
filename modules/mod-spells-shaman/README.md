@@ -1,7 +1,7 @@
 # mod-spells-shaman
 
 The Tortoise shaman spell scripts (`src/scripts/spells/spell_shaman.cpp` of the Tortoise core, 34 script
-names) as a module for the MCM core. Needs core API minor 22 (spell hooks).
+names) as a module for the MCM core. Needs core API minor 29 (spell hooks; earthquake needs minor 29).
 
 Each script is the Tortoise body, with the Tortoise file and line above its struct. Changes against
 Tortoise are only API shims: `optional` instead of `std::optional`, and the cooldown map of the core
@@ -39,7 +39,7 @@ Tortoise are only API shims: `optional` instead of `std::optional`, and the cool
 | `spell_shaman_rockbiter_proc` | 20865-20868,20870-20871 | spell_shaman.cpp:1385 | ported |
 | `spell_shaman_flametongue_proc` | 8026,8028-8029,8248,8253,10445,10523,16343-16344,16389 | spell_shaman.cpp:1403 | ported |
 | `spell_shaman_molten_blast` | 36916-36921 | spell_shaman.cpp:1441 | ported |
-| `spell_shaman_earthquake` | 48306-48308,52878 | spell_shaman.cpp:1495 | blocked: needs core API Spell::GetTotalEffectDamage() const (Spell::m_damage is protected); hooks OnTargetMapFilled/OnEffectExecuted exist |
+| `spell_shaman_earthquake` | 48306-48308,52878 | spell_shaman.cpp:1495 | ported (core API Spell::GetTotalEffectDamage, API minor 29) |
 | `spell_shaman_mana_tide` | 16191 | spell_shaman.cpp:1547 | replaces core |
 | `spell_shaman_feral_spirit` | 45505,45514 | spell_shaman.cpp:1601 | ported, partial: OnSummonBeforeAdd (InitStatsForLevel, follow angle of the second wolf) not ported, needs core hook SpellScript::OnSummonBeforeAdd(Spell*, Pet*, uint32 summonIndex) before the pet is added to the map |
 | `spell_shaman_ghost_wolf_speed` | 22801 | spell_shaman.cpp:1633 | blocked: needs core API Unit::GetSpeedRatePersistance(UnitMoveType) |
@@ -47,7 +47,7 @@ Tortoise are only API shims: `optional` instead of `std::optional`, and the cool
 | `spell_shaman_totemic_recall` | 45513 | spell_shaman.cpp:1666 | blocked: needs core hook SpellScript::OnDestroyTotem(Spell*, Totem*) in the totemic recall effect |
 | `spell_spirit_armor` | 45951-45953 | spell_shaman.cpp:1689 | ported |
 
-34 script names: 27 ported (2 of them partial), 1 replaces a core script (`spell_shaman_mana_tide`, which the
-core registers itself in `src/scripts/spells/spell_shaman.cpp`), 6 blocked. Blocked scripts are not
+34 script names: 28 ported (2 of them partial), 1 replaces a core script (`spell_shaman_mana_tide`, which the
+core registers itself in `src/scripts/spells/spell_shaman.cpp`), 5 blocked. Blocked scripts are not
 registered (their spell ids find no script). The core's `spell_shaman_flametongue_proc_dummy` is not a
 Tortoise name and stays as it is.

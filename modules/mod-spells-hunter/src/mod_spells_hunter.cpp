@@ -332,11 +332,69 @@ struct spell_hunter_stinging_nettle_fire_trap : public SpellScript
     }
 };
 
-// Tortoise spell_hunter.cpp:305 spell_hunter_trap is not ported: it needs the core hook
-// SpellScript::OnCanCastNonCombatSpellInCombat(Spell*), which the core does not have.
+// Tortoise spell_hunter.cpp:305
+struct spell_hunter_trap : public SpellScript
+{
+    bool OnCanCastNonCombatSpellInCombat(Spell* spell) const override
+    {
+        return spell->m_casterUnit && spell->m_casterUnit->HasAura(51586);
+    }
+};
 
-// Tortoise spell_hunter.cpp:313 spell_hunter_lacerate is not ported: its OnAfterHit reads the final
-// effect damage (Spell::GetTotalEffectDamage), which the core does not have (Spell::m_damage is protected).
+// Tortoise spell_hunter.cpp:313
+struct spell_hunter_lacerate : public SpellScript
+{
+    static bool IsAttackingFromSide(Unit const* caster, Unit const* target)
+    {
+        return caster && target &&
+            !target->HasInArc(caster, M_PI_F / 2.0f) &&
+            !target->HasInArc(caster, M_PI_F / 2.0f, M_PI_F);
+    }
+
+    void OnEffectDamageCalculate(Spell* spell, SpellEffectIndex effIdx, float& damage) const override
+    {
+        if (effIdx != EFFECT_INDEX_0 || !spell->m_casterUnit)
+            return;
+
+        Unit* target = spell->GetUnitTarget();
+        if (!target)
+            return;
+
+        damage = spell->m_casterUnit->GetTotalAttackPowerValue(BASE_ATTACK) * 0.40f;
+        if (IsAttackingFromSide(spell->m_casterUnit, target))
+            damage *= 1.15f;
+    }
+
+    void OnAfterHit(Spell* spell) const override
+    {
+        if (!spell->m_casterUnit)
+            return;
+
+        Unit* target = spell->GetUnitTarget();
+        if (!target || !target->IsAlive())
+            return;
+
+        int32 const damage = int32(spell->GetTotalEffectDamage());
+        if (damage <= 0)
+            return;
+
+        SpellEntry const* bleedInfo = sSpellMgr.GetSpellEntry(48050);
+        if (!bleedInfo)
+            return;
+
+        uint32 tickCount = 1;
+        int32 const duration = bleedInfo->CalculateDuration(spell->m_casterUnit, target);
+        if (duration > 0 && bleedInfo->EffectAmplitude[EFFECT_INDEX_0])
+            tickCount = std::max<uint32>(1, uint32(duration) / bleedInfo->EffectAmplitude[EFFECT_INDEX_0]);
+
+        int32 const tickDamage = damage * 20 / 100 / int32(tickCount);
+        if (tickDamage <= 0)
+            return;
+
+        spell->m_casterUnit->CastCustomSpell(target, 48050, &tickDamage, nullptr, nullptr, true);
+    }
+};
+
 // Tortoise spell_hunter.cpp:366
 struct spell_hunter_bestial_wrath : public SpellScript
 {
@@ -1072,6 +1130,8 @@ void Addmod_spells_hunterScripts()
     RegisterSpellScript("spell_hunter_counterattack", &GetSpellScript<spell_hunter_counterattack>);
     RegisterSpellScript("spell_hunter_mongoose_bite", &GetSpellScript<spell_hunter_mongoose_bite>);
     RegisterSpellScript("spell_hunter_stinging_nettle_fire_trap", &GetSpellScript<spell_hunter_stinging_nettle_fire_trap>);
+    RegisterSpellScript("spell_hunter_trap", &GetSpellScript<spell_hunter_trap>);
+    RegisterSpellScript("spell_hunter_lacerate", &GetSpellScript<spell_hunter_lacerate>);
     RegisterSpellScript("spell_hunter_bestial_wrath", &GetSpellScript<spell_hunter_bestial_wrath>);
     RegisterSpellScript("spell_hunter_kill_command", &GetSpellScript<spell_hunter_kill_command>);
     RegisterSpellScript("spell_hunter_kill_command_damage", &GetSpellScript<spell_hunter_kill_command_damage>);

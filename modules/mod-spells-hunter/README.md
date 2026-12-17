@@ -1,7 +1,7 @@
 # mod-spells-hunter
 
 The Tortoise hunter spell scripts (`src/scripts/spells/spell_hunter.cpp` of the Tortoise core, 25 script
-names) as a module for the MCM core. Needs core API minor 22 (spell hooks).
+names) as a module for the MCM core. Needs core API minor 29 (spell hooks; trap and lacerate need minors 28 and 29).
 
 Each script is the Tortoise body, with the Tortoise file and line above its struct. Changes against
 Tortoise are only API shims: `optional` instead of `std::optional`, `{}` instead of `std::nullopt`, and the
@@ -18,8 +18,8 @@ instead of `GetSpellCooldownMap` / `RemoveSpellCooldown(spellId, bool)` (refocus
 | `spell_hunter_counterattack` | 19306,20909,20910 | spell_hunter.cpp:243 | replaced stock |
 | `spell_hunter_mongoose_bite` | 1495,14269,14270,14271 | spell_hunter.cpp:254 | replaced stock |
 | `spell_hunter_stinging_nettle_fire_trap` | 13797,13812,14298-14301,14314-14315 | spell_hunter.cpp:297 | ported |
-| `spell_hunter_trap` | 1499,13795,13809,13813,14302-14305,14310-14311,14316-14317 | spell_hunter.cpp:305 | blocked: needs core hook SpellScript::OnCanCastNonCombatSpellInCombat(Spell*) (called where Spell::CheckCast refuses a non-combat spell while the caster is in combat, Spell.cpp near lines 5413 and 6570) |
-| `spell_hunter_lacerate` | 48049 | spell_hunter.cpp:313 | blocked: needs core API Spell::GetTotalEffectDamage() const (Spell::m_damage is protected, no accessor; the hook OnEffectDamageCalculate exists) |
+| `spell_hunter_trap` | 1499,13795,13809,13813,14302-14305,14310-14311,14316-14317 | spell_hunter.cpp:305 | ported (core hook SpellScript::OnCanCastNonCombatSpellInCombat, API minor 28) |
+| `spell_hunter_lacerate` | 48049 | spell_hunter.cpp:313 | ported (core API Spell::GetTotalEffectDamage, API minor 29) |
 | `spell_hunter_bestial_wrath` | 19574 | spell_hunter.cpp:366 | ported |
 | `spell_hunter_kill_command` | 41827 | spell_hunter.cpp:390 | ported |
 | `spell_hunter_kill_command_damage` | 41828 | spell_hunter.cpp:444 | ported |
@@ -38,6 +38,6 @@ instead of `GetSpellCooldownMap` / `RemoveSpellCooldown(spellId, bool)` (refocus
 | `spell_hunter_frost_trap_aura` | 13810 | spell_hunter.cpp:1024 | replaced stock |
 | `spell_hunter_eyes_of_the_beast` | 1002 | spell_hunter.cpp:1040 | ported |
 
-23 of 25 ported (6 of them replace a script of the same name that the core registers itself in
+25 of 25 ported (6 of them replace a script of the same name that the core registers itself in
 `src/scripts/spells/spell_hunter.cpp`: wyvern_sting, readiness, refocus, mongoose_bite, counterattack,
-frost_trap_aura), 2 blocked (trap, lacerate). The blocked scripts are not registered (their spell ids find no script).
+frost_trap_aura). None blocked.

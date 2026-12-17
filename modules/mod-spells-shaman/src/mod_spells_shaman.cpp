@@ -263,6 +263,20 @@ bool IsCalmingWindsSpell(uint32 spellId)
     }
 }
 
+// Tortoise spell_shaman.cpp:257
+bool IsEarthquakeSpell(uint32 spellId)
+{
+    switch (spellId)
+    {
+        case SPELL_SHAMAN_EARTHQUAKE_R1:
+        case SPELL_SHAMAN_EARTHQUAKE_R2:
+        case SPELL_SHAMAN_EARTHQUAKE_R3:
+            return true;
+        default:
+            return false;
+    }
+}
+
 
 bool IsEarthShieldSpell(SpellEntry const* spellInfo)
 {
@@ -1414,6 +1428,88 @@ struct spell_shaman_molten_blast : public SpellScript
 };
 
 
+// Tortoise spell_shaman.cpp:1466
+void CastEarthquakeAreaDamage(Unit* caster, Unit* center, uint32 spellId, int32 damage)
+{
+    if (!caster || !center || damage <= 0)
+        return;
+
+    caster->CastCustomSpell(center, spellId, &damage, nullptr, nullptr, true);
+}
+
+class EarthquakeAftershockEvent : public BasicEvent
+{
+public:
+    EarthquakeAftershockEvent(Unit& caster, ObjectGuid targetGuid, int32 damage)
+        : m_caster(caster), m_targetGuid(targetGuid), m_damage(damage) {}
+
+    bool Execute(uint64 /*time*/, uint32 /*diff*/) override
+    {
+        Unit* center = ObjectAccessor::GetUnit(m_caster, m_targetGuid);
+        if (center)
+            CastEarthquakeAreaDamage(&m_caster, center, SPELL_SHAMAN_EARTHQUAKE_AFTERSHOCK, m_damage);
+
+        return true;
+    }
+
+private:
+    Unit& m_caster;
+    ObjectGuid m_targetGuid;
+    int32 m_damage;
+};
+
+// Tortoise spell_shaman.cpp:1495
+struct spell_shaman_earthquake : public SpellScript
+{
+    void OnTargetMapFilled(Spell* spell, SpellEffectIndex effIdx, uint32 /*targetMode*/, std::list<Unit*>& targets) const override
+    {
+        if (!spell || spell->m_spellInfo->Id != SPELL_SHAMAN_EARTHQUAKE_SPLASH || effIdx != EFFECT_INDEX_0)
+            return;
+
+        Unit* center = spell->GetUnitTarget();
+        if (!center)
+            return;
+
+        ObjectGuid const centerGuid = center->GetObjectGuid();
+        targets.remove_if([centerGuid](Unit const* target)
+        {
+            return target && target->GetObjectGuid() == centerGuid;
+        });
+    }
+
+    void OnEffectExecuted(Spell* spell, SpellEffectIndex effIdx) const override
+    {
+        if (m_handled || effIdx != EFFECT_INDEX_0 || !spell || !spell->m_casterUnit || !IsEarthquakeSpell(spell->m_spellInfo->Id))
+            return;
+
+        Unit* target = spell->GetUnitTarget();
+        if (!target)
+            return;
+
+        SpellEntry const* splash = sSpellMgr.GetSpellEntry(SPELL_SHAMAN_EARTHQUAKE_SPLASH);
+        SpellEntry const* aftershock = sSpellMgr.GetSpellEntry(SPELL_SHAMAN_EARTHQUAKE_AFTERSHOCK);
+        if (!splash || !aftershock)
+            return;
+
+        int32 const initialDamage = int32(spell->GetTotalEffectDamage());
+        if (initialDamage <= 0)
+            return;
+
+        m_handled = true;
+
+        int32 const splashDamage = initialDamage * splash->CalculateSimpleValue(EFFECT_INDEX_0) / 100;
+        CastEarthquakeAreaDamage(spell->m_casterUnit, target, SPELL_SHAMAN_EARTHQUAKE_SPLASH, splashDamage);
+
+        ObjectGuid const targetGuid = target->GetObjectGuid();
+        int32 const aftershockDamage = initialDamage * aftershock->CalculateSimpleValue(EFFECT_INDEX_0) / 100;
+        spell->m_casterUnit->m_Events.AddEvent(new EarthquakeAftershockEvent(*spell->m_casterUnit, targetGuid, aftershockDamage),
+            spell->m_casterUnit->m_Events.CalculateTime(4000));
+    }
+
+private:
+    mutable bool m_handled = false;
+};
+
 // Deprecated in patch 1.17.2
 // Tortoise spell_shaman.cpp:1547
 struct spell_shaman_mana_tide : public AuraScript
@@ -1560,6 +1656,7 @@ void Addmod_spells_shamanScripts()
     RegisterAuraScript("spell_shaman_earthen_bulwark", &GetAuraScript<spell_shaman_earthen_bulwark>);
     RegisterSpellScript("spell_shaman_frostbrand_attack", &GetSpellScript<spell_shaman_frostbrand_attack>);
     RegisterAuraScript("spell_shaman_lightning_speed", &GetAuraScript<spell_shaman_lightning_speed>);
+    RegisterSpellScript("spell_shaman_earthquake", &GetSpellScript<spell_shaman_earthquake>);
     RegisterAuraScript("spell_shaman_mana_tide", &GetAuraScript<spell_shaman_mana_tide>);
     RegisterSpellScript("spell_shaman_feral_spirit", &GetSpellScript<spell_shaman_feral_spirit>);
     RegisterAuraScript("spell_shaman_calming_river", &GetAuraScript<spell_shaman_calming_river>);

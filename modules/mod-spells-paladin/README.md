@@ -1,7 +1,7 @@
 # mod-spells-paladin
 
 The Tortoise paladin spell scripts (`src/scripts/spells/spell_paladin.cpp` of the Tortoise core, 30 script
-names) as a module for the MCM core. Needs core API minor 22 (spell hooks) plus the export of
+names) as a module for the MCM core. Needs core API minor 29 (spell hooks; mending_light needs minor 29) plus the export of
 `Spells::GetSpellSpecific` (commit "exports: paladin", MCM_API_MINOR is bumped on merge).
 
 Each script is the Tortoise body, with the Tortoise file and line above its struct. Changes against
@@ -21,7 +21,7 @@ forced duration in ms) instead of `GetSpellCooldownMap` / `HasSpellCooldown` / `
 | `spell_paladin_judgement_of_the_crusader` | 20188,20300-20303,21183 | spell_paladin.cpp:276 | blocked: needs core API Player::CastItemCombatSpell(Unit*, WeaponAttackType, float chanceMultiplier) (core overload has no multiplier) |
 | `spell_paladin_holy_shock` | 20473,20929-20930,51786 | spell_paladin.cpp:335 | replaced stock |
 | `spell_paladin_holy_strike` | 678-680,1866,2495,5569,10332-10333 | spell_paladin.cpp:385 | ported |
-| `spell_paladin_mending_light` | 51324,51875-51881 | spell_paladin.cpp:415 | blocked: needs core API Spell::GetTotalEffectHealing() const and Spell::SetTotalEffectHealing(float) (Spell::m_healing is protected) |
+| `spell_paladin_mending_light` | 51324,51875-51881 | spell_paladin.cpp:415 | ported (core API Spell::GetTotalEffectHealing/SetTotalEffectHealing, API minor 29) |
 | `spell_paladin_crusader_strike` | 2537,8823-8824,10336-10337 | spell_paladin.cpp:514 | ported |
 | `spell_paladin_judgement` | 20271 | spell_paladin.cpp:546 | ported |
 | `spell_paladin_conviction_seals` | 20375,20915,20918-20920 | spell_paladin.cpp:580 | ported |
@@ -45,7 +45,7 @@ forced duration in ms) instead of `GetSpellCooldownMap` / `HasSpellCooldown` / `
 | `spell_paladin_improved_devotion_aura` | 27850 | spell_paladin.cpp:1022 | ported |
 | `spell_paladin_shield_specialization` | 20148-20150 | spell_paladin.cpp:1060 | ported |
 
-28 of 30 ported (4 of them replace a script of the same name that the core registers itself in
+29 of 30 ported (4 of them replace a script of the same name that the core registers itself in
 `src/scripts/spells/spell_paladin.cpp`: hammer_of_wrath, holy_shock, judgement_of_command_dummy,
-reckoning), 2 blocked. The two blocked scripts are not registered (their spell ids find no script).
+reckoning), 1 blocked. The blocked script is not registered (its spell ids find no script).
 `spell_paladin_judgement_of_light_wisdom` is one name with a spell and an aura part, both ported.

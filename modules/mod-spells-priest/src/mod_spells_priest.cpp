@@ -3,7 +3,7 @@
 // src/scripts/spells/spell_priest.cpp registers as well (power_word_shield, holy_nova) are registered
 // here after the core ran its AddSC, and Script::RegisterSelf stores by script id, so the module's
 // script is the one that is bound. Not ported: spell_champion_buff, spell_proclaim_champion (the core has no
-// Player champion API) and spell_priest_pain_spike (Spell::GetTotalEffectDamage is not in the core).
+// Player champion API).
 #include "scriptPCH.h"
 #include "Config/Config.h"
 #include "Player.h"
@@ -598,6 +598,43 @@ struct spell_priest_touch_of_weakness_trigger : public SpellScript
     }
 };
 
+// Tortoise spell_priest.cpp:574
+struct spell_priest_pain_spike : public SpellScript
+{
+    bool OnEffectExecute(Spell* /*spell*/, SpellEffectIndex effIdx) const override
+    {
+        if (effIdx != EFFECT_INDEX_1)
+            return true;
+
+        return false;
+    }
+
+    void OnHit(Spell* spell, SpellMissInfo missInfo) const override
+    {
+        if (missInfo != SPELL_MISS_NONE)
+            return;
+
+        Unit* target = spell->GetUnitTarget();
+        if (!target || !target->IsAlive())
+            return;
+
+        int32 healAmount = spell->GetTotalEffectDamage() / 5;
+        if (healAmount <= 0)
+            return;
+
+        spell->m_caster->CastCustomSpell(target, SPELL_PRIEST_PAIN_SPIKE_HEAL, &healAmount, nullptr, nullptr, true);
+
+        Unit* caster = spell->m_casterUnit;
+        Aura const* setBonus = caster ? caster->GetAura(SPELL_PRIEST_PAIN_SPIKE_SET_BONUS, EFFECT_INDEX_1) : nullptr;
+        if (!setBonus)
+            return;
+
+        int32 const setHealAmount = int32(spell->GetTotalEffectDamage() * setBonus->GetBasePoints() / 100.0f);
+        if (setHealAmount > 0)
+            caster->CastCustomSpell(caster, SPELL_PRIEST_PAIN_SPIKE_SET_HEAL, &setHealAmount, nullptr, nullptr, true);
+    }
+};
+
 // Tortoise spell_priest.cpp:610
 struct spell_priest_shadow_mend : public SpellScript
 {
@@ -836,6 +873,7 @@ void Addmod_spells_priestScripts()
     RegisterAuraScript("spell_priest_book_of_prayer", &GetAuraScript<spell_priest_book_of_prayer>);
     RegisterAuraScript("spell_priest_vampiric_embrace", &GetAuraScript<spell_priest_vampiric_embrace>);
     RegisterSpellScript("spell_priest_touch_of_weakness_trigger", &GetSpellScript<spell_priest_touch_of_weakness_trigger>);
+    RegisterSpellScript("spell_priest_pain_spike", &GetSpellScript<spell_priest_pain_spike>);
     RegisterSpellScript("spell_priest_shadow_mend", &GetSpellScript<spell_priest_shadow_mend>);
     RegisterAuraScript("spell_priest_enlighten", &GetAuraScript<spell_priest_enlighten>);
     RegisterAuraScript("spell_priest_enlighten_link", &GetAuraScript<spell_priest_enlighten_link>);

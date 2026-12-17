@@ -382,10 +382,105 @@ struct spell_paladin_holy_strike : public SpellScript
     }
 };
 
-// Tortoise spell_paladin.cpp:415 spell_paladin_mending_light is not ported: its OnEffectExecuted halves the
-// self heal with Spell::GetTotalEffectHealing / SetTotalEffectHealing; the core's Spell::m_healing is
-// protected and has no accessors. Needs core API Spell::GetTotalEffectHealing() const and
-// Spell::SetTotalEffectHealing(float). Hooks OnSetTargetMap, OnTargetMapFilled, OnEffectExecuted exist.
+// Tortoise spell_paladin.cpp:415
+struct spell_paladin_mending_light : public SpellScript
+{
+    void OnSetTargetMap(Spell* spell, SpellEffectIndex effIdx, uint32& targetMode, float& /*radius*/, uint32& unMaxTargets, bool& /*selectClosestTargets*/) const override
+    {
+        switch (spell->m_spellInfo->Id)
+        {
+            case SPELL_PALADIN_MENDING_LIGHT_R1:
+            case SPELL_PALADIN_MENDING_LIGHT_R2:
+            case SPELL_PALADIN_MENDING_LIGHT_R3:
+            case SPELL_PALADIN_MENDING_LIGHT_R4:
+            case SPELL_PALADIN_MENDING_LIGHT_R5:
+            case SPELL_PALADIN_MENDING_LIGHT_R6:
+            case SPELL_PALADIN_MENDING_LIGHT_R7:
+            case SPELL_PALADIN_MENDING_LIGHT_R8:
+                if (effIdx == EFFECT_INDEX_0)
+                {
+                    targetMode = TARGET_UNIT_CASTER;
+                    unMaxTargets = 1;
+                }
+                else if (effIdx == EFFECT_INDEX_1 && targetMode == TARGET_ENUM_UNITS_RAID_WITHIN_CASTER_RANGE)
+                    unMaxTargets = spell->m_spellInfo->EffectChainTarget[effIdx] + 1;
+                break;
+        }
+    }
+
+    void OnTargetMapFilled(Spell* spell, SpellEffectIndex effIdx, uint32 targetMode, std::list<Unit*>& targets) const override
+    {
+        if (effIdx != EFFECT_INDEX_1 ||
+                targetMode != TARGET_ENUM_UNITS_RAID_WITHIN_CASTER_RANGE ||
+                !spell->m_casterUnit)
+            return;
+
+        switch (spell->m_spellInfo->Id)
+        {
+            case SPELL_PALADIN_MENDING_LIGHT_R1:
+            case SPELL_PALADIN_MENDING_LIGHT_R2:
+            case SPELL_PALADIN_MENDING_LIGHT_R3:
+            case SPELL_PALADIN_MENDING_LIGHT_R4:
+            case SPELL_PALADIN_MENDING_LIGHT_R5:
+            case SPELL_PALADIN_MENDING_LIGHT_R6:
+            case SPELL_PALADIN_MENDING_LIGHT_R7:
+            case SPELL_PALADIN_MENDING_LIGHT_R8:
+                break;
+            default:
+                return;
+        }
+
+        Unit* caster = spell->m_casterUnit;
+        ObjectGuid const casterGuid = caster->GetObjectGuid();
+
+        targets.remove_if([caster](Unit const* target)
+        {
+            return !target ||
+                   target->GetTypeId() != TYPEID_PLAYER ||
+                   !target->IsAlive() ||
+                   !caster->IsFriendlyTo(target) ||
+                   target->GetHealth() >= target->GetMaxHealth();
+        });
+
+        targets.remove_if([casterGuid](Unit const* target)
+        {
+            return target && target->GetObjectGuid() == casterGuid;
+        });
+
+        if (caster->GetTypeId() == TYPEID_PLAYER &&
+                caster->IsAlive() &&
+                caster->GetHealth() < caster->GetMaxHealth())
+            targets.push_front(caster);
+    }
+
+    void OnEffectExecuted(Spell* spell, SpellEffectIndex effIdx) const override
+    {
+        if (effIdx != EFFECT_INDEX_1 || !spell->m_casterUnit)
+            return;
+
+        Unit* target = spell->GetUnitTarget();
+        if (!target || target->GetObjectGuid() != spell->m_casterUnit->GetObjectGuid())
+            return;
+
+        switch (spell->m_spellInfo->Id)
+        {
+            case SPELL_PALADIN_MENDING_LIGHT_R1:
+            case SPELL_PALADIN_MENDING_LIGHT_R2:
+            case SPELL_PALADIN_MENDING_LIGHT_R3:
+            case SPELL_PALADIN_MENDING_LIGHT_R4:
+            case SPELL_PALADIN_MENDING_LIGHT_R5:
+            case SPELL_PALADIN_MENDING_LIGHT_R6:
+            case SPELL_PALADIN_MENDING_LIGHT_R7:
+            case SPELL_PALADIN_MENDING_LIGHT_R8:
+                break;
+            default:
+                return;
+        }
+
+        uint32 const healing = uint32(spell->GetTotalEffectHealing());
+        spell->SetTotalEffectHealing((healing + 1) / 2);
+    }
+};
 
 // Tortoise spell_paladin.cpp:514
 struct spell_paladin_crusader_strike : public SpellScript
@@ -1003,6 +1098,7 @@ void Addmod_spells_paladinScripts()
     RegisterSpellScript("spell_paladin_judgement_of_command_dummy", &GetSpellScript<spell_paladin_judgement_of_command_dummy>);
     RegisterSpellScript("spell_paladin_holy_shock", &GetSpellScript<spell_paladin_holy_shock>);
     RegisterSpellScript("spell_paladin_holy_strike", &GetSpellScript<spell_paladin_holy_strike>);
+    RegisterSpellScript("spell_paladin_mending_light", &GetSpellScript<spell_paladin_mending_light>);
     RegisterSpellScript("spell_paladin_crusader_strike", &GetSpellScript<spell_paladin_crusader_strike>);
     RegisterSpellScript("spell_paladin_judgement", &GetSpellScript<spell_paladin_judgement>);
     RegisterAuraScript("spell_paladin_conviction_seals", &GetAuraScript<spell_paladin_conviction_seals>);
