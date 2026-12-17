@@ -1140,6 +1140,8 @@ function Invoke-Preflight {
     $dbUser = [string](Get-JsonValue $dbCfg "user" "")
     if ([string]::IsNullOrWhiteSpace($dbUser)) { throw "database.user is required." }
     $dbPassword = [string](Get-JsonValue $dbCfg "password" "")
+    # written into the "host;port;user;password;db" value of the server confs, which has no escaping
+    if ($dbPassword.Contains(";") -or $dbPassword.Contains('"')) { throw "database.password must not contain ; or a double quote (the server conf cannot hold them)." }
     $dbPrefix = [string](Get-JsonValue $dbCfg "prefix" "")
     if ([string]::IsNullOrWhiteSpace($dbPrefix)) { throw "database.prefix is required." }
     if ($dbPrefix -notmatch '^[A-Za-z0-9_]+$') {
@@ -1176,6 +1178,10 @@ function Invoke-Preflight {
     foreach ($dbNameCheck in @($pipeSourceDb, $pipeLiveDb)) {
         if ($dbNameCheck -ne "" -and $dbNameCheck -notmatch '^[A-Za-z0-9_]+$') {
             throw ("database.world.pipeline database names must match ^[A-Za-z0-9_]+$ (got '{0}')." -f $dbNameCheck)
+        }
+        # the target databases are dropped and rebuilt: a source read from one of them would be destroyed first
+        if ($dbNameCheck -ne "" -and $dbNames -contains $dbNameCheck) {
+            throw ("database.world.pipeline source_db/live_db '{0}' is one of the target databases ({1}); pick another database.prefix or source." -f $dbNameCheck, ($dbNames -join ", "))
         }
     }
     $dumpCfg = Get-JsonValue $worldCfg "dump" $null
@@ -2355,8 +2361,21 @@ function Invoke-DatabasePrep {
     }
     Write-Host ("Existing target databases: " + $existingText)
 
+    # Guard: any target database that holds at least one table is protected, not only
+    # those with a migrations table (a hand-made or half-imported database has none).
+    $migrationDbs = New-Object System.Collections.ArrayList
+    foreach ($dbName in @($existing)) {
+        if ((Get-TableCount -Context $Context -Database $dbName) -gt 0) {
+            [void]$migrationDbs.Add($dbName)
+        }
+    }
+    if ($migrationDbs.Count -gt 0 -and -not $Context.ForceDb) {
+        throw ("Target database(s) already contain tables: {0}. Refusing to drop/rebuild without -ForceDb (nothing was changed or backed up)." -f (@($migrationDbs) -join ", "))
+    }
+
     $backupDirUsed = ""
-    if ($existing.Count -gt 0 -and $Context.BackupEnabled) {
+    # backed up only when the drop below will happen (a refused run writes nothing)
+    if ($existing.Count -gt 0 -and $Context.ForceDb -and $Context.BackupEnabled) {
         $stamp = Get-Date -Format "yyyyMMdd-HHmmss"
         $backupDirUsed = Join-Path $Context.BackupDir $stamp
         New-Item -ItemType Directory -Force -Path $backupDirUsed | Out-Null
@@ -2367,6 +2386,7 @@ function Invoke-DatabasePrep {
                 "-h", $Context.DbHost,
                 "-P", [string]$Context.DbPort,
                 "-u", $Context.DbUser,
+                "--single-transaction", "--routines", "--events",
                 ("--result-file=" + $outFile),
                 $dbName
             )
@@ -2380,30 +2400,14 @@ function Invoke-DatabasePrep {
             }
             Write-Host ("Backed up {0} -> {1}" -f $dbName, $outFile)
         }
-    } elseif ($existing.Count -gt 0) {
+    } elseif ($existing.Count -gt 0 -and $Context.ForceDb) {
         Write-Host "backup.enabled is false; existing target databases were not backed up."
-    }
-
-    # Guard: any target database that holds at least one table is protected, not only
-    # those with a migrations table (a hand-made or half-imported database has none).
-    $migrationDbs = New-Object System.Collections.ArrayList
-    foreach ($dbName in @($existing)) {
-        if ((Get-TableCount -Context $Context -Database $dbName) -gt 0) {
-            [void]$migrationDbs.Add($dbName)
-        }
-    }
-    if ($migrationDbs.Count -gt 0 -and -not $Context.ForceDb) {
-        $backupNote = "Backup is disabled."
-        if ($backupDirUsed -ne "") {
-            $backupNote = "Backups are in " + $backupDirUsed
-        }
-        throw ("Target database(s) already contain tables: {0}. Refusing to drop/rebuild without -ForceDb. {1}" -f (@($migrationDbs) -join ", "), $backupNote)
     }
 
     if ($Context.ForceDb) {
         Write-Host "ForceDb: dropping the four configured target databases before setup..."
         foreach ($dbName in @($Context.DbNames)) {
-            Invoke-MySql -Context $Context -Sql ("DROP DATABASE IF EXISTS " + $dbName + ";") | Out-Null
+            Invoke-MySql -Context $Context -Sql ("DROP DATABASE IF EXISTS ``" + $dbName + "``;") | Out-Null
         }
     }
 

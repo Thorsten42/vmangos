@@ -376,12 +376,14 @@ redact_stream() {
     TESTLAB_REDACT_ACCT="${CFG_FIRST_ACCOUNT_PASSWORD:-}" \
     "$PYTHON_BIN" -c '
 import os
+import re
 import sys
 text = sys.stdin.read()
 for key in ("TESTLAB_REDACT_DB", "TESTLAB_REDACT_ACCT"):
     secret = os.environ.get(key, "")
     if secret:
-        text = text.replace(secret, "***")
+        # whole occurrences only: a password such as "mangos" must not turn "mangosd" into "***d"
+        text = re.sub(r"(?<![A-Za-z0-9_])" + re.escape(secret) + r"(?![A-Za-z0-9_])", "***", text)
 sys.stdout.write(text)
 '
 }
@@ -533,6 +535,10 @@ validate_config() {
     fi
     if [[ -z "$CFG_DB_USER" ]]; then
         die "database.user must not be empty"
+    fi
+    # written into the "host;port;user;password;db" value of the server confs, which has no escaping
+    if [[ "$CFG_DB_PASSWORD" == *";"* || "$CFG_DB_PASSWORD" == *'"'* ]]; then
+        die "database.password must not contain ; or a double quote (the server conf cannot hold them)"
     fi
 
     if [[ ! "$CFG_EXTRACT_THREADS" =~ ^[0-9]+$ ]]; then
@@ -1157,8 +1163,24 @@ prep_database() {
         fi
     done
 
+    # Guard: any target database that holds at least one table is protected (a hand-made or
+    # half-imported database has no migrations table), same rule as Install-Testlab.ps1.
+    local has_tables=0 tables_db=""
+    for db in "${all_dbs[@]}"; do
+        if db_exists "$db"; then
+            if [[ "$(table_count "$db")" != "0" ]]; then
+                has_tables=1
+                tables_db="$db"
+            fi
+        fi
+    done
+    if [[ "$has_tables" == "1" && "$FORCE_DB" != "1" ]]; then
+        die "Database $tables_db already contains tables; refusing to overwrite (nothing was changed or backed up). Re-run with --force-db to drop and rebuild all four databases."
+    fi
+
     local backup_sub=""
-    if [[ ${#existing[@]} -gt 0 && "$CFG_BACKUP_ENABLED" == "1" ]]; then
+    # backed up only when the drop below will happen (a refused run writes nothing)
+    if [[ ${#existing[@]} -gt 0 && "$FORCE_DB" == "1" && "$CFG_BACKUP_ENABLED" == "1" ]]; then
         local stamp out
         stamp="$(date +%Y%m%d-%H%M%S)"
         backup_sub="$CFG_BACKUP_DIR/$stamp"
@@ -1180,28 +1202,14 @@ prep_database() {
                 die "Backup failed for database $db (requested backup dir: $backup_sub)"
             fi
         done
-    elif [[ ${#existing[@]} -gt 0 ]]; then
+    elif [[ ${#existing[@]} -gt 0 && "$FORCE_DB" == "1" ]]; then
         note "Existing target databases found; backup.enabled is false, no backup will be created."
     fi
 
-    # Guard: any target database that holds at least one table is protected (a hand-made or
-    # half-imported database has no migrations table), same rule as Install-Testlab.ps1.
-    local has_tables=0 tables_db=""
-    for db in "${all_dbs[@]}"; do
-        if db_exists "$db"; then
-            if [[ "$(table_count "$db")" != "0" ]]; then
-                has_tables=1
-                tables_db="$db"
-            fi
-        fi
-    done
-    if [[ "$has_tables" == "1" && "$FORCE_DB" != "1" ]]; then
-        die "Database $tables_db already contains tables; refusing to overwrite. Backup (if enabled) has completed. Re-run with --force-db to drop and rebuild all four databases."
-    fi
     if [[ "$FORCE_DB" == "1" ]]; then
         note "Dropping all four target databases for rebuild (--force-db)."
         for db in "${all_dbs[@]}"; do
-            if ! mysql_run "" -e "DROP DATABASE IF EXISTS $db"; then
+            if ! mysql_run "" -e "DROP DATABASE IF EXISTS \`$db\`"; then
                 die "Failed to drop database $db"
             fi
         done
