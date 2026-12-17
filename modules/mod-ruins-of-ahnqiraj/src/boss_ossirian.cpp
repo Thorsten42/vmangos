@@ -221,7 +221,7 @@ struct boss_ossirianAI : public ScriptedAI
             {
                 Creature *Crea = m_creature->GetMap()->GetCreature(TornadoGUIDs[i]);
                 if (Crea)
-                    Crea->ForcedDespawn();
+                    Crea->DespawnOrUnsummon();
             }
         }
 

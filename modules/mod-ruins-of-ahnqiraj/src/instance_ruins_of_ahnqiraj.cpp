@@ -38,6 +38,8 @@ instance_ruins_of_ahnqiraj::instance_ruins_of_ahnqiraj(Map* pMap) : ScriptedInst
 
 void instance_ruins_of_ahnqiraj::Initialize()
 {
+    memset(&m_auiEncounter, 0, sizeof(m_auiEncounter));
+
     m_uiKurinnaxxGUID = 0;
     m_uiBuruGUID = 0;
     m_uiAyamissGUID = 0;
@@ -508,8 +510,11 @@ void instance_ruins_of_ahnqiraj::Update(uint32 uiDiff)
     {
         if (m_uiRajaxxEventResetTimer < uiDiff)
         {
-            if (Creature* pRajaxx = instance->GetCreature(m_uiRajaxxGUID))
-                pRajaxx->AI()->EnterEvadeMode();
+            // a dead or defeated Rajaxx is not reset: the evade would run his evade text from the corpse
+            if (m_auiEncounter[TYPE_RAJAXX] != DONE)
+                if (Creature* pRajaxx = instance->GetCreature(m_uiRajaxxGUID))
+                    if (pRajaxx->IsAlive())
+                        pRajaxx->AI()->EnterEvadeMode();
             m_bRajaxxEventIsToReset = false;
         }
         else

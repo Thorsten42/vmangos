@@ -145,7 +145,10 @@ struct boss_moamAI : public ScriptedAI
         // Once Moam got 100% mana, take back last target and launch arcane eruption
         if (m_creature->HasAura(SPELL_ENERGIZE))
         {
-            m_uiTurnBackFromStone_Timer -= uiDiff;
+            if (m_uiTurnBackFromStone_Timer > uiDiff)
+                m_uiTurnBackFromStone_Timer -= uiDiff;
+            else
+                m_uiTurnBackFromStone_Timer = 0;
             //m_creature->SetPower(POWER_MANA,0); /** Help to check stone form by setting mana to 0 */
             if (m_creature->GetPower(POWER_MANA) >= m_creature->GetMaxPower(POWER_MANA) ||
                     m_uiTurnBackFromStone_Timer == 0)

@@ -1,6 +1,4 @@
-// The destroyers, soldiers, feeders, swarmguards, gladiators, stingers, Captain Tuubid and his warriors and
-// needlers, taken out of ruins_of_ahnqiraj.cpp into mod-ruins-of-ahnqiraj and its rows (trt A24, AM1); the
-// rest of the folder (the Flesh Hunter, the spell scripts, the instance and the bosses) followed in AM2.
+// The destroyers, soldiers, feeders, swarmguards, gladiators, stingers, Captain Tuubid and his warriors and needlers.
 #include "scriptPCH.h"
 #include "ruins_of_ahnqiraj.h"
 
@@ -173,7 +171,7 @@ struct SilicateFeederAI : public ScriptedAI
 
     void JustDied(Unit* pKiller) override
     {
-        DoCastSpellIfCan(m_creature, SPELL_CLOUD_OF_DISEASE);
+        DoCastSpellIfCan(m_creature, SPELL_CLOUD_OF_DISEASE, CF_TRIGGERED);
     }
 
     void UpdateAI(const uint32 uiDiff) override
@@ -441,7 +439,7 @@ struct TuubidAI : public ScriptedAI
 
         if (m_uiSunderArmor_Timer < uiDiff)
         {
-            if (DoCastSpellIfCan(m_creature, SPELL_SUNDER_ARMOR) == CAST_OK)
+            if (DoCastSpellIfCan(m_creature->GetVictim(), SPELL_SUNDER_ARMOR) == CAST_OK)
                 m_uiSunderArmor_Timer = 15000;
         }
         else

@@ -1,6 +1,4 @@
-// The Anubisath Guardian and Ossirian's tornadoes, taken out of ruins_of_ahnqiraj.cpp into
-// mod-ruins-of-ahnqiraj and its rows (trt A24 second pass, AM1); the Flesh Hunter and the spell scripts
-// followed with the rest of the folder in AM2.
+// The Anubisath Guardian and Ossirian's tornadoes.
 #include "scriptPCH.h"
 #include "ruins_of_ahnqiraj.h"
 
