@@ -542,16 +542,16 @@ void Unit::ResetAttackTimer(WeaponAttackType type)
 
 void Unit::RemoveSpellsCausingAura(AuraType auraType, AuraRemoveMode mode)
 {
-    for (AuraList::const_iterator iter = m_modAuras[auraType].begin(); iter != m_modAuras[auraType].end();)
+    for (AuraList::const_iterator iter = GetAurasByType(auraType).begin(); iter != GetAurasByType(auraType).end();)
     {
         RemoveAurasDueToSpell((*iter)->GetId(), nullptr, mode);
-        iter = m_modAuras[auraType].begin();
+        iter = GetAurasByType(auraType).begin();
     }
 }
 
 void Unit::RemoveSpellsCausingAuraWithMechanic(AuraType auraType)
 {
-    for (AuraList::const_iterator iter = m_modAuras[auraType].begin(); iter != m_modAuras[auraType].end();)
+    for (AuraList::const_iterator iter = GetAurasByType(auraType).begin(); iter != GetAurasByType(auraType).end();)
     {
         if ((*iter)->GetSpellProto()->GetAllSpellMechanicMask() == 0)
         {
@@ -560,18 +560,18 @@ void Unit::RemoveSpellsCausingAuraWithMechanic(AuraType auraType)
         }
 
         RemoveAurasDueToSpell((*iter)->GetId());
-        iter = m_modAuras[auraType].begin();
+        iter = GetAurasByType(auraType).begin();
     }
 }
 
 void Unit::RemoveNonPassiveSpellsCausingAura(AuraType auraType)
 {
-    for (AuraList::const_iterator iter = m_modAuras[auraType].begin(); iter != m_modAuras[auraType].end();)
+    for (AuraList::const_iterator iter = GetAurasByType(auraType).begin(); iter != GetAurasByType(auraType).end();)
     {
         if (!((*iter)->GetSpellProto()->Attributes & SPELL_ATTR_PASSIVE))
         {
             RemoveAurasDueToSpell((*iter)->GetId());
-            iter = m_modAuras[auraType].begin();
+            iter = GetAurasByType(auraType).begin();
         }
         else
             iter++;
@@ -580,7 +580,7 @@ void Unit::RemoveNonPassiveSpellsCausingAura(AuraType auraType)
 
 bool Unit::HasAuraTypeByCaster(AuraType auraType, ObjectGuid casterGuid) const
 {
-    for (const auto& iter : m_modAuras[auraType])
+    for (const auto& iter : GetAurasByType(auraType))
         if (iter->GetCasterGuid() == casterGuid)
             return true;
     return false;
@@ -612,7 +612,7 @@ uint64 Unit::GetNegativeAuraApplicationMask() const
 
 void Unit::RemoveSpellsCausingAura(AuraType auraType, SpellAuraHolder const* except)
 {
-    for (AuraList::const_iterator iter = m_modAuras[auraType].begin(); iter != m_modAuras[auraType].end();)
+    for (AuraList::const_iterator iter = GetAurasByType(auraType).begin(); iter != GetAurasByType(auraType).end();)
     {
         // skip `except` aura
         if ((*iter)->GetHolder() == except)
@@ -622,7 +622,7 @@ void Unit::RemoveSpellsCausingAura(AuraType auraType, SpellAuraHolder const* exc
         }
 
         RemoveAurasDueToSpell((*iter)->GetId(), except);
-        iter = m_modAuras[auraType].begin();
+        iter = GetAurasByType(auraType).begin();
     }
 }
 
@@ -3487,10 +3487,25 @@ bool Unit::RemoveAuraDueToVisibleSlotLimit(SpellAuraHolder* currentAura)
     return currentAura == removeAuraHolder;
 }
 
+Unit::AuraList& Unit::ModAuraList(AuraType type)
+{
+    if (type < UNIT_MOD_AURA_LISTS)
+        return m_modAuras[type];
+    return McmObjectData<UnitHighAuraLists>(this, UNIT_HIGH_AURA_LISTS_KEY).lists[type - UNIT_MOD_AURA_LISTS];
+}
+
+Unit::AuraList* Unit::FindModAuraList(AuraType type)
+{
+    if (type < UNIT_MOD_AURA_LISTS)
+        return &m_modAuras[type];
+    UnitHighAuraLists* high = static_cast<UnitHighAuraLists*>(McmObjectDataFind(this, UNIT_HIGH_AURA_LISTS_KEY));
+    return high ? &high->lists[type - UNIT_MOD_AURA_LISTS] : nullptr;
+}
+
 void Unit::AddAuraToModList(Aura* aura)
 {
     if (aura->GetModifier()->m_auraname < TOTAL_AURAS)
-        m_modAuras[aura->GetModifier()->m_auraname].push_back(aura);
+        ModAuraList(AuraType(aura->GetModifier()->m_auraname)).push_back(aura);
 }
 
 bool Unit::RemoveNoStackAurasDueToAuraHolder(SpellAuraHolder* holder)
@@ -4042,7 +4057,10 @@ void Unit::RemoveAura(Aura* Aur, AuraRemoveMode mode)
 {
     // remove from list before mods removing (prevent cyclic calls, mods added before including to aura list - use reverse order)
     if (Aur->GetModifier()->m_auraname < TOTAL_AURAS)
-        m_modAuras[Aur->GetModifier()->m_auraname].remove(Aur);
+    {
+        if (AuraList* list = FindModAuraList(AuraType(Aur->GetModifier()->m_auraname)))
+            list->remove(Aur);
+    }
 
     // Set remove mode
     Aur->SetRemoveMode(mode);
@@ -4108,12 +4126,12 @@ void Unit::RemoveAllNegativeAuras(AuraRemoveMode mode /*= AURA_REMOVE_BY_DEFAULT
 
 void Unit::RemoveAuraTypeOnDeath(AuraType auraType)
 {
-    for (AuraList::const_iterator iter = m_modAuras[auraType].begin(); iter != m_modAuras[auraType].end();)
+    for (AuraList::const_iterator iter = GetAurasByType(auraType).begin(); iter != GetAurasByType(auraType).end();)
     {
         if (!(*iter)->GetHolder()->IsPassive() && !(*iter)->GetHolder()->IsDeathPersistent())
         {
             RemoveSpellAuraHolder((*iter)->GetHolder(), AURA_REMOVE_BY_DEATH);
-            iter = m_modAuras[auraType].begin();
+            iter = GetAurasByType(auraType).begin();
         }
         else
             ++iter;
@@ -5050,7 +5068,7 @@ void Unit::RemoveCharmAuras(AuraRemoveMode mode)
 void  Unit::RemoveSummonPossessedAuras(AuraRemoveMode mode)
 {
     // these spells use dummy aura
-    for (AuraList::const_iterator iter = m_modAuras[SPELL_AURA_DUMMY].begin(); iter != m_modAuras[SPELL_AURA_DUMMY].end();)
+    for (AuraList::const_iterator iter = GetAurasByType(SPELL_AURA_DUMMY).begin(); iter != GetAurasByType(SPELL_AURA_DUMMY).end();)
     {
         if (!(*iter)->GetSpellProto()->HasEffect(SPELL_EFFECT_SUMMON_POSSESSED))
         {
@@ -5059,7 +5077,7 @@ void  Unit::RemoveSummonPossessedAuras(AuraRemoveMode mode)
         }
 
         RemoveAurasDueToSpell((*iter)->GetId(), nullptr, mode);
-        iter = m_modAuras[SPELL_AURA_DUMMY].begin();
+        iter = GetAurasByType(SPELL_AURA_DUMMY).begin();
     }
 }
 
@@ -10961,7 +10979,7 @@ Aura* Unit::GetMostImportantAuraAfter(Aura const* like, Aura const* except) cons
     }
 
     Aura* currMostImportant = nullptr;
-    for (const auto& iter : m_modAuras[auraName])
+    for (const auto& iter : GetAurasByType(auraName))
     {
         if (!iter->IsExclusive() || iter == except)
             continue;
