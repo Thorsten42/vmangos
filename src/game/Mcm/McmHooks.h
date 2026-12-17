@@ -31,6 +31,10 @@ enum McmHookId : std::uint32_t
     MCM_HOOK_PLAYER_EQUIP_ITEM = 7, // to every WorldScript when a Player equips an item (McmHookPlayerEquipItem); return value ignored
     MCM_HOOK_PLAYER_RESPEC_COST = 8, // to every WorldScript when the talent reset cost of a Player is asked (McmHookPlayerRespecCost); a module may change cost, return true = the reset is free
     MCM_HOOK_PLAYER_REMOVE_TRANSMOGS_TO_ITEM = 9, // to every WorldScript when Player::RemoveTransmogsToItem is called (McmHookPlayerRemoveTransmogs); return value ignored
+    MCM_HOOK_CHAR_CREATE_EXTRA = 10, // to every WorldScript after a character was created and saved (McmHookCharCreateExtra); return value ignored
+    MCM_HOOK_PLAYER_XP_RATE = 11,   // to every WorldScript before the XP of a creature kill is scaled for a Player (McmHookPlayerXpRate); a module may change the rates
+    MCM_HOOK_PLAYER_PVP_STATE = 12, // to every WorldScript when Unit::SetPvP is called on a Player (McmHookPlayerPvpState); a module may change state
+    MCM_HOOK_PLAYER_CAN_EQUIP = 13, // to every WorldScript when a Player equips an item and the core found no objection (McmHookPlayerCanEquip); a module may change result
     MCM_HOOK_COUNT
 };
 
@@ -77,6 +81,36 @@ struct McmHookPlayerRemoveTransmogs : McmHookArgs
 {
     void* player;                   // Player*
     std::uint32_t item_id;          // the item entry whose appearance is removed from the collection and from the items that show it
+};
+
+struct McmHookCharCreateExtra : McmHookArgs
+{
+    std::uint32_t account_id;
+    std::uint32_t guid_low;         // the new character; there is no Player object yet
+    std::uint32_t challenge_mask;   // the create-screen challenge bits the client sent, 0 when it sent none
+};
+
+struct McmHookPlayerXpRate : McmHookArgs
+{
+    void* player;                   // Player*
+    std::uint32_t mode;             // 0 = XP of a kill by the player itself; 1 = base XP of a group kill (rates only; the share of each member is mode 2); 2 = one member's share of a group kill outside a dungeon (only multiplier is used)
+    float kill_rate;                // in: Rate.XP.Kill; out: the rate to use
+    float elite_rate;               // in: Rate.XP.Kill.Elite; out: the rate to use (applied to elites only)
+    float multiplier;               // in: 1; out: a factor applied to the kill XP (after the creature modifiers, before the rate)
+};
+
+struct McmHookPlayerPvpState : McmHookArgs
+{
+    void* player;                   // Player*
+    std::uint32_t state;            // in: the PvP state asked (0/1); out: the state to set
+};
+
+struct McmHookPlayerCanEquip : McmHookArgs
+{
+    void* player;                   // Player*
+    void const* item;               // Item const* being equipped, may be nullptr (an item prototype is checked)
+    void const* proto;              // ItemPrototype const*
+    std::uint32_t result;           // in: 0 = the item may be equipped; out: an InventoryResult (EQUIP_ERR_*) to refuse it
 };
 
 struct McmHookWorldStarted : McmHookArgs

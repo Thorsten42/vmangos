@@ -16,6 +16,10 @@ void WorldPackets::Character::CharCreate::ReadFromWorldPacket(WorldPacket& recv_
     recv_data >> hairColor;
     recv_data >> facialHair;
     recv_data >> outfitId;
+
+    // the Tortoise client appends the challenge mask; the stock client does not
+    if (recv_data.rpos() + sizeof(challengeMask) <= recv_data.size())
+        recv_data >> challengeMask;
 }
 
 void WorldPackets::Character::CharDelete::ReadFromWorldPacket(WorldPacket& recv_data)

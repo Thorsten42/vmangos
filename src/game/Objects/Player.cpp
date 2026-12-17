@@ -10280,6 +10280,20 @@ InventoryResult Player::CanEquipItem(uint8 slot, uint16& dest, ItemPrototype con
             if (IsInCombat() && pProto->Class == ITEM_CLASS_WEAPON && m_weaponChangeTimer != 0)
                 return EQUIP_ERR_CANT_DO_RIGHT_NOW;         // maybe exist better err
 
+            // MCM: a module may refuse the item (MCM_HOOK_PLAYER_CAN_EQUIP, Mcm/McmHooks.h)
+            {
+                McmHookPlayerCanEquip mcmHook;
+                mcmHook.size = sizeof(mcmHook);
+                mcmHook.id = MCM_HOOK_PLAYER_CAN_EQUIP;
+                mcmHook.player = const_cast<Player*>(this);
+                mcmHook.item = pItem;
+                mcmHook.proto = pProto;
+                mcmHook.result = 0;
+                ScriptRegistry<WorldScript>::ForEach([&](WorldScript* script) { script->OnMcmHook(mcmHook.id, &mcmHook); });
+                if (mcmHook.result)
+                    return InventoryResult(mcmHook.result);
+            }
+
             // Check is possibly not in vanilla.
             //if (IsNonMeleeSpellCasted(false, true, true))
             //    return EQUIP_ERR_CANT_DO_RIGHT_NOW;
@@ -10885,6 +10899,23 @@ Item* Player::EquipNewItem(uint16 pos, uint32 item, bool update)
     }
 
     return nullptr;
+}
+
+// MCM: the XP rates of a creature kill of this player (MCM_HOOK_PLAYER_XP_RATE, Mcm/McmHooks.h); a module changes them in place.
+void McmPlayerXpRates(Player const* player, uint32 mode, float& killRate, float& eliteRate, float& multiplier)
+{
+    McmHookPlayerXpRate mcmHook;
+    mcmHook.size = sizeof(mcmHook);
+    mcmHook.id = MCM_HOOK_PLAYER_XP_RATE;
+    mcmHook.player = const_cast<Player*>(player);
+    mcmHook.mode = mode;
+    mcmHook.kill_rate = killRate;
+    mcmHook.elite_rate = eliteRate;
+    mcmHook.multiplier = multiplier;
+    ScriptRegistry<WorldScript>::ForEach([&](WorldScript* script) { script->OnMcmHook(mcmHook.id, &mcmHook); });
+    killRate = mcmHook.kill_rate;
+    eliteRate = mcmHook.elite_rate;
+    multiplier = mcmHook.multiplier;
 }
 
 Item* Player::EquipItem(uint16 pos, Item* pItem, bool update)

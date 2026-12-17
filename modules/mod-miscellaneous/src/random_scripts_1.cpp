@@ -1,6 +1,7 @@
 #include "scriptPCH.h"
 #include "mcm_compat.h"
 #include "../../mod-player-state/src/mod_player_state_api.h"
+#include "../../mod-challenge-modes/src/mod_challenge_modes_api.h"
 #include "Bag.h"
 #include "Utilities/EventProcessor.h"
 #include <algorithm>
@@ -5190,19 +5191,19 @@ bool GossipSelect_glyph_master(Player* pPlayer, Creature* pCreature, uint32 uiSe
 
     if (uiAction == GOSSIP_ACTION_INFO_DEF + 2)
     {
-        if (pPlayer->HasChallenge(CHALLENGE_SLOW_AND_STEADY))
+        if (HasChallenge(pPlayer, CHALLENGE_SLOW_AND_STEADY))
             pPlayer->RemoveSpell(SPELL_SLOW_AND_STEADY, false, false);        
     }
 
     if (uiAction == GOSSIP_ACTION_INFO_DEF + 3)
     {
-        if (pPlayer->HasChallenge(CHALLENGE_EXHAUSTION_MODE))
+        if (HasChallenge(pPlayer, CHALLENGE_EXHAUSTION_MODE))
             pPlayer->RemoveSpell(SPELL_EXHAUSTION_MODE, false, false);
     }
 
     if (uiAction == GOSSIP_ACTION_INFO_DEF + 4)
     {
-        if (pPlayer->HasChallenge(CHALLENGE_WAR_MODE))
+        if (HasChallenge(pPlayer, CHALLENGE_WAR_MODE))
         {
             pPlayer->CompleteQuest(55055);
             pPlayer->RemoveSpell(SPELL_WAR_MODE, false, false);
@@ -5211,13 +5212,13 @@ bool GossipSelect_glyph_master(Player* pPlayer, Creature* pCreature, uint32 uiSe
 
     if (uiAction == GOSSIP_ACTION_INFO_DEF + 9)
     {
-        if (pPlayer->HasChallenge(CHALLENGE_VAGRANT_MODE))
+        if (HasChallenge(pPlayer, CHALLENGE_VAGRANT_MODE))
             pPlayer->RemoveSpell(SPELL_VARGANT_MODE, false, false);
     }
 
     if (uiAction == GOSSIP_ACTION_INFO_DEF + 10)
     {
-        if (pPlayer->HasChallenge(CHALLENGE_BOARING_MODE))
+        if (HasChallenge(pPlayer, CHALLENGE_BOARING_MODE))
             pPlayer->RemoveSpell(SPELL_BOARING_MODE, false, false);
     }
 

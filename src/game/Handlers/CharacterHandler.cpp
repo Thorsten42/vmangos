@@ -44,6 +44,7 @@
 #include "MapManager.h"
 #include "AccountMgr.h"
 #include "ScriptObjects.h"
+#include "Mcm/McmHooks.h"
 
 class LoginQueryHolder : public SqlQueryHolder
 {
@@ -313,6 +314,17 @@ void WorldSession::HandleCharCreateOpcode(WorldPackets::Character::CharCreate co
         m_charactersCount += 1;
 
         LoginDatabase.PExecute("REPLACE INTO `realmcharacters` (`numchars`, `acctid`, `realmid`) VALUES (%u, %u, %u)", m_charactersCount, GetAccountId(), realmID);
+
+        // MCM: modules learn the new character and the create-screen challenge mask (MCM_HOOK_CHAR_CREATE_EXTRA, Mcm/McmHooks.h)
+        {
+            McmHookCharCreateExtra mcmHook;
+            mcmHook.size = sizeof(mcmHook);
+            mcmHook.id = MCM_HOOK_CHAR_CREATE_EXTRA;
+            mcmHook.account_id = GetAccountId();
+            mcmHook.guid_low = guidLow;
+            mcmHook.challenge_mask = packet.challengeMask;
+            ScriptRegistry<WorldScript>::ForEach([&](WorldScript* script) { script->OnMcmHook(mcmHook.id, &mcmHook); });
+        }
 
         sendResponse(CHAR_CREATE_SUCCESS);
     }

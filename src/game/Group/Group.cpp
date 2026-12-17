@@ -2378,6 +2378,14 @@ static void RewardGroupAtKill_helper(Player* pGroupGuy, Unit* pVictim, uint32 co
         if (pGroupGuy->IsAlive() && not_gray_member_with_max_level)
         {
             uint32 itr_xp = (member_with_max_level == not_gray_member_with_max_level) ? uint32(xp * rate) : uint32((xp * rate / 2) + 1);
+
+            // MCM: a module may scale the share of a member outside dungeons (MCM_HOOK_PLAYER_XP_RATE, mode 2)
+            if (!pGroupGuy->GetMap()->IsDungeon())
+            {
+                float killRate = 1.0f, eliteRate = 1.0f, multiplier = 1.0f;
+                McmPlayerXpRates(pGroupGuy, 2, killRate, eliteRate, multiplier);
+                itr_xp = uint32(itr_xp * multiplier);
+            }
             if (pGroupGuy->GetLevel() <= not_gray_member_with_max_level->GetLevel())
                 pGroupGuy->GiveXP(itr_xp, pVictim);
             if (Pet* pet = pGroupGuy->GetPet())
@@ -2445,7 +2453,7 @@ void Group::RewardGroupAtKill(Unit* pVictim, Player* pPlayerTap)
     if (member_with_max_level)
     {
         // not get Xp in PvP or no not gray players in group
-        xp = (PvP || !not_gray_member_with_max_level) ? 0 : MaNGOS::XP::Gain(not_gray_member_with_max_level, static_cast<Creature*>(pVictim));
+        xp = (PvP || !not_gray_member_with_max_level) ? 0 : MaNGOS::XP::Gain(not_gray_member_with_max_level, static_cast<Creature*>(pVictim), false);
 
         // skip in check PvP case (for speed, not used)
         bool is_raid = PvP ? false : sMapStorage.LookupEntry<MapEntry>(pVictim->GetMapId())->IsRaid() && isRaidGroup();

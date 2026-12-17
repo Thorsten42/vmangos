@@ -1,0 +1,27 @@
+###################################################################################################
+# mod-challenge-modes module configuration
+###################################################################################################
+
+[ModuleConf]
+
+# mod-challenge-modes.Enable
+#     The rules of the challenge modes: the create-screen choice, the XP rules, War mode PvP, the equip rules
+#     of Craftmaster and Vagrant's Endeavor, Heroic and Boaring. Needs mod-player-state (the pending
+#     create-screen mask is one of its character variables). When 0 nothing is registered.
+#     Default: 1
+mod-challenge-modes.Enable = 1
+
+# mod-challenge-modes.SlowXpFactor
+#     Factor of the kill XP of a Slow & Steady character (the Rate.XP.Kill rates do not apply to it).
+#     Default: 0.5
+mod-challenge-modes.SlowXpFactor = 0.5
+
+# mod-challenge-modes.WarXpFactor
+#     Factor of the kill XP of a War mode character.
+#     Default: 1.2
+mod-challenge-modes.WarXpFactor = 1.2
+
+# mod-challenge-modes.HeroicMaxLevel
+#     The level where a Heroic character stops gaining experience and the challenge ends.
+#     Default: 58
+mod-challenge-modes.HeroicMaxLevel = 58

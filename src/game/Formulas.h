@@ -27,6 +27,9 @@
 #include "Player.h"
 #include "Map.h"
 
+// MCM_HOOK_PLAYER_XP_RATE (Player.cpp): a module may change the XP rates of a Player
+void McmPlayerXpRates(Player const* player, uint32 mode, float& killRate, float& eliteRate, float& multiplier);
+
 namespace MaNGOS
 {
     namespace XP
@@ -97,7 +100,7 @@ namespace MaNGOS
             return (ownerLevel * 5 + nBaseExp) * BaseGainLevelFactor(unitLevel, mob_level);
         }
 
-        inline uint32 Gain(Unit const* pUnit, Creature const* pCreature)
+        inline uint32 Gain(Unit const* pUnit, Creature const* pCreature, bool withChallenges = true)
         {
             if (pCreature->GetUInt32Value(UNIT_CREATED_BY_SPELL) &&
                ((pCreature->GetCreatureInfo()->type == CREATURE_TYPE_CRITTER) ||
@@ -135,6 +138,13 @@ namespace MaNGOS
             if (!xp_gain)
                 return 0;
 
+            // MCM: a module may change the rates of a Player (MCM_HOOK_PLAYER_XP_RATE)
+            float killRate = sWorld.getConfig(CONFIG_FLOAT_RATE_XP_KILL);
+            float eliteRate = sWorld.getConfig(CONFIG_FLOAT_RATE_XP_KILL_ELITE);
+            float mcmMultiplier = 1.0f;
+            if (pUnit->GetTypeId() == TYPEID_PLAYER)
+                McmPlayerXpRates(static_cast<Player const*>(pUnit), withChallenges ? 0 : 1, killRate, eliteRate, mcmMultiplier);
+
             if (pCreature->IsElite())
             {
                 if (pCreature->GetMap()->IsNonRaidDungeon())
@@ -142,7 +152,7 @@ namespace MaNGOS
                 else
                     xp_gain *= 2.f;
 
-                xp_gain *= sWorld.getConfig(CONFIG_FLOAT_RATE_XP_KILL_ELITE);
+                xp_gain *= eliteRate;
             }
 
             if (pCreature->IsPet())
@@ -150,7 +160,8 @@ namespace MaNGOS
 
             xp_gain *= pCreature->GetCreatureInfo()->xp_multiplier;
             xp_gain *= pCreature->GetXPModifierDueToDamageOrigin();
-            xp_gain *= sWorld.getConfig(CONFIG_FLOAT_RATE_XP_KILL);
+            xp_gain *= mcmMultiplier;
+            xp_gain *= killRate;
 
             return std::nearbyint(xp_gain);
         }

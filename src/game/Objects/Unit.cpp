@@ -19,6 +19,7 @@
  */
 
 #include "Mcm/McmExtensions.h"
+#include "Mcm/McmHooks.h"
 #include "Unit.h"
 #include "Creature.h"
 #include "Pet.h"
@@ -10194,6 +10195,18 @@ struct SetPvPHelper
 
 void Unit::SetPvP(bool state)
 {
+    // MCM: a module may force the state of a Player (MCM_HOOK_PLAYER_PVP_STATE, Mcm/McmHooks.h)
+    if (GetTypeId() == TYPEID_PLAYER)
+    {
+        McmHookPlayerPvpState mcmHook;
+        mcmHook.size = sizeof(mcmHook);
+        mcmHook.id = MCM_HOOK_PLAYER_PVP_STATE;
+        mcmHook.player = static_cast<Player*>(this);
+        mcmHook.state = state ? 1 : 0;
+        ScriptRegistry<WorldScript>::ForEach([&](WorldScript* script) { script->OnMcmHook(mcmHook.id, &mcmHook); });
+        state = mcmHook.state != 0;
+    }
+
     if (state)
         SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_PVP);
     else

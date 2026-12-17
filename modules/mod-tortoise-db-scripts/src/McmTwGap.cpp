@@ -103,8 +103,18 @@ namespace McmTw
 
     // ---- inert (no upstream data): the rows layer inert list. A condition on these answers "no".
     bool peekStoredThreat(ThreatManager& /*tm*/, ObjectGuid /*guid*/, uint32 /*slot*/, float& out) { out = 0.0f; return false; }
-    bool HasChallenge(Player const* /*p*/, uint32 /*challenge*/) { return false; }
-    bool IsHardcore(Player const* /*p*/) { return false; }
+    // The same answer as HasChallenge of mod-challenge-modes (not included: its enum names clash with McmTwConstants.h): the
+    // challenge ids are the Tortoise ones, a challenge is on while its spell is known, hardcore is the core's mortality status.
+    bool HasChallenge(Player const* p, uint32 challenge)
+    {
+        static constexpr uint32 spells[] = { 50000, 50004, 50008, 0, 50014, 50071, 57738, 57736, 57746, 57846 };
+        if (!p || challenge >= sizeof(spells) / sizeof(spells[0]))
+            return false;
+        if (challenge == 3)
+            return p->IsHardcore();
+        return p->HasSpell(spells[challenge]);
+    }
+    bool IsHardcore(Player const* p) { return p && p->IsHardcore(); }
     uint32 GetContentPhase(World const& /*w*/) { return 0; }
 }
 
