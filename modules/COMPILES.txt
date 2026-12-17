@@ -41,3 +41,5 @@ mod-spells-shaman
 mod-spells-warlock
 # 2026-12-17 (MCM-1387): Tortoise item spell scripts, build on spells-item
 mod-spells-item
+# 2026-12-17 (MCM-1387): Tortoise special, turtle and gameobject spell scripts, build on spells-special
+mod-spells-special

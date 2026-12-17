@@ -6742,3 +6742,5 @@ EXPORTS
     ?sSpellItemEnchantmentStore@@3V?$DBCStorage@USpellItemEnchantmentEntry@@@@A DATA
     ??0ProcSystemArguments@@QEAA@PEAVUnit@@IIIIIW4WeaponAttackType@@PEBVSpellEntry@@PEBVSpell@@@Z
     ?GetWeaponAttackType@SpellEntry@@QEBA?AW4WeaponAttackType@@XZ
+    ?sLockStore@@3V?$DBCStorage@ULockEntry@@@@A DATA
+    ?IsOutdoors@TerrainInfo@@QEBA_NMMM@Z

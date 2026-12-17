@@ -80,7 +80,7 @@ extern DBCStorage <ItemBagFamilyEntry>           sItemBagFamilyStore;
 //extern DBCStorage <ItemDisplayInfoEntry>      sItemDisplayInfoStore; -- not used currently
 extern DBCStorage <ItemRandomPropertiesEntry>    sItemRandomPropertiesStore;
 extern DBCStorage <ItemSetEntry>                 sItemSetStore;
-extern DBCStorage <LockEntry>                    sLockStore;
+extern MCM_CORE_API DBCStorage <LockEntry>     sLockStore;
 extern DBCStorage <QuestSortEntry>               sQuestSortStore;
 extern MCM_CORE_API DBCStorage <SkillLineEntry> sSkillLineStore;
 extern MCM_CORE_API DBCStorage <SkillRaceClassInfoEntry> sSkillRaceClassInfoStore;

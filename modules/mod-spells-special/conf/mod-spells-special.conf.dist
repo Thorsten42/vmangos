@@ -1,0 +1,11 @@
+###################################################################################################
+# mod-spells-special module configuration
+###################################################################################################
+
+[ModuleConf]
+
+# mod-spells-special.Enable
+#     Register the Tortoise special, turtle and gameobject scripts. When 0 the module registers nothing: the core's
+#     own special scripts stay bound and the other script names of the world database find no script.
+#     Default: 1
+mod-spells-special.Enable = 1
