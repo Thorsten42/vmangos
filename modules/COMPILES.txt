@@ -43,3 +43,5 @@ mod-spells-warlock
 mod-spells-item
 # 2026-12-17 (MCM-1387): Tortoise special, turtle and gameobject spell scripts, build on spells-special
 mod-spells-special
+# 2026-12-17: the Tortoise generic creature AI generic_spell_ai, build on generic-spell-ai
+mod-generic-spell-ai

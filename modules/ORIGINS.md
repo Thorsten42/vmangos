@@ -36,6 +36,7 @@ One line per module directory in `modules/`.
 - `mod-event-turtlhu` — copied unchanged from Tortoise core `modules/`, commit `c5a42880f`.
 - `mod-event-war-effort` — copied unchanged from Tortoise core `modules/`, commit `c5a42880f`.
 - `mod-frostmane-hollow` — copied unchanged from Tortoise core `modules/`, commit `c5a42880f`.
+- `mod-generic-spell-ai` — new for the MCM core: the Tortoise core's `src/game/AI/GenericSpellAI.cpp/.h` (branch `1181dev`), body unchanged in a module namespace.
 - `mod-gilneas-city` — copied unchanged from Tortoise core `modules/`, commit `c5a42880f`.
 - `mod-gnomeregan` — copied unchanged from Tortoise core `modules/`, commit `c5a42880f`.
 - `mod-hardcore` — written for the MCM core (hardcore mode entry; script from a contributor's `th/tortoise-1181` `npc_mysterious_stranger`, spawns from Tortoise `sql/tools/restore_deprecated_npcs.sql`).
