@@ -589,6 +589,13 @@ class Spell
         void AddPrecastSpell(uint32 spellId);
         void CastTriggerSpells();
         void CastPreCastSpells(Unit* target);
+
+        // Damage and healing the effects of this spell summed so far (scripts read them after the effects ran,
+        // a script may rewrite the healing before it is dealt)
+        float GetTotalEffectDamage() const { return m_damage; }
+        float GetTotalEffectHealing() const { return m_healing; }
+        void SetTotalEffectDamage(float damage) { m_damage = damage; }
+        void SetTotalEffectHealing(float healing) { m_healing = healing; }
     protected:
         // appended at the end of the class so the layout of the members above does not move
         std::vector<SpellEntry const*> m_TriggerSpells;     // cast by the caster with the original targets at a successful finish
