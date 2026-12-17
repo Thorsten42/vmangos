@@ -70,7 +70,7 @@ extern ScriptMapMap sCreatureSpellScripts;
 extern ScriptMapMap sEventScripts;
 extern ScriptMapMap sGameObjectScripts;
 extern MCM_CORE_API ScriptMapMap sGenericScripts;
-extern ScriptMapMap sGossipScripts;
+extern MCM_CORE_API ScriptMapMap sGossipScripts;
 extern ScriptMapMap sQuestEndScripts;
 extern ScriptMapMap sQuestStartScripts;
 extern ScriptMapMap sSpellScripts;

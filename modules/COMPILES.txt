@@ -14,3 +14,5 @@ mod-easter-egg-loot
 mod-zulgurub
 mod-upper-karazhan-halls
 mod-zone-silithus
+mod-event-war-effort
+mod-zone-ironforge

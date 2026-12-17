@@ -6691,3 +6691,7 @@ EXPORTS
     ?RollReferenceLootItem@@YAII@Z
     ?sSkillLineStore@@3V?$DBCStorage@USkillLineEntry@@@@A DATA
     ?Meets@ConditionEntry@@QEBA_NPEBVWorldObject@@PEBVMap@@0W4ConditionSource@@@Z
+    ?GetActiveTransportEvent@@YA?AW4WarEffortGameEvents@@XZ
+    ?GetSharedSavedVar@@YAIIW4TeamId@@@Z
+    ?GetTeamStock@@YAIIW4TeamId@@@Z
+    ?sGossipScripts@@3V?$map@IV?$multimap@IUScriptInfo@@U?$less@I@std@@V?$allocator@U?$pair@$$CBIUScriptInfo@@@std@@@3@@std@@U?$less@I@2@V?$allocator@U?$pair@$$CBIV?$multimap@IUScriptInfo@@U?$less@I@std@@V?$allocator@U?$pair@$$CBIUScriptInfo@@@std@@@3@@std@@@std@@@2@@std@@A DATA
