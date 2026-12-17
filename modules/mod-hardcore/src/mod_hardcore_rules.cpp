@@ -32,6 +32,14 @@ namespace mod_hardcore
                     if (HasImmunity(player))
                         hook->veto = 1;
                     break;
+                case 2: // a fall under the map: only the graveyard teleport, no damage
+                    if (IsHc(player))
+                        hook->veto = 1;
+                    break;
+                case 3: // fall damage: a tenth
+                    if (IsHc(player))
+                        hook->damage /= 10;
+                    break;
                 default:
                     break;
             }

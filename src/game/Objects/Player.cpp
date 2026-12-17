@@ -21899,10 +21899,6 @@ void Player::HandleFall(MovementInfo const& movementInfo)
                 if (damage > GetMaxHealth())
                     damage = GetMaxHealth();
 
-                // TortoiseWoW: a tenth for hardcore characters
-                if (IsHardcore())
-                    damage /= 10;
-
                 bool fallVeto = false;
                 if (McmHookWanted(MCM_HOOK_PLAYER_ENV_DAMAGE))
                 {
