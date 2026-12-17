@@ -1,8 +1,11 @@
-# C++ modules that compile on the MCM core.
+# Legacy C++ allow-list: the modules that were proven to compile on the MCM core, one at a time.
 # One module directory name per line; blank lines and lines starting with # are ignored.
-# The C++ selection (CMake option -DMCM_CPP_COMPILES=ON) enables only the modules listed here.
-# 2026-12-16 (MCM-1336): tested all 105 copied Tortoise modules; 0 of 105 compile on the vmangos MCM core
-# (they target the Tortoise core API; not ported yet).
+# Used ONLY by -DMCM_CPP_COMPILES=ON (the installer selections "cpp" and "both"), which forces the
+# listed modules to dynamic. An empty list there means "no C++ module", not "every module".
+# The installer default (selection "all", docs/INSTALLER-V2.md) ignores this file: it builds every
+# folder under modules/ with a src/ folder, except the names in the config's modules.off list.
+# History: on 2026-12-16 none of the copied Tortoise modules compiled on the vmangos MCM core,
+# the entries below were added as each module was ported.
 # 2026-12-17: mod-hardcore, written against the MCM core (API minor 15).
 mod-hardcore
 # 2026-12-17 (MCM-1384): ported to the MCM core, build on modules-fix

@@ -6,8 +6,17 @@ This folder contains the MCM-1327 testlab installer deliverables:
 - `testlab.config.example.json` — example config file.
 - `Install-Testlab.ps1` — Windows installer (PowerShell 5.1 compatible; the tested path).
 - `setup-testlab.sh` — Linux parity twin (first real run PASS on lab-dev 2026-12-16: mcm and rows).
+- `dbtool_shim.py` — runs a database-repo tool (`tools/db/*.py`) against the configured DB
+  server (the tools default to the lab server); the password goes only into `MYSQL_PWD`.
 - `account_srp6.py` — pure Python 3 stdlib helper for the core's SRP6 `v`/`s` account-row formula.
 - `README.md` — this file.
+
+**Installer v2** (design and the DB-route decision: `docs/INSTALLER-V2.md`): every module is
+on by default (`selection: all` + `modules.off`), the world is converted from a Tortoise
+source (`database.world.source: pipeline`, default) or loaded from a published converted
+dump (`dump`), the selected modules' SQL is applied, and self-check gates (`boot_gate`,
+`carry_src`, `bg_safe_locs`, ...) decide PASS/FAIL before the server starts. Bots stay
+off by default. The Linux twin is still v1 and refuses v2 configs.
 
 The installer is self-contained inside the core checkout. It reads one JSON config, derives
 CMake flags from `selection` and `bots`, and records resolved non-secret values in
@@ -29,10 +38,13 @@ Key config sections (full schema in `selection.contract.md`):
 | `db_repo` | `{ "dir", "repo_url", "ref" }` for the companion database repo containing `sql/setup_databases.ps1`. |
 | `client_dir` | Client root containing `Data/` (required when `extract.enabled` is true and `-NoExtract` is not set). |
 | `data_dir`, `build_dir`, `server_dir` | Extraction output, CMake build directory, and staged server directory. |
-| `selection` | Exactly one of `mcm`, `rows`, `cpp`, `both`. |
+| `selection` | `all` (default: every module under `modules/`), or legacy `mcm`, `rows`, `cpp`, `both`. |
+| `modules` | `{ "off": [ ... ] }` — module folder names switched off; only with `selection: all`; an unknown name is an error. |
 | `bots` | `off` (default), `static`, or `dynamic`. When not `off`, `bots_dir` must be a TortoiseBots checkout containing `src/`. | Optional install step `bots-sql`: with bots on, the module's own `data/sql/world/*_world.sql` from `bots_dir` is imported into the world DB; off by default, no bot data lives in this repo.
 | `extract` | `{ "enabled", "threads", "flags", "extractor_dir" }`; when enabled the installer configures `-DBUILD_EXTRACTORS=ON` and builds the extractor targets. |
 | `database` | MySQL connection (`host`, `port`, `user`, `password`, `prefix`) and optional `mysql`/`mysqldump` paths. |
+| `database.world` | World content: `source` = `pipeline` (default; convert `pipeline.source_db`, by default `tw_world_src`, on the same server), `dump` (`dump.file` `.sql`/`.sql.gz`, optional `dump.sha256`) or `stock`; `module_sql` (default true). Keys in `selection.contract.md`. |
+| `gates` | Self-check gates, all on by default: `boot_gate`, `carry_src`, `bg_safe_locs`, `generic_spell_ai`, `live_overlay`, plus `boot_max_errors` (-1 = report only), `boot_wait`, `carry_source_db`. |
 | `backup` | `{ "enabled", "dir" }`; existing target databases are dumped before any rebuild. |
 | `ports` | `{ "world", "realm", "soap" }`, each 1–65535. |
 | `realm_name` | Name written to `realmlist` id 1. |
@@ -49,9 +61,10 @@ Selections:
 
 | selection | CMake configure flags | built content |
 |---|---|---|
+| `all` (default) | `-DMODULES=dynamic -DMCM_CPP_COMPILES=OFF` + `-DMODULE_<NAME>=dynamic` per module (`disabled` for `modules.off`) | core + every module except `modules.off` |
 | `mcm` | `-DMODULES=disabled` | core only (`mangosd`, `realmd`) |
 | `rows` | `-DMODULES=disabled -DMODULE_MOD_TORTOISE_DB_SCRIPTS=dynamic` | core + `mod-tortoise-db-scripts.dll` |
-| `cpp` | `-DMODULES=disabled -DMCM_CPP_COMPILES=ON` | core + only C++ modules listed in `modules/COMPILES.txt` (currently empty, so core only) |
+| `cpp` | `-DMODULES=disabled -DMCM_CPP_COMPILES=ON` | core + only the modules listed in `modules/COMPILES.txt` (legacy allow-list; `all` ignores it) |
 | `both` | `-DMODULES=disabled -DMCM_CPP_COMPILES=ON -DMODULE_MOD_TORTOISE_DB_SCRIPTS=dynamic` | rows DLL + the C++ list |
 
 `-DCMAKE_BUILD_TYPE=Release` is always added. When `bots` is not `off`,
@@ -67,7 +80,8 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\testlab_pipeline
   -ConfigPath .\testlab.config.json
 ```
 
-First validate config/tools/paths and print the derived CMake flags without writing anything:
+First validate config/tools/paths and print the derived CMake flags and the install plan
+(modules on/off, world steps, gates) without writing anything:
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\testlab_pipeline\Install-Testlab.ps1 `
@@ -84,6 +98,7 @@ Parameters:
 - `-NoExtract`, `-NoBuild`, `-NoDb`, `-NoStart` — skip the named stage for partial runs.
   With `extract.enabled` true and `-NoExtract`, preflight does not require `client_dir/Data`
   and extraction still ensures/verifies the `5875/` data-layout links when `data_dir` exists.
+- `-NoGates` — skip the self-check gates (the summary marks the install unchecked).
 - `-ForceDb` — required to drop/rebuild the four configured DBs when any target DB already
   exists and is non-empty (contains at least one table). Without it the installer backs up
   existing DBs first and stops clearly naming the non-empty DBs and backup dir (never drops
@@ -118,9 +133,13 @@ Windows installer flow:
    DBs are non-empty via `information_schema.tables`, stops unless `-ForceDb` is given
    (naming the non-empty DBs and backup dir), optionally drops all four configured DBs, runs
    `<db_repo>/sql/setup_databases.ps1` (password via child `MYSQL_PASSWORD`, not the command
-   line), verifies `migrations`, and for `rows`/`both` imports `module_tables.sql` plus runs
-   `apply.py` (password via child `TW_DB_PASSWORD`, not `--password`), requiring
-   `PACKAGE PASS` and counts `6704`/`99588`/`267`. `mcm`/`cpp` skip the rows import.
+   line), verifies `migrations`, then builds the world content: `pipeline` (the database
+   repo's conversion chain on work databases `vmlin_<prefix>_*`, result moved into
+   `<prefix>`, conversion gates on the way), `dump` (gunzip + import, optional SHA-256) or
+   `stock` (with `mod-tortoise-db-scripts` selected: `module_tables.sql` + `apply.py`,
+   password via child `TW_DB_PASSWORD`, requiring `PACKAGE PASS` and the counts of the
+   package's `EXPECTED.txt`). Then the core migration sync and the `data/sql` of every
+   selected module (world first, then characters/auth).
 6. **Server layout/templates** — creates `<server_dir>/{bin,etc,etc/modules,logs,bin/modules}`,
    copies `mangosd.exe`/`realmd.exe`, selected dynamic module DLLs into `bin/modules/`,
    runtime DLLs next to the executables, copies selected modules' `conf/*.conf.dist` files
@@ -128,7 +147,10 @@ Windows installer flow:
    `etc/modules/`), generates `etc/mangosd.conf` and `etc/realmd.conf` from the
    build/source templates with the configured DB/DataDir/LogsDir/ports/BindIP/SkipCinematics/
    SOAP values and `VanillaLayoutMaxBuild = 7272`, and writes `etc/testlab.resolved.json`
-   without secrets.
+   without secrets. Module DLLs of modules no longer selected are removed from `bin/modules/`.
+   Then the **self-check gates** (`bots_rows_excluded`, `bg_safe_locs`, `boot_gate`; the
+   conversion gates ran in step 5): a PASS/FAIL/SKIP table, also in `etc/testlab.gates.json`;
+   any FAIL stops the install here.
 7. **Logon rows** — `REPLACE`s `realmlist` id 1 and ensures the 1.18.1/7272 Win x86
    `allowed_clients` row (`integrity_hash=95EDB27C7823B363CBDDAB56A392E7CB73FCCA20`).
 8. **First account** — creates the account in `<prefix>_logon` using `account_srp6.py`
@@ -142,12 +164,11 @@ Windows installer flow:
    ..\etc\realmd.conf` and `mangosd.exe -c ..\etc\mangosd.conf` from `bin/`, captures
    stdout/stderr to `logs/installer-realmd.log`/`logs/installer-mangosd.log` (and
    `*.err.log` for stderr), waits up to 120 s for `World initialized.` in
-   `<server_dir>/logs/Server.log` and for the world/realm TCP ports to accept, verifies rows
-   module boot lines (`Loaded dynamic module mod-tortoise-db-scripts`, `MCM ABI ... api=1.8`)
-   when `rows`/`both` is active, `Loaded dynamic module TortoiseBots` when `bots=dynamic`,
-   and `Loaded dynamic module <module>` for each selected C++ module from
-   `modules/COMPILES.txt` when `cpp`/`both` has entries, prints a PASS/FAIL summary, and on
-   failure stops only the processes this installer started.
+   `<server_dir>/logs/Server.log` and for the world/realm TCP ports to accept, verifies
+   `Loaded dynamic module <module>` for every selected module, `MCM ABI ... api=X.Y` when
+   `mod-tortoise-db-scripts` is selected, `Loaded dynamic module TortoiseBots` when
+   `bots=dynamic`, prints a PASS/FAIL summary with the gate table, and on failure stops only
+   the processes this installer started.
 
 ### What the installer creates
 
@@ -159,7 +180,8 @@ Windows installer flow:
 - Four databases: `<prefix>`, `<prefix>_characters`, `<prefix>_logon`, `<prefix>_logs`.
 - The first account; the character database schema is created empty. The installer does not
   create a character — a player creates his own character in the client.
-- Rows tables/package in the world database for `rows`/`both`.
+- The world content of the chosen route and the selected modules' SQL; pipeline logs and
+  gate logs under `<server_dir>/logs/world-<source>-<stamp>/` (or `pipeline.run_dir`).
 - `<server_dir>/bin/` (executables, runtime DLLs), `<server_dir>/bin/modules/` (dynamic
   module DLLs), `<server_dir>/etc/modules/<name>.conf` (from selected modules'
   `conf/*.conf.dist` when present), `<server_dir>/logs/`,

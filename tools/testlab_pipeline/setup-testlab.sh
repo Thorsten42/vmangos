@@ -263,6 +263,20 @@ acct_pass = text(first_account, "password", "")
 acct_gmlevel = integer(first_account, "gmlevel", 0)
 
 selection = text(cfg, "selection", "").strip()
+# Installer v2 keys (docs/INSTALLER-V2.md) are implemented only by Install-Testlab.ps1.
+v2_keys = []
+if not selection:
+    v2_keys.append("selection omitted (v2 default 'all')")
+elif selection == "all":
+    v2_keys.append("selection all")
+if isinstance(cfg.get("modules"), dict) and cfg["modules"].get("off"):
+    v2_keys.append("modules.off")
+if isinstance(database, dict) and isinstance(database.get("world"), dict):
+    world_source = str(database["world"].get("source", "pipeline")).strip()
+    if world_source != "stock":
+        v2_keys.append("database.world.source=" + world_source)
+if isinstance(cfg.get("gates"), dict) and cfg["gates"].get("enabled", True):
+    v2_keys.append("gates")
 bots = text(cfg, "bots", "off").strip() or "off"
 extract_enabled = boolean(extract, "enabled", True)
 backup_enabled = boolean(backup, "enabled", True)
@@ -282,6 +296,7 @@ values = {
     "CFG_BUILD_DIR": build_dir,
     "CFG_SERVER_DIR": server_dir,
     "CFG_SELECTION": selection,
+    "CFG_V2_KEYS": ", ".join(v2_keys),
     "CFG_BOTS": bots,
     "CFG_BOTS_DIR": bots_dir,
     "CFG_EXTRACT_ENABLED": 1 if extract_enabled else 0,
@@ -483,6 +498,9 @@ DB_LOGON=""
 DB_LOGS=""
 
 validate_config() {
+    if [[ -n "$CFG_V2_KEYS" ]]; then
+        die "Installer v2 config not supported by the Linux twin yet ($CFG_V2_KEYS). Use Install-Testlab.ps1, or set selection to mcm|rows|cpp|both, database.world.source to stock, gates.enabled to false and empty modules.off."
+    fi
     case "$CFG_SELECTION" in
         mcm|rows|cpp|both)
             ;;
@@ -1077,8 +1095,12 @@ import_rows_package() {
     if ! grep -q 'PACKAGE PASS' <<<"$apply_out"; then
         die "Rows package did not report PACKAGE PASS"
     fi
-    local spec name expected actual
-    for spec in conditions:6704 generic_scripts:99588 mcm_condition_map:267; do
+    local spec name expected actual specs expected_file
+    # The expected counts are the package's own EXPECTED.txt (they change with the package).
+    expected_file="$(dirname "$apply_py")/EXPECTED.txt"
+    specs="$(sed -n -E 's/^[[:space:]]*(conditions|generic_scripts|mcm_condition_map)[[:space:]]*=[[:space:]]*([0-9]+)[[:space:]]*$/\1:\2/p' "$expected_file" | tr -d '\r')"
+    [[ -n "$specs" ]] || die "No expected counts found in $expected_file"
+    for spec in $specs; do
         name="${spec%%:*}"
         expected="${spec##*:}"
         if ! grep -Eq "${name}[[:space:]]+${expected}([[:space:]]|$)" <<<"$apply_out"; then
@@ -1093,7 +1115,7 @@ import_rows_package() {
             die "Rows import count mismatch for $name: got '$actual' expected '$expected'"
         fi
     done
-    ok "Rows package verified (PACKAGE PASS; conditions=6704 generic_scripts=99588 mcm_condition_map=267)"
+    ok "Rows package verified (PACKAGE PASS; $(printf '%s ' $specs))"
 }
 
 sync_core_migrations() {

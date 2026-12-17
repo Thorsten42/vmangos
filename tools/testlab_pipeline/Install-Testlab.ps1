@@ -38,7 +38,19 @@ Skip starting realmd/mangosd.
 .PARAMETER ForceDb
 Allow dropping/rebuilding the four configured databases when any target
 database is non-empty (contains at least one table). The installer backs up
-existing target databases first and never drops silently.
+existing target databases first and never drops silently. With the pipeline
+world source it also allows dropping leftover pipeline work databases.
+
+.PARAMETER NoGates
+Skip the self-check gates (boot_gate, carry_src, bg_safe_locs and the others
+listed in docs/INSTALLER-V2.md). The summary then says the install is unchecked.
+
+Installer v2 (docs/INSTALLER-V2.md): selection "all" (the default) builds every
+module under modules/ except the ones in modules.off; database.world.source
+chooses the world content (pipeline = convert a Tortoise source on the DB
+server, dump = load a published converted dump, stock = plain vmangos).
+-CheckOnly is the dry run: it prints the full plan (modules on/off, CMake
+flags, world steps, gates) and writes nothing.
 #>
 [CmdletBinding()]
 param(
@@ -48,7 +60,8 @@ param(
     [switch]$NoBuild,
     [switch]$NoDb,
     [switch]$NoStart,
-    [switch]$ForceDb
+    [switch]$ForceDb,
+    [switch]$NoGates
 )
 
 $ErrorActionPreference = 'Stop'
@@ -580,12 +593,16 @@ function Invoke-MySql {
         [string]$Database = "",
         [string]$Sql = "",
         [string]$InputFile = "",
+        [string[]]$ExtraArgs = @(),
         [switch]$AllowFailure
     )
     $items = New-Object System.Collections.ArrayList
     [void]$items.Add("-h"); [void]$items.Add($Context.DbHost)
     [void]$items.Add("-P"); [void]$items.Add([string]$Context.DbPort)
     [void]$items.Add("-u"); [void]$items.Add($Context.DbUser)
+    foreach ($extra in @($ExtraArgs)) {
+        if (-not [string]::IsNullOrEmpty($extra)) { [void]$items.Add($extra) }
+    }
     if (-not [string]::IsNullOrEmpty($Database)) {
         [void]$items.Add("--database=" + $Database)
     }
@@ -716,20 +733,147 @@ function Get-ModuleTargetName {
     return $name
 }
 
+function Get-ModuleCacheVariable {
+    # Same rule as ModuleNameToVariable in cmake/ConfigureModules.cmake: MODULE_ + upper case, non-alphanumerics -> _.
+    param([string]$ModuleName)
+    $name = ("MODULE_" + $ModuleName).ToUpperInvariant()
+    return [regex]::Replace($name, '[^A-Z0-9_]', '_')
+}
+
+function Get-OrdinalSorted {
+    # Byte-order sort (Sort-Object follows the current culture, e.g. "ch" after "h" in Czech).
+    param([string[]]$Items)
+    $copy = [string[]]@($Items)
+    [System.Array]::Sort($copy, [System.StringComparer]::Ordinal)
+    # Callers wrap the result in @(...); the items go down the pipeline one by one.
+    return $copy
+}
+
+function Get-FilesOrdinal {
+    # Files of a folder matching a filter, ordered by name in byte order; an absent folder gives none.
+    param([string]$Dir, [string]$Filter)
+    if (-not (Test-Path -LiteralPath $Dir -PathType Container)) { return @() }
+    $byName = @{}
+    foreach ($file in @(Get-ChildItem -LiteralPath $Dir -Filter $Filter -File)) { $byName[$file.Name] = $file }
+    $out = New-Object System.Collections.ArrayList
+    foreach ($name in @(Get-OrdinalSorted -Items @($byName.Keys))) { [void]$out.Add($byName[$name]) }
+    return $out.ToArray()
+}
+
+function Get-DiscoveredModules {
+    # Every folder under modules/ with a src/ folder is a module (the CMake discovery rule). The bots
+    # checkout (modules/TortoiseBots) is driven by the bots setting, never by the module selection.
+    param([string]$SourceDir)
+    $modulesDir = Join-Path $SourceDir "modules"
+    $found = New-Object System.Collections.ArrayList
+    if (-not (Test-Path -LiteralPath $modulesDir -PathType Container)) {
+        return $found.ToArray()
+    }
+    foreach ($dir in @(Get-ChildItem -LiteralPath $modulesDir -Directory)) {
+        if ($dir.Name -ieq "TortoiseBots") { continue }
+        if (Test-Path -LiteralPath (Join-Path $dir.FullName "src") -PathType Container) {
+            [void]$found.Add($dir.Name)
+        }
+    }
+    return @(Get-OrdinalSorted -Items $found.ToArray())
+}
+
+function Resolve-ModuleSelection {
+    # Fills Context.DiscoveredModules / SelectedModules / OffModules / CmakeArgs once the source tree exists.
+    param($Context)
+    $selected = New-Object System.Collections.ArrayList
+    $Context.DiscoveredModules = @()
+    switch -CaseSensitive ($Context.Selection) {
+        "all" {
+            $discovered = @(Get-DiscoveredModules -SourceDir $Context.SourceDir)
+            $Context.ModulesDeferred = $false
+            if (-not (Test-Path -LiteralPath (Join-Path $Context.SourceDir "modules") -PathType Container)) {
+                if ([string]::IsNullOrWhiteSpace($Context.SourceRepoUrl)) {
+                    throw ("Selection 'all' needs the core source modules/ folder: {0}" -f (Join-Path $Context.SourceDir "modules"))
+                }
+                $Context.ModulesDeferred = $true
+            } elseif ($discovered.Count -eq 0) {
+                throw ("Selection 'all' found no module folder with src/ under {0}." -f (Join-Path $Context.SourceDir "modules"))
+            }
+            $Context.DiscoveredModules = $discovered
+            $unknown = New-Object System.Collections.ArrayList
+            foreach ($offName in @($Context.OffModules)) {
+                if (-not ($discovered -ccontains $offName)) { [void]$unknown.Add($offName) }
+            }
+            if ($unknown.Count -gt 0) {
+                throw ("modules.off names module(s) that do not exist under modules/ (case-sensitive): {0}" -f (@($unknown) -join ", "))
+            }
+            foreach ($moduleName in $discovered) {
+                if (-not (@($Context.OffModules) -ccontains $moduleName)) { [void]$selected.Add($moduleName) }
+            }
+        }
+        "rows" { [void]$selected.Add("mod-tortoise-db-scripts") }
+        "cpp" {
+            foreach ($moduleName in @($Context.CppModules)) { [void]$selected.Add($moduleName) }
+        }
+        "both" {
+            [void]$selected.Add("mod-tortoise-db-scripts")
+            foreach ($moduleName in @($Context.CppModules)) {
+                if (-not $selected.Contains($moduleName)) { [void]$selected.Add($moduleName) }
+            }
+        }
+    }
+    $Context.SelectedModules = $selected.ToArray()
+
+    $cmakeArgs = New-Object System.Collections.ArrayList
+    [void]$cmakeArgs.Add("-DCMAKE_BUILD_TYPE=Release")
+    switch -CaseSensitive ($Context.Selection) {
+        "all" {
+            # Every discovered module gets an explicit mode, so a reused build folder never keeps a stale
+            # per-module cache value; MCM_CPP_COMPILES is switched off because it forces its own list.
+            [void]$cmakeArgs.Add("-DMODULES=dynamic")
+            [void]$cmakeArgs.Add("-DMCM_CPP_COMPILES=OFF")
+            foreach ($moduleName in @($Context.DiscoveredModules)) {
+                $mode = "dynamic"
+                if (@($Context.OffModules) -ccontains $moduleName) { $mode = "disabled" }
+                [void]$cmakeArgs.Add("-D" + (Get-ModuleCacheVariable -ModuleName $moduleName) + "=" + $mode)
+            }
+        }
+        "mcm" {
+            [void]$cmakeArgs.Add("-DMODULES=disabled")
+        }
+        "rows" {
+            [void]$cmakeArgs.Add("-DMODULES=disabled")
+            [void]$cmakeArgs.Add("-DMODULE_MOD_TORTOISE_DB_SCRIPTS=dynamic")
+        }
+        "cpp" {
+            [void]$cmakeArgs.Add("-DMODULES=disabled")
+            [void]$cmakeArgs.Add("-DMCM_CPP_COMPILES=ON")
+        }
+        "both" {
+            [void]$cmakeArgs.Add("-DMODULES=disabled")
+            [void]$cmakeArgs.Add("-DMCM_CPP_COMPILES=ON")
+            [void]$cmakeArgs.Add("-DMODULE_MOD_TORTOISE_DB_SCRIPTS=dynamic")
+        }
+    }
+    if ($Context.Bots -cne "off") {
+        [void]$cmakeArgs.Add("-DMODULE_TORTOISEBOTS=" + $Context.Bots)
+    }
+    if ($Context.ExtractEnabled) {
+        [void]$cmakeArgs.Add("-DBUILD_EXTRACTORS=ON")
+    }
+    $Context.CmakeArgs = $cmakeArgs.ToArray()
+}
+
+function Test-ModuleSelected {
+    param($Context, [string]$ModuleName)
+    return (@($Context.SelectedModules) -ccontains $ModuleName)
+}
+
 function Get-BuildTargets {
     param($Context)
     $targets = New-Object System.Collections.ArrayList
     [void]$targets.Add("mangosd")
     [void]$targets.Add("realmd")
-    if ($Context.Selection -ceq "rows" -or $Context.Selection -ceq "both") {
-        [void]$targets.Add("mod_mod_tortoise_db_scripts")
-    }
-    if ($Context.Selection -ceq "cpp" -or $Context.Selection -ceq "both") {
-        foreach ($moduleName in @($Context.CppModules)) {
-            $targetName = Get-ModuleTargetName -ModuleName $moduleName
-            if (-not $targets.Contains($targetName)) {
-                [void]$targets.Add($targetName)
-            }
+    foreach ($moduleName in @($Context.SelectedModules)) {
+        $targetName = Get-ModuleTargetName -ModuleName $moduleName
+        if (-not $targets.Contains($targetName)) {
+            [void]$targets.Add($targetName)
         }
     }
     if ($Context.Bots -ceq "dynamic") {
@@ -760,6 +904,8 @@ function Show-PreflightSummary {
     Write-Host ("Config:           " + $Context.ConfigFullPath)
     Write-Host ("Testlab root:     " + $Context.TestlabRoot)
     Write-Host ("Selection:        " + $Context.Selection)
+    Write-Host ("Modules:          {0} selected, {1} off" -f @($Context.SelectedModules).Count, @($Context.OffModules).Count)
+    Write-Host ("World source:     " + $Context.WorldSource)
     if ($Context.Bots -ceq "off") {
         Write-Host "Bots:             off"
     } else {
@@ -791,6 +937,67 @@ function Show-PreflightSummary {
         Write-Host ("First account:    " + $Context.AccountUsername + " gmlevel=" + $Context.AccountGmlevel)
     }
     Write-Host ("Runtime DLLs:     " + $Context.RuntimeLibeay + " ; " + $Context.RuntimeLibmysql)
+    Show-InstallPlan -Context $Context
+}
+
+function Show-InstallPlan {
+    # The dry-run plan: what the install would build, load and write, in order.
+    param($Context)
+    Write-Host ""
+    Write-Host "================ INSTALL PLAN ================"
+    if ($Context.ModulesDeferred) {
+        Write-Host "Modules:          resolved after the clone (selection all, every module except modules.off)"
+    } else {
+        Write-Host ("Modules on ({0}):" -f @($Context.SelectedModules).Count)
+        Write-Host ("  " + (@($Context.SelectedModules) -join ", "))
+    }
+    if (@($Context.OffModules).Count -gt 0) {
+        Write-Host ("Modules off ({0}): {1}" -f @($Context.OffModules).Count, (@($Context.OffModules) -join ", "))
+    }
+    $step = 0
+    $lines = New-Object System.Collections.ArrayList
+    [void]$lines.Add("repository: clone or verify " + $Context.SourceDir)
+    if ($Context.NoBuild) { [void]$lines.Add("build: skipped (-NoBuild); existing binaries verified") } else { [void]$lines.Add("build: CMake configure + Release build into " + $Context.BuildDir) }
+    if ($Context.ExtractEnabled) { [void]$lines.Add("extraction: client data from " + $Context.ClientDir) } else { [void]$lines.Add("extraction: off; data dir verified") }
+    if ($Context.NoDb) {
+        [void]$lines.Add("databases: skipped (-NoDb)")
+    } else {
+        if ($Context.BackupEnabled) { [void]$lines.Add("databases: backup of those that exist of " + (@($Context.DbNames) -join ", ") + " into " + $Context.BackupDir) }
+        [void]$lines.Add("databases: stock vmangos base (setup_databases.ps1) + core migrations")
+        switch -CaseSensitive ($Context.WorldSource) {
+            "pipeline" {
+                $work = Get-PipelineWorkDbs -Context $Context
+                if ($Context.PipeBuildSource) {
+                    [void]$lines.Add("world: build Tortoise source " + $Context.PipeSourceDb + " from " + $Context.PipeSqlDir)
+                }
+                [void]$lines.Add(("world: conversion pipeline {0} -> work dbs {1}, {2}, {3} -> {4}" -f $Context.PipeSourceDb, $work.SrcLive, $work.Vm, $work.Target, $Context.DbNames[0]))
+                if ($Context.PipeLiveDb -eq "") { [void]$lines.Add("world: no live_db; live_overlay check SKIP") } else { [void]$lines.Add("world: live db " + $Context.PipeLiveDb) }
+            }
+            "dump" { [void]$lines.Add("world: import converted dump " + $Context.DumpFile) }
+            "stock" { [void]$lines.Add("world: stock vmangos world (rows package if mod-tortoise-db-scripts is on)") }
+        }
+        if ($Context.ModuleSql) { [void]$lines.Add("module SQL: data/sql of the selected modules") } else { [void]$lines.Add("module SQL: off") }
+        if ($Context.Bots -cne "off") { [void]$lines.Add("bots SQL: bots module world SQL") }
+    }
+    [void]$lines.Add("server layout: binaries, selected module DLLs + configs, generated configs in " + (Join-Path $Context.ServerDir "etc"))
+    if ($Context.NoDb -or -not $Context.GatesEnabled) {
+        [void]$lines.Add("self-check gates: OFF")
+    } else {
+        $gateNames = New-Object System.Collections.ArrayList
+        if ($Context.GateGsai) { [void]$gateNames.Add("generic_spell_ai") }
+        if ($Context.GateCarry) { [void]$gateNames.Add("carry_src") }
+        if ($Context.GateLive) { [void]$gateNames.Add("live_overlay") }
+        [void]$gateNames.Add("bots_rows_excluded")
+        if ($Context.GateBg) { [void]$gateNames.Add("bg_safe_locs") }
+        if ($Context.GateBoot) { [void]$gateNames.Add("boot_gate") }
+        [void]$lines.Add("self-check gates: " + (@($gateNames) -join ", ") + " (any FAIL stops before the start)")
+    }
+    [void]$lines.Add("logon rows + first account")
+    if ($Context.NoStart) { [void]$lines.Add("start: skipped (-NoStart)") } else { [void]$lines.Add("start: realmd + mangosd, boot checks") }
+    foreach ($line in $lines) {
+        $step++
+        Write-Host ("  {0,2}. {1}" -f $step, $line)
+    }
 }
 
 function Invoke-Preflight {
@@ -825,10 +1032,26 @@ function Invoke-Preflight {
         $root = Resolve-ConfigPath -Path $rootRaw -Root $configDir
     }
 
-    $selection = [string](Get-JsonValue $config "selection" "")
-    $allowedSelections = @("mcm", "rows", "cpp", "both")
+    $selection = [string](Get-JsonValue $config "selection" "all")
+    $allowedSelections = @("all", "mcm", "rows", "cpp", "both")
     if (-not ($allowedSelections -ccontains $selection)) {
-        throw ("Invalid selection '{0}'. Expected one of exactly: mcm, rows, cpp, both." -f $selection)
+        throw ("Invalid selection '{0}'. Expected one of exactly: all (default), mcm, rows, cpp, both." -f $selection)
+    }
+    $modulesSection = Get-JsonValue $config "modules" $null
+    $offModules = New-Object System.Collections.ArrayList
+    $offRaw = Get-JsonValue $modulesSection "off" $null
+    if ($null -ne $offRaw) {
+        foreach ($offEntry in @($offRaw)) {
+            $offName = ([string]$offEntry).Trim()
+            if ($offName -eq "") { continue }
+            if ($offName -notmatch '^[A-Za-z0-9_.-]+$') {
+                throw ("modules.off entry is not a module folder name: '{0}'" -f $offName)
+            }
+            if (-not $offModules.Contains($offName)) { [void]$offModules.Add($offName) }
+        }
+    }
+    if ($offModules.Count -gt 0 -and $selection -cne "all") {
+        throw ("modules.off is used only by selection 'all' (selection is '{0}'); empty it or use selection 'all'." -f $selection)
     }
 
     $bots = [string](Get-JsonValue $config "bots" "off")
@@ -929,6 +1152,51 @@ function Invoke-Preflight {
     $mysqldumpCfgResolved = Resolve-ConfigPath -Path $mysqldumpCfgRaw -Root $root
     $dbNames = @($dbPrefix, ($dbPrefix + "_characters"), ($dbPrefix + "_logon"), ($dbPrefix + "_logs"))
 
+    # database.world: where the world content comes from (docs/INSTALLER-V2.md).
+    $worldCfg = Get-JsonValue $dbCfg "world" $null
+    $worldSource = [string](Get-JsonValue $worldCfg "source" "pipeline")
+    if (@("pipeline", "dump", "stock") -cnotcontains $worldSource) {
+        throw ("database.world.source must be pipeline (default), dump or stock (got '{0}')." -f $worldSource)
+    }
+    $moduleSql = ConvertTo-ConfigBool -Value (Get-JsonValue $worldCfg "module_sql" $null) -Default $true -Name "database.world.module_sql"
+    $pipelineCfg = Get-JsonValue $worldCfg "pipeline" $null
+    $pipeSourceDb = [string](Get-JsonValue $pipelineCfg "source_db" "tw_world_src")
+    $pipeLiveDb = [string](Get-JsonValue $pipelineCfg "live_db" "")
+    $pipeSqlDirRaw = [string](Get-JsonValue $pipelineCfg "tortoise_sql_dir" "")
+    $pipeTableListRaw = [string](Get-JsonValue $pipelineCfg "table_list" "")
+    $pipeWorkPrefix = [string](Get-JsonValue $pipelineCfg "work_prefix" "")
+    $pipeRunDirRaw = [string](Get-JsonValue $pipelineCfg "run_dir" "")
+    $pipeKeepWork = ConvertTo-ConfigBool -Value (Get-JsonValue $pipelineCfg "keep_work_dbs" $null) -Default $false -Name "database.world.pipeline.keep_work_dbs"
+    if ([string]::IsNullOrWhiteSpace($pipeWorkPrefix)) {
+        $pipeWorkPrefix = "vmlin_" + $dbPrefix
+    }
+    if ($pipeWorkPrefix -notmatch '^(vmlin_|t1_)[A-Za-z0-9_]+$') {
+        throw ("database.world.pipeline.work_prefix must match ^(vmlin_|t1_)[A-Za-z0-9_]+$ (convert_run.py accepts only those target names); got '{0}'." -f $pipeWorkPrefix)
+    }
+    foreach ($dbNameCheck in @($pipeSourceDb, $pipeLiveDb)) {
+        if ($dbNameCheck -ne "" -and $dbNameCheck -notmatch '^[A-Za-z0-9_]+$') {
+            throw ("database.world.pipeline database names must match ^[A-Za-z0-9_]+$ (got '{0}')." -f $dbNameCheck)
+        }
+    }
+    $dumpCfg = Get-JsonValue $worldCfg "dump" $null
+    $dumpFileRaw = [string](Get-JsonValue $dumpCfg "file" "")
+    $dumpSha = ([string](Get-JsonValue $dumpCfg "sha256" "")).Trim().ToUpperInvariant()
+
+    $gatesCfg = Get-JsonValue $config "gates" $null
+    $gatesEnabled = ConvertTo-ConfigBool -Value (Get-JsonValue $gatesCfg "enabled" $null) -Default $true -Name "gates.enabled"
+    $gateBoot = ConvertTo-ConfigBool -Value (Get-JsonValue $gatesCfg "boot_gate" $null) -Default $true -Name "gates.boot_gate"
+    $gateCarry = ConvertTo-ConfigBool -Value (Get-JsonValue $gatesCfg "carry_src" $null) -Default $true -Name "gates.carry_src"
+    $gateBg = ConvertTo-ConfigBool -Value (Get-JsonValue $gatesCfg "bg_safe_locs" $null) -Default $true -Name "gates.bg_safe_locs"
+    $gateGsai = ConvertTo-ConfigBool -Value (Get-JsonValue $gatesCfg "generic_spell_ai" $null) -Default $true -Name "gates.generic_spell_ai"
+    $gateLive = ConvertTo-ConfigBool -Value (Get-JsonValue $gatesCfg "live_overlay" $null) -Default $true -Name "gates.live_overlay"
+    $gateBootMaxErrors = -1
+    $gateBootMaxRaw = Get-JsonValue $gatesCfg "boot_max_errors" $null
+    if ($null -ne $gateBootMaxRaw) { $gateBootMaxErrors = [int]$gateBootMaxRaw }
+    $gateBootWait = 300
+    $gateBootWaitRaw = Get-JsonValue $gatesCfg "boot_wait" $null
+    if ($null -ne $gateBootWaitRaw) { $gateBootWait = [int]$gateBootWaitRaw }
+    $gateCarrySourceDb = [string](Get-JsonValue $gatesCfg "carry_source_db" "")
+
     $backupSection = Get-JsonValue $config "backup" $null
     $backupEnabled = ConvertTo-ConfigBool -Value (Get-JsonValue $backupSection "enabled" $null) -Default $true -Name "backup.enabled"
     $backupDirRaw = [string](Get-JsonValue $backupSection "dir" "")
@@ -1019,6 +1287,34 @@ function Invoke-Preflight {
         MysqlExe              = ""
         MysqldumpExe          = ""
         CppModules            = @()
+        OffModules            = $offModules.ToArray()
+        DiscoveredModules     = @()
+        SelectedModules       = @()
+        ModulesDeferred       = $false
+        WorldSource           = $worldSource
+        ModuleSql             = $moduleSql
+        PipeSourceDb          = $pipeSourceDb
+        PipeLiveDb            = $pipeLiveDb
+        PipeSqlDir            = (Resolve-ConfigPath -Path $pipeSqlDirRaw -Root $root)
+        PipeTableList         = (Resolve-ConfigPath -Path $pipeTableListRaw -Root $root)
+        PipeWorkPrefix        = $pipeWorkPrefix
+        PipeRunDir            = (Resolve-ConfigPath -Path $pipeRunDirRaw -Root $root)
+        PipeKeepWork          = $pipeKeepWork
+        PipeBuildSource       = $false
+        DumpFile              = (Resolve-ConfigPath -Path $dumpFileRaw -Root $root)
+        DumpSha256            = $dumpSha
+        GatesEnabled          = ($gatesEnabled -and -not [bool]$NoGates)
+        GateBoot              = $gateBoot
+        GateCarry             = $gateCarry
+        GateBg                = $gateBg
+        GateGsai              = $gateGsai
+        GateLive              = $gateLive
+        GateBootMaxErrors     = $gateBootMaxErrors
+        GateBootWait          = $gateBootWait
+        GateCarrySourceDb     = $gateCarrySourceDb
+        GateResults           = (New-Object System.Collections.ArrayList)
+        DbToolsDir            = (Join-Path $dbRepoDir "tools\db")
+        NoGates               = [bool]$NoGates
         NoExtract             = [bool]$NoExtract
         NoBuild               = [bool]$NoBuild
         NoDb                  = [bool]$NoDb
@@ -1114,7 +1410,7 @@ function Invoke-Preflight {
     if (-not $ctx.NoDb) {
         $ctx.MysqlExe = Resolve-ExePath -ConfiguredPath $mysqlCfgResolved -CommandName "mysql" -Label "MySQL client (database.mysql)"
         $ctx.MysqldumpExe = Resolve-ExePath -ConfiguredPath $mysqldumpCfgResolved -CommandName "mysqldump" -Label "mysqldump (database.mysqldump)"
-        $needPython = ($ctx.Selection -ceq "rows" -or $ctx.Selection -ceq "both") -or (-not [string]::IsNullOrEmpty($ctx.AccountUsername))
+        $needPython = ($ctx.Selection -ceq "rows" -or $ctx.Selection -ceq "both" -or $ctx.Selection -ceq "all") -or (-not [string]::IsNullOrEmpty($ctx.AccountUsername)) -or ($ctx.WorldSource -cne "stock") -or $ctx.GatesEnabled
         if ($needPython) {
             $ctx.PythonExe = Resolve-ExePath -ConfiguredPath "" -CommandName "python" -Label "Python 3 (python)"
         }
@@ -1145,44 +1441,16 @@ function Invoke-Preflight {
     $ctx.CmakeGenerator = $generatorInfo.Generator
     $ctx.CmakeArch = $generatorInfo.Arch
 
-    $cmakeArgs = New-Object System.Collections.ArrayList
-    [void]$cmakeArgs.Add("-DCMAKE_BUILD_TYPE=Release")
-    switch -CaseSensitive ($ctx.Selection) {
-        "mcm" {
-            [void]$cmakeArgs.Add("-DMODULES=disabled")
-        }
-        "rows" {
-            [void]$cmakeArgs.Add("-DMODULES=disabled")
-            [void]$cmakeArgs.Add("-DMODULE_MOD_TORTOISE_DB_SCRIPTS=dynamic")
-        }
-        "cpp" {
-            [void]$cmakeArgs.Add("-DMODULES=disabled")
-            [void]$cmakeArgs.Add("-DMCM_CPP_COMPILES=ON")
-        }
-        "both" {
-            [void]$cmakeArgs.Add("-DMODULES=disabled")
-            [void]$cmakeArgs.Add("-DMCM_CPP_COMPILES=ON")
-            [void]$cmakeArgs.Add("-DMODULE_MOD_TORTOISE_DB_SCRIPTS=dynamic")
-        }
-    }
-    if ($ctx.Bots -cne "off") {
-        [void]$cmakeArgs.Add("-DMODULE_TORTOISEBOTS=" + $ctx.Bots)
-    }
-    if ($ctx.ExtractEnabled) {
-        [void]$cmakeArgs.Add("-DBUILD_EXTRACTORS=ON")
-    }
-    $ctx.CmakeArgs = $cmakeArgs.ToArray()
-
-    if ($ctx.Selection -ceq "cpp" -or $ctx.Selection -ceq "both") {
-        if (Test-Path -LiteralPath $ctx.SourceDir -PathType Container) {
-            $ctx.CppModules = @(Get-CppModules -SourceDir $ctx.SourceDir)
-        } else {
-            $ctx.CppModules = @()
-        }
+    $sourceReady = Test-Path -LiteralPath $ctx.SourceDir -PathType Container
+    if (($ctx.Selection -ceq "cpp" -or $ctx.Selection -ceq "both") -and $sourceReady) {
+        $ctx.CppModules = @(Get-CppModules -SourceDir $ctx.SourceDir)
     } else {
         $ctx.CppModules = @()
     }
+    # On a fresh checkout the module list (and the per-module CMake flags) is resolved again after the clone.
+    Resolve-ModuleSelection -Context $ctx
 
+    Test-WorldPreflight -Context $ctx
     return $ctx
 }
 
@@ -1256,12 +1524,19 @@ function Invoke-RepoPrep {
         $Context.CppModules = @(Get-CppModules -SourceDir $Context.SourceDir)
         if (@($Context.CppModules).Count -eq 0) {
             Write-Host "C++ module list (modules/COMPILES.txt) is empty; only core targets will be built."
-        } else {
-            Write-Host ("C++ modules selected: " + (@($Context.CppModules) -join ", "))
         }
     } else {
         $Context.CppModules = @()
     }
+    Resolve-ModuleSelection -Context $Context
+    if ($Context.ModulesDeferred) {
+        throw ("Selection 'all' could not discover modules after the repository step under {0}." -f (Join-Path $Context.SourceDir "modules"))
+    }
+    Write-Host ("Modules selected ({0}): {1}" -f @($Context.SelectedModules).Count, (@($Context.SelectedModules) -join ", "))
+    if (@($Context.OffModules).Count -gt 0) {
+        Write-Host ("Modules off ({0}): {1}" -f @($Context.OffModules).Count, (@($Context.OffModules) -join ", "))
+    }
+    Test-DbToolsPresent -Context $Context
 }
 
 function Remove-StaleBotsLink {
@@ -1328,6 +1603,15 @@ function Invoke-Build {
     Write-Host "CMake configure completed."
 
     $targets = @(Get-BuildTargets -Context $Context)
+    if ($Context.Selection -ceq "all") {
+        # The whole configured tree (every enabled module, extractors when on); the per-target list is
+        # still used below to verify the outputs.
+        if ($Context.CmakeGenerator -like "Visual Studio*") {
+            $targets = @("ALL_BUILD")
+        } else {
+            $targets = @("all")
+        }
+    }
     Write-Host ("Build targets (Release): " + ($targets -join " "))
     $buildArgs = New-Object System.Collections.ArrayList
     [void]$buildArgs.Add("--build"); [void]$buildArgs.Add($Context.BuildDir)
@@ -1346,6 +1630,17 @@ function Invoke-Build {
             throw ("Build did not produce required core executable: {0}" -f $exePath)
         }
     }
+    $modulesRelease = Join-Path $Context.SourceDir "bin\modules\Release"
+    $missingDlls = New-Object System.Collections.ArrayList
+    foreach ($moduleName in @($Context.SelectedModules)) {
+        if (-not (Test-Path -LiteralPath (Join-Path $modulesRelease ($moduleName + ".dll")) -PathType Leaf)) {
+            [void]$missingDlls.Add($moduleName)
+        }
+    }
+    if ($missingDlls.Count -gt 0) {
+        throw ("Build did not produce the DLL of {0} selected module(s) in {1}: {2}" -f $missingDlls.Count, $modulesRelease, (@($missingDlls) -join ", "))
+    }
+    Write-Host ("Module DLLs present: {0} of {0} selected." -f @($Context.SelectedModules).Count)
 }
 
 function Invoke-Extraction {
@@ -1410,6 +1705,633 @@ function Invoke-Extraction {
         $counts[$name] = Get-FileCount -Path (Join-Path $Context.DataDir $name)
     }
     Write-Host ("Data layout ready: 5875/{{dbc,maps,vmaps,mmaps}} -> top-level folders. Counts: dbc={0} maps={1} vmaps={2} mmaps={3}" -f $counts["dbc"], $counts["maps"], $counts["vmaps"], $counts["mmaps"])
+}
+
+# ---------------------------------------------------------------------------------------------
+# World content (installer v2, docs/INSTALLER-V2.md): pipeline / dump / stock, module SQL, gates.
+# ---------------------------------------------------------------------------------------------
+
+function Test-DatabaseExists {
+    param($Context, [string]$Database)
+    $sql = "SELECT COUNT(*) FROM information_schema.SCHEMATA WHERE SCHEMA_NAME='" + (ConvertTo-SqlString $Database) + "';"
+    $result = Invoke-MySql -Context $Context -Sql $sql
+    return ($result.StdOut.Trim() -eq "1")
+}
+
+function Get-PipelineWorkDbs {
+    param($Context)
+    $names = [ordered]@{
+        SrcLive = ($Context.PipeWorkPrefix + "_srclive")
+        Vm      = ($Context.PipeWorkPrefix + "_vm")
+        Target  = ($Context.PipeWorkPrefix + "_conv")
+    }
+    return $names
+}
+
+function Get-PipelineRunDir {
+    param($Context)
+    if ([string]::IsNullOrWhiteSpace($Context.PipeRunDir)) {
+        $Context.PipeRunDir = Join-Path $Context.ServerDir ("logs\world-" + $Context.WorldSource + "-" + (Get-Date -Format "yyyyMMdd-HHmmss"))
+    }
+    if (-not (Test-Path -LiteralPath $Context.PipeRunDir -PathType Container)) {
+        New-Item -ItemType Directory -Force -Path $Context.PipeRunDir | Out-Null
+    }
+    return $Context.PipeRunDir
+}
+
+function Test-WorldPreflight {
+    # Validates the world-source inputs before any write (called at the end of the preflight).
+    param($Context)
+    if ($Context.NoDb) {
+        return
+    }
+    switch -CaseSensitive ($Context.WorldSource) {
+        "pipeline" {
+            $hasSource = Test-DatabaseExists -Context $Context -Database $Context.PipeSourceDb
+            if (-not $hasSource) {
+                if ([string]::IsNullOrWhiteSpace($Context.PipeSqlDir)) {
+                    throw ("Pipeline world source: source database '{0}' does not exist on {1}:{2} and database.world.pipeline.tortoise_sql_dir is empty. Load the Tortoise world there, set tortoise_sql_dir to the Tortoise repository's sql/ folder, or use database.world.source=dump." -f $Context.PipeSourceDb, $Context.DbHost, $Context.DbPort)
+                }
+                $baseGlob = @(Get-ChildItem -LiteralPath (Join-Path $Context.PipeSqlDir "base") -Filter "tw_world_*.sql" -File -ErrorAction SilentlyContinue)
+                if ($baseGlob.Count -eq 0) {
+                    throw ("database.world.pipeline.tortoise_sql_dir has no base/tw_world_*.sql files: {0}" -f $Context.PipeSqlDir)
+                }
+                $Context.PipeBuildSource = $true
+                $Context.PipeSourceDb = $Context.PipeWorkPrefix + "_src"
+            }
+            if ($Context.PipeLiveDb -ne "" -and -not (Test-DatabaseExists -Context $Context -Database $Context.PipeLiveDb)) {
+                throw ("database.world.pipeline.live_db '{0}' does not exist on the database server (leave it empty to skip the live checks)." -f $Context.PipeLiveDb)
+            }
+            if ($Context.PipeTableList -ne "" -and -not (Test-Path -LiteralPath $Context.PipeTableList -PathType Leaf)) {
+                throw ("database.world.pipeline.table_list not found: {0}" -f $Context.PipeTableList)
+            }
+            foreach ($dbName in @($Context.DbNames)) {
+                if ($dbName -like ($Context.PipeWorkPrefix + "_*")) {
+                    throw ("database.world.pipeline.work_prefix '{0}' overlaps the target database '{1}'; pick another work_prefix." -f $Context.PipeWorkPrefix, $dbName)
+                }
+            }
+        }
+        "dump" {
+            if ([string]::IsNullOrWhiteSpace($Context.DumpFile)) {
+                throw "database.world.source is dump but database.world.dump.file is empty."
+            }
+            if (-not (Test-Path -LiteralPath $Context.DumpFile -PathType Leaf)) {
+                throw ("World dump not found: {0}" -f $Context.DumpFile)
+            }
+            if ($Context.DumpFile -notmatch '\.sql(\.gz)?$') {
+                throw ("World dump must be a .sql or .sql.gz file: {0}" -f $Context.DumpFile)
+            }
+            if ($Context.DumpSha256 -ne "" -and $Context.DumpSha256 -notmatch '^[0-9A-F]{64}$') {
+                throw "database.world.dump.sha256 must be 64 hex characters (or empty)."
+            }
+        }
+        "stock" { }
+    }
+    if ($Context.GatesEnabled -and $Context.GateCarrySourceDb -ne "" -and -not (Test-DatabaseExists -Context $Context -Database $Context.GateCarrySourceDb)) {
+        throw ("gates.carry_source_db '{0}' does not exist on the database server." -f $Context.GateCarrySourceDb)
+    }
+}
+
+function Test-DbToolsPresent {
+    # The pipeline steps and the gates run the database repository's tools/db scripts.
+    param($Context)
+    if ($Context.NoDb) {
+        return
+    }
+    $needed = New-Object System.Collections.ArrayList
+    if ($Context.WorldSource -ceq "pipeline") {
+        foreach ($name in @("live_overlay.py", "convert_c0.py", "widen_to_source.py", "convert_run.py", "carry_src.py", "generic_spell_ai.py")) {
+            [void]$needed.Add($name)
+        }
+    }
+    if ($Context.GatesEnabled) {
+        foreach ($name in @("bg_safe_locs.py", "boot_gate.py", "carry_src.py", "generic_spell_ai.py")) {
+            if (-not $needed.Contains($name)) { [void]$needed.Add($name) }
+        }
+    }
+    $missing = New-Object System.Collections.ArrayList
+    foreach ($name in $needed) {
+        if (-not (Test-Path -LiteralPath (Join-Path $Context.DbToolsDir $name) -PathType Leaf)) {
+            [void]$missing.Add($name)
+        }
+    }
+    if ($Context.WorldSource -ceq "pipeline") {
+        $repoNewer = Join-Path $Context.DbRepoDir "sql\overlay\90_repo_newer_values.sql"
+        if (-not (Test-Path -LiteralPath $repoNewer -PathType Leaf)) { [void]$missing.Add($repoNewer) }
+    }
+    if (-not (Test-Path -LiteralPath (Join-Path $script:ScriptDir "dbtool_shim.py") -PathType Leaf)) {
+        [void]$missing.Add((Join-Path $script:ScriptDir "dbtool_shim.py"))
+    }
+    if ($missing.Count -gt 0) {
+        throw ("Database repository tools missing in {0}: {1}" -f $Context.DbToolsDir, (@($missing) -join ", "))
+    }
+}
+
+function Get-DbToolEnvironment {
+    param($Context)
+    $envMap = @{
+        DBSHIM_MYSQL      = $Context.MysqlExe
+        DBSHIM_MYSQLDUMP  = $Context.MysqldumpExe
+        DBSHIM_HOST       = $Context.DbHost
+        DBSHIM_PORT       = [string]$Context.DbPort
+        DBSHIM_USER       = $Context.DbUser
+        DBSHIM_PASSWORD   = [string]$Context.DbPassword
+        MCM_MYSQL         = $Context.MysqlExe
+        MCM_MYSQLDUMP     = $Context.MysqldumpExe
+        MCM_DB_HOST       = $Context.DbHost
+        MCM_DB_PORT       = [string]$Context.DbPort
+        MCM_DB_USER       = $Context.DbUser
+        MCM_DB_PASSWORD   = [string]$Context.DbPassword
+        PYTHONIOENCODING  = "utf-8"
+    }
+    return $envMap
+}
+
+function Invoke-DbTool {
+    # Runs tools/db/<Tool> through dbtool_shim.py (configured server, password only in the environment).
+    # The whole output goes to <run dir>/<LogName>; returns the result (ExitCode, Output).
+    param(
+        $Context,
+        [string]$Tool,
+        [string[]]$ToolArgs = @(),
+        [string]$LogName,
+        [switch]$AllowFailure
+    )
+    $runDir = Get-PipelineRunDir -Context $Context
+    $toolPath = Join-Path $Context.DbToolsDir $Tool
+    $shim = Join-Path $script:ScriptDir "dbtool_shim.py"
+    $items = New-Object System.Collections.ArrayList
+    [void]$items.Add($shim)
+    [void]$items.Add($toolPath)
+    foreach ($a in @($ToolArgs)) { [void]$items.Add($a) }
+    $logPath = Join-Path $runDir $LogName
+    Write-Host ("  {0} {1}  (log {2})" -f $Tool, (@($ToolArgs) -join " "), $logPath)
+    $res = Invoke-External -FilePath $Context.PythonExe -ArgumentItems $items.ToArray() -WorkingDirectory $Context.DbRepoDir -Environment (Get-DbToolEnvironment -Context $Context) -AllowFailure
+    Write-Utf8Text -Path $logPath -Text $res.Output
+    if ($res.ExitCode -ne 0 -and -not $AllowFailure) {
+        $tail = $res.Output.Trim()
+        if ($tail.Length -gt 1500) { $tail = $tail.Substring($tail.Length - 1500) }
+        throw ("{0} failed (exit code {1}); log {2}`n{3}" -f $Tool, $res.ExitCode, $logPath, $tail)
+    }
+    return $res
+}
+
+function Get-LastLine {
+    param([string]$Text)
+    $lines = @($Text -split "`r?`n" | Where-Object { $_.Trim() -ne "" })
+    if ($lines.Count -eq 0) { return "" }
+    return $lines[$lines.Count - 1].Trim()
+}
+
+function Add-GateResult {
+    param($Context, [string]$Name, [string]$Status, [string]$Detail, [string]$Log = "")
+    [void]$Context.GateResults.Add([pscustomobject]@{ Name = $Name; Status = $Status; Detail = $Detail; Log = $Log })
+    $color = "Green"
+    if ($Status -eq "FAIL") { $color = "Red" } elseif ($Status -eq "SKIP") { $color = "Yellow" }
+    Write-Host ("  gate {0,-20} {1,-4} {2}" -f $Name, $Status, $Detail) -ForegroundColor $color
+}
+
+function Invoke-GateTool {
+    # One gate = one tools/db check; exit 0 PASS, anything else FAIL (the install stops after all gates).
+    param($Context, [string]$Name, [string]$Tool, [string[]]$ToolArgs, [string]$LogName)
+    $res = Invoke-DbTool -Context $Context -Tool $Tool -ToolArgs $ToolArgs -LogName $LogName -AllowFailure
+    $runDir = Get-PipelineRunDir -Context $Context
+    $status = "PASS"
+    if ($res.ExitCode -ne 0) { $status = "FAIL" }
+    Add-GateResult -Context $Context -Name $Name -Status $status -Detail (Get-LastLine -Text $res.Output) -Log (Join-Path $runDir $LogName)
+}
+
+function Copy-DatabaseInto {
+    # Clone every table of $From into the existing database $Into (mysqldump to a file, then import).
+    param($Context, [string]$From, [string]$Into)
+    $runDir = Get-PipelineRunDir -Context $Context
+    $dumpFile = Join-Path $runDir ("clone-" + $From + ".sql")
+    $dumpArgs = @(
+        "-h", $Context.DbHost, "-P", [string]$Context.DbPort, "-u", $Context.DbUser,
+        "--single-transaction", "--routines", "--triggers", "--events", "--skip-add-locks", "--skip-comments", "--compact", "--hex-blob",
+        ("--result-file=" + $dumpFile), $From
+    )
+    Invoke-External -FilePath $Context.MysqldumpExe -ArgumentItems $dumpArgs -Environment (Get-MySqlEnvironment -Context $Context) | Out-Null
+    Invoke-MySql -Context $Context -Database $Into -InputFile $dumpFile -ExtraArgs @("--max-allowed-packet=512M", "--default-character-set=utf8") | Out-Null
+    Remove-Item -LiteralPath $dumpFile -Force -ErrorAction SilentlyContinue
+}
+
+function Move-DatabaseTables {
+    # Replace the world database $Into by the tables of $From (RENAME TABLE across schemas, same server).
+    param($Context, [string]$From, [string]$Into)
+    $fromEsc = ConvertTo-SqlString $From
+    $extra = Invoke-MySql -Context $Context -Sql ("SELECT (SELECT COUNT(*) FROM information_schema.VIEWS WHERE TABLE_SCHEMA='" + $fromEsc + "') + (SELECT COUNT(*) FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA='" + $fromEsc + "');")
+    if ([int]($extra.StdOut.Trim()) -ne 0) {
+        throw ("Database '{0}' has views or triggers; RENAME TABLE cannot move it. Not moved." -f $From)
+    }
+    $list = Invoke-MySql -Context $Context -Sql ("SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA='" + $fromEsc + "' AND TABLE_TYPE='BASE TABLE' ORDER BY TABLE_NAME;")
+    $tables = @($list.StdOut -split "`r?`n" | ForEach-Object { $_.Trim() } | Where-Object { $_ -ne "" })
+    if ($tables.Count -eq 0) {
+        throw ("Database '{0}' has no tables to move." -f $From)
+    }
+    Invoke-MySql -Context $Context -Sql ("DROP DATABASE IF EXISTS ``" + $Into + "``; CREATE DATABASE ``" + $Into + "`` DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;") | Out-Null
+    $batch = New-Object System.Collections.ArrayList
+    foreach ($table in $tables) {
+        [void]$batch.Add("``" + $From + "``.``" + $table + "`` TO ``" + $Into + "``.``" + $table + "``")
+        if ($batch.Count -ge 50) {
+            Invoke-MySql -Context $Context -Sql ("RENAME TABLE " + (@($batch) -join ", ") + ";") | Out-Null
+            $batch.Clear()
+        }
+    }
+    if ($batch.Count -gt 0) {
+        Invoke-MySql -Context $Context -Sql ("RENAME TABLE " + (@($batch) -join ", ") + ";") | Out-Null
+    }
+    $left = Get-TableCount -Context $Context -Database $From
+    if ($left -ne 0) {
+        throw ("Moving tables {0} -> {1} left {2} table(s) behind." -f $From, $Into, $left)
+    }
+    Invoke-MySql -Context $Context -Sql ("DROP DATABASE ``" + $From + "``;") | Out-Null
+    Write-Host ("World database '{0}' now holds the {1} converted tables." -f $Into, $tables.Count)
+}
+
+function Get-RowsPackageFiles {
+    # The import package files of mod-tortoise-db-scripts, in apply.py order (NN_*.sql by name).
+    param($Context)
+    $importDir = Join-Path $Context.SourceDir "modules\mod-tortoise-db-scripts\sql\import"
+    if (-not (Test-Path -LiteralPath $importDir -PathType Container)) {
+        throw ("Rows import package not found: {0}" -f $importDir)
+    }
+    return @(Get-FilesOrdinal -Dir $importDir -Filter "*.sql" | Where-Object { $_.Name -match '^[0-9]{2}_' })
+}
+
+function Build-PipelineSourceDb {
+    # The Tortoise repository world (base + dated world updates + wip updates), like the lab's repo-world build.
+    param($Context)
+    $db = $Context.PipeSourceDb
+    $runDir = Get-PipelineRunDir -Context $Context
+    Write-Host ("Building the Tortoise source database '{0}' from {1}..." -f $db, $Context.PipeSqlDir)
+    Invoke-MySql -Context $Context -Sql ("CREATE DATABASE ``" + $db + "`` DEFAULT CHARACTER SET utf8mb4;") | Out-Null
+    $groups = @(
+        @{ Kind = "base"; Files = @(Get-FilesOrdinal -Dir (Join-Path $Context.PipeSqlDir "base") -Filter "tw_world_*.sql") },
+        @{ Kind = "update"; Files = @(Get-FilesOrdinal -Dir (Join-Path $Context.PipeSqlDir "database_updates\world") -Filter "*.sql") },
+        @{ Kind = "wip"; Files = @(Get-FilesOrdinal -Dir (Join-Path $Context.PipeSqlDir "wip_updates") -Filter "*.sql") }
+    )
+    $errLog = New-Object System.Collections.ArrayList
+    $count = 0
+    foreach ($group in $groups) {
+        foreach ($file in @($group.Files)) {
+            $res = Invoke-MySql -Context $Context -Database $db -InputFile $file.FullName -ExtraArgs @("--force", "--max-allowed-packet=512M", "--default-character-set=utf8mb4") -AllowFailure
+            $count++
+            $err = $res.StdErr.Trim()
+            if ($res.ExitCode -ne 0 -or $err -ne "") {
+                if ($err.Length -gt 500) { $err = $err.Substring(0, 500) }
+                [void]$errLog.Add($group.Kind + " " + $file.Name + ": " + $err)
+            }
+        }
+    }
+    $logPath = Join-Path $runDir "source-build.log"
+    Write-Utf8Lines -Path $logPath -Lines (@($errLog) + @("FILES $count", "ERRFILES " + $errLog.Count))
+    Write-Host ("Source database built: {0} files, {1} with errors (log {2})." -f $count, $errLog.Count, $logPath)
+}
+
+function Invoke-WorldPipeline {
+    # Stock vmangos world (setup_databases.ps1) -> conversion of the Tortoise source -> world database.
+    # Same chain as tools/db/regen_world_live.sh of the database repository, on the configured server.
+    param($Context)
+    Write-Step "World content: conversion pipeline (source '$($Context.PipeSourceDb)')"
+    $world = $Context.DbNames[0]
+    $work = Get-PipelineWorkDbs -Context $Context
+    $runDir = Get-PipelineRunDir -Context $Context
+    $importDir = Join-Path $Context.SourceDir "modules\mod-tortoise-db-scripts\sql\import"
+
+    $workList = @($work.SrcLive, $work.Vm, $work.Target)
+    if ($Context.PipeBuildSource) { $workList = @($Context.PipeSourceDb) + $workList }
+    foreach ($db in $workList) {
+        if (Test-DatabaseExists -Context $Context -Database $db) {
+            if (-not $Context.ForceDb) {
+                throw ("Pipeline work database '{0}' already exists (left by an earlier run). Re-run with -ForceDb to drop it, or set database.world.pipeline.work_prefix." -f $db)
+            }
+            Invoke-MySql -Context $Context -Sql ("DROP DATABASE ``" + $db + "``;") | Out-Null
+            Write-Host ("Dropped leftover pipeline work database {0} (-ForceDb)." -f $db)
+        }
+    }
+    if ($Context.PipeBuildSource) {
+        Build-PipelineSourceDb -Context $Context
+    }
+
+    Write-Host "1/8 live-only rows staged into the source copy"
+    Invoke-DbTool -Context $Context -Tool "live_overlay.py" -ToolArgs @("stage", "--src", $Context.PipeSourceDb, "--dst", $work.SrcLive) -LogName "live-stage.log" | Out-Null
+    Write-Host "2/8 C0 schema layer"
+    Invoke-DbTool -Context $Context -Tool "convert_c0.py" -ToolArgs @("--src", $work.SrcLive, "--base", $world, "--dst", $work.Vm, "--out", (Join-Path $runDir "c0")) -LogName "c0.log" | Out-Null
+    Write-Host "3/8 clone of the stock world, widened to the source shape"
+    Invoke-MySql -Context $Context -Sql ("CREATE DATABASE ``" + $work.Target + "`` DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;") | Out-Null
+    Copy-DatabaseInto -Context $Context -From $world -Into $work.Target
+    Invoke-DbTool -Context $Context -Tool "widen_to_source.py" -ToolArgs @("--src", $work.Vm, "--dst", $work.Target) -LogName "widen.log" | Out-Null
+
+    $packageFiles = @(Get-RowsPackageFiles -Context $Context)
+    $preNames = @("00_schema.sql", "10_conditions.sql", "20_generic_scripts.sql", "30_hook_tables.sql")
+    $overlayNames = @("40_references.sql", "45_condition_content.sql", "46_script_tables.sql", "47_legacy_shadow_rows.sql", "48_vmangos_parity_flags.sql", "53_raid_script_name_shadow.sql", "90_state.sql")
+    Write-Host "4/8 rows package schema layers (00-30)"
+    foreach ($name in $preNames) {
+        Invoke-MySql -Context $Context -Database $work.Target -InputFile (Join-Path $importDir $name) | Out-Null
+    }
+    Write-Host "5/8 converters C1,C3,C2,C4,C5,C7,C6"
+    $convertArgs = New-Object System.Collections.ArrayList
+    foreach ($a in @("--base-db", $world, "--source-db", $work.Vm, "--target-db", $work.Target, "--reuse", "--groups", "C1,C3,C2,C4,C5,C7,C6", "--out", (Join-Path $runDir "convert"))) {
+        [void]$convertArgs.Add($a)
+    }
+    if ($Context.PipeTableList -ne "") {
+        [void]$convertArgs.Add("--table-list"); [void]$convertArgs.Add($Context.PipeTableList)
+    }
+    Invoke-DbTool -Context $Context -Tool "convert_run.py" -ToolArgs $convertArgs.ToArray() -LogName "convert.log" | Out-Null
+    Write-Host "6/8 package overlays, repo-newer values, package follow-ups"
+    foreach ($name in $overlayNames) {
+        Invoke-MySql -Context $Context -Database $work.Target -InputFile (Join-Path $importDir $name) | Out-Null
+    }
+    Invoke-MySql -Context $Context -Database $work.Target -InputFile (Join-Path $Context.DbRepoDir "sql\overlay\90_repo_newer_values.sql") | Out-Null
+    foreach ($file in $packageFiles) {
+        if (($preNames -ccontains $file.Name) -or ($overlayNames -ccontains $file.Name)) { continue }
+        Invoke-MySql -Context $Context -Database $work.Target -InputFile $file.FullName | Out-Null
+        Write-Host ("  package follow-up {0}" -f $file.Name)
+    }
+    Write-Host "7/8 carry_src apply (last write of the conversion) and the conversion gates"
+    Invoke-DbTool -Context $Context -Tool "carry_src.py" -ToolArgs @("apply", "--source-db", $work.Vm, "--db", $work.Target) -LogName "carry-apply.log" | Out-Null
+    if ($Context.GatesEnabled) {
+        $gsaiSource = $Context.PipeLiveDb
+        if ($gsaiSource -eq "") { $gsaiSource = $Context.PipeSourceDb }
+        if ($Context.GateGsai) {
+            Invoke-GateTool -Context $Context -Name "generic_spell_ai" -Tool "generic_spell_ai.py" -ToolArgs @("check", "--db", $work.Target, "--source-db", $gsaiSource) -LogName "gate-generic-spell-ai.log"
+        }
+        if ($Context.GateCarry) {
+            Invoke-GateTool -Context $Context -Name "carry_src check" -Tool "carry_src.py" -ToolArgs @("check", "--source-db", $work.Vm, "--db", $work.Target) -LogName "gate-carry-check.log"
+            Invoke-GateTool -Context $Context -Name "carry_src origin" -Tool "carry_src.py" -ToolArgs @("origin", "--source-db", $work.SrcLive, "--db", $work.Target) -LogName "gate-carry-origin.log"
+        }
+        if ($Context.GateLive) {
+            if ($Context.PipeLiveDb -ne "") {
+                Invoke-GateTool -Context $Context -Name "live_overlay" -Tool "live_overlay.py" -ToolArgs @("check", "--db", $work.Target, "--cur", $Context.PipeLiveDb) -LogName "gate-live-overlay.log"
+            } else {
+                Add-GateResult -Context $Context -Name "live_overlay" -Status "SKIP" -Detail "no database.world.pipeline.live_db (the check derives the carried rows from the live world)"
+            }
+        }
+    }
+    Write-Host "8/8 converted world moved into the world database"
+    Move-DatabaseTables -Context $Context -From $work.Target -Into $world
+    if (-not $Context.PipeKeepWork) {
+        $dropList = @($work.SrcLive, $work.Vm)
+        if ($Context.PipeBuildSource) { $dropList = @($Context.PipeSourceDb) + $dropList }
+        foreach ($db in $dropList) {
+            Invoke-MySql -Context $Context -Sql ("DROP DATABASE IF EXISTS ``" + $db + "``;") | Out-Null
+        }
+        Write-Host ("Dropped pipeline work databases: {0} (keep_work_dbs=false)." -f ($dropList -join ", "))
+    }
+    if (-not (Test-TableExists -Context $Context -Database $world -Table "migrations")) {
+        throw ("Converted world '{0}' has no migrations table." -f $world)
+    }
+}
+
+function Expand-GzipFile {
+    param([string]$Source, [string]$Destination)
+    $inStream = [System.IO.File]::OpenRead($Source)
+    try {
+        $gz = New-Object System.IO.Compression.GZipStream($inStream, [System.IO.Compression.CompressionMode]::Decompress)
+        try {
+            $outStream = [System.IO.File]::Create($Destination)
+            try { $gz.CopyTo($outStream) } finally { $outStream.Dispose() }
+        } finally { $gz.Dispose() }
+    } finally { $inStream.Dispose() }
+}
+
+function Invoke-WorldDump {
+    # Stock world -> replaced by a published converted world dump (a mysqldump of the pipeline result).
+    param($Context)
+    Write-Step "World content: converted world dump $($Context.DumpFile)"
+    $world = $Context.DbNames[0]
+    $runDir = Get-PipelineRunDir -Context $Context
+    if ($Context.DumpSha256 -ne "") {
+        $hash = (Get-FileHash -LiteralPath $Context.DumpFile -Algorithm SHA256).Hash.ToUpperInvariant()
+        if ($hash -ne $Context.DumpSha256) {
+            throw ("World dump SHA-256 mismatch: file {0}, expected {1}." -f $hash, $Context.DumpSha256)
+        }
+        Write-Host "Dump SHA-256 verified."
+    } else {
+        Write-Host "No database.world.dump.sha256 configured; the dump is not verified." -ForegroundColor Yellow
+    }
+    $manifest = $Context.DumpFile + ".manifest.json"
+    if (Test-Path -LiteralPath $manifest -PathType Leaf) {
+        Write-Host ("Dump manifest: " + ([System.IO.File]::ReadAllText($manifest).Trim()))
+    }
+    $sqlFile = $Context.DumpFile
+    $tempFile = ""
+    if ($Context.DumpFile -match '\.gz$') {
+        $tempFile = Join-Path $runDir "world-dump.sql"
+        Write-Host ("Decompressing to {0}..." -f $tempFile)
+        Expand-GzipFile -Source $Context.DumpFile -Destination $tempFile
+        $sqlFile = $tempFile
+    }
+    Invoke-MySql -Context $Context -Sql ("DROP DATABASE IF EXISTS ``" + $world + "``; CREATE DATABASE ``" + $world + "`` DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;") | Out-Null
+    Invoke-MySql -Context $Context -Database $world -InputFile $sqlFile -ExtraArgs @("--max-allowed-packet=512M") | Out-Null
+    if ($tempFile -ne "") { Remove-Item -LiteralPath $tempFile -Force -ErrorAction SilentlyContinue }
+    $tables = Get-TableCount -Context $Context -Database $world
+    if (-not (Test-TableExists -Context $Context -Database $world -Table "migrations")) {
+        throw ("World dump loaded into '{0}' ({1} tables) has no migrations table: not a converted world dump." -f $world, $tables)
+    }
+    Write-Host ("World dump loaded: {0} tables in {1}." -f $tables, $world)
+    if ($Context.GatesEnabled) {
+        if ($Context.GateGsai) {
+            Invoke-GateTool -Context $Context -Name "generic_spell_ai" -Tool "generic_spell_ai.py" -ToolArgs @("check", "--db", $world) -LogName "gate-generic-spell-ai.log"
+        }
+        if ($Context.GateCarry) {
+            if ($Context.GateCarrySourceDb -ne "") {
+                Invoke-GateTool -Context $Context -Name "carry_src check" -Tool "carry_src.py" -ToolArgs @("check", "--source-db", $Context.GateCarrySourceDb, "--db", $world) -LogName "gate-carry-check.log"
+            } else {
+                Add-GateResult -Context $Context -Name "carry_src check" -Status "SKIP" -Detail "dump route without gates.carry_source_db (the dump producer ran it; see the dump manifest)"
+            }
+        }
+        if ($Context.GateLive) {
+            Add-GateResult -Context $Context -Name "live_overlay" -Status "SKIP" -Detail "dump route (checked by the dump producer)"
+        }
+    }
+}
+
+function Invoke-WorldStock {
+    # Plain vmangos world (installer v1 behaviour); the rows package is imported when mod-tortoise-db-scripts is selected.
+    param($Context)
+    Write-Step "World content: stock vmangos world"
+    if (-not (Test-ModuleSelected -Context $Context -ModuleName "mod-tortoise-db-scripts")) {
+        Write-Host "Rows package not imported (mod-tortoise-db-scripts is not selected)."
+        return
+    }
+    $moduleTables = Join-Path $Context.SourceDir "modules\mod-tortoise-db-scripts\sql\module_tables.sql"
+    if (-not (Test-Path -LiteralPath $moduleTables -PathType Leaf)) {
+        throw ("Rows SQL schema not found: {0}" -f $moduleTables)
+    }
+    Invoke-MySql -Context $Context -Database $Context.DbNames[0] -InputFile $moduleTables | Out-Null
+    Write-Host "Imported rows module tables from $moduleTables."
+
+    $importDir = Join-Path $Context.SourceDir "modules\mod-tortoise-db-scripts\sql\import"
+    $applyPy = Join-Path $importDir "apply.py"
+    if (-not (Test-Path -LiteralPath $applyPy -PathType Leaf)) {
+        throw ("Rows import helper not found: {0}" -f $applyPy)
+    }
+    $applyArgs = @($applyPy, "--db", $Context.DbNames[0], "--host", $Context.DbHost, "--port", [string]$Context.DbPort, "--user", $Context.DbUser, "--mysql", $Context.MysqlExe)
+    $applyEnv = @{ TW_DB_PASSWORD = [string]$Context.DbPassword }
+    $applyResult = Invoke-CommandChecked -FilePath $Context.PythonExe -ArgumentItems $applyArgs -Environment $applyEnv -Label "rows import apply.py" -SuppressOutput
+    $applyOutput = $applyResult.StdOut + "`n" + $applyResult.StdErr
+    if ($applyOutput -notmatch 'PACKAGE PASS') {
+        throw ("Rows import did not report PACKAGE PASS.`n" + $applyOutput.Trim())
+    }
+    # The expected counts are the package's own EXPECTED.txt (they change with the package).
+    $expectedPath = Join-Path $importDir "EXPECTED.txt"
+    $checked = New-Object System.Collections.ArrayList
+    foreach ($line in [System.IO.File]::ReadAllLines($expectedPath)) {
+        if ($line -notmatch '^\s*(conditions|generic_scripts|mcm_condition_map)\s*=\s*([0-9]+)\s*$') { continue }
+        $tableName = $Matches[1]
+        $expectedCount = $Matches[2]
+        $countResult = Invoke-MySql -Context $Context -Database $Context.DbNames[0] -Sql ("SELECT COUNT(*) FROM " + $tableName + ";")
+        $actualCount = $countResult.StdOut.Trim()
+        if ($actualCount -ne $expectedCount) {
+            throw ("Rows import count mismatch for {0}: got '{1}' expected '{2}' (EXPECTED.txt)." -f $tableName, $actualCount, $expectedCount)
+        }
+        [void]$checked.Add($tableName + "=" + $actualCount)
+    }
+    Write-Host ("Rows package verified: PACKAGE PASS, " + (@($checked) -join " ") + ".")
+}
+
+function Invoke-ModuleSql {
+    # data/sql of every selected module: world files first, then character(s) and auth files, each pass sorted by path.
+    param($Context)
+    if (-not $Context.ModuleSql) {
+        Write-Step "Module SQL skipped (database.world.module_sql=false)."
+        return
+    }
+    $modules = @(Get-OrdinalSorted -Items @($Context.SelectedModules))
+    Write-Step ("Applying module SQL of {0} selected module(s)" -f $modules.Count)
+    $worldFiles = New-Object System.Collections.ArrayList
+    $otherFiles = New-Object System.Collections.ArrayList
+    foreach ($moduleName in $modules) {
+        $sqlRoot = Join-Path $Context.SourceDir ("modules\" + $moduleName + "\data\sql")
+        if (-not (Test-Path -LiteralPath $sqlRoot -PathType Container)) { continue }
+        foreach ($kind in @("world", "character", "characters", "auth")) {
+            $kindDir = Join-Path $sqlRoot $kind
+            if (-not (Test-Path -LiteralPath $kindDir -PathType Container)) { continue }
+            foreach ($file in @(Get-ChildItem -LiteralPath $kindDir -Filter "*.sql" -File)) {
+                $entry = [pscustomobject]@{ Module = $moduleName; Kind = $kind; Path = $file.FullName }
+                if ($kind -eq "world") { [void]$worldFiles.Add($entry) } else { [void]$otherFiles.Add($entry) }
+            }
+        }
+    }
+    $applied = 0
+    $ordered = New-Object System.Collections.ArrayList
+    foreach ($group in @($worldFiles, $otherFiles)) {
+        $byPath = @{}
+        foreach ($entry in $group) { $byPath[$entry.Path] = $entry }
+        foreach ($path in @(Get-OrdinalSorted -Items @($byPath.Keys))) { [void]$ordered.Add($byPath[$path]) }
+    }
+    foreach ($entry in $ordered) {
+        $target = $Context.DbNames[0]
+        if ($entry.Kind -eq "character" -or $entry.Kind -eq "characters") { $target = $Context.DbNames[1] }
+        if ($entry.Kind -eq "auth") { $target = $Context.DbNames[2] }
+        $res = Invoke-MySql -Context $Context -Database $target -InputFile $entry.Path -AllowFailure
+        if ($res.ExitCode -ne 0) {
+            throw ("Module SQL failed ({0}, {1} -> {2}): {3}" -f $entry.Module, $entry.Path, $target, $res.Output.Trim())
+        }
+        $applied++
+    }
+    Write-Host ("Module SQL applied: {0} file(s) ({1} world, {2} character/auth)." -f $applied, $worldFiles.Count, $otherFiles.Count)
+}
+
+function Invoke-ServerGates {
+    # Self-check after the server layout exists: bots rows, battleground safe locs, boot gate. The conversion
+    # gates (carry_src, generic_spell_ai, live_overlay) already ran in the world step.
+    param($Context)
+    if ($Context.NoDb) {
+        Write-Step "Self-check gates skipped (-NoDb)."
+        return
+    }
+    if (-not $Context.GatesEnabled) {
+        Write-Step "Self-check gates skipped (gates.enabled=false or -NoGates): this install is UNCHECKED."
+        return
+    }
+    Write-Step "Self-check gates"
+    $world = $Context.DbNames[0]
+    $runDir = Get-PipelineRunDir -Context $Context
+
+    if ($Context.Bots -ceq "off") {
+        $botRows = Invoke-MySql -Context $Context -Database $world -Sql "SELECT (SELECT COUNT(*) FROM creature_template WHERE entry BETWEEN 95000 AND 95067) + (SELECT COUNT(*) FROM creature WHERE id BETWEEN 95000 AND 95067);"
+        $n = [int]($botRows.StdOut.Trim())
+        if ($n -eq 0) {
+            Add-GateResult -Context $Context -Name "bots_rows_excluded" -Status "PASS" -Detail "no bots recruiter rows (95000-95067) in the world (bots off)"
+        } else {
+            Add-GateResult -Context $Context -Name "bots_rows_excluded" -Status "FAIL" -Detail ("{0} bots recruiter rows (creature_template/creature 95000-95067) while bots is off" -f $n)
+        }
+    } else {
+        Add-GateResult -Context $Context -Name "bots_rows_excluded" -Status "SKIP" -Detail "bots is on: the bots module brings its own rows"
+    }
+
+    if ($Context.GateBg) {
+        $dbc = Join-Path $Context.DataDir "dbc\WorldSafeLocs.dbc"
+        if ($Context.WorldSource -ceq "stock") {
+            Add-GateResult -Context $Context -Name "bg_safe_locs" -Status "SKIP" -Detail "stock world (no Tortoise battleground data)"
+        } elseif (-not (Test-Path -LiteralPath $dbc -PathType Leaf)) {
+            Add-GateResult -Context $Context -Name "bg_safe_locs" -Status "FAIL" -Detail ("WorldSafeLocs.dbc not found: " + $dbc)
+        } else {
+            Invoke-GateTool -Context $Context -Name "bg_safe_locs" -Tool "bg_safe_locs.py" -ToolArgs @("check", "--db", $world, "--dbc", $dbc) -LogName "gate-bg-safe-locs.log"
+        }
+    }
+
+    if ($Context.GateBoot) {
+        if (Test-TcpPort -HostName "127.0.0.1" -Port $Context.WorldPort) {
+            Add-GateResult -Context $Context -Name "boot_gate" -Status "FAIL" -Detail ("world port {0} is in use; the boot gate needs it free" -f $Context.WorldPort)
+        } else {
+            $bootDir = Join-Path $runDir "boot-gate"
+            $jsonOut = Join-Path $runDir "gate-boot.json"
+            $bootArgs = @(
+                "--db", $world,
+                "--conf-template", (Join-Path $Context.ServerDir "etc\mangosd.conf"),
+                "--mangosd", (Join-Path $Context.ServerDir "bin\mangosd.exe"),
+                "--work-dir", $bootDir,
+                "--port", [string]$Context.WorldPort,
+                "--data-dir", $Context.DataDir,
+                "--wait", [string]$Context.GateBootWait,
+                "--max-errors", [string]$Context.GateBootMaxErrors,
+                "--out", (Join-Path $runDir "gate-boot.md"),
+                "--json-out", $jsonOut
+            )
+            $res = Invoke-DbTool -Context $Context -Tool "boot_gate.py" -ToolArgs $bootArgs -LogName "gate-boot.log" -AllowFailure
+            $status = "PASS"
+            $detail = ""
+            if (Test-Path -LiteralPath $jsonOut -PathType Leaf) {
+                $report = [System.IO.File]::ReadAllText($jsonOut) | ConvertFrom-Json
+                $loaded = @($report.loaded_dynamic_modules).Count
+                $expected = @($Context.SelectedModules).Count
+                if ($Context.Bots -ceq "dynamic") { $expected++ }
+                $detail = ("booted={0} in {1}s, {2}/{3} dynamic modules loaded, ERROR lines {4}" -f $report.booted, $report.elapsed_seconds, $loaded, $expected, $report.error_count)
+                if ((-not $report.booted) -or ($loaded -lt $expected)) { $status = "FAIL" }
+            } else {
+                $detail = "no boot report written"
+                $status = "FAIL"
+            }
+            if ($res.ExitCode -ne 0) { $status = "FAIL" }
+            Add-GateResult -Context $Context -Name "boot_gate" -Status $status -Detail $detail -Log (Join-Path $runDir "gate-boot.md")
+        }
+    }
+
+    Show-GateTable -Context $Context
+    $gatesJson = Join-Path $Context.ServerDir "etc\testlab.gates.json"
+    Write-Utf8Text -Path $gatesJson -Text (ConvertTo-Json -InputObject @($Context.GateResults) -Depth 4)
+    Write-Host ("Gate results written to {0}" -f $gatesJson)
+    $failed = @($Context.GateResults | Where-Object { $_.Status -eq "FAIL" })
+    if ($failed.Count -gt 0) {
+        throw ("Self-check failed: {0} gate(s) FAIL ({1}). Logs in {2}." -f $failed.Count, (@($failed | ForEach-Object { $_.Name }) -join ", "), $runDir)
+    }
+}
+
+function Show-GateTable {
+    param($Context)
+    if (@($Context.GateResults).Count -eq 0) {
+        return
+    }
+    Write-Host ""
+    Write-Host "Self-check gates:"
+    foreach ($gate in @($Context.GateResults)) {
+        $line = ("  {0,-20} {1,-4} {2}" -f $gate.Name, $gate.Status, $gate.Detail)
+        Write-Host $line
+    }
 }
 
 function Invoke-DatabasePrep {
@@ -1509,55 +2431,13 @@ function Invoke-DatabasePrep {
     Write-Host "setup_databases.ps1 completed and migrations table verified."
     Invoke-CoreMigrationSync -Context $Context
 
-    if ($Context.Selection -ceq "rows" -or $Context.Selection -ceq "both") {
-        $moduleTables = Join-Path $Context.SourceDir "modules\mod-tortoise-db-scripts\sql\module_tables.sql"
-        if (-not (Test-Path -LiteralPath $moduleTables -PathType Leaf)) {
-            throw ("Rows SQL schema not found: {0}" -f $moduleTables)
-        }
-        Invoke-MySql -Context $Context -Database $Context.DbNames[0] -InputFile $moduleTables | Out-Null
-        Write-Host "Imported rows module tables from $moduleTables."
-
-        $applyPy = Join-Path $Context.SourceDir "modules\mod-tortoise-db-scripts\sql\import\apply.py"
-        if (-not (Test-Path -LiteralPath $applyPy -PathType Leaf)) {
-            throw ("Rows import helper not found: {0}" -f $applyPy)
-        }
-        $applyArgs = @(
-            $applyPy,
-            "--db", $Context.DbNames[0],
-            "--host", $Context.DbHost,
-            "--port", [string]$Context.DbPort,
-            "--user", $Context.DbUser,
-            "--mysql", $Context.MysqlExe
-        )
-        $applyEnv = @{ TW_DB_PASSWORD = [string]$Context.DbPassword }
-        $applyResult = Invoke-CommandChecked -FilePath $Context.PythonExe -ArgumentItems $applyArgs -Environment $applyEnv -Label "rows import apply.py" -SuppressOutput
-        $applyOutput = $applyResult.StdOut + "`n" + $applyResult.StdErr
-        if ($applyOutput -notmatch 'PACKAGE PASS') {
-            throw ("Rows import did not report PACKAGE PASS.`n" + $applyOutput.Trim())
-        }
-        foreach ($expectedCount in @("6704", "99588", "267")) {
-            if (-not [regex]::IsMatch($applyOutput, '(?<![0-9])' + $expectedCount + '(?![0-9])')) {
-                throw ("Rows import output is missing expected count {0}.`n{1}" -f $expectedCount, $applyOutput.Trim())
-            }
-        }
-        $countChecks = @(
-            @("conditions", "6704"),
-            @("generic_scripts", "99588"),
-            @("mcm_condition_map", "267")
-        )
-        foreach ($check in $countChecks) {
-            $tableName = [string]$check[0]
-            $expectedCount = [string]$check[1]
-            $countResult = Invoke-MySql -Context $Context -Database $Context.DbNames[0] -Sql ("SELECT COUNT(*) FROM " + $tableName + ";")
-            $actualCount = $countResult.StdOut.Trim()
-            if ($actualCount -ne $expectedCount) {
-                throw ("Rows import count mismatch for {0}: got '{1}' expected '{2}'." -f $tableName, $actualCount, $expectedCount)
-            }
-        }
-        Write-Host "Rows package verified: PACKAGE PASS, conditions=6704 generic_scripts=99588 mcm_condition_map=267."
-    } else {
-        Write-Host ("Rows SQL import is not required for selection '{0}'." -f $Context.Selection)
+    switch -CaseSensitive ($Context.WorldSource) {
+        "pipeline" { Invoke-WorldPipeline -Context $Context }
+        "dump" { Invoke-WorldDump -Context $Context }
+        "stock" { Invoke-WorldStock -Context $Context }
     }
+    Invoke-CoreMigrationSync -Context $Context
+    Invoke-ModuleSql -Context $Context
 
     # Optional install step "bots-sql" (off unless bots is static/dynamic): the bots module's own world SQL, read from the
     # configured bots_dir (data/sql/world/*_world.sql, in name order). Nothing of it is stored in this repository.
@@ -1631,13 +2511,8 @@ function Copy-ModuleConfigs {
     param($Context)
     $serverEtcModules = Join-Path $Context.ServerDir "etc\modules"
     $moduleDirs = New-Object System.Collections.ArrayList
-    if ($Context.Selection -ceq "rows" -or $Context.Selection -ceq "both") {
-        [void]$moduleDirs.Add((Join-Path $Context.SourceDir "modules\mod-tortoise-db-scripts"))
-    }
-    if ($Context.Selection -ceq "cpp" -or $Context.Selection -ceq "both") {
-        foreach ($moduleName in @($Context.CppModules)) {
-            [void]$moduleDirs.Add((Join-Path $Context.SourceDir ("modules\" + $moduleName)))
-        }
+    foreach ($moduleName in @($Context.SelectedModules)) {
+        [void]$moduleDirs.Add((Join-Path $Context.SourceDir ("modules\" + $moduleName)))
     }
     if ($Context.Bots -cne "off") {
         [void]$moduleDirs.Add($Context.BotsDir)
@@ -1690,26 +2565,26 @@ function Invoke-ServerLayout {
     }
 
     $moduleDlls = New-Object System.Collections.ArrayList
-    if ($Context.Selection -ceq "rows" -or $Context.Selection -ceq "both") {
-        $rowsDll = Join-Path $sourceModulesRelease "mod-tortoise-db-scripts.dll"
-        if (-not (Test-Path -LiteralPath $rowsDll -PathType Leaf)) {
-            throw ("Rows module DLL not found: {0}" -f $rowsDll)
+    foreach ($moduleName in @($Context.SelectedModules)) {
+        $moduleDll = Join-Path $sourceModulesRelease ($moduleName + ".dll")
+        if (-not (Test-Path -LiteralPath $moduleDll -PathType Leaf)) {
+            throw ("Selected module DLL not found (build first, or omit -NoBuild): {0}" -f $moduleDll)
         }
-        [void]$moduleDlls.Add($rowsDll)
-    }
-    if ($Context.Selection -ceq "cpp" -or $Context.Selection -ceq "both") {
-        foreach ($moduleName in @($Context.CppModules)) {
-            $moduleDll = Join-Path $sourceModulesRelease ($moduleName + ".dll")
-            if (-not (Test-Path -LiteralPath $moduleDll -PathType Leaf)) {
-                throw ("Selected C++ module DLL not found: {0}" -f $moduleDll)
-            }
-            [void]$moduleDlls.Add($moduleDll)
-        }
+        [void]$moduleDlls.Add($moduleDll)
     }
     $botsDll = ""
     if ($Context.Bots -ceq "dynamic") {
         $botsDll = Find-BotsDll -SourceDir $Context.SourceDir
         [void]$moduleDlls.Add($botsDll)
+    }
+    # mangosd loads every DLL in bin/modules: a module switched off since the last install must not stay there.
+    $keepNames = @($moduleDlls | ForEach-Object { (Split-Path -Leaf $_).ToLowerInvariant() })
+    if ($botsDll -ne "") { $keepNames += "tortoisebots.dll" }
+    foreach ($stale in @(Get-ChildItem -LiteralPath $serverBinModules -Filter "*.dll" -File -ErrorAction SilentlyContinue)) {
+        if ($keepNames -notcontains $stale.Name.ToLowerInvariant()) {
+            Remove-Item -LiteralPath $stale.FullName -Force
+            Write-Host ("Removed module DLL not selected any more: {0}" -f $stale.Name)
+        }
     }
     foreach ($dllPath in @($moduleDlls)) {
         $destName = Split-Path -Leaf $dllPath
@@ -1788,6 +2663,11 @@ function Invoke-ServerLayout {
         cmake_flags      = @($Context.CmakeArgs)
         build_targets    = @(Get-BuildTargets -Context $Context)
         cpp_modules      = @($Context.CppModules)
+        selected_modules = @($Context.SelectedModules)
+        off_modules      = @($Context.OffModules)
+        world_source     = $Context.WorldSource
+        module_sql       = $Context.ModuleSql
+        gates_enabled    = $Context.GatesEnabled
         extract          = [ordered]@{
             enabled       = $Context.ExtractEnabled
             threads       = $Context.ExtractThreads
@@ -2053,12 +2933,9 @@ function Invoke-StartServers {
         foreach ($logPath in @($serverLogPath, $mangosdLog)) {
             $bootText = $bootText + "`n" + (Read-TextShared -Path $logPath)
         }
-        if ($Context.Selection -ceq "rows" -or $Context.Selection -ceq "both") {
-            if ($bootText -notmatch 'Loaded dynamic module mod-tortoise-db-scripts') {
-                throw "Rows selection is active but the boot log does not contain 'Loaded dynamic module mod-tortoise-db-scripts'."
-            }
+        if (Test-ModuleSelected -Context $Context -ModuleName "mod-tortoise-db-scripts") {
             if ($bootText -notmatch 'MCM ABI .*api=[0-9]+\.[0-9]+') {
-                throw "Rows selection is active but the boot log does not contain 'MCM ABI ... api=X.Y'."
+                throw "mod-tortoise-db-scripts is selected but the boot log does not contain 'MCM ABI ... api=X.Y'."
             }
         }
         if ($Context.Bots -ceq "dynamic") {
@@ -2066,13 +2943,15 @@ function Invoke-StartServers {
                 throw "Bots selection is dynamic but the boot log does not contain 'Loaded dynamic module TortoiseBots'."
             }
         }
-        if ($Context.Selection -ceq "cpp" -or $Context.Selection -ceq "both") {
-            foreach ($moduleName in @($Context.CppModules)) {
-                $modulePattern = 'Loaded dynamic module ' + [regex]::Escape([string]$moduleName) + '(?=\s|$)'
-                if ($bootText -notmatch $modulePattern) {
-                    throw ("C++ module '{0}' is selected but the boot log does not contain 'Loaded dynamic module {0}'." -f $moduleName)
-                }
+        $notLoaded = New-Object System.Collections.ArrayList
+        foreach ($moduleName in @($Context.SelectedModules)) {
+            $modulePattern = 'Loaded dynamic module ' + [regex]::Escape([string]$moduleName) + '(?=\s|$)'
+            if ($bootText -notmatch $modulePattern) {
+                [void]$notLoaded.Add($moduleName)
             }
+        }
+        if ($notLoaded.Count -gt 0) {
+            throw ("{0} selected module(s) missing a 'Loaded dynamic module <name>' boot line: {1}" -f $notLoaded.Count, (@($notLoaded) -join ", "))
         }
 
         $Context.ServerStarted = $true
@@ -2093,6 +2972,7 @@ function Invoke-Install {
     Invoke-Extraction -Context $Context
     Invoke-DatabasePrep -Context $Context
     Invoke-ServerLayout -Context $Context
+    Invoke-ServerGates -Context $Context
     Invoke-LogonRows -Context $Context
     Invoke-FirstAccount -Context $Context
     Invoke-StartServers -Context $Context
@@ -2108,6 +2988,8 @@ function Show-FinalSummary {
         Write-Host "RESULT: FAIL" -ForegroundColor Red
     }
     Write-Host ("Selection:        " + $Context.Selection)
+    Write-Host ("Modules:          {0} selected, {1} off" -f @($Context.SelectedModules).Count, @($Context.OffModules).Count)
+    Write-Host ("World source:     " + $Context.WorldSource)
     Write-Host ("Bots:             " + $Context.Bots)
     Write-Host ("CMake flags:      " + (@($Context.CmakeArgs) -join " "))
     Write-Host ("World port:       " + $Context.WorldPort)
@@ -2135,6 +3017,11 @@ function Show-FinalSummary {
         Write-Host ("Server:           running (" + $Context.ServerPidInfo + ")")
     } else {
         Write-Host "Server:           not started by installer"
+    }
+    if (@($Context.GateResults).Count -gt 0) {
+        Show-GateTable -Context $Context
+    } elseif (-not $Context.GatesEnabled) {
+        Write-Host "Self-check:       gates off (UNCHECKED install)"
     }
     Write-Host "Next steps:"
     Write-Host ("  - Configs: " + (Join-Path $Context.ServerDir "etc") + " (mangosd.conf, realmd.conf, testlab.resolved.json)")

@@ -1,0 +1,182 @@
+# Testlab installer v2
+
+Installer: `tools/testlab_pipeline/Install-Testlab.ps1` (Windows, the tested path).
+Contract: `tools/testlab_pipeline/selection.contract.md`. Example config:
+`tools/testlab_pipeline/testlab.config.example.json`.
+
+v1 built the core plus at most one rows DLL on a stock vmangos world. v2 installs what the
+accept server runs: every module, a converted Tortoise world, the module SQL, and a
+self-check that decides PASS or FAIL before the server starts.
+
+## 1. Module selection: all modules, with an off list
+
+- `selection: "all"` is the default (also when the key is missing). A module is every
+  folder under `modules/` that has a `src/` folder (the CMake discovery rule). `TortoiseBots`
+  is excluded; the `bots` key controls it.
+- `modules.off` lists the folder names to switch off. Names are case-sensitive. An unknown
+  name is an error, so a typo cannot leave a module on.
+- CMake: `-DMODULES=dynamic -DMCM_CPP_COMPILES=OFF` plus one
+  `-DMODULE_<NAME>=dynamic|disabled` per discovered module. Each module gets an explicit
+  value, so a reused build folder never keeps a stale cache entry. The build target is
+  `ALL_BUILD`. Afterwards every selected module's DLL must exist.
+- Server layout: the DLLs and `conf/*.conf.dist` of the selected modules only. A DLL in
+  `bin/modules` that belongs to a module no longer selected is removed (mangosd loads every
+  DLL there).
+- Start: every selected module needs a `Loaded dynamic module <name>` boot line.
+- **`modules/COMPILES.txt`** is the legacy allow-list, read only by `-DMCM_CPP_COMPILES=ON`
+  (selections `cpp` and `both`). An empty `COMPILES.txt` means "no C++ module", never "all".
+  Selection `all` ignores the file. Its header now says so.
+- `mcm`, `rows`, `cpp` and `both` keep their v1 meaning; `modules.off` with them is an
+  error.
+
+On today's tree (core main 3bceeea68) `all` discovers 150 modules, the same 150 DLLs as
+the accept build (`MODULES=dynamic`). Lab-only modules (`mod-lab`, `mod-probe`,
+`mod-trttemplate`) are modules like any other. Put them in `modules.off` for a
+player-facing install.
+
+## 2. World database
+
+Every route starts from the stock vmangos base: the db repo's `setup_databases.ps1` creates
+the four databases, then the core migrations are synced. `database.world.source` then picks
+how the world gets its content.
+
+### 2a. `pipeline` (default): convert a Tortoise source
+
+This is the db repo's `tools/db/regen_world_live.sh` chain. The stock world created above is
+the base, so no separate `vmlin_vmbase` is needed.
+
+1. `live_overlay stage`: source DB + `sql/live_overlay/live_only_rows.sql` -> `<w>_srclive`
+2. `convert_c0` -> `<w>_vm` (schema layer)
+3. clone the stock world into `<w>_conv`, then `widen_to_source`
+4. rows package `00_schema`, `10_conditions`, `20_generic_scripts`, `30_hook_tables`
+5. `convert_run --groups C1,C3,C2,C4,C5,C7,C6 [--table-list]`
+6. package overlays `40,45,46,47,48,53,90`, then `sql/overlay/90_repo_newer_values.sql`,
+   then the package's remaining files (`49-52`, `54-58`), which devops also applies on
+   accept
+7. `carry_src apply`, the last write, then the conversion gates
+8. move `<w>_conv` into `<prefix>` (`RENAME TABLE`), then drop the work DBs (unless
+   `keep_work_dbs`)
+
+`<w>` is `pipeline.work_prefix`, default `vmlin_<prefix>`. `convert_run.py` only accepts
+target names `vmlin_*` / `t1_*`. Leftover work DBs are refused unless `-ForceDb` is given.
+
+The db tools hard-code the lab server (`127.0.0.1:3317`, `mangos`, the lab mysql.exe path).
+The installer runs them through `tools/testlab_pipeline/dbtool_shim.py`. The shim rewrites
+every mysql/mysqldump call to the configured client, host, port and user, and passes the
+password only in `MYSQL_PWD`. The db repo is not changed.
+
+**Source DB.** `pipeline.source_db` (default `tw_world_src`) must exist on the same server.
+If it does not, set `pipeline.tortoise_sql_dir` to the Tortoise repo's `sql/` folder. The
+installer then builds `<w>_src` from `base/tw_world_*.sql`, `database_updates/world/*.sql`
+and `wip_updates/*.sql` (mysql `--force`, errors logged), the way the lab builds
+`tw_world_repo`.
+
+**Gaps in the pipeline route:**
+
+- The lab's `tw_world_src` is `tw_world_repo` plus about 95 empty DBC-shaped tables and a
+  3-row `taxipathnode`. That step is not scripted in any repo.
+- The lab's repo-world builder (`build_repo_world.py`) lives only in a scratch folder.
+- The live dump `tw_world_cur` (used for `live_overlay check` and the `generic_spell_ai`
+  comparison) is not public. Without `live_db` that check is SKIP.
+- The table list TSV lives in the manager repo (`docs/mcm-tortoise-db-step1-diff.tsv`) and
+  is optional.
+
+So a fresh machine reproduces the lab world only when it gets the same source DB. Moving the
+source builder into the db repo is the follow-up that makes the pipeline route fully
+reproducible.
+
+### 2b. `dump` (option): load a published converted world
+
+- `dump.file` is a `.sql` or `.sql.gz` mysqldump of a pipeline result, for example the
+  accept world.
+- `dump.sha256` is checked when set. `<file>.manifest.json` (source SHAs, db repo SHA, gate
+  results of the producer) is printed when present.
+- `<prefix>` is dropped and re-created with `utf8mb4_general_ci`, then the dump is imported.
+  The dump must contain a `migrations` table.
+- Produce a dump with:
+  `mysqldump --single-transaction --routines --triggers --events --hex-blob --skip-add-locks <world> | gzip -6`
+
+Measured on `vmlin_dbconv_tw7` (348 tables): 166 MB plain, **36 MB gzip**, about 3 s each.
+
+### 2c. `stock`
+
+The plain vmangos world, the v1 behaviour. With `mod-tortoise-db-scripts` selected, the rows
+package is imported and checked against the counts in its own `EXPECTED.txt` (v1 hard-coded
+6704; the package says 6705).
+
+### 2d. Module SQL (every route)
+
+The installer applies `modules/<m>/data/sql/<kind>/*.sql` of each selected module:
+
+- `world` files first, into `<prefix>`;
+- then `character` / `characters` files, into `<prefix>_characters`, and `auth` files, into
+  `<prefix>_logon`.
+
+Each pass runs in byte order of the full path, the same order devops uses on accept. Today
+that is 37 files in 32 modules, about 305 KB. Then the bots SQL, when bots is on.
+
+### Recommendation
+
+**The default is `pipeline`; `dump` is the fast path.**
+
+- The pipeline needs no stored Tortoise artifact. Every row traces to a Tortoise repo SHA,
+  a db repo SHA and a core SHA, and it is the only route that shows the conversion still
+  works. It needs the source DB and takes tens of minutes.
+- The dump takes minutes and gives exactly the world that passed accept. Use it for a
+  fresh tester machine or a CI box, from a dump produced by the pipeline on accept.
+
+**Legal and size.** Both routes put Tortoise world content on the machine. A dump is a
+redistributable copy of Tortoise data: 36 MB gz / 166 MB plain. Rules:
+
+- Store it only in our private GitLab (package registry or release asset of the private db
+  or core project), never in a public repo, mirror or release.
+- Never commit it into a repo. Git history keeps every copy forever; 36 MB a version also
+  adds up.
+- Only people with access to the private repos get it.
+
+The pipeline route moves no data artifact. It still needs the Tortoise source, which has the
+same private-only rule.
+
+## 3. Self-check gates
+
+Each gate is PASS, FAIL or SKIP, and a SKIP gives its reason. Any FAIL stops the install
+before the logon rows and the start. The table is printed in the summary and written to
+`<server_dir>/etc/testlab.gates.json`; the logs go to the run dir.
+
+| gate | tool | when |
+|---|---|---|
+| `generic_spell_ai` | `generic_spell_ai.py check` | pipeline: on the converted DB, against `live_db`/`source_db`; dump: on the world |
+| `carry_src` | `carry_src.py check` + `origin` | pipeline; dump only with `gates.carry_source_db` |
+| `live_overlay` | `live_overlay.py check --cur <live_db>` | pipeline with `live_db` |
+| `bots_rows_excluded` | no `creature_template`/`creature` 95000-95067 | bots off (the recruiter NPCs stay excluded) |
+| `bg_safe_locs` | `bg_safe_locs.py check --dbc <data_dir>/dbc/WorldSafeLocs.dbc` | pipeline and dump, after the module SQL (needs `mod-world-safe-locs`'s alias table) |
+| `boot_gate` | `boot_gate.py` on the staged `mangosd.exe` with the generated `etc/mangosd.conf` and the world port | after the server layout. PASS needs `World initialized.` and one `Loaded dynamic module` line per selected module. `boot_max_errors` defaults to -1 (ERROR lines are only reported), because the accept world logs known content errors |
+
+`gates.enabled=false` or `-NoGates` turns them off. The summary then says the install is
+unchecked.
+
+## 4. Bots
+
+Unchanged and still optional: `bots` defaults to `off`. With bots off, no bots row is
+imported, and the `bots_rows_excluded` gate proves that recruiter NPCs 95000-95067 (which
+include 95002..95062) are not in the world.
+
+## 5. Backup
+
+Unchanged. Existing target databases are dumped to `<backup.dir>/<stamp>/<db>.sql` before
+anything is dropped. A non-empty target needs `-ForceDb`. The pipeline work databases also
+need `-ForceDb` before they are dropped.
+
+## 6. Dry run
+
+`-CheckOnly` validates everything and prints the plan: the modules on and off, the CMake
+flags, the world steps with the work DB names, and the gates. It writes nothing. It also
+catches a missing source DB, a missing dump file, a bad `work_prefix`, an unknown
+`modules.off` name, and `modules.off` used with a legacy selection.
+
+## 7. Linux twin
+
+`setup-testlab.sh` stays on the v1 contract. It refuses a v2 config (selection `all`,
+`modules.off`, a non-stock world source, gates on) with a pointer to the Windows installer.
+It now reads the rows counts from `EXPECTED.txt` as well. Porting the v2 steps is a
+follow-up.
