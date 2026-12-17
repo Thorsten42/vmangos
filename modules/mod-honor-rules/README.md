@@ -47,8 +47,10 @@ Honor rules with immediate rank points instead of the vmangos weekly pool. Witho
   The arena (mod-arena) pays through the core's plain team reward and keeps its own 20 / 5.
 - Spell effect "add honor" (honor type quest): `max(1, ceil(base points x SpellHonorFactor))`, factor 0.1 (spell 31420 bp
   198 -> 20).
-- A player kill inside the Gurubashi Arena ring (area 2177) that counts for honor gives a Bloody Coin 50015 with the line
-  "Arena Spectator throws you a coin." (`ArenaCoin`). A pet's or a charmed creature's victim gives none (no hook there).
+- A solo kill (no group) inside the Gurubashi Arena ring (area 2177, the killer's area) of a player, or of a creature a player
+  charms or owns, that counts for honor (`IsHonorOrXPTarget`: not grey, not a totem, not a pet or guardian, kill XP not 0)
+  gives a Bloody Coin 50015 with the line "Arena Spectator throws you a coin." and sound 1204 (`ArenaCoin`,
+  `MCM_HOOK_PVP_KILL_REWARD`). A kill by the killer's pet counts for its owner.
 - Rank points cap (`MCM_HOOK_HONOR_UPDATE`): at every honor update (login, kill, command) positive rank points above the
   level's maximum are cut to it (`CapRankPointsOnUpdate`).
 - City protector (`MCM_HOOK_HONOR_PERIOD_END`, `CityProtector`, needs `PvP.CityProtector = 1` in mangosd.conf): at the weekly

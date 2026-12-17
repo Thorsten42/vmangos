@@ -87,6 +87,7 @@ enum McmHookId : std::uint32_t
     MCM_HOOK_HONOR_PERIOD_END = 52,         // HonorMaintenancer::DoMaintenance: before the city titles of a weekly period are assigned, and after its rank points are written (McmHookHonorPeriodEnd)
     MCM_HOOK_HONOR_UPDATE = 53,             // HonorMgr::Update: before the rank is computed from the rank points (McmHookHonorUpdate)
     MCM_HOOK_BG_REPUTATION = 54,            // BattleGround::RewardReputationToTeam: the reputation every player of a team gets (McmHookBgReputation)
+    MCM_HOOK_PVP_KILL_REWARD = 55,          // notification: Player::RewardSinglePlayerAtKill of a player or of a unit a player charms or owns (McmHookPvpKillReward)
     MCM_HOOK_COUNT
 };
 
@@ -572,6 +573,13 @@ struct McmHookBgReputation : McmHookArgs
     std::uint32_t faction_id;       // the faction the reputation is for
     std::uint32_t team;             // Team that gets it
     std::uint32_t reputation;       // in: the core's reputation; out: the reputation every player of the team gets, before the player's own gain rate (0 = none)
+};
+
+struct McmHookPvpKillReward : McmHookArgs
+{
+    void* killer;                   // Player*: the player who gets the kill reward alone (not in a group)
+    void* victim;                   // Unit*: a player, or a creature a player charms or owns (pet, guardian, charmed unit)
+    std::uint32_t victim_is_player; // 1 = the victim is a player
 };
 
 #endif

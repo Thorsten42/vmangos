@@ -12,7 +12,8 @@
 //   MCM_HOOK_HONOR_KILL_REWARD   no honor in raids or for a victim with Resurrection Sickness; x1.5 in the open world
 //   MCM_HOOK_BG_BONUS_HONOR      the battleground tables, the Arathi weekend tick, the rate of each battleground
 //   MCM_HOOK_HONOR_ADD           honor from a spell effect is a tenth of its base points, rounded up
-//   PvP kill in the Gurubashi Arena ring   a Bloody Coin
+//   MCM_HOOK_PVP_KILL_REWARD     a Bloody Coin for a solo kill in the Gurubashi Arena ring of a player or of a creature a
+//                                player charms or owns that counts for honor
 // The rest of the honor week:
 //   MCM_HOOK_HONOR_UPDATE        rank points above the level's maximum are cut at every update (login, kill, command)
 //   MCM_HOOK_HONOR_PERIOD_END    the city protector of each race is the character with the most honorable kills of the
@@ -379,6 +380,21 @@ namespace mod_honor_rules
         hook->bar = HonorBar(rankPoints, CalculateRank(rankPoints));
     }
 
+    // a solo kill in the Gurubashi Arena ring of a player, or of a creature a player charms or owns, that counts for honor
+    // (a pet, guardian or totem does not: IsHonorOrXPTarget): a Bloody Coin
+    void OnPvpKillReward(McmHookPvpKillReward const* hook)
+    {
+        Player* killer = static_cast<Player*>(hook->killer);
+        Unit* victim = static_cast<Unit*>(hook->victim);
+        if (!g_arenaCoin || !killer || !victim)
+            return;
+        if (killer->GetAreaId() != AREA_GURUBASHI_ARENA_RING || !killer->IsHonorOrXPTarget(victim))
+            return;
+        ChatHandler(killer).PSendSysMessage("|cffff8040Arena Spectator throws you a coin.|r");
+        killer->PlayDirectSound(SOUND_COIN, killer);
+        killer->AddItem(ITEM_BLOODY_COIN, 1);
+    }
+
     bool OnModifyHonor(McmHookGmModifyHonor* hook)
     {
         if (!hook->field || !hook->handler || !hook->target)
@@ -599,6 +615,11 @@ namespace mod_honor_rules
                         return false;
                     OnBgReputation(const_cast<McmHookBgReputation*>(static_cast<McmHookBgReputation const*>(args)));
                     return true;
+                case MCM_HOOK_PVP_KILL_REWARD:
+                    if (args->size < sizeof(McmHookPvpKillReward))
+                        return false;
+                    OnPvpKillReward(static_cast<McmHookPvpKillReward const*>(args));
+                    return false;   // a notification: every module sees it
             }
             return false;
         }
@@ -613,13 +634,6 @@ namespace mod_honor_rules
         {
             if (!killer || !killed)
                 return;
-            // a kill in the Gurubashi Arena ring that counts for honor: a Bloody Coin
-            if (g_arenaCoin && killer->GetAreaId() == AREA_GURUBASHI_ARENA_RING && killer->IsHonorOrXPTarget(killed))
-            {
-                ChatHandler(killer).PSendSysMessage("|cffff8040Arena Spectator throws you a coin.|r");
-                killer->PlayDirectSound(SOUND_COIN, killer);
-                killer->AddItem(ITEM_BLOODY_COIN, 1);
-            }
             // killing a bounty target completes the quest for the killer (when it is in the quest log)
             if (g_bountyQuests)
             {
@@ -690,6 +704,8 @@ void Addmod_honor_rulesScripts()
     if (mod_honor_rules::g_cityProtector || mod_honor_rules::g_bountyQuests)
         McmWantHook(MCM_HOOK_HONOR_PERIOD_END);
     McmWantHook(MCM_HOOK_BG_REPUTATION);
+    if (mod_honor_rules::g_arenaCoin)
+        McmWantHook(MCM_HOOK_PVP_KILL_REWARD);
     new mod_honor_rules::HonorRulesWorld();
     new mod_honor_rules::HonorRulesPlayer();
     sLog.outString("[mod-honor-rules] immediate rank points, the fixed rank table, decay with the highest-rank floor, spendable honor (weekly cap %u) and TW_HONOR registered",
