@@ -1,11 +1,83 @@
 // The easter eggs' loot and its refund, taken out of random_scripts_3.cpp and moved into mod-easter-egg-loot
-// (trt AM2, B297). The data they fill -- playerEggLoot, currentEggId -- and its load at start
-// (LoadPlayerEggLoot) stay in the core (Player.h, World.cpp): Player.cpp refunds from them on a hardcore
-// death, and a core cannot link to a module.
+// (trt AM2, B297). The MCM core has no loot ledger of its own, so the module keeps it: the per-character table
+// (playerEggLoot, currentEggId) is loaded from character_egg_loot when the module registers its scripts.
 #include "scriptPCH.h"
+#include "Bag.h"
 
 namespace mod_easter_egg_loot
 {
+
+struct PlayerEggLoot
+{
+    uint32 Id;
+    uint32 PlayerGuid;
+    uint32 ItemId;
+    uint32 ItemGuid;
+    bool Refunded;
+};
+
+static std::unordered_map<uint32, std::vector<PlayerEggLoot>> playerEggLoot;
+static uint32 currentEggId = 0;
+
+static void LoadPlayerEggLoot()
+{
+    auto result = std::unique_ptr<QueryResult>(CharacterDatabase.Query("SELECT * FROM character_egg_loot"));
+
+    if (result)
+    {
+        do {
+            auto fields = result->Fetch();
+            PlayerEggLoot loot{ fields[0].GetUInt32(), fields[1].GetUInt32(), fields[2].GetUInt32(), fields[3].GetUInt32(), fields[4].GetBool() };
+            playerEggLoot[loot.PlayerGuid].push_back(std::move(loot));
+        } while (result->NextRow());
+    }
+
+    result = std::unique_ptr<QueryResult>(CharacterDatabase.Query("SELECT MAX(id) FROM character_egg_loot"));
+
+    if (result)
+        currentEggId = (*result)[0].GetUInt32();
+}
+
+// The shop's price of an item (world `shop_items`, first row per item), 0 when the shop does not sell it.
+static uint32 GetShopPrice(uint32 itemId)
+{
+    static std::unordered_map<uint32, uint32> prices;
+    static bool loaded = false;
+    if (!loaded)
+    {
+        loaded = true;
+        auto result = std::unique_ptr<QueryResult>(WorldDatabase.Query("SELECT `item`, `price` FROM `shop_items` WHERE `price` > 0 ORDER BY `id`"));
+        if (result)
+        {
+            do {
+                auto fields = result->Fetch();
+                prices.emplace(fields[0].GetUInt32(), fields[1].GetUInt32());
+            } while (result->NextRow());
+        }
+    }
+    auto itr = prices.find(itemId);
+    return itr != prices.end() ? itr->second : 0;
+}
+
+// Player::ApplyForAllItems of the Tortoise core (backpack, equipment, keyring, bags; no bank).
+static void ApplyForAllItems(Player* player, std::function<void(Item*)> const& func)
+{
+    for (int i = EQUIPMENT_SLOT_START; i < INVENTORY_SLOT_ITEM_END; ++i)
+        if (Item* item = player->GetItemByPos(INVENTORY_SLOT_BAG_0, i))
+            func(item);
+
+    for (int i = KEYRING_SLOT_START; i < KEYRING_SLOT_END; ++i)
+        if (Item* item = player->GetItemByPos(INVENTORY_SLOT_BAG_0, i))
+            func(item);
+
+    for (int i = INVENTORY_SLOT_BAG_START; i < INVENTORY_SLOT_BAG_END; ++i)
+    {
+        if (Bag* bag = static_cast<Bag*>(player->GetItemByPos(INVENTORY_SLOT_BAG_0, i)))
+            for (uint32 slot = 0; slot < bag->GetBagSize(); ++slot)
+                if (Item* item = player->GetItemByPos(uint8(i), uint8(slot)))
+                    func(item);
+    }
+}
 
 enum
 {
@@ -21,7 +93,7 @@ bool GossipHello_EggRefundNPC(Player* player, Creature* creature)
     for (const auto& eggLoot : eggItems)
     {
         Item* targetItem = nullptr;
-        player->ApplyForAllItems([&targetItem, itemGuid = eggLoot.ItemGuid](Item* item)
+        ApplyForAllItems(player, [&targetItem, itemGuid = eggLoot.ItemGuid](Item* item)
             {
                 if (targetItem)
                     return;
@@ -34,7 +106,7 @@ bool GossipHello_EggRefundNPC(Player* player, Creature* creature)
         {
             if (ItemPrototype const* pProto = sObjectMgr.GetItemPrototype(eggLoot.ItemId))
             {
-                std::string const* name = &pProto->Name1;
+                std::string name = pProto->Name1 ? pProto->Name1 : "";
                 int loc_idx = player->GetSession()->GetSessionDbLocaleIndex();
                 if (loc_idx >= 0)
                 {
@@ -42,10 +114,10 @@ bool GossipHello_EggRefundNPC(Player* player, Creature* creature)
                     if (il)
                     {
                         if (il->Name.size() > size_t(loc_idx) && !il->Name[loc_idx].empty())
-                            name = &il->Name[loc_idx];
+                            name = il->Name[loc_idx];
                     }
                 }
-                std::string msg = *name;
+                std::string msg = name;
                 msg += " -> 40 tokens";
                 player->ADD_GOSSIP_ITEM(GOSSIP_ICON_MONEY_BAG, msg.c_str(), GOSSIP_SENDER_MAIN, eggLoot.Id);
 
@@ -69,7 +141,7 @@ bool GossipSelect_EggRefundNPC(Player* player, Creature* creature, uint32 /*uiSe
     {
 
         Item* targetItem = nullptr;
-        player->ApplyForAllItems([&targetItem, itemGuid = itr->ItemGuid](Item* item)
+        ApplyForAllItems(player, [&targetItem, itemGuid = itr->ItemGuid](Item* item)
             {
                 if (targetItem)
                     return;
@@ -112,18 +184,14 @@ bool ItemUseSpell_easter_egg(Player* player, Item* item, const SpellCastTargets&
             92011, 92012, 92013, 92014, 92016, 92017, 92018, 92019
         };
 
-        if (sWorld.getConfig(CONFIG_BOOL_SEA_NETWORK))
-        {
-            //clouds on CN
-            possibleItemIds.push_back(81239);
-            possibleItemIds.push_back(81240);
-        }
+        // The Tortoise core also added the CN-only clouds (81239, 81240) here on its SEA network setting; the MCM core
+        // has no such setting, so they are not in the pool.
 
         for (uint32 itemId : possibleItemIds)
         {
-            if (auto shopInfo = sObjectMgr.GetShopEntryInfo(itemId))
+            if (uint32 shopPrice = GetShopPrice(itemId))
             {
-                currentKey += static_cast<uint32>(ceil(10'000 / shopInfo->Price));
+                currentKey += static_cast<uint32>(ceil(10'000 / shopPrice));
                 weightedDrops[currentKey] = itemId;
             }
             else
@@ -186,7 +254,6 @@ bool ItemUseSpell_easter_egg(Player* player, Item* item, const SpellCastTargets&
         if (lootedItem)
         {
             uint32 eggId = ++currentEggId;
-            item->preventCancel = true;
             player->DestroyItem(item->GetBagSlot(), item->GetSlot(), true);
             playerEggLoot[player->GetGUIDLow()].push_back(PlayerEggLoot{ eggId, player->GetGUIDLow(), lootedItem->GetEntry(), lootedItem->GetGUIDLow(), false });
             CharacterDatabase.PExecute("INSERT INTO character_egg_loot VALUES (%u, %u, %u, %u, 0)",
@@ -202,6 +269,8 @@ bool ItemUseSpell_easter_egg(Player* player, Item* item, const SpellCastTargets&
 
 void AddSC_easter_egg_loot()
 {
+    LoadPlayerEggLoot();
+
     Script* newscript = new Script;
     newscript->Name = "item_easter_egg";
     newscript->pItemUseSpell = &ItemUseSpell_easter_egg;
