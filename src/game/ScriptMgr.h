@@ -43,6 +43,7 @@ using nonstd::optional;
 
 struct AreaTriggerEntry;
 class Aura;
+struct CleanDamage;
 class Object;
 class Unit;
 class Player;
