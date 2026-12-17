@@ -66,6 +66,12 @@ enum
     TypeDomoSpawn             = 23,
     End                       = 24,
 };
+
+// Where the seventh rune (and a reloaded instance) calls Majordomo: the stairs of his hall.
+constexpr float DOMO_SUMMON_X = 758.089f;
+constexpr float DOMO_SUMMON_Y = -1176.71f;
+constexpr float DOMO_SUMMON_Z = -118.640f;
+constexpr float DOMO_SUMMON_O = 3.12414f;
 } // namespace mod_molten_core
 
 #endif

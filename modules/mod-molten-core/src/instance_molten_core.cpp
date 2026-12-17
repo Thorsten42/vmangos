@@ -42,8 +42,9 @@ struct instance_molten_core : ScriptedInstance
     uint64 m_uiLucifronGUID, m_uiMagmadarGUID, m_uiGehennasGUID, m_uiGarrGUID, m_uiGeddonGUID, m_uiShazzrahGUID, m_uiSulfuronGUID, m_uiGolemaggGUID, m_uiMajorDomoGUID, m_uiRagnarosGUID, m_uiFlamewakerPriestGUID;
     uint64 m_uiRuneKoroGUID, m_uiRuneZethGUID, m_uiRuneMazjGUID, m_uiRuneTheriGUID, m_uiRuneBlazGUID, m_uiRuneKressGUID, m_uiRuneMohnGUID, m_uiFirelordCacheGUID;
     uint64 RuneActive[7];
-    std::string m_strSave;                                  // trt B221: what Save() returns (was a leaked new std::string)
+    std::string m_strSave;                                  // what Save() returns
     uint32 DomoSpawn;
+    bool m_domoReload;                                      // Load() found the call made and Ragnaros not beaten: summon him once a player is in the map
     uint32 RemoveTimer;
 
     uint64 GOUseGuidList[7];
@@ -83,6 +84,7 @@ struct instance_molten_core : ScriptedInstance
         }
 
         DomoSpawn = NOT_STARTED;
+        m_domoReload = false;
     }
 
     bool IsEncounterInProgress() const override
@@ -93,6 +95,7 @@ struct instance_molten_core : ScriptedInstance
 
         return false;
     }
+
 
     void OnObjectCreate(GameObject* pGo) override
     {
@@ -372,13 +375,14 @@ struct instance_molten_core : ScriptedInstance
 
     const char* Save() override
     {
-        // trt B221: token k = type k. Positions 0-9 are their types; the runes (10-16 before) are types
-        // 16-22. The string lives in a member now (it was a leaked `new std::string`).
+        // token k = type k. Positions 0-9 are their types; the runes are types 16-22.
+        // The string lives in a member (Save() returns a pointer into it).
         std::vector<std::pair<uint32, uint32>> typeValue;
         for (uint32 i = 0; i < INSTANCE_MC_MAX_ENCOUNTER; ++i)
             typeValue.emplace_back(i, m_auiEncounter[i]);
         for (uint32 i = 0; i < 7; ++i)
             typeValue.emplace_back(TypeRuneActive0 + i, static_cast<uint32>(RuneActive[i]));
+        typeValue.emplace_back(TypeDomoSpawn, DomoSpawn);
         m_strSave = GenSaveDataByType(typeValue);
         return m_strSave.c_str();
     }
@@ -445,6 +449,14 @@ struct instance_molten_core : ScriptedInstance
         else RemoveTimer -= uiDiff;
 
         Map::PlayerList const &liste = instance->GetPlayers();
+        if (m_domoReload && liste.getFirst() != nullptr)
+        {
+            m_domoReload = false;
+            Creature* Domo = m_uiMajorDomoGUID ? instance->GetCreature(m_uiMajorDomoGUID) : nullptr;
+            if (!Domo || !Domo->IsAlive())
+                liste.getFirst()->getSource()->SummonCreature(NPC_DOMO, DOMO_SUMMON_X, DOMO_SUMMON_Y, DOMO_SUMMON_Z, DOMO_SUMMON_O, TEMPSUMMON_MANUAL_DESPAWN, 2 * HOUR * IN_MILLISECONDS);
+        }
+
         if (liste.getFirst() != nullptr)
         {
             for (uint64 & i : GOUseGuidList)
@@ -452,6 +464,11 @@ struct instance_molten_core : ScriptedInstance
                 if (i)
                 {
                     GameObject* Rune = instance->GetGameObject(i);
+                    if (!Rune)
+                    {
+                        i = 0;
+                        continue;
+                    }
                     switch (Rune->GetEntry())
                     {
                         case 176951:                                    //Sulfuron
@@ -526,7 +543,7 @@ struct instance_molten_core : ScriptedInstance
 
         OUT_LOAD_INST_DATA(chrIn);
 
-        // trt B221: a marked string is read by type; an unmarked one is the legacy layout, by position.
+        // a marked string is read by type; an unmarked one is the legacy layout, by position.
         std::vector<uint32> t;
         std::vector<uint64> tail;
         if (LoadSaveDataByType(chrIn, t, tail))
@@ -536,6 +553,7 @@ struct instance_molten_core : ScriptedInstance
                 m_auiEncounter[i] = at(i);
             for (uint32 i = 0; i < 7; ++i)
                 RuneActive[i] = at(TypeRuneActive0 + i);
+            DomoSpawn = at(TypeDomoSpawn);                  // a string saved before token 23 reads 0, as it did
         }
         else
         {
@@ -557,6 +575,9 @@ struct instance_molten_core : ScriptedInstance
 
         for (uint64 i : RuneActive)
             SetData((TypeRuneActive0 + 16), i);
+
+        // The call was made before the restart and Ragnaros was not beaten: Majordomo is called again, once, as the rows do (a beaten one too).
+        m_domoReload = DomoSpawn == DONE && m_auiEncounter[TYPE_RAGNAROS] != DONE;
     }
 };
 

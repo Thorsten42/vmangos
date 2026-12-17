@@ -1,5 +1,4 @@
-// Molten Core's scripts, registered from the module: the module holds the whole of the map's C++
-// (AM1, handoff/manager-091, the first eleven files; AM2 the last six, the instance among them).
+// Molten Core's scripts, registered from the module: the module holds the whole of the map's C++.
 // The legacy Script + RegisterSelf registers each under the script_name the world database gives it.
 #include "scriptPCH.h"
 #include "Config/Config.h"
