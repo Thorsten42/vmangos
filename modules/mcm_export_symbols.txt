@@ -37,3 +37,5 @@ GetGameObjectListWithEntryInGrid
 irand
 =?sSpellRangeStore@@3V?$DBCStorage@USpellRangeEntry@@@@A DATA
 MoneyToString
+=?sTalentStore@@3V?$DBCStorage@UTalentEntry@@@@A DATA
+=?sTalentTabStore@@3V?$DBCStorage@UTalentTabEntry@@@@A DATA

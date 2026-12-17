@@ -6705,3 +6705,5 @@ EXPORTS
     ?RestoreSuspendedWorldBuffs@Player@@QEAA_NXZ
     ?SetIgnoringTitles@Player@@QEAAX_N@Z
     ?SuspendWorldBuffs@Player@@QEAA_NXZ
+    ?sTalentStore@@3V?$DBCStorage@UTalentEntry@@@@A DATA
+    ?sTalentTabStore@@3V?$DBCStorage@UTalentTabEntry@@@@A DATA
