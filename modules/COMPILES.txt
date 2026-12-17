@@ -29,3 +29,5 @@ mod-spells-priest
 mod-spells-mage
 # 2026-12-17 (MCM-1387): Tortoise paladin spell scripts, build on spells-paladin
 mod-spells-paladin
+# 2026-12-17 (MCM-1387): Tortoise warlock spell scripts, build on spells-warlock
+mod-spells-warlock

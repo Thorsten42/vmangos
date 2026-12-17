@@ -1,0 +1,11 @@
+###################################################################################################
+# mod-spells-warlock module configuration
+###################################################################################################
+
+[ModuleConf]
+
+# mod-spells-warlock.Enable
+#     Register the Tortoise warlock spell scripts. When 0 the module registers nothing: the core's
+#     own warlock scripts stay bound and the other script names of the world database find no script.
+#     Default: 1
+mod-spells-warlock.Enable = 1
