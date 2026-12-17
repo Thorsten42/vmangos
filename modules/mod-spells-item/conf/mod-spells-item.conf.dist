@@ -1,0 +1,13 @@
+###################################################################################################
+# mod-spells-item module configuration
+###################################################################################################
+
+[ModuleConf]
+
+# mod-spells-item.Enable
+#     Register the Tortoise item spell scripts. When 0 the module registers nothing: the core's own
+#     item spell scripts (deviate fish, noggenfogger, cannibalize, kodo kombobulator and the other
+#     names the core already registers) stay bound and the other script names of the world database
+#     find no script.
+#     Default: 1
+mod-spells-item.Enable = 1
