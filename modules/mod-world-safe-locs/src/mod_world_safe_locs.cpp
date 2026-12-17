@@ -32,13 +32,43 @@ namespace
         sLog.outString("[mod-world-safe-locs] Loaded %u WorldSafeLocs aliases.", added);
     }
 
+    // ids the dbc uses for another place: the core's lookups that expect the location on map_id get target_id's record
+    void LoadMapAliases()
+    {
+        std::unique_ptr<QueryResult> result(WorldDatabase.Query("SELECT `id`, `map_id`, `target_id` FROM `world_safe_locs_map_alias`"));
+        if (!result)
+        {
+            sLog.outString("[mod-world-safe-locs] no rows in world_safe_locs_map_alias");
+            return;
+        }
+
+        uint32 added = 0;
+        do
+        {
+            Field* fields = result->Fetch();
+            uint32 const id = fields[0].GetUInt32();
+            uint32 const mapId = fields[1].GetUInt32();
+            uint32 const targetId = fields[2].GetUInt32();
+            if (McmAddWorldSafeLocMapAlias(id, mapId, targetId))
+                ++added;
+            else
+                sLog.Out(LOG_DBERROR, LOG_LVL_MINIMAL, "Table `world_safe_locs_map_alias`: id %u on map %u -> %u refused (the target is not in WorldSafeLocs.dbc or not on that map, or the pair is listed twice), skipped.", id, mapId, targetId);
+        } while (result->NextRow());
+
+        sLog.outString("[mod-world-safe-locs] Loaded %u WorldSafeLocs map aliases.", added);
+    }
+
     class ModWorldSafeLocsWorld : public WorldScript
     {
     public:
         ModWorldSafeLocsWorld() : WorldScript("mod-world-safe-locs_world", { WORLDHOOK_ON_LOAD_CUSTOM_DATABASE_TABLE }) {}
 
         // runs after the dbc stores and before BattleGroundMgr::CreateInitialBattleGrounds
-        void OnLoadCustomDatabaseTable() override { LoadAliases(); }
+        void OnLoadCustomDatabaseTable() override
+        {
+            LoadAliases();
+            LoadMapAliases();
+        }
     };
 }
 
