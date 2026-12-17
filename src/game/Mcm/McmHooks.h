@@ -75,6 +75,7 @@ enum McmHookId : std::uint32_t
     MCM_HOOK_PLAYER_EXPLORE_XP = 40,        // Player::CheckAreaExploreAndOutdoor: the XP of a newly explored area, before it is given and sent (McmHookPlayerExploreXp)
     MCM_HOOK_PLAYER_REST = 41,              // the rested XP pool: its growth, its new value and the bonus of a kill (McmHookPlayerRest)
     MCM_HOOK_CREATURE_KILL_TAP = 42,        // Unit::Kill of a creature: whether its tapper gets the kill rewards although others did most of the damage (McmHookCreatureKillTap)
+    MCM_HOOK_INSTANCE_RESET_PLAYERS = 43,   // DungeonMap::Reset with players inside: whether they lose instance validity (0 kill XP, homebind countdown) (McmHookInstanceResetPlayers)
     MCM_HOOK_COUNT
 };
 
@@ -399,6 +400,17 @@ struct McmHookCreatureKillTap : McmHookArgs
 {
     void const* creature;           // Creature const*: the killed creature
     std::uint32_t allowed;          // in: Creature::IsLootAllowedDueToDamageOrigin; out: 1 = the tapper (player or group) gets loot, XP and reputation
+};
+
+struct McmHookInstanceResetPlayers : McmHookArgs
+{
+    void* map;                      // DungeonMap*: the instance being reset, with players inside
+    std::uint32_t map_id;
+    std::uint32_t instance_id;
+    std::uint32_t method;           // InstanceResetMethod: 1 global, 2 group disband, 3 group join, 4 respawn delay (never 0: "reset all" only warns)
+    std::uint32_t is_raid;          // 1 for a raid map
+    std::uint32_t invalidate;       // in: 1 when the core marks the players inside invalid (global reset); out: 1 = every player inside
+                                    // loses instance validity (no kill XP, the homebind countdown starts), 0 = none does
 };
 
 struct McmHookUnitKilled : McmHookArgs
