@@ -1,0 +1,11 @@
+###################################################################################################
+# mod-generic-spell-ai module configuration
+###################################################################################################
+
+[ModuleConf]
+
+# mod-generic-spell-ai.Enable
+#     Register the generic_spell_ai creature script. When 0 the module registers nothing: the world
+#     database still names the script, and its creatures run on what the core gives them without one.
+#     Default: 1
+mod-generic-spell-ai.Enable = 1
