@@ -366,6 +366,9 @@ inline float InterpolateValueAtIndex(float startIndex, float startValue, float e
 
 std::vector<std::string> SplitStringByDelimiter(std::string const& str, char delimiter);
 
+// An amount in copper as "12g34s56c" (the gold and silver parts only when there are any).
+std::string MoneyToString(uint32 copper);
+
 
 template<typename T>
 static void IgnoreResult(T const&)

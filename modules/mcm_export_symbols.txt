@@ -36,3 +36,4 @@ GetClosestGameObjectWithEntry
 GetGameObjectListWithEntryInGrid
 irand
 =?sSpellRangeStore@@3V?$DBCStorage@USpellRangeEntry@@@@A DATA
+MoneyToString

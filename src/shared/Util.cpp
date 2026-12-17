@@ -563,6 +563,21 @@ void SetUInt16Value(uint32& variable, uint8 offset, uint16 value)
     }
 }
 
+std::string MoneyToString(uint32 copper)
+{
+    uint32 const gold = copper / 10000;
+    uint32 const silver = (copper % 10000) / 100;
+    copper %= 100;
+
+    std::string result;
+    if (gold)
+        result += std::to_string(gold) + "g";
+    if (silver || gold)
+        result += std::to_string(silver) + "s";
+    result += std::to_string(copper) + "c";
+    return result;
+}
+
 std::string FlagsToString(uint32 flags, ValueToStringFunc getNameFunc)
 {
     if (!flags)
