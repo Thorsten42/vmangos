@@ -1237,8 +1237,9 @@ class Player final: public Unit
         uint32 GetTotalDeaths() const { return m_totalDeaths; }
         bool HasCustomFlag(CustomPlayerFlags flag) const { return (m_customFlags & flag) == flag; }
         void SetCustomFlag(CustomPlayerFlags flag) { m_customFlags |= flag; }
-        bool IsHCChat() const { return !(m_ExtraFlags & PLAYER_EXTRA_DISABLE_HC_CHAT); }
-        void SetHCChat(bool on) { if (!on) m_ExtraFlags |= PLAYER_EXTRA_DISABLE_HC_CHAT; else m_ExtraFlags &= ~PLAYER_EXTRA_DISABLE_HC_CHAT; }
+        // `characters`.`extra_flags` bits a module keeps (saved with the character)
+        bool HasExtraFlag(uint32 flag) const { return (m_ExtraFlags & flag) != 0; }
+        void SetExtraFlag(uint32 flag, bool on) { if (on) m_ExtraFlags |= flag; else m_ExtraFlags &= ~flag; }
         bool IsMirrorTimerActive(MirrorTimer::Type timer) const { return m_mirrorTimers[timer].IsActive(); }
         // From which level of the character concerned this player sees hardcore
         // announcements (.hcmessages). Safe from any thread.

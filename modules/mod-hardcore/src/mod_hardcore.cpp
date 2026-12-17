@@ -324,7 +324,7 @@ namespace mod_hardcore
                     query->table = &g_api;
                 return true;
             }
-            if (OnRulesHook(id, args) || OnDeathHook(id, args))
+            if (OnRulesHook(id, args) || OnDeathHook(id, args) || OnCommandsHook(id, args))
                 return true;
             if (id == MCM_HOOK_PLAYER_HARDCORE_STATUS && args && args->size >= sizeof(McmHookPlayerHardcoreStatus))
             {
@@ -399,6 +399,7 @@ void Addmod_hardcoreScripts()
     new mod_hardcore::HardcoreWorld();
     mod_hardcore::RegisterRules();
     mod_hardcore::RegisterDeath();
+    mod_hardcore::RegisterCommands();
 
     Script* newscript = new Script;
     newscript->Name = "npc_mysterious_stranger";

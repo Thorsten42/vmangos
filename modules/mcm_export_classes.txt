@@ -74,3 +74,4 @@ Guild
 GuildMgr
 AuctionHouseMgr
 Bag
+PlayerSocial

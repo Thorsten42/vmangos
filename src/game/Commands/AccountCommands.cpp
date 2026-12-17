@@ -504,13 +504,6 @@ bool ChatHandler::HandleKickPlayerCommand(char *args)
     if (HasLowerSecurity(target))
         return false;
 
-    // TortoiseWoW: a kick in a fight would kill a hardcore character; "force" after the name does it anyway.
-    if (target->IsHardcore() && !(args && strstr(args, "force")))
-    {
-        SendSysMessage("Cannot kick a Hardcore Character.");
-        SetSentErrorMessage(true);
-        return false;
-    }
     if (McmHookWanted(MCM_HOOK_GM_COMMAND_TARGET))
     {
         McmHookGmCommandTarget mcmHook;

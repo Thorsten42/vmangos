@@ -2429,13 +2429,6 @@ bool ChatHandler::HandleDamageCommand(char* args)
 
     uint32 damage = uint32(damage_int);
 
-    // TortoiseWoW
-    if (target->IsPlayer() && target->ToPlayer()->IsHardcore())
-    {
-        SendSysMessage("Cannot damage a Hardcore Character.");
-        SetSentErrorMessage(true);
-        return false;
-    }
     if (McmHookWanted(MCM_HOOK_GM_COMMAND_TARGET))
     {
         McmHookGmCommandTarget mcmHook;
@@ -2724,13 +2717,6 @@ bool ChatHandler::HandleDieHelper(Unit* target)
         if (HasLowerSecurity((Player*)target, ObjectGuid(), false))
             return false;
 
-        // TortoiseWoW
-        if (player->IsHardcore())
-        {
-            SendSysMessage("Cannot kill a Hardcore Character.");
-            SetSentErrorMessage(true);
-            return false;
-        }
         if (McmHookWanted(MCM_HOOK_GM_COMMAND_TARGET))
         {
             McmHookGmCommandTarget mcmHook;
@@ -2778,13 +2764,6 @@ bool ChatHandler::HandleFearCommand(char* args)
         return false;
     }
 
-    // TortoiseWoW
-    if (target->IsPlayer() && target->ToPlayer()->IsHardcore())
-    {
-        SendSysMessage("Cannot fear a Hardcore Character.");
-        SetSentErrorMessage(true);
-        return false;
-    }
     if (McmHookWanted(MCM_HOOK_GM_COMMAND_TARGET))
     {
         McmHookGmCommandTarget mcmHook;

@@ -287,7 +287,7 @@ struct McmHookPlayerGraceEvent : McmHookArgs
 struct McmHookPlayerDisconnectTimer : McmHookArgs
 {
     void* player;                   // Player*
-    std::uint32_t timer_ms;         // in: the core's delay (120000; 10000 for a hardcore character while that code is in the core); out: the delay to use
+    std::uint32_t timer_ms;         // in: the core's delay (120000); out: the delay to use
 };
 
 struct McmHookGmCommandTarget : McmHookArgs

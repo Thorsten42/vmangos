@@ -2335,28 +2335,6 @@ void World::SendWorldText(int32 string_id, ...)
     va_end(ap);
 }
 
-void World::SendHardcoreMessage(WorldPacket const* packet, WorldSession* self)
-{
-    for (const auto& itr : m_sessions)
-    {
-        WorldSession* session = itr.second;
-        if (!session)
-            continue;
-
-        if (session == self)
-        {
-            session->SendPacket(packet);
-            continue;
-        }
-
-        Player* player = session->GetPlayer();
-        if (player && player->IsInWorld() && player->IsHCChat() &&
-            (player->IsHardcore() || player->IsHC60() || session->GetSecurity() > SEC_PLAYER) &&
-            !(player->GetSocial() && player->GetSocial()->HasIgnore(self->GetPlayer()->GetObjectGuid())))
-            session->SendPacket(packet);
-    }
-}
-
 // Send a System Message to all players in the same battleground or queue (except self if mentioned)
 void World::SendWorldTextToBGAndQueue(int32 string_id, uint32 queuedPlayerLevel, uint32 queueType, ...)
 {

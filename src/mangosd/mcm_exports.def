@@ -3059,8 +3059,6 @@ EXPORTS
     ?HandleGuildSetPublicNoteOpcode@WorldSession@@QEAAXAEBVGuildSetPublicNote@Guild@WorldPackets@@@Z
     ?HandleGuildShowLogCommand@ChatHandler@@IEAA_NPEAD@Z
     ?HandleGuildUninviteCommand@ChatHandler@@IEAA_NPEAD@Z
-    ?HandleHCChatCommand@ChatHandler@@IEAA_NPEAD@Z
-    ?HandleHCMessagesCommand@ChatHandler@@IEAA_NPEAD@Z
     ?HandleHasteAuraProc@Unit@@QEAA?AW4SpellAuraProcResult@@PEAV1@IIPEAVAura@@PEBVSpellEntry@@III@Z
     ?HandleHelpCommand@ChatHandler@@IEAA_NPEAD@Z
     ?HandleHideAreaCommand@ChatHandler@@IEAA_NPEAD@Z
@@ -3698,7 +3696,6 @@ EXPORTS
     ?HandleTextEmoteOpcode@WorldSession@@QEAAXAEBVTextEmote@Misc@WorldPackets@@@Z
     ?HandleThreatSpells@Spell@@QEAAXXZ
     ?HandleToggleGMTicketSystem@ChatHandler@@IEAA_NPEAD@Z
-    ?HandleToggleInfernoCommand@ChatHandler@@IEAA_NPEAD@Z
     ?HandleTogglePvP@WorldSession@@QEAAXAEBVTogglePvP@Misc@WorldPackets@@@Z
     ?HandleTrainerBuySpellOpcode@WorldSession@@QEAAXAEBVTrainerBuySpell@Npc@WorldPackets@@@Z
     ?HandleTrainerListOpcode@WorldSession@@QEAAXAEBVTrainerList@Npc@WorldPackets@@@Z
@@ -4107,9 +4104,6 @@ EXPORTS
     ?IsGameObjectGuidReferencedInScripts@ScriptMgr@@QEBA_NI@Z
     ?IsGroupVisibleFor@Player@@QEBA_NPEBV1@@Z
     ?IsGuard@Creature@@QEBA_NXZ
-    ?IsHC60@Player@@QEBA_NXZ
-    ?IsHCChat@Player@@QEBA_NXZ
-    ?IsHardcore@Player@@QEBA_NXZ
     ?IsHasDelayedTeleport@Player@@AEBA_NXZ
     ?IsHighRankOfSpell@SpellMgr@@QEBA_NII@Z
     ?IsHonorOrXPTarget@Player@@QEBA_NPEBVUnit@@@Z
@@ -5415,7 +5409,6 @@ EXPORTS
     ?SendGlobalText@World@@QEAAXPEBDPEAVWorldSession@@@Z
     ?SendGossipMenu@PlayerMenu@@QEAAXIVObjectGuid@@@Z
     ?SendGuildCommandResult@WorldSession@@QEAAXIAEBV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@I@Z
-    ?SendHardcoreMessage@World@@QEAAXPEBVWorldPacket@@PEAVWorldSession@@@Z
     ?SendHealSpellLog@SpellCaster@@QEBAXPEBVUnit@@II_N@Z
     ?SendHeartBeat@Unit@@QEAAX_N@Z
     ?SendInitSelf@Map@@CAXPEAVPlayer@@@Z
@@ -5774,8 +5767,6 @@ EXPORTS
     ?SetGroupUpdateFlag@Player@@QEAAXI@Z
     ?SetGuidValue@Object@@QEAAXGAEBVObjectGuid@@@Z
     ?SetGuildIdInvited@Player@@QEAAXI@Z
-    ?SetHCChat@Player@@QEAAX_N@Z
-    ?SetHardcoreMessageLevel@Player@@QEAAXH@Z
     ?SetHardcoreStatus@Player@@QEAAXE@Z
     ?SetHealth@Unit@@QEAAXI@Z
     ?SetHealthPercent@Unit@@QEAAXM@Z
@@ -7101,3 +7092,15 @@ EXPORTS
     ?si_destroyed@?$Singleton@VGuildMgr@@V?$SingleThreaded@VGuildMgr@@@MaNGOS@@V?$OperatorNew@VGuildMgr@@@3@V?$ObjectLifeTime@VGuildMgr@@@3@@MaNGOS@@0_NA DATA
     ?si_instance@?$Singleton@VAuctionHouseMgr@@V?$SingleThreaded@VAuctionHouseMgr@@@MaNGOS@@V?$OperatorNew@VAuctionHouseMgr@@@3@V?$ObjectLifeTime@VAuctionHouseMgr@@@3@@MaNGOS@@0PEAVAuctionHouseMgr@@EA DATA
     ?si_instance@?$Singleton@VGuildMgr@@V?$SingleThreaded@VGuildMgr@@@MaNGOS@@V?$OperatorNew@VGuildMgr@@@3@V?$ObjectLifeTime@VGuildMgr@@@3@@MaNGOS@@0PEAVGuildMgr@@EA DATA
+    ??0PlayerSocial@@QEAA@XZ
+    ??1PlayerSocial@@QEAA@XZ
+    ?AddToSocialList@PlayerSocial@@QEAA_NVObjectGuid@@_N@Z
+    ?GetMasterPlayer@PlayerSocial@@QEBAPEAVMasterPlayer@@XZ
+    ?GetNumberOfSocialsWithFlag@PlayerSocial@@QEAAIW4SocialFlag@@@Z
+    ?HasFriend@PlayerSocial@@QEBA_NVObjectGuid@@@Z
+    ?HasIgnore@PlayerSocial@@QEBA_NVObjectGuid@@@Z
+    ?RemoveFromSocialList@PlayerSocial@@QEAAXVObjectGuid@@_N@Z
+    ?SendFriendList@PlayerSocial@@QEAAXXZ
+    ?SendIgnoreList@PlayerSocial@@QEAAXXZ
+    ?SetMasterPlayer@PlayerSocial@@QEAAXPEAVMasterPlayer@@@Z
+    ?SetPlayerGuid@PlayerSocial@@QEAAXVObjectGuid@@@Z

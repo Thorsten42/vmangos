@@ -34,6 +34,8 @@ Character state of a module (minor 51): `MCM_HOOK_PLAYER_KILLED` (45) is a notif
 
 Mail, guilds and auctions for modules (minor 52): the classes `MailDraft`, `MailSender`, `MailReceiver`, `Guild`, `GuildMgr` (with `sGuildMgr`), `AuctionHouseMgr` (with `sAuctionMgr`) and `Bag` are exported, so a module can send a mail with an item, pass a guild's leadership, take a character's auctions off the houses and walk the contents of a bag.
 
+Chat for modules (minor 53): `PlayerSocial` is exported (a module can honour a player's ignore list), `Player::HasExtraFlag`/`SetExtraFlag` give a module its own saved `extra_flags` bits, and chat type 0x5E (`CHAT_MSG_RESERVED_5E`) is no longer handled by the core: it reaches `MCM_HOOK_PLAYER_CHAT_UNKNOWN_TYPE`.
+
 ## Extension registries
 Script commands and conditions use ids from 1000 up (`McmRegisterScriptCommand`, `McmRegisterCondition`, `McmRegisterScriptLoader`). A duplicate id is refused, the first registration stands. The registries are sealed after the first world start hook; later registrations are refused with a log line.
 

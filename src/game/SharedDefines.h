@@ -1296,7 +1296,7 @@ enum ChatMsg
     CHAT_MSG_FILTERED                             = 0x5B,
     CHAT_MSG_BATTLEGROUND                         = 0x5C,
     CHAT_MSG_BATTLEGROUND_LEADER                  = 0x5D,
-    CHAT_MSG_HARDCORE                             = 0x5E, // TortoiseWoW: hardcore characters' chat
+    CHAT_MSG_RESERVED_5E                          = 0x5E, // not handled by the core: a module may take it (MCM_HOOK_PLAYER_CHAT_UNKNOWN_TYPE)
 #else
     CHAT_MSG_RAID_BOSS_WHISPER                    = CHAT_MSG_MONSTER_WHISPER,
     CHAT_MSG_RAID_BOSS_EMOTE                      = CHAT_MSG_MONSTER_EMOTE, // added in 1.11.2, but is broken, ChatFrame.lua was edited in 1.12 to fix it
