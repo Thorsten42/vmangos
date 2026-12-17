@@ -1,6 +1,8 @@
 // Battleground queue without a battlemaster: the client's minimap addon sends "TW_BGQueue <name>" as an addon message on guild
 // chat and gets the battleground list window, the same one a battlemaster opens. The join from that window carries the
 // player's own guid, so the core takes it as a portal join and checks the entry point set here (same map, 50 yd).
+// The end of every battleground also gives experience, as on TortoiseWoW (BattleGround::RewardExperienceToPlayers): 5 % of
+// the level's experience to the winners and 2.5 % to the others, divided by level / 10 above level 20 and by 3 in the arena.
 // Names: Warsong, Arathi, Alterac, Sunnyglade, Arena. A name whose battleground type has no template on this server (a module
 // battleground that is not registered) opens nothing.
 #include "scriptPCH.h"
@@ -9,6 +11,8 @@
 #include "Chat.h"
 #include "ScriptObjects.h"
 #include "WorldSession.h"
+#include "ObjectMgr.h"
+#include "../../mod-challenge-modes/src/mod_challenge_modes_api.h"
 
 #include <cstring>
 #include <string>
@@ -37,6 +41,42 @@ namespace
             return false;
         return sBattleGroundMgr.GetBattleGroundTemplate(type) != nullptr;
     }
+
+    BattleGroundTypeId const ARENA_TYPE = BattleGroundTypeId(4);
+
+    class ModBgQueueBattleground : public AllBattlegroundScript
+    {
+    public:
+        ModBgQueueBattleground() : AllBattlegroundScript("mod-bg-queue_battleground") {}
+
+        void OnBattlegroundEnd(BattleGround* bg, uint32 winner) override
+        {
+            if (!bg)
+                return;
+            for (auto const& itr : bg->GetPlayers())
+            {
+                Player* player = sObjectMgr.GetPlayer(itr.first);
+                if (!player)
+                    continue;
+
+                Team team = itr.second.playerTeam;
+                if (!team)
+                    team = player->GetTeam();
+
+                float factor = uint32(team) == winner ? 0.05f : 0.025f;
+                if (player->GetLevel() > 20)
+                    factor /= (float(player->GetLevel()) / 10.f);
+                if (bg->GetTypeID() == ARENA_TYPE)
+                    factor /= 3;  // the arena is short
+
+                if (HasChallenge(player, CHALLENGE_HEROIC) || HasChallenge(player, CHALLENGE_VAGRANT_MODE) ||
+                    HasChallenge(player, CHALLENGE_CRAFTMASTER) || player->IsHardcore())
+                    continue;
+
+                player->GiveXP(uint32(sObjectMgr.GetXPForLevel(player->GetLevel()) * factor), nullptr);
+            }
+        }
+    };
 
     class ModBgQueuePlayer : public PlayerScript
     {
@@ -105,4 +145,6 @@ void Addmod_bg_queueScripts()
         return;
     }
     new ModBgQueuePlayer();
+    if (sConfig.GetBoolDefault("mod-bg-queue.Experience", true))
+        new ModBgQueueBattleground();
 }

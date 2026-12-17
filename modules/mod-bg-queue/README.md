@@ -23,3 +23,12 @@ The message text and the checks follow TortoiseWoW `ChatHandler.cpp` (TW_BGQueue
 join from this window carries the player's own guid, which never reaches that check.
 
 Config: `mod-bg-queue.Enable` (default 1).
+
+## Experience at the end of a battleground
+
+As TortoiseWoW `BattleGround::RewardExperienceToPlayers` (called from `EndBattleGround` for every
+battleground), on `AllBattlegroundScript::OnBattlegroundEnd`: each player gets
+`GetXPForLevel(level) * factor`, factor 0.05 for the winning team and 0.025 for the other (and for a draw),
+divided by `level / 10` above level 20 and by 3 in the arena (type 4, "short BGs"). Characters with the
+Heroic, Vagrant's Endeavor or Craftmaster challenge or in hardcore mode get none. A level-60 player gets
+nothing (`GiveXP` at the maximum level). Config: `mod-bg-queue.Experience` (default 1).
