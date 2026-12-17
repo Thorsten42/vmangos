@@ -9,7 +9,7 @@ namespace mod_hardcore
     // ---- the status (mod_hardcore_state.cpp) ----
     uint8 StatusOf(Player const* player);
     uint8 StatusOfGuid(uint32 guidLow);
-    void SetStatus(Player* player, uint8 status);
+    void ChangeStatus(Player* player, uint8 status);
     inline bool IsHc(Player const* player) { return player && IsHardcoreStatus(StatusOf(player)); }
     inline bool IsHc(Unit const* unit) { return unit && unit->IsPlayer() && IsHc(static_cast<Player const*>(unit)); }
     inline bool IsHcInferno(Player const* player) { return player && StatusOf(player) == HARDCORE_STATUS_INFERNO; }

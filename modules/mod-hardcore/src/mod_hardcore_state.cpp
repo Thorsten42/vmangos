@@ -31,7 +31,7 @@ namespace mod_hardcore
         return data ? data->uiHardcoreStatus : uint8(HARDCORE_STATUS_NONE);
     }
 
-    void SetStatus(Player* player, uint8 status)
+    void ChangeStatus(Player* player, uint8 status)
     {
         player->SetHardcoreStatus(status);
     }
