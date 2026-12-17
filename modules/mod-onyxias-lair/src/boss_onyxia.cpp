@@ -790,12 +790,33 @@ CreatureAI* GetAI_boss_onyxiaAI(Creature* pCreature)
     return new boss_onyxiaAI(pCreature);
 }
 
+namespace
+{
+template <class T>
+SpellScript* GetSpellScript(SpellEntry const*)
+{
+    return new T();
+}
+
+// Tortoise boss_onyxia.cpp:1085
+// 18392 Onyxia's Fireball: without a destination the spell keeps its original spell visuals.
+struct spell_onyxia_fireball : public SpellScript
+{
+    bool OnSetTargetDestination(Spell* /*spell*/, Unit* /*target*/) const override { return false; }
+};
+}
+
 void AddSC_boss_onyxia()
 {
     Script *newscript;
     newscript = new Script;
     newscript->Name = "boss_onyxia";
     newscript->GetAI = &GetAI_boss_onyxiaAI;
+    newscript->RegisterSelf();
+
+    newscript = new Script;
+    newscript->Name = "spell_onyxia_fireball";
+    newscript->GetSpellScript = &GetSpellScript<spell_onyxia_fireball>;
     newscript->RegisterSelf();
 }
 
