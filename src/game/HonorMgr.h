@@ -204,7 +204,7 @@ class HonorMgr
         
         HonorCPMap& GetHonorCP() { return m_honorCP; }
 
-        void SendPVPCredit(Unit const* victim, float honor);
+        void SendPVPCredit(Unit const* victim, float honor, uint32 creatureRank = 0);
 
     private:
         HonorCPMap m_honorCP;

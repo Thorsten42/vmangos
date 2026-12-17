@@ -77,6 +77,10 @@ enum McmHookId : std::uint32_t
     MCM_HOOK_CREATURE_KILL_TAP = 42,        // Unit::Kill of a creature: whether its tapper gets the kill rewards although others did most of the damage (McmHookCreatureKillTap)
     MCM_HOOK_INSTANCE_RESET_PLAYERS = 43,   // DungeonMap::Reset with players inside: whether they lose instance validity (0 kill XP, homebind countdown) (McmHookInstanceResetPlayers)
     MCM_HOOK_PLAYER_HOMEBIND_EXPIRE = 44,   // notification: Player::UpdateHomebindTime, the homebind countdown of an invalid instance ended, before the teleport home (McmHookPlayerHomebindExpire)
+    MCM_HOOK_HONOR_ADD = 45,                // HonorMgr::Add: honor a player gets, before it is recorded (McmHookHonorAdd)
+    MCM_HOOK_HONOR_RANK = 46,               // HonorMgr::CalculateRank / CalculateRankInfo: the rank of a number of rank points, the bounds of a rank (McmHookHonorRank)
+    MCM_HOOK_HONOR_MAINTENANCE = 47,        // HonorMaintenancer::DoMaintenance: the weekly pool and every character's new rank points (McmHookHonorMaintenance)
+    MCM_HOOK_GM_MODIFY_HONOR = 48,          // .modify honor <field> <amount> with a field the core does not know (McmHookGmModifyHonor)
     MCM_HOOK_COUNT
 };
 
@@ -177,6 +181,7 @@ struct McmHookPlayerHonorRankDisplay : McmHookArgs
     void* player;                   // Player*
     std::uint32_t rank;             // in: the rank the core shows (HonorRankInfo::rank); out: the rank to show
     std::uint32_t keep;             // in: 0; out: 1 = neither the rank byte nor the honor bar is written (the client keeps what it shows)
+    std::uint32_t bar;              // since minor 51: in: the honor bar byte the core computed; out: the byte written (with keep = 0)
 };
 
 struct McmHookWorldStarted : McmHookArgs
@@ -425,6 +430,59 @@ struct McmHookPlayerHomebindExpire : McmHookArgs
 {
     void* player;                   // Player*: still in the instance; the core teleports it to its homebind right after the hook
     std::uint32_t death_state;      // DeathState of the player when the countdown ended (3 = DEAD, a released ghost)
+};
+
+struct McmHookHonorAdd : McmHookArgs
+{
+    void* player;                   // Player*: who gets the honor
+    void const* source;             // Unit const*: the victim or the giver, nullptr = none (a bonus, a command)
+    std::uint32_t type;             // HonorType: 1 honorable kill, 2 dishonorable kill, 3 bonus, 4 quest, 5 other
+    std::uint32_t week_begin_day;   // the game day the current honor week began
+    float cp;                       // the honor the core was given (never 0)
+    float old_rank_points;          // the player's rank points before this honor
+    float rank_points;              // in: the core's new rank points (a dishonorable kill lowers them by cp, not below 0; else unchanged);
+                                    // out: the rank points to keep
+    float record_cp;                // in: cp; out: what the honor record of the day keeps (the weekly pool, "Yesterday" and "This week")
+    float credit;                   // in: the honor shown in the PvP credit (cp; -cp for a dishonorable kill); out: the honor shown, 0 = no credit packet
+    std::uint32_t creature_credit_rank; // in: 0; out: the rank shown in the credit for a creature that is not a racial leader
+    std::uint32_t skip;             // out: 1 = nothing is recorded or shown (HonorMgr::Add returns false)
+};
+
+struct McmHookHonorRank : McmHookArgs
+{
+    std::uint32_t stage;            // 0 = the rank of rank_points (CalculateRank), 1 = the bounds of rank (CalculateRankInfo)
+    float rank_points;              // stage 0: the rank points asked about (negative = dishonorable ranks)
+    std::uint32_t total_hk;         // stage 0: the lifetime honorable kills the caller passed (0 when it passed none)
+    std::uint32_t rank;             // internal rank 0..18 (0 none, 1-4 negative, 5-18 visual 1-14); stage 0: in the core's, out the rank; stage 1: the rank asked about
+    std::int32_t visual_rank;       // in: the core's; out: the visual rank (-4..14)
+    float min_rp;                   // in: the core's; out: the rank points where the rank begins
+    float max_rp;                   // in: the core's; out: the rank points where the next rank begins
+    std::uint32_t positive;         // in: the core's (stage 1: the caller's); out: 1 = an honorable rank, 0 = a dishonorable one
+};
+
+struct McmHookHonorMaintenance : McmHookArgs
+{
+    std::uint32_t stage;            // 0 = a weekly period begins, before the standing lists; 1 = one character, after the core computed its new rank points
+    std::uint32_t no_standing;      // stage 0: in: 0; out: 1 = no weekly pool: nobody gets a standing and every character only decays (core's RpDecay)
+    std::uint32_t guid;             // stage 1: the character (low guid)
+    std::uint32_t level;            // stage 1
+    std::uint32_t hk;               // stage 1: honorable kills of the week
+    std::uint32_t dk;               // stage 1: dishonorable kills of the week
+    float cp;                       // stage 1: the honor recorded in the week
+    float old_rp;                   // stage 1: the rank points before the maintenance
+    std::uint32_t highest_rank;     // stage 1: the highest internal rank reached before the maintenance
+    float earning;                  // stage 1: the rank points the pool gave (0 without a standing); in/out (only reported)
+    float new_rp;                   // stage 1: in: the core's new rank points; out: the rank points to keep
+    std::uint32_t standing;         // stage 1: in: the core's standing (0 = none); out: the standing to keep
+};
+
+struct McmHookGmModifyHonor : McmHookArgs
+{
+    void* handler;                  // ChatHandler*
+    void* target;                   // Player*: the selected player
+    char const* field;              // the field the GM typed
+    std::int32_t amount;
+    std::uint32_t handled;          // out: 1 = the module did it and printed the answer (the core prints nothing more)
 };
 
 #endif

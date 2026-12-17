@@ -34,6 +34,7 @@
 #include "PlayerDump.h"
 #include "CharacterDatabaseCache.h"
 #include "Config/Config.h"
+#include "Mcm/McmHookCall.h"
 
 #include <regex>
 #include <iterator>
@@ -2566,6 +2567,19 @@ bool ChatHandler::HandleModifyHonorCommand(char* args)
         target->SetUInt32Value(PLAYER_FIELD_LIFETIME_DISHONORBALE_KILLS, (uint32)amount);
     else if (hasStringAbbr(field, "lifetimehonorablekills"))
         target->SetUInt32Value(PLAYER_FIELD_LIFETIME_HONORBALE_KILLS, (uint32)amount);
+    else if (McmHookWanted(MCM_HOOK_GM_MODIFY_HONOR))
+    {
+        // a field of a module (MCM_HOOK_GM_MODIFY_HONOR, Mcm/McmHooks.h)
+        McmHookGmModifyHonor mcmHook;
+        McmHookInit(mcmHook, MCM_HOOK_GM_MODIFY_HONOR);
+        mcmHook.handler = this;
+        mcmHook.target = target;
+        mcmHook.field = field;
+        mcmHook.amount = amount;
+        McmFireHook(mcmHook);
+        if (mcmHook.handled)
+            return true;
+    }
 
     PSendSysMessage(LANG_COMMAND_MODIFY_HONOR, field, target->GetName(), hasStringAbbr(field, "rank") ? amount : (uint32)amount);
 
