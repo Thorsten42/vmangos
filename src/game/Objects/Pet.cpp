@@ -2191,6 +2191,12 @@ void Pet::ToggleAutocast(uint32 spellId, bool apply)
     }
 }
 
+bool Pet::IsEnabled() const
+{
+    CharmInfo const* charmInfo = GetCharmInfo();
+    return !charmInfo || charmInfo->IsEnabled();
+}
+
 bool Pet::IsPermanentPetFor(Player const* owner) const
 {
     switch (GetPetType())

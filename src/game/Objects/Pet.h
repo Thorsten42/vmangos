@@ -153,6 +153,7 @@ class Pet : public Creature
         void SetPetType(PetType type) { m_petType = type; }
         bool IsControlled() const { return GetPetType() == SUMMON_PET || GetPetType() == HUNTER_PET; }
         bool IsTemporarySummoned() const { return m_duration > 0; }
+        bool IsEnabled() const;                                         // the pet obeys its owner (not disabled through its charm info)
         bool IsPermanentPetFor(Player const* owner) const;              // pet have tab in character windows and set UNIT_FIELD_PETNUMBER
 
         bool Create(uint32 guidlow, CreatureCreatePos& cPos, CreatureInfo const* cinfo, uint32 petNumber);
