@@ -41,7 +41,7 @@ namespace mod_hardcore
     class HardcorePlayer : public PlayerScript
     {
     public:
-        HardcorePlayer() : PlayerScript("mod-hardcore_player", { PLAYERHOOK_ON_LOGIN, PLAYERHOOK_ON_SAVE }) {}
+        HardcorePlayer() : PlayerScript("mod-hardcore_player", { PLAYERHOOK_ON_LOGIN, PLAYERHOOK_ON_SAVE, PLAYERHOOK_ON_LEVEL_CHANGED }) {}
 
         void OnLogin(Player* player) override
         {
@@ -66,6 +66,14 @@ namespace mod_hardcore
             CharacterDatabase.PExecute("REPLACE INTO `character_variables` (`lowGuid`, `variableType`, `value`) VALUES (%u, %u, '%u')",
                 player->GetGUIDLow(), uint32(PlayerVariables::HardcoreMessageLevel), level);
             mod_player_state::GetState(player).vars[uint32(PlayerVariables::HardcoreMessageLevel)] = std::to_string(level);
+        }
+
+        // Tortoise Player.cpp:3916 "Quick-fix for 'Stay awhile and listen...' (Hardcore Mode)": from level 2 on the
+        // entry quest 80388 is taken out of the quest log of every character.
+        void OnLevelChanged(Player* player, uint8 /*oldLevel*/) override
+        {
+            if (player->GetLevel() >= 2)
+                player->RemoveQuest(QUEST_STAY_AWHILE_AND_LISTEN);
         }
     };
 }
