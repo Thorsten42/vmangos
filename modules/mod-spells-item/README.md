@@ -1,7 +1,7 @@
 # mod-spells-item
 
 The Tortoise item spell scripts (`src/scripts/spells/spell_item.cpp` of the Tortoise core, 75 script names)
-as a module for the MCM core. Needs core API minor 24 or later (the spell and aura script hooks of minor 22,
+as a module for the MCM core. Needs core API minor 33 or later (OnCheckMount for the AQ40 battle tank; the spell and aura script hooks of minor 22,
 among them `OnEffectDamageCalculate` and `OnEffectExecuted`).
 
 The file is long, so the module is split by item group into several translation units; each builds fast and
@@ -86,7 +86,7 @@ so the module's script is the one bound (with `mod-spells-item.Enable = 0` the c
 | `spell_item_cannon_fire` | 24731 (1) | spell_item.cpp:1151 | ported | quest |
 | `spell_item_jubling_cooldown` | 23852 (1) | spell_item.cpp:1163 | ported | quest |
 | `spell_summon_black_qiraji_battle_tank` | 26656 (1) | spell_item.cpp:1176 | replaces core | quest |
-| `spell_item_aq40_battle_tank` | 25863,25953,26054,26055,26056 (5) | spell_item.cpp:1214 | blocked: needs core hook `SpellScript::OnCheckMount(Spell*)` returning `optional<SpellCastResult>` (Spell::CheckCast mount check for the AQ40 mount spells) | - |
+| `spell_item_aq40_battle_tank` | 25863,25953,26054,26055,26056 (5) | spell_item.cpp:1214 | ported (core hook `SpellScript::OnCheckMount`, API minor 33; `optional` shim) | quest |
 | `spell_discombobulate` | 4060 (1) | spell_item.cpp:1229 | replaces core | quest |
 | `spell_ashbringer` | 28282 (1) | spell_item.cpp:1238 | replaces core | quest |
 | `spell_tanaris_field_sampling` | 11759,11760,11761 (3) | spell_item.cpp:1260 | replaces core | quest |
@@ -103,7 +103,7 @@ so the module's script is the one bound (with `mod-spells-item.Enable = 0` the c
 | `spell_sayges_dark_fortune` | 23735,23736,23737,23738,23766,23767,2... (8) | spell_item.cpp:1453 | ported | misc |
 | `spell_moonwhisper_bundle_of_beads` | 37098 (1) | spell_item.cpp:1489 | ported | misc |
 
-Counts: 75 names, 74 registered (58 new, 16 replace a core script), 1 blocked.
+Counts: 75 names, 75 registered (59 new, 16 replace a core script), none blocked.
 
 ## Unused names
 
@@ -128,9 +128,7 @@ dropped, and need either a DB `script_name` clear or a script defined by the ite
 
 ## Blocked
 
-- `spell_item_aq40_battle_tank` (spells 25863, 25953, 26054, 26055, 26056): needs a new hook
-  `SpellScript::OnCheckMount(Spell*)` returning `optional<SpellCastResult>`, called from the mount check of
-  `Spell::CheckCast`. The core has no such hook; the script is not registered.
+None. `spell_item_aq40_battle_tank` uses the hook `SpellScript::OnCheckMount` of core API minor 33.
 
 ## Checks
 

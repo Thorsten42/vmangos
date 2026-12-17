@@ -242,6 +242,22 @@ struct spell_summon_black_qiraji_battle_tank : public SpellScript
     }
 };
 
+// Tortoise spell_item.cpp:1214
+struct spell_item_aq40_battle_tank : public SpellScript
+{
+    optional<SpellCastResult> OnCheckMount(Spell* spell) const override
+    {
+        Unit* caster = spell->m_casterUnit;
+        if (!caster)
+            return SPELL_CAST_OK;
+
+        if (caster->GetMapId() != 531)
+            return SPELL_FAILED_NOT_HERE;
+
+        return SPELL_CAST_OK;
+    }
+};
+
 // Tortoise spell_item.cpp:1229
 struct spell_discombobulate : public AuraScript
 {
@@ -302,6 +318,7 @@ void RegisterItemQuest()
     RegisterSpellScript("spell_item_cannon_fire", &GetSpellScript<spell_item_cannon_fire>);
     RegisterSpellScript("spell_item_jubling_cooldown", &GetSpellScript<spell_item_jubling_cooldown>);
     RegisterSpellScript("spell_summon_black_qiraji_battle_tank", &GetSpellScript<spell_summon_black_qiraji_battle_tank>);
+    RegisterSpellScript("spell_item_aq40_battle_tank", &GetSpellScript<spell_item_aq40_battle_tank>);
     RegisterAuraScript("spell_discombobulate", &GetAuraScript<spell_discombobulate>);
     RegisterAuraScript("spell_ashbringer", &GetAuraScript<spell_ashbringer>);
     RegisterSpellScript("spell_tanaris_field_sampling", &GetSpellScript<spell_tanaris_field_sampling>);
