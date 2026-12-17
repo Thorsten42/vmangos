@@ -180,7 +180,7 @@ struct npc_race_manager : public ScriptedAI
         racesGameobjects[m_raceId].clear();
 
         // load waypoints
-        QueryResult* raceData = WorldDatabase.PQuery("SELECT `raceid`, `id`, `positionx`, `positiony`, `positionz`, `cameraposx`, `cameraposy`, `cameraposz`"
+        std::unique_ptr<QueryResult> raceData = WorldDatabase.PQuery("SELECT `raceid`, `id`, `positionx`, `positiony`, `positionz`, `cameraposx`, `cameraposy`, `cameraposz`"
             "FROM `miraclerace_checkpoint` WHERE `raceid` = %u ORDER BY `id` ASC", m_raceId);
 
         if (raceData == nullptr)
@@ -207,7 +207,7 @@ struct npc_race_manager : public ScriptedAI
             racesCheckpoints[raceId].emplace_back(RaceCheckpoint{ id , Pos, CameraPos });
         } while (raceData->NextRow());
 
-        delete raceData; raceData = nullptr;
+        raceData.reset();
 
         // load creatures
         raceData = WorldDatabase.PQuery("SELECT `raceid`, `entry`, `chance`, `positionx`, `positiony`, `positionz`"
@@ -232,7 +232,7 @@ struct npc_race_manager : public ScriptedAI
             } while (raceData->NextRow());
         }
 
-        delete raceData; raceData = nullptr;
+        raceData.reset();
 
         // load gameobjects
         raceData = WorldDatabase.PQuery("SELECT `raceid`, `entry`, `chance`, `positionx`, `positiony`, `positionz`"
@@ -257,7 +257,7 @@ struct npc_race_manager : public ScriptedAI
             } while (raceData->NextRow());
         }
 
-        delete raceData; raceData = nullptr;
+        raceData.reset();
     }
 
     uint32 m_countdownTimer = 0;
