@@ -40,4 +40,14 @@ Chromaggus, Victor Nefarius and Nefarian have no rows at all. A save made with t
 with slot 9 holding the breath seed (the rows read it as the Scepter run), and one made off loads on with the two seeds
 and the Scepter run zeroed. The full list, grouped, is `docs/am2-bwl-module-off-findings.md` in the trt repo.
 
+## Spell and aura scripts
+
+Registered in `boss_nefarian.cpp` with `spell_nefarian_corrupted_totems`: `spell_shadow_flame_script` (Tortoise
+`boss_nefarian.cpp:725`) and the aura `spell_nefarian_wild_magic` (`:753`).
+
+Blocked, the core has no hook for them (left out, core untouched): `spell_nefarian_warrior_call` needs
+`AuraScript::BlocksShapeshift(Aura*)` and `AuraScript::GetShapeshiftExitSpell(Aura*, ShapeshiftForm)` (shapeshift cast
+refused while the aura lasts, and the form to fall back to when it ends); `spell_nefarian_mage_call` needs
+`AuraScript::OnTransformDisplay(Aura*, uint32& displayId, float& scale)` (the polymorph display chosen per apply).
+
 Made by trt's `scripts/am1_modules.py` (AM1); the AM2 move was by hand, from `docs/am2-bwl-module-move-spec.md`.

@@ -9,6 +9,7 @@ namespace mod_onyxias_lair
     void AddSC_instance_onyxia_lair();
     void AddSC_onyxian_whelp();
     void AddSC_boss_onyxia();
+    void AddSC_axelus_searing_chains();
 }
 
 void Addmod_onyxias_lairScripts()
@@ -22,5 +23,6 @@ void Addmod_onyxias_lairScripts()
     mod_onyxias_lair::AddSC_instance_onyxia_lair();
     mod_onyxias_lair::AddSC_onyxian_whelp();
     mod_onyxias_lair::AddSC_boss_onyxia();
+    mod_onyxias_lair::AddSC_axelus_searing_chains();
     sLog.outString("[mod-onyxias-lair] Onyxias Lair's scripts registered from the module");
 }
