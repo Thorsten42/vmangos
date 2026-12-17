@@ -1734,7 +1734,7 @@ bool GossipSelect_npc_lost_farm_sheep(Player* pPlayer, Creature* pCreature, uint
 bool GossipHello_title_masker(Player* pPlayer, Creature* pCreature)
 {
     pPlayer->ADD_GOSSIP_ITEM(GOSSIP_ICON_CHAT, 66847, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF);
-    if (pPlayer->IsIgnoringTitles())
+    if (GetPlayerVariableInt(pPlayer, PlayerVariables::IgnoreTitles) == 1)
         pPlayer->ADD_GOSSIP_ITEM(GOSSIP_ICON_CHAT, 66848, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 1);
     else if (pPlayer->GetMoney() >= 50000)
         pPlayer->ADD_GOSSIP_ITEM(GOSSIP_ICON_CHAT, 66849, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 2);
@@ -1745,7 +1745,7 @@ bool GossipHello_title_masker(Player* pPlayer, Creature* pCreature)
 bool GossipSelect_title_masker(Player* player, Creature* creature, uint32 sender, uint32 action) {
     if (action > GOSSIP_ACTION_INFO_DEF) {
         bool hideRank = action == GOSSIP_ACTION_INFO_DEF + 2;
-        player->SetIgnoringTitles(hideRank);
+        SetPlayerVariable(player, PlayerVariables::IgnoreTitles, hideRank ? "1" : "0");
         if (hideRank) {
             player->ModifyMoney(-50000);
             ChatHandler(player).PSendSysMessage("|cffff8040You carefully place 5 gold coins in the dealer's hand.|r");

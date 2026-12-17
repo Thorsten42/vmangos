@@ -14,6 +14,7 @@
 #include "ObjectMgr.h"
 #include "Opcodes.h"
 #include "Packets/Misc.h"
+#include "Mcm/McmHookCall.h"
 
 #include <fstream>
 
@@ -902,14 +903,27 @@ void HonorMgr::Update()
 
     // HIGHEST RANK
     m_owner->SetByteValue(PLAYER_FIELD_BYTES, PLAYER_FIELD_BYTES_OFFSET_HIGHEST_HONOR_RANK, m_highestRank.rank);
-    // RANK (Patent), left as it is for a player who hides the title
-    if (!m_owner->IsIgnoringTitles())
-        m_owner->SetByteValue(PLAYER_BYTES_3, PLAYER_BYTES_3_OFFSET_HONOR_RANK, m_rank.rank);
+    // RANK (Patent); a module may show another rank or leave the field (and the honor bar) as it is
+    // (MCM_HOOK_PLAYER_HONOR_RANK_DISPLAY, Mcm/McmHooks.h)
+    uint8 displayRank = m_rank.rank;
+    bool keepDisplay = false;
+    if (McmHookWanted(MCM_HOOK_PLAYER_HONOR_RANK_DISPLAY))
+    {
+        McmHookPlayerHonorRankDisplay mcmHook;
+        McmHookInit(mcmHook, MCM_HOOK_PLAYER_HONOR_RANK_DISPLAY);
+        mcmHook.player = m_owner;
+        mcmHook.rank = m_rank.rank;
+        McmFireHook(mcmHook);
+        displayRank = uint8(mcmHook.rank);
+        keepDisplay = mcmHook.keep != 0;
+    }
+    if (!keepDisplay)
+        m_owner->SetByteValue(PLAYER_BYTES_3, PLAYER_BYTES_3_OFFSET_HONOR_RANK, displayRank);
 
 // World of Warcraft Client Patch 1.6.0 (2005-07-12)
 // - There is now a progress bar on the Honor tab of your character window that displays how close you are to your next rank.
 #if SUPPORTED_CLIENT_BUILD >= CLIENT_BUILD_1_6_1
-    if (!m_owner->IsIgnoringTitles())
+    if (!keepDisplay)
     {
         uint32 honorBar = uint32(m_rankPoints >= 0.0f ? m_rankPoints : -1 * m_rankPoints);
         honorBar = uint8(((honorBar - m_rank.minRP) / (m_rank.maxRP - m_rank.minRP)) * (m_rank.positive ? 255 : -255));

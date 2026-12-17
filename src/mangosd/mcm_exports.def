@@ -4680,6 +4680,7 @@ EXPORTS
     ?McmRunAreaTriggerHooks@@YAXPEAVPlayer@@I@Z
     ?McmRunEarlyModuleLoader@@YAXXZ
     ?McmRunScriptCommand@@YA_NPEAVMap@@AEBUScriptInfo@@PEAVWorldObject@@2@Z
+    ?McmWantHook@@YAXI@Z
     ?McmRunScriptLoaders@@YAXXZ
     ?McmScriptCommandCheck@@YA_NAEBUScriptInfo@@PEBD@Z
     ?McmScriptCommandKnown@@YA_NI@Z
@@ -6710,10 +6711,8 @@ EXPORTS
     ?ApplyRaceChange@Player@@QEAA_NEEII@Z
     ?ChangeRace@Player@@QEAA_NEEII@Z
     ?IsEnabled@Pet@@QEBA_NXZ
-    ?IsIgnoringTitles@Player@@QEBA_NXZ
     ?MoneyToString@@YA?AV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@I@Z
     ?RemoveTransmogsToItem@Player@@QEAAXI@Z
-    ?SetIgnoringTitles@Player@@QEAAX_N@Z
     ?sTalentStore@@3V?$DBCStorage@UTalentEntry@@@@A DATA
     ?sTalentTabStore@@3V?$DBCStorage@UTalentTabEntry@@@@A DATA
     ?McmPlayerXpRates@@YAXPEBVPlayer@@IAEAM11@Z

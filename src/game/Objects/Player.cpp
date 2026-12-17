@@ -15617,7 +15617,6 @@ bool Player::LoadFromDB(ObjectGuid guid, SqlQueryHolder* holder)
     m_hardcoreStatus = fields[58].GetUInt8();
     m_totalDeaths = fields[59].GetUInt32();
     m_customFlags = fields[60].GetUInt32();
-    m_isIgnoringTitles = fields[61].GetBool();
 
     m_resetTalentsMultiplier = fields[26].GetUInt32();
     m_resetTalentsTime = time_t(fields[27].GetUInt64());
@@ -17104,7 +17103,7 @@ void Player::SaveToDB(bool online, bool force)
                               "`extra_flags`, `stable_slots`, `zone`, `death_expire_time`,"
                               "`honor_rank_points`, `honor_highest_rank`, `honor_standing`, `honor_last_week_hk`, `honor_last_week_cp`, `honor_stored_hk`, `honor_stored_dk`, "
                               "`watched_faction`, `drunk`, `health`, `power1`, `power2`, `power3`, `power4`, `power5`, "
-                              "`explored_zones`, `equipment_cache`, `ammo_id`, `action_bars`, `world_phase_mask`, `create_time`, `mortality_status`, `total_deaths`, `custom_flags`, `ignore_titles`) "
+                              "`explored_zones`, `equipment_cache`, `ammo_id`, `action_bars`, `world_phase_mask`, `create_time`, `mortality_status`, `total_deaths`, `custom_flags`) "
                               "VALUES ( ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, "
                               "?, ?, ?, ?, ?, ?, "
                                "?, ?, ?, ?, ?, "
@@ -17113,7 +17112,7 @@ void Player::SaveToDB(bool online, bool force)
                               "?, ?, ?, ?, ?, "
                               "?, ?, ?, ?, ?, ?, ?, "
                               "?, ?, ?, ?, ?, ?, ?, ?, "
-                              "?, ?, ?, ?, ?, ?, ?, ?)");
+                              "?, ?, ?, ?, ?, ?, ?)");
 
     uberInsert.addUInt32(GetGUIDLow());
     uberInsert.addUInt32(GetSession()->GetAccountId());
@@ -17235,7 +17234,6 @@ void Player::SaveToDB(bool online, bool force)
     uberInsert.addUInt8(m_hardcoreStatus);
     uberInsert.addUInt32(m_totalDeaths);
     uberInsert.addUInt32(m_customFlags);
-    uberInsert.addUInt8(m_isIgnoringTitles ? 1 : 0);
     uberInsert.Execute();
 
     _SaveBGData();
@@ -21983,11 +21981,6 @@ void Player::SetControlledBy(Unit* pWho)
 
 #define CHANGERACE_LOG(format, ...) sLog.Out(LOG_BASIC, LOG_LVL_MINIMAL, "[RaceChanger/Log] " format, ##__VA_ARGS__)
 #define CHANGERACE_ERR(format, ...) sLog.Out(LOG_BASIC, LOG_LVL_ERROR, "[RaceChanger/Err] " format, ##__VA_ARGS__)
-
-void Player::SetIgnoringTitles(bool ignore)
-{
-    m_isIgnoringTitles = ignore;
-}
 
 bool Player::ChangeRace(uint8 newRace)
 {

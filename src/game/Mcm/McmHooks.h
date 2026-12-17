@@ -7,7 +7,11 @@
 //  - every args struct starts with McmHookArgs; size is sizeof of the struct the CORE built. A module reads a field only
 //    when size covers it (a newer core appends fields, never reorders), and ignores an id it does not know (returns false);
 //  - the hook ids are append-only and listed here; adding one is a minor bump, changing the meaning of one is a major;
-//  - the return value means "I handled it"; what the core does with it is part of the hook's description below.
+//  - the return value means "I handled it"; what the core does with it is part of the hook's description below;
+//  - guarded hooks (MCM_HOOK_PLAYER_HONOR_RANK_DISPLAY and every later id): the core builds and sends the args only after a module
+//    asked for the id with McmWantHook(id), at registration (before the world starts). Without one the call site costs one array
+//    read, and the core does what it did before the hook existed. Every field a module does not set stays as the core filled it
+//    (a "result" / "veto" / "keep" field starts at 0 = the core's own way).
 #ifndef MANGOS_MCM_HOOKS_H
 #define MANGOS_MCM_HOOKS_H
 
@@ -18,6 +22,11 @@ struct McmHookArgs
     std::uint32_t size;
     std::uint32_t id;
 };
+
+#define MCM_HOOK_WANT_LIMIT 256
+
+// A module asks the core to dispatch a guarded hook id (exported; call it while registering). Unknown ids are ignored.
+void McmWantHook(std::uint32_t id);
 
 enum McmHookId : std::uint32_t
 {
@@ -37,6 +46,8 @@ enum McmHookId : std::uint32_t
     MCM_HOOK_PLAYER_CAN_EQUIP = 13, // to every WorldScript when a Player equips an item and the core found no objection (McmHookPlayerCanEquip); a module may change result
     MCM_HOOK_PLAYER_HARDCORE_STATUS = 14, // to every WorldScript after Player::SetHardcoreStatus changed the status (McmHookPlayerHardcoreStatus); return value ignored
     MCM_HOOK_CHAR_DELETE = 15,      // to every WorldScript when Player::DeleteFromDB starts on a character, before anything is removed (McmHookCharDelete); return value ignored
+    // guarded (McmWantHook) from here on
+    MCM_HOOK_PLAYER_HONOR_RANK_DISPLAY = 16, // HonorMgr::Update before the rank byte (PLAYER_BYTES_3) and the honor bar are written (McmHookPlayerHonorRankDisplay); a module may change rank or keep both fields as they are
     MCM_HOOK_COUNT
 };
 
@@ -128,6 +139,13 @@ struct McmHookCharDelete : McmHookArgs
     std::uint32_t guid_low;         // the character; it may be offline
     std::uint32_t hardcore_status;  // HARDCORE_MODE_STATUS_* from the player cache, 0 when the character is unknown
     std::uint32_t final_delete;     // 1 when the character's rows are removed for good (delete method 0), 0 when it is only hidden
+};
+
+struct McmHookPlayerHonorRankDisplay : McmHookArgs
+{
+    void* player;                   // Player*
+    std::uint32_t rank;             // in: the rank the core shows (HonorRankInfo::rank); out: the rank to show
+    std::uint32_t keep;             // in: 0; out: 1 = neither the rank byte nor the honor bar is written (the client keeps what it shows)
 };
 
 struct McmHookWorldStarted : McmHookArgs

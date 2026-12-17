@@ -1,4 +1,5 @@
 #include "McmExtensions.h"
+#include "McmHookCall.h"
 #include "Conditions.h"
 #include "Log.h"
 #include "Maps/ScriptCommands.h"
@@ -27,6 +28,17 @@ namespace
 void McmSealRegistries()
 {
     g_sealed = true;
+}
+
+// ---- guarded hooks (Mcm/McmHooks.h, Mcm/McmHookCall.h) ---------------------------------------------------------------------
+bool g_mcmHookWanted[MCM_HOOK_WANT_LIMIT] = {};
+
+void McmWantHook(uint32 id)
+{
+    if (Sealed("hook subscription"))
+        return;
+    if (id < MCM_HOOK_WANT_LIMIT)
+        g_mcmHookWanted[id] = true;
 }
 
 void McmRegisterScriptCommand(uint32 id, McmScriptCommandFn run, McmScriptCommandCheckFn check)

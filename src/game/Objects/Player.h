@@ -1256,8 +1256,6 @@ class Player final: public Unit
         void SetHCImmunityTimer(uint32 secs) { m_hardcoreImmunityTime = time(nullptr) + secs; }
         void ScheduleHardcoreItemSave() { if (!m_hardcoreSaveItemsTimer) m_hardcoreSaveItemsTimer = 1 * IN_MILLISECONDS; }
         uint32 GetTotalDeaths() const { return m_totalDeaths; }
-        bool IsIgnoringTitles() const { return m_isIgnoringTitles; }
-        void SetIgnoringTitles(bool ignore);
         bool HasCustomFlag(CustomPlayerFlags flag) const { return (m_customFlags & flag) == flag; }
         void SetCustomFlag(CustomPlayerFlags flag) { m_customFlags |= flag; }
         bool IsHCChat() const { return !(m_ExtraFlags & PLAYER_EXTRA_DISABLE_HC_CHAT); }
@@ -2604,7 +2602,7 @@ class Player final: public Unit
         uint32 m_totalDeaths = 0;
         uint32 m_customFlags = 0;
         uint32 m_unusedLayoutPad0 = 0;                  // unused: keeps the member offsets of Player stable for built modules
-        bool m_isIgnoringTitles = false;                // `characters`.`ignore_titles`: the honor rank title is not shown
+        bool m_unusedLayoutPad1 = false;                // unused: keeps the member offsets of Player stable for built modules
         uint32 m_hardcoreKickTimer = 0;
         uint32 m_hardcoreSaveItemsTimer = 0;
         mutable time_t m_hardcoreImmunityTime = 0;
