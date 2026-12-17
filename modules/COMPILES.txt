@@ -31,3 +31,5 @@ mod-spells-mage
 mod-spells-paladin
 # 2026-12-17 (MCM-1387): Tortoise rogue spell scripts, build on spells-rogue
 mod-spells-rogue
+# 2026-12-17 (MCM-1387): Tortoise druid spell scripts, build on spells-druid
+mod-spells-druid
