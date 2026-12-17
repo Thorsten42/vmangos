@@ -165,7 +165,7 @@ struct boss_nothAI : public ScriptedAI
         m_events.ScheduleEvent(EVENT_WARRIORS, Seconds(10));
         m_events.ScheduleEvent(EVENT_TP_BALC, Seconds(90));
 
-        DoScriptText(urand(SAY_AGGRO3, SAY_AGGRO1), m_creature); // ids descend: urand(min, max) on uint32 (trt B167)
+        DoScriptText(urand(SAY_AGGRO3, SAY_AGGRO1), m_creature); // ids descend: urand(min, max) on uint32
 
         if (m_pInstance)
             m_pInstance->SetData(TYPE_NOTH, IN_PROGRESS);
@@ -282,7 +282,9 @@ struct boss_nothAI : public ScriptedAI
         DoCastSpellIfCan(m_creature, champ3, CF_TRIGGERED);
         
         // Choosing the final champion at random between the remaining 7 locations
-        uint32 champ4 = champs[urand(0, std::distance(champs.begin(), nend))];
+        // (nend is one past the last free slot, so the index is distance - 1 at most; distance itself
+        // would read the stale copy std::remove leaves behind)
+        uint32 champ4 = champs[urand(0, std::distance(champs.begin(), nend) - 1)];
         DoCastSpellIfCan(m_creature, champ4, CF_TRIGGERED);
     }
 

@@ -1,7 +1,7 @@
-// The Zombie Chow, taken out of boss_gluth.cpp: it goes to mod-naxxramas and its rows, while Gluth and his
-// spell script stay in the core (trt A30, AM1).
+// The Zombie Chow.
 #include "scriptPCH.h"
 #include "naxxramas.h"
+#include "TargetedMovementGenerator.h"
 
 namespace mod_naxxramas
 {
@@ -80,6 +80,18 @@ struct mob_zombieChow : public ScriptedAI
         return false;
     }
 
+    // MoveFollow makes a FOLLOW generator, never a CHASE one: check for FOLLOW_MOTION_TYPE, so a new follow
+    // starts only when not already following Gluth.
+    bool IsFollowingGluth() const
+    {
+        MotionMaster* pMotion = m_creature->GetMotionMaster();
+        if (pMotion->empty() || pMotion->GetCurrentMovementGeneratorType() != FOLLOW_MOTION_TYPE)
+            return false;
+
+        Unit const* pTarget = static_cast<FollowMovementGenerator<Creature> const*>(pMotion->GetCurrent())->GetTarget();
+        return pTarget && pTarget->GetEntry() == NPC_GLUTH;
+    }
+
     void SpellHit(SpellCaster* pWho, SpellEntry const* pSpell) override
     {
         ScriptedAI::SpellHit(pWho, pSpell);
@@ -105,7 +117,7 @@ struct mob_zombieChow : public ScriptedAI
     {
         if (isHitByDecimate)
         {
-            if (m_creature->GetMotionMaster()->GetCurrentMovementGeneratorType() != CHASE_MOTION_TYPE)
+            if (!IsFollowingGluth())
                 ChaseGluth();
 
             return;

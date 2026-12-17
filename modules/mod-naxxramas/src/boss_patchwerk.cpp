@@ -282,9 +282,11 @@ struct boss_patchwerkAI : public ScriptedAI
         {
             if (m_creature->GetHealthPercent() < 5.0f)
             {
-                DoCastSpellIfCan(m_creature, SPELL_ENRAGE);
-                DoScriptText(EMOTE_ENRAGE, m_creature);
-                m_bEnraged = true;
+                if (DoCastSpellIfCan(m_creature, SPELL_ENRAGE) == CAST_OK)
+                {
+                    DoScriptText(EMOTE_ENRAGE, m_creature);
+                    m_bEnraged = true;
+                }
             }
         }
         

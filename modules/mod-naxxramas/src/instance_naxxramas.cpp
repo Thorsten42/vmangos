@@ -279,7 +279,7 @@ void instance_naxxramas::UpdateManualDoor(GameObject * pGO, uint32 uiData)
 void instance_naxxramas::UpdateBossGate(NaxxGOs which, uint32 uiData)
 {
     // A boss's AI is built (and its Reset() sets its state) before its gate may be loaded; OnObjectCreate sets the
-    // gate's state when it comes, so a gate not stored yet is not an error (trt B161)
+    // gate's state when it comes, so a gate not stored yet is not an error
     EntryGuidMap::iterator find = m_mGoEntryGuidStore.find(which);
     if (find == m_mGoEntryGuidStore.end())
         return;
@@ -577,7 +577,7 @@ void instance_naxxramas::OnObjectCreate(GameObject* pGo)
 
         // -- Millitary wing
         case GO_MILI_GOTH_ENTRY_GATE:
-            UpdateAutomaticBossEntranceDoor(pGo, m_auiEncounter[TYPE_RAZUVIOUS]);
+            UpdateBossGate(pGo, m_auiEncounter[TYPE_RAZUVIOUS]);
             break;
         case GO_MILI_GOTH_EXIT_GATE:
             UpdateBossGate(pGo, m_auiEncounter[TYPE_GOTHIK]);
@@ -599,6 +599,8 @@ void instance_naxxramas::OnObjectCreate(GameObject* pGo)
             break;
         case GO_CONS_GLUT_EXIT_DOOR:
             UpdateBossGate(pGo, m_auiEncounter[TYPE_GLUTH]);
+            // no fall-through into the Thaddius door's UpdateManualDoor (it locked the exit gate)
+            break;
         case GO_CONS_THAD_DOOR:
             UpdateManualDoor(pGo, m_auiEncounter[TYPE_GLUTH]);
             break;
@@ -659,6 +661,7 @@ void instance_naxxramas::OnObjectCreate(GameObject* pGo)
                 pGo->SetGoState(GO_STATE_READY);
             else
                 pGo->SetGoState(GO_STATE_ACTIVE);
+            break;
         case GO_SAPPHIRON_SPAWN:
             if(m_auiEncounter[TYPE_SAPPHIRON] == DONE)
                 pGo->DeleteLater();
@@ -1273,16 +1276,14 @@ void instance_naxxramas::Update(uint32 diff)
         case EVENT_THADDIUS_SCREAM:
             if (m_auiEncounter[TYPE_THADDIUS] != DONE)
             {
-                // Thaddius' own screams, -1533036 to -1533039 (descending, so the roll is urand(4, 1)); this
-                // said Kel'Thuzad's TAUNT1 + n-1 and gave "Fools, you think yourselves triumphant?" with no
-                // wing done (trt B169)
+                // Thaddius' own screams, -1533036 to -1533039 (descending, so the roll is urand(4, 1))
                 if (m_auiEncounter[TYPE_THADDIUS] != IN_PROGRESS && m_auiEncounter[TYPE_THADDIUS] != SPECIAL)
                     DoOrSimulateScriptTextForThisInstance(urand(THADDIUS_SAY_SCREAM4, THADDIUS_SAY_SCREAM1), NPC_THADDIUS);
                 m_events.ScheduleEvent(EVENT_THADDIUS_SCREAM, Minutes(urand(5,10)));
             }
             break;
         case EVENT_WINGBOSS_DEAD:
-            // ids descend from TAUNT1 -1533090 to TAUNT4 -1533093; adding went to -1533089, his death curse (trt B184)
+            // ids descend from TAUNT1 -1533090 to TAUNT4 -1533093; -1533089 is his death curse
             DoOrSimulateScriptTextForThisInstance(KELTHUZAD_SAY_TAUNT1 - (GetNumEndbossDead() - 1), NPC_KELTHUZAD);
             break;
         case EVENT_KT_LK_DIALOGUE_1:

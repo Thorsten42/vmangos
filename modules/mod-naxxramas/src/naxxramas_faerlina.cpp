@@ -1,5 +1,4 @@
-// Grand Widow Faerlina, taken out of boss_faerlina.cpp: she goes to mod-naxxramas and her rows, while her
-// Poison Bolt Volley's spell script stays in the core (trt A30, AM1).
+// Grand Widow Faerlina.
 #include "scriptPCH.h"
 #include "naxxramas.h"
 
@@ -307,7 +306,7 @@ struct boss_faerlinaAI : public ScriptedAI
                 if (DoCastSpellIfCan(m_creature, SPELL_ENRAGE) == CanCastResult::CAST_OK)
                 {
                     m_uiEnrageTimer = 60000;
-                    DoScriptText(urand(SAY_ENRAGE3, SAY_ENRAGE1), m_creature); // ids descend: urand(min, max) on uint32 (trt B167)
+                    DoScriptText(urand(SAY_ENRAGE3, SAY_ENRAGE1), m_creature); // ids descend: urand(min, max) on uint32
                 }
             }
         }

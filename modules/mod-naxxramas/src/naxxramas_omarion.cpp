@@ -1,5 +1,4 @@
-// Master Craftsman Omarion's gossip, taken out of instance_naxxramas.cpp: it goes to mod-naxxramas and his
-// rows, while the instance stays in the core (trt A30, AM1).
+// Master Craftsman Omarion's gossip.
 #include "scriptPCH.h"
 #include "naxxramas.h"
 
@@ -83,7 +82,7 @@ bool GossipSelect_npc_MasterCraftsmanOmarion(Player* pPlayer, Creature* pCreatur
     // if rep < honored, spit on player and be done with it.
     if (argentDawnRep < BOOK_REQ_RANK)
     {
-        // DoScriptText(-1999913, pCreature, pPlayer); // spit on player -- not in sniffs, no text in any table (as vmangos; trt B170)
+        // DoScriptText(-1999913, pCreature, pPlayer); // spit on player -- not in sniffs, no text in any table (as vmangos)
         pPlayer->CLOSE_GOSSIP_MENU();
         return true;
     }

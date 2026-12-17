@@ -1,5 +1,4 @@
-// Faerlina's worshippers at prayer, taken out of boss_faerlina.cpp: they go to mod-naxxramas and its rows,
-// while Faerlina and her spell script stay in the core (trt A30, AM1).
+// Faerlina's worshippers at prayer.
 #include "scriptPCH.h"
 #include "naxxramas.h"
 

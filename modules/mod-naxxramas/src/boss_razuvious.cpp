@@ -133,6 +133,16 @@ struct boss_razuviousAI : public ScriptedAI
     {
         m_pInstance = (instance_naxxramas*)pCreature->GetInstanceData();
         Reset();
+        // An AI rebuilt while he stands (a charm or possess ends, AIM_Initialize) starts with an empty list: take the
+        // understudies he summoned that still stand into it, so RespawnAdds unsummons them instead of adding four more.
+        if (m_pInstance && m_creature->IsInWorld())
+        {
+            std::list<Creature*> standing;
+            GetCreatureListWithEntryInGrid(standing, m_creature, NPC_DK_UNDERSTUDY, 500.0f);
+            for (Creature* add : standing)
+                if (add->IsTemporarySummon() && static_cast<TemporarySummon*>(add)->GetSummonerGuid() == m_creature->GetObjectGuid())
+                    summonedAdds.push_back(std::make_pair(add->GetObjectGuid(), false));
+        }
         RespawnAdds();
     }
 
@@ -213,7 +223,7 @@ struct boss_razuviousAI : public ScriptedAI
     {
         if (urand(0, 3))
             return;
-        DoScriptText(urand(SAY_SLAY2, SAY_SLAY1), m_creature); // ids descend: urand(min, max) on uint32 (trt B167)
+        DoScriptText(urand(SAY_SLAY2, SAY_SLAY1), m_creature); // ids descend: urand(min, max) on uint32
     }
 
     void JustDied(Unit* pKiller) override
@@ -227,7 +237,7 @@ struct boss_razuviousAI : public ScriptedAI
     void Aggro(Unit* pWho) override
     {
 
-        DoScriptText(urand(SAY_AGGRO3, SAY_AGGRO1), m_creature); // ids descend: urand(min, max) on uint32 (trt B167)
+        DoScriptText(urand(SAY_AGGRO3, SAY_AGGRO1), m_creature); // ids descend: urand(min, max) on uint32
 
         if (m_pInstance)
             m_pInstance->SetData(TYPE_RAZUVIOUS, IN_PROGRESS);
@@ -347,7 +357,7 @@ struct boss_razuviousAI : public ScriptedAI
                 events.Repeat(Seconds(25));
                 break;
             case EVENT_COMMAND:
-                DoScriptText(urand(SAY_COMMAND4, SAY_COMMAND1), m_creature); // ids descend: urand(min, max) on uint32 (trt B167)
+                DoScriptText(urand(SAY_COMMAND4, SAY_COMMAND1), m_creature); // ids descend: urand(min, max) on uint32
                 events.Repeat(Seconds(urand(30,60)));
                 break;
             }

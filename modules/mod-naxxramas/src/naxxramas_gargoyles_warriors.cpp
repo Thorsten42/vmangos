@@ -1,6 +1,4 @@
-// The gargoyles and the Dark Touched Warriors, taken out of instance_naxxramas.cpp: they go to mod-naxxramas
-// and its rows, while the instance, Omarion and the spell scripts (the gargoyles' stoneform aura among them)
-// stay in the core (trt A30, AM1).
+// The gargoyles and the Dark Touched Warriors.
 #include "scriptPCH.h"
 #include "naxxramas.h"
 

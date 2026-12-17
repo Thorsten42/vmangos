@@ -136,7 +136,8 @@ struct boss_gluthAI : public ScriptedAI
     void SpellHit(SpellCaster*, SpellEntry const* pSpell) override
     {
         // Only want to do these calculations inside naxx
-        if (m_pInstance->GetMap()->GetId() != 533)
+        // the constructor allows a null instance (a Gluth spawned outside an instance)
+        if (!m_pInstance || m_pInstance->GetMap()->GetId() != 533)
             return;
 
         if (pSpell->Id == SPELL_DECIMATE)

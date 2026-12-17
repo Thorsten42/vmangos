@@ -1,6 +1,4 @@
-// The Shades and Spirits of Naxxramas, the plague slimes and the toxic tunnels, taken out of
-// instance_naxxramas.cpp: they go to mod-naxxramas and its rows, while the instance, the gargoyles, the Dark
-// Touched Warrior, Omarion and the spell scripts stay in the core (trt A30, AM1).
+// The Shades and Spirits of Naxxramas, the plague slimes and the toxic tunnels.
 #include "scriptPCH.h"
 #include "naxxramas.h"
 

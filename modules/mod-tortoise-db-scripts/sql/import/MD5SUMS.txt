@@ -18,3 +18,4 @@ ddfcf395fecd197ba4fa20092f25a370 *51_taq_creature_rows.sql
 65089d34763192ba5bd1ad3cde107aff *55_deal_damage_kill_datalong.sql
 de3e89b1e8f991fb1e8b05b6814901fd *56_creature_ai_missing_conditions.sql
 dcf3a541d6eb3a47e64732e1c35c4e28 *57_majordomo_add_counter_order.sql
+8042b228eda249f70dcf2e9149c5ece8 *58_kt_pull_portal_z.sql

@@ -137,9 +137,8 @@ struct boss_four_horsemen_shared : public ScriptedAI
         if (!m_pInstance)
             sLog.outError("boss_four_horsemen_shared ctor could not get instance data");
 
-        // A spirit only casts: AttackStart is refused above, but DealDamage makes a victimless unit
-        // attack its target, and UpdateAI swings at it -- the spirit stood where its horseman fell,
-        // next to the tank, and hit for ~250k every 2 s.
+        // A spirit only casts: DealDamage makes a victimless unit attack its target and UpdateAI would swing
+        // at it, so melee and combat movement stay off.
         if (m_bIsSpirit)
         {
             SetCombatMovement(false);
@@ -378,7 +377,7 @@ struct boss_four_horsemen_shared : public ScriptedAI
                             continue;
 
                         Creature* pOther = m_pInstance->GetSingleCreatureFromStorage(creatureId);
-                        if (pOther->IsDead() || pOther->IsInCombat())
+                        if (!pOther || pOther->IsDead() || pOther->IsInCombat())
                             continue;
 
                         pOther->AI()->AttackStart(pVictim);
@@ -689,7 +688,7 @@ struct boss_highlord_mograineAI : public boss_four_horsemen_shared
 
         if (!m_bIsSpirit && (!m_creature->SelectHostileTarget() || !m_creature->GetVictim()))
             return;
-        // B240: He is used for SM event too -- m_pInstance is not an instance_naxxramas there
+        // He is used for SM event too -- m_pInstance is not an instance_naxxramas there
         if (!m_bIsSpirit && m_creature->GetMapId() == 533 && !m_pInstance->HandleEvadeOutOfHome(m_creature))
             return;
         boss_four_horsemen_shared::UpdateAI(uiDiff);

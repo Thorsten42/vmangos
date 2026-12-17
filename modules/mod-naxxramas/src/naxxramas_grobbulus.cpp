@@ -1,5 +1,4 @@
-// Grobbulus, taken out of boss_grobbulus.cpp: he goes to mod-naxxramas and his rows, while his spell
-// scripts -- the poison cloud, the mutagen explosion, the mutating injection -- stay in the core (trt A30, AM1).
+// Grobbulus.
 #include "scriptPCH.h"
 #include "naxxramas.h"
 

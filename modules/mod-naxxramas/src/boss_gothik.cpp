@@ -23,6 +23,7 @@ EndScriptData */
 
 #include "scriptPCH.h"
 #include "naxxramas.h"
+#include "Config/Config.h"
 
 namespace mod_naxxramas
 {
@@ -97,9 +98,11 @@ struct boss_gothikAI : public ScriptedAI
     bool gatesOpened;
     bool m_bRightSide;
     bool m_bJustTeleported;
+    uint32 m_uiSideHeadcount;                               // a side with this many living players or fewer makes him evade (retail 10)
 
     void Reset() override
     {
+        m_uiSideHeadcount = 10;
         m_uiPhase = PHASE_SPEECH;
         m_uiSpeechCount = 0;
         m_uiSpeechTimer = 5000;
@@ -129,6 +132,7 @@ struct boss_gothikAI : public ScriptedAI
 
     void Aggro(Unit* pWho) override
     {
+        m_uiSideHeadcount = uint32(sConfig.GetIntDefault("mod-naxxramas.Gothik.SideHeadcount", 10));
         m_creature->SetInCombatWithZone();
 
         DoScriptText(SAY_SPEECH_1, m_creature);
@@ -418,7 +422,7 @@ struct boss_gothikAI : public ScriptedAI
                 if (m_uiSpeechTimer < uiDiff)
                 {
                     // abort entering phase 1 if not enough players per side
-                    if (HasLessPlayersPerSide(10))
+                    if (HasLessPlayersPerSide(m_uiSideHeadcount))
                     {
                         EnterEvadeMode();
                         return;
@@ -453,7 +457,7 @@ struct boss_gothikAI : public ScriptedAI
                 if (m_uiSummonTimer < uiDiff)
                 {
                     // abort entering phase 2 if not enough players per side
-                    if (HasLessPlayersPerSide(10))
+                    if (HasLessPlayersPerSide(m_uiSideHeadcount))
                     {
                         EnterEvadeMode();
                         return;
