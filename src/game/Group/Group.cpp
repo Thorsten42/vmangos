@@ -2381,11 +2381,7 @@ static void RewardGroupAtKill_helper(Player* pGroupGuy, Unit* pVictim, uint32 co
 
             // MCM: a module may scale the share of a member outside dungeons (MCM_HOOK_PLAYER_XP_RATE, mode 2)
             if (!pGroupGuy->GetMap()->IsDungeon())
-            {
-                float killRate = 1.0f, eliteRate = 1.0f, multiplier = 1.0f;
-                McmPlayerXpRates(pGroupGuy, 2, killRate, eliteRate, multiplier);
-                itr_xp = uint32(itr_xp * multiplier);
-            }
+                itr_xp = McmPlayerXpShare(pGroupGuy, itr_xp);
             if (pGroupGuy->GetLevel() <= not_gray_member_with_max_level->GetLevel())
                 pGroupGuy->GiveXP(itr_xp, pVictim);
             if (Pet* pet = pGroupGuy->GetPet())

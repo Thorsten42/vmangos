@@ -6785,6 +6785,19 @@ void Player::CheckAreaExploreAndOutdoor()
                 else
                     xp = uint32(sObjectMgr.GetBaseXP(p->AreaLevel) * explorationRate);
 
+                // MCM: a module may change the exploration XP (MCM_HOOK_PLAYER_EXPLORE_XP, Mcm/McmHooks.h)
+                if (McmHookWanted(MCM_HOOK_PLAYER_EXPLORE_XP))
+                {
+                    McmHookPlayerExploreXp args;
+                    McmHookInit(args, MCM_HOOK_PLAYER_EXPLORE_XP);
+                    args.player = this;
+                    args.area_id = area;
+                    args.area_level = uint32(p->AreaLevel);
+                    args.xp = xp;
+                    McmFireHook(args);
+                    xp = args.xp;
+                }
+
                 GiveXP(xp, nullptr);
             }
 
@@ -8853,33 +8866,61 @@ void Player::SendInitWorldStates(uint32 zoneid) const
     GetSession()->SendPacket(std::move(packet));
 }
 
+// MCM: the rested XP pool (MCM_HOOK_PLAYER_REST, Mcm/McmHooks.h); returns value without a module.
+static float McmPlayerRest(Player* player, uint32 stage, uint32 seconds, uint32 offline, uint32 inRestPlace, uint32 xp, float value, float* cap)
+{
+    if (!McmHookWanted(MCM_HOOK_PLAYER_REST))
+        return value;
+    McmHookPlayerRest args;
+    McmHookInit(args, MCM_HOOK_PLAYER_REST);
+    args.player = player;
+    args.stage = stage;
+    args.seconds = seconds;
+    args.offline = offline;
+    args.in_rest_place = inRestPlace;
+    args.xp = xp;
+    args.value = value;
+    args.cap = cap ? *cap : 0.0f;
+    McmFireHook(args);
+    if (cap)
+        *cap = args.cap;
+    return args.value;
+}
+
 int32 Player::GetXPRestBonus(uint32 xp)
 {
+    int32 restedBonus = 0;
+    bool takeFromPool = false;
     if (ExhaustionEntry const* pExhaustionEntry = sExhaustionStore.LookupEntry(GetRestState()))
     {
         float const factor = pExhaustionEntry->factor;
 
+        takeFromPool = factor > 1.0f;
         if (factor > 1.0f)
-        {
-            uint32 const restedBonus = std::min(
+            restedBonus = int32(std::min(
                 static_cast<uint32>(xp * (factor - 1.0f)),
                 static_cast<uint32>(GetRestBonus())
-            );
-
-            SetRestBonus(GetRestBonus() - restedBonus);
-
-            sLog.Out(LOG_BASIC, LOG_LVL_DETAIL,
-                "Player gain %u xp (+ %u Rested Bonus). Rested points=%f",
-                xp + restedBonus, restedBonus, GetRestBonus());
-
-            return restedBonus;
-        }
-
-        if (factor < 1.0f)
-            return -static_cast<int32>(xp * (1.0f - factor));
+            ));
+        else if (factor < 1.0f)
+            restedBonus = -static_cast<int32>(xp * (1.0f - factor));
     }
 
-    return 0;
+    if (McmHookWanted(MCM_HOOK_PLAYER_REST))
+    {
+        restedBonus = int32(McmPlayerRest(this, 2, 0, 0, 0, xp, float(restedBonus), nullptr));
+        takeFromPool = restedBonus >= 0;
+    }
+
+    if (takeFromPool)
+    {
+        SetRestBonus(GetRestBonus() - restedBonus);
+
+        sLog.Out(LOG_BASIC, LOG_LVL_DETAIL,
+            "Player gain %u xp (+ %u Rested Bonus). Rested points=%f",
+            xp + restedBonus, restedBonus, GetRestBonus());
+    }
+
+    return restedBonus;
 }
 
 float Player::ComputeRest(time_t timePassed, bool offline, bool inRestPlace)
@@ -8905,6 +8946,12 @@ float Player::ComputeRest(time_t timePassed, bool offline, bool inRestPlace)
             else
                 bonus *= sWorld.getConfig(CONFIG_FLOAT_RATE_REST_OFFLINE_IN_WILDERNESS) / 4.0f;
         }
+    }
+
+    if (McmHookWanted(MCM_HOOK_PLAYER_REST))
+    {
+        uint32 const seconds = timePassed > 0 ? uint32(std::min<time_t>(timePassed, time_t(UINT32_MAX))) : 0;
+        bonus = McmPlayerRest(this, 0, seconds, offline ? 1 : 0, offline ? (inRestPlace ? 1 : 0) : uint32(GetRestType()), 0, bonus, nullptr);
     }
 
     return bonus;
@@ -11008,10 +11055,43 @@ void McmPlayerXpRates(Player const* player, uint32 mode, float& killRate, float&
     mcmHook.kill_rate = killRate;
     mcmHook.elite_rate = eliteRate;
     mcmHook.multiplier = multiplier;
+    mcmHook.share = 0;
     ScriptRegistry<WorldScript>::ForEach([&](WorldScript* script) { script->OnMcmHook(mcmHook.id, &mcmHook); });
     killRate = mcmHook.kill_rate;
     eliteRate = mcmHook.elite_rate;
     multiplier = mcmHook.multiplier;
+}
+
+// MCM: one member's share of a group kill outside dungeons (MCM_HOOK_PLAYER_XP_RATE mode 2). A module changes the share
+// itself or the multiplier; the multiplier is applied to the returned share.
+uint32 McmPlayerXpShare(Player const* player, uint32 share)
+{
+    McmHookPlayerXpRate mcmHook;
+    mcmHook.size = sizeof(mcmHook);
+    mcmHook.id = MCM_HOOK_PLAYER_XP_RATE;
+    mcmHook.player = const_cast<Player*>(player);
+    mcmHook.mode = 2;
+    mcmHook.kill_rate = 1.0f;
+    mcmHook.elite_rate = 1.0f;
+    mcmHook.multiplier = 1.0f;
+    mcmHook.share = share;
+    ScriptRegistry<WorldScript>::ForEach([&](WorldScript* script) { script->OnMcmHook(mcmHook.id, &mcmHook); });
+    return uint32(mcmHook.share * mcmHook.multiplier);
+}
+
+// MCM: the XP of a creature kill (MCM_HOOK_CREATURE_KILL_XP, Mcm/McmHooks.h); without a module the core's value stays.
+uint32 McmCreatureKillXp(Unit const* unit, Creature const* creature, bool withChallenges, uint32 xp)
+{
+    if (!McmHookWanted(MCM_HOOK_CREATURE_KILL_XP))
+        return xp;
+    McmHookCreatureKillXp args;
+    McmHookInit(args, MCM_HOOK_CREATURE_KILL_XP);
+    args.unit = unit;
+    args.creature = creature;
+    args.mode = withChallenges ? 0 : 1;
+    args.xp = xp;
+    McmFireHook(args);
+    return args.xp;
 }
 
 Item* Player::EquipItem(uint16 pos, Item* pItem, bool update)
@@ -13898,13 +13978,32 @@ void Player::RewardQuest(Quest const* pQuest, uint32 reward, WorldObject* questE
     q_status.m_reward_choice = pQuest->RewChoiceItemId[reward];
 
     // Used for client inform but rewarded only in case not max level
-    uint32 xp = uint32(pQuest->XPValue(GetLevel()) * sWorld.getConfig(CONFIG_FLOAT_RATE_XP_QUEST));
+    uint32 xpBase = pQuest->XPValue(GetLevel());
+    float xpRate = sWorld.getConfig(CONFIG_FLOAT_RATE_XP_QUEST);
+    float xpGiveMultiplier = 1.0f;
+    // MCM: a module may change the quest XP (MCM_HOOK_PLAYER_QUEST_XP, Mcm/McmHooks.h)
+    if (McmHookWanted(MCM_HOOK_PLAYER_QUEST_XP))
+    {
+        McmHookPlayerQuestXp args;
+        McmHookInit(args, MCM_HOOK_PLAYER_QUEST_XP);
+        args.player = this;
+        args.quest = pQuest;
+        args.rewarded_before = q_status.m_rewarded ? 1 : 0;
+        args.base_xp = xpBase;
+        args.rate = xpRate;
+        args.give_multiplier = xpGiveMultiplier;
+        McmFireHook(args);
+        xpBase = args.base_xp;
+        xpRate = args.rate;
+        xpGiveMultiplier = args.give_multiplier;
+    }
+    uint32 xp = uint32(xpBase * xpRate);
     // TortoiseWoW: hardcore characters gain no experience in battlegrounds.
     if (IsHardcoreInBattleGround())
         xp = 0;
 
     if (GetLevel() < sWorld.getConfig(CONFIG_UINT32_MAX_PLAYER_LEVEL))
-        GiveXP(xp , nullptr);
+        GiveXP(xpGiveMultiplier == 1.0f ? xp : uint32(xp * xpGiveMultiplier), nullptr);
     else if (int32 money = pQuest->GetRewMoneyMaxLevelAtComplete())
         LogModifyMoney(money, "QuestMaxLevel", questEnder->GetObjectGuid(), questId);
 
@@ -18649,6 +18748,13 @@ void Player::SetRestBonus(float restBonusNew)
     if (ExhaustionEntry const* pExhaustionEntry = sExhaustionStore.LookupEntry(REST_STATE_RESTED))
         if (pExhaustionEntry->factor > 0.0f)
             restBonusMax = (float)GetUInt32Value(PLAYER_NEXT_LEVEL_XP) * 1.5f / pExhaustionEntry->factor;
+
+    if (McmHookWanted(MCM_HOOK_PLAYER_REST))
+    {
+        restBonusNew = McmPlayerRest(this, 1, 0, 0, 0, 0, restBonusNew, &restBonusMax);
+        if (restBonusNew < 0)
+            restBonusNew = 0;
+    }
 
     if (restBonusNew > restBonusMax)
         m_restBonus = restBonusMax;

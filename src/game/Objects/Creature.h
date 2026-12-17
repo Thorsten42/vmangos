@@ -573,6 +573,9 @@ class Creature : public Unit
                 m_nonPlayerDamageTaken += damage;
         }
 
+        uint32 GetPlayerDamageTaken() const { return m_playerDamageTaken; }
+        uint32 GetNonPlayerDamageTaken() const { return m_nonPlayerDamageTaken; }
+
         bool IsLootAllowedDueToDamageOrigin() const
         {
             if (HasStaticFlag(CREATURE_STATIC_FLAG_CORPSE_RAID))
