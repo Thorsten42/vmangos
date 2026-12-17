@@ -2620,7 +2620,12 @@ class Player final: public Unit
         // WorldSession::SendListInventory and Player::BuyItemFromVendor, within interaction distance).
         bool canSeeVendorList = false;
 
+        // The player this player proclaimed as champion (empty when none); kept in memory only.
+        ObjectGuid GetChampionGUID() const { return m_currentChampionGuid; }
+        void SetChampion(ObjectGuid champion) { m_currentChampionGuid = champion; }
+
     private:
+        ObjectGuid m_currentChampionGuid;
 
         // MCM: one-time layout reserve, the last member (Mcm/McmReserved.h)
         MCM_RESERVED_BLOCK;
