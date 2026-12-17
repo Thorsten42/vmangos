@@ -260,6 +260,12 @@ struct AuraScript
     virtual void OnThreatCalculate(Aura* /*aura*/, SpellEntry const* /*threatSpell*/, SpellSchoolMask /*schoolMask*/, float& /*threat*/) {}
     // called at the start of every periodic tick of the aura itself
     virtual void OnPeriodicTick(Aura* /*aura*/) {}
+    // Hooks below are appended (API minor 31): all keep the default behaviour.
+    // called for every aura effect of a player's aura scripts in Player::UpdateManaRegen; baseRegen is the spirit
+    // based regen (after SPELL_AURA_MOD_POWER_REGEN_PERCENT), mp5Regen the SPELL_AURA_MOD_POWER_REGEN part, both per second
+    virtual void OnManaRegenCalculate(Aura* /*aura*/, float& /*baseRegen*/, float& /*mp5Regen*/) {}
+    // called after a proc used a charge of the holder (the holder may have no charge left and be about to be removed)
+    virtual void OnAuraChargesChanged(SpellAuraHolder* /*holder*/) {}
 };
 
 struct Script

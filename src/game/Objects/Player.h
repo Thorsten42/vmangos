@@ -1576,6 +1576,10 @@ class Player final: public Unit
         void UpdateMaxHealth() override;
         void UpdateMaxPower(Powers power) override;
         void UpdateManaRegen() override;
+        // mana regen per second out of the five second rule, as the last UpdateManaRegen computed it
+        float GetManaRegen() const { return m_modManaRegen; }
+        // spirit based mana regen per second (protected in Unit, public on a player)
+        using Unit::GetRegenMPPerSpirit;
         void UpdateAttackPowerAndDamage(bool ranged = false) override;
         void UpdateDamagePhysical(WeaponAttackType attType) override;
         void UpdateSpellDamageAndHealingBonus();
