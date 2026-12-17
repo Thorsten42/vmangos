@@ -6,6 +6,13 @@
 
 namespace mod_hardcore
 {
+    // the arguments of a hook, nullptr when they are shorter than the module knows them
+    template <class T>
+    T* HookArgs(McmHookArgs const* args)
+    {
+        return args && args->size >= sizeof(T) ? static_cast<T*>(const_cast<McmHookArgs*>(args)) : nullptr;
+    }
+
     // ---- the status (mod_hardcore_state.cpp) ----
     uint8 StatusOf(Player const* player);
     uint8 StatusOfGuid(uint32 guidLow);
@@ -26,11 +33,24 @@ namespace mod_hardcore
     void ScheduleItemSave(Player const* player);
     void UpdateTimers(Player* player, uint32 diff);
     void Forget(Player const* player);
+    // Hardcore.DiffProtection: no hardcore death while the world updates slowly
+    void LoadStateConfig();
+    void OnWorldTick();
+    bool HitsDiffThreshold();
+
+    // ---- death, level, the way in (mod_hardcore_death.cpp) ----
+    void RegisterDeath();
+    bool OnDeathHook(uint32 id, McmHookArgs const* args);
+    // the way into the mode; false when the character is hardcore already
+    bool EnterMode(Player* player);
+    // a mangos_string to every player whose message level (default defaultMinLevel) is at most level
+    void SendHardcoreWorldText(int32 stringId, uint32 level, uint32 defaultMinLevel, ...);
+
+    // ---- commands, chat, GM and session rules (mod_hardcore_commands.cpp) ----
+    void RegisterCommands();
+    bool OnCommandsHook(uint32 id, McmHookArgs const* args);
 
     // ---- the rules (mod_hardcore_rules.cpp) ----
     void RegisterRules();
     bool OnRulesHook(uint32 id, McmHookArgs const* args);
-
-    // ---- the titles and the refunds (mod_hardcore.cpp) ----
-    void OnStatusChanged(Player* player, uint8 oldStatus, uint8 newStatus);
 }

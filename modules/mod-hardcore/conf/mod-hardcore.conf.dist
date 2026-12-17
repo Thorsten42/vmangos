@@ -16,3 +16,9 @@ mod-hardcore.Enable = 1
 #     Default: 0 (duels allowed)
 #              1 (no duels)
 Hardcore.Disable.Duel = 0
+
+# Hardcore.DiffProtection
+#     A world update longer than this many milliseconds keeps hardcore characters
+#     from dying for the next few updates.
+#     Default: 1100
+Hardcore.DiffProtection = 1100

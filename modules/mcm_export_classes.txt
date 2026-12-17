@@ -67,3 +67,10 @@ AbilityTimer
 BattleGround
 BattleGroundMgr
 BattleGroundQueue
+MailDraft
+MailSender
+MailReceiver
+Guild
+GuildMgr
+AuctionHouseMgr
+Bag

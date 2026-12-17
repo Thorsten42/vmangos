@@ -654,7 +654,6 @@ EXPORTS
     ?AllLootRemovedFromCorpse@Creature@@QEAAXXZ
     ?AllowPacket@WorldSession@@QEAA_NG@Z
     ?Ambush@ScriptedAI@@QEAAXPEAVUnit@@I@Z
-    ?AnnounceHardcoreDeath@Player@@QEAAXPEBVUnit@@@Z
     ?ApplyAttackTimePercentMod@Unit@@QEAAXW4WeaponAttackType@@M_N1@Z
     ?ApplyAuraModifiers@SpellAuraHolder@@QEAAX_N0@Z
     ?ApplyCastTimePercentMod@Unit@@QEAAXM_N@Z
@@ -918,7 +917,6 @@ EXPORTS
     ?CheckExclusiveWith@Aura@@QEBAHPEBV1@@Z
     ?CheckGameObjectTemplate@ObjectMgr@@QEAAXPEAUGameObjectInfo@@@Z
     ?CheckGridIntegrity@Map@@SA_NPEAVCreature@@_N@Z
-    ?CheckInfernoInvite@Player@@QEAAXXZ
     ?CheckInstanceCount@Player@@QEBA_NI@Z
     ?CheckIntegrity@ChatHandler@@IEAAXPEAVChatCommand@@0@Z
     ?CheckItems@Spell@@QEAA?AW4SpellCastResult@@XZ
@@ -1852,7 +1850,6 @@ EXPORTS
     ?GetGuildIdFromDB@Player@@SAIVObjectGuid@@@Z
     ?GetGuildIdInvited@Player@@QEBAHXZ
     ?GetHappinessState@Pet@@QEBA?AW4HappinessState@@XZ
-    ?GetHardcoreMessageLevel@Player@@QEBAII@Z
     ?GetHardcoreStatus@Player@@QEBAEXZ
     ?GetHealth@Unit@@QEBAIXZ
     ?GetHealthBonusFromStamina@Player@@CAMM@Z
@@ -3064,9 +3061,6 @@ EXPORTS
     ?HandleGuildUninviteCommand@ChatHandler@@IEAA_NPEAD@Z
     ?HandleHCChatCommand@ChatHandler@@IEAA_NPEAD@Z
     ?HandleHCMessagesCommand@ChatHandler@@IEAA_NPEAD@Z
-    ?HandleHardcoreDeath@Player@@QEAAXXZ
-    ?HandleHardcoreInteraction@Player@@QEBA?AW4HardcoreInteractionResult@1@PEBV1@_N@Z
-    ?HandleHardcoreLevelUp@Player@@QEAAXI@Z
     ?HandleHasteAuraProc@Unit@@QEAA?AW4SpellAuraProcResult@@PEAV1@IIPEAVAura@@PEBVSpellEntry@@III@Z
     ?HandleHelpCommand@ChatHandler@@IEAA_NPEAD@Z
     ?HandleHideAreaCommand@ChatHandler@@IEAA_NPEAD@Z
@@ -3788,7 +3782,6 @@ EXPORTS
     ?Handle_NULL@WorldSession@@QEAAXAEAVWorldPacket@@@Z
     ?Handle_ServerSide@WorldSession@@QEAAXAEAVWorldPacket@@@Z
     ?HandlerDebugModValueHelper@ChatHandler@@IEAA_NPEAVObject@@IPEAD1@Z
-    ?HardcoreResultToString@Player@@SAPEBDW4HardcoreInteractionResult@1@@Z
     ?HasActiveSpell@Player@@QEBA_NI@Z
     ?HasAsyncQuery@Database@@QEAA_NXZ
     ?HasAura@Unit@@QEBA_NI@Z
@@ -3806,7 +3799,6 @@ EXPORTS
     ?HasCreatureReactState@Creature@@QEBA_NW4ReactStates@@@Z
     ?HasCreatureState@Creature@@QEBA_NW4CreatureStateFlag@@@Z
     ?HasCustomAnim@GameObject@@QEBA_NXZ
-    ?HasCustomFlag@Player@@QEBA_NW4CustomPlayerFlags@@@Z
     ?HasDistanceCasterMovement@Unit@@QEBA_NXZ
     ?HasEntry@ObjectGuid@@AEBA_NXZ
     ?HasEntry@ObjectGuid@@CA_NW4HighGuid@@@Z
@@ -3897,7 +3889,6 @@ EXPORTS
     ?Heartbeat@Player@@UEAAXXZ
     ?Heartbeat@Unit@@UEAAXXZ
     ?Heartbeat@WorldObject@@UEAAXXZ
-    ?HitsDiffThreshold@World@@QEBA_NXZ
     ?HoldScriptSteps@Map@@AEAAXAEBUScriptAction@@_N_K@Z
     ?IgnoreItemRequirements@Spell@@IEBA_NXZ
     ?InBattleGround@Player@@QEBA_NXZ
@@ -4119,7 +4110,6 @@ EXPORTS
     ?IsHC60@Player@@QEBA_NXZ
     ?IsHCChat@Player@@QEBA_NXZ
     ?IsHardcore@Player@@QEBA_NXZ
-    ?IsHardcoreInBattleGround@Player@@QEBA_NXZ
     ?IsHasDelayedTeleport@Player@@AEBA_NXZ
     ?IsHighRankOfSpell@SpellMgr@@QEBA_NII@Z
     ?IsHonorOrXPTarget@Player@@QEBA_NPEBVUnit@@@Z
@@ -4196,7 +4186,6 @@ EXPORTS
     ?IsMeleeAttackEnabled@CreatureAI@@QEBA_NXZ
     ?IsMeleeAttackResetSpell@Spell@@QEBA_NXZ
     ?IsMember@Group@@QEBA_NVObjectGuid@@@Z
-    ?IsMirrorTimerActive@Player@@QEBA_NW4Type@MirrorTimer@@@Z
     ?IsMoTransport@GameObject@@QEBA_NXZ
     ?IsMoreImportantVisualAuraThan@SpellAuraHolder@@QEBA_NPEAV1@@Z
     ?IsMorePowerfulSpell@SpellMgr@@QEBA_NIIW4SpellGroup@@@Z
@@ -4604,7 +4593,6 @@ EXPORTS
     ?LockOutSpells@SpellCaster@@UEAAXW4SpellSchoolMask@@I@Z
     ?LogChat@World@@QEAAXPEAVWorldSession@@PEBD1V?$shared_ptr@VAbstractPlayer@@@std@@I1@Z
     ?LogDeath@Creature@@QEBAXPEBVUnit@@@Z
-    ?LogHardcoreDeath@Player@@QEBAXXZ
     ?LogLongCombat@Creature@@QEBAXXZ
     ?LogModifyMoney@Player@@QEAAXHPEBDVObjectGuid@@I@Z
     ?LogMoneyTrade@World@@QEAAXVObjectGuid@@0IPEBDI@Z
@@ -4620,7 +4608,6 @@ EXPORTS
     ?LootMoney@Player@@QEAAXHPEAULoot@@@Z
     ?MagicSpellHitChance@SpellCaster@@QEAAHPEBVUnit@@PEBVSpellEntry@@PEAVSpell@@@Z
     ?MagicSpellHitResult@SpellCaster@@QEAA?AW4SpellMissInfo@@PEBVUnit@@PEBVSpellEntry@@PEAVSpell@@@Z
-    ?MailHardcoreReward@Player@@AEAAXIPEBDAEBV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@Z
     ?MarkCellsAroundObject@Map@@QEAAXPEBVWorldObject@@@Z
     ?MarkForClientUpdate@Object@@QEAAXXZ
     ?MarkNotUpdated@Map@@QEAAXXZ
@@ -5241,7 +5228,6 @@ EXPORTS
     ?ScheduleEvent@EventMap@@QEAAXIAEBV?$duration@_JU?$ratio@$00$0DOI@@std@@@chrono@std@@0II@Z
     ?ScheduleEvent@EventMap@@QEAAXIAEBV?$duration@_JU?$ratio@$00$0DOI@@std@@@chrono@std@@IE@Z
     ?ScheduleEvent@EventMap@@QEAAXIIIE@Z
-    ?ScheduleHardcoreItemSave@Player@@QEAAXXZ
     ?ScheduleRepopAtGraveyard@Player@@QEAAXXZ
     ?ScheduleStandUp@Player@@QEAAXXZ
     ?ScriptClockMs@Map@@CA_KXZ
@@ -5430,7 +5416,6 @@ EXPORTS
     ?SendGossipMenu@PlayerMenu@@QEAAXIVObjectGuid@@@Z
     ?SendGuildCommandResult@WorldSession@@QEAAXIAEBV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@I@Z
     ?SendHardcoreMessage@World@@QEAAXPEBVWorldPacket@@PEAVWorldSession@@@Z
-    ?SendHardcoreWorldText@World@@QEAAXHIIZZ
     ?SendHealSpellLog@SpellCaster@@QEBAXPEBVUnit@@II_N@Z
     ?SendHeartBeat@Unit@@QEAAX_N@Z
     ?SendInitSelf@Map@@CAXPEAVPlayer@@@Z
@@ -5710,7 +5695,6 @@ EXPORTS
     ?SetCreatureSummonLimit@WorldObject@@QEAAXI@Z
     ?SetCurrentCastedSpell@SpellCaster@@QEAAXPEAVSpell@@@Z
     ?SetCurrentCell@WorldObject@@QEAAXAEBUCell@@@Z
-    ?SetCustomFlag@Player@@QEAAXW4CustomPlayerFlags@@@Z
     ?SetDBCLocaleIndex@ObjectMgr@@QEAAXI@Z
     ?SetDamageDependentHitInfoFlags@Unit@@QEBAXAEAIPEBV1@IIIIII@Z
     ?SetDamageIndependentHitInfoFlags@Unit@@QEBAXAEAIPEBV1@W4WeaponAttackType@@@Z
@@ -6033,7 +6017,6 @@ EXPORTS
     ?SetWorldMask@WorldObject@@UEAAXI@Z
     ?SetWorldUpdateTimer@World@@QEAAXW4WorldTimers@@I@Z
     ?SetZoneScript@WorldObject@@QEAAXXZ
-    ?SetupHardcoreMode@Player@@QEAA_NXZ
     ?SetupZoneScript@ZoneScript@@UEAA_NXZ
     ?ShouldBeRooted@Unit@@QEBA_NXZ
     ?ShouldExecuteCastInstantly@Spell@@IEBA_NXZ
@@ -6059,7 +6042,6 @@ EXPORTS
     ?SkipWhiteSpaces@ChatHandler@@IEAAXPEAPEAD@Z
     ?SpawnActiveObjects@Map@@QEAAXXZ
     ?SpawnCorpseBones@Player@@QEAAXXZ
-    ?SpawnHardcoreGravestone@Player@@QEAAXXZ
     ?SpawnInMaps@Creature@@SAXIPEBUCreatureData@@@Z
     ?SpawnInMaps@GameObject@@SAXIPEBUGameObjectData@@@Z
     ?SpellBaseDamageBonusDone@SpellCaster@@QEAAHW4SpellSchoolMask@@@Z
@@ -6966,3 +6948,156 @@ EXPORTS
     ?si_instance@?$Singleton@VBattleGroundMgr@@V?$SingleThreaded@VBattleGroundMgr@@@MaNGOS@@V?$OperatorNew@VBattleGroundMgr@@@3@V?$ObjectLifeTime@VBattleGroundMgr@@@3@@MaNGOS@@0PEAVBattleGroundMgr@@EA DATA
     ?InArena@Player@@QEBA_NXZ
     ?SendStartMessage@BattleGround@@UEAAXH@Z
+    ??0AuctionHouseMgr@@QEAA@XZ
+    ??0Bag@@QEAA@XZ
+    ??0Guild@@QEAA@XZ
+    ??0GuildMgr@@QEAA@XZ
+    ??0MailDraft@@QEAA@G_NW4LocaleConstant@@@Z
+    ??0MailDraft@@QEAA@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@0@Z
+    ??0MailDraft@@QEAA@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@I@Z
+    ??0MailDraft@@QEAA@XZ
+    ??0MailReceiver@@QEAA@PEAVPlayer@@@Z
+    ??0MailReceiver@@QEAA@PEAVPlayer@@VObjectGuid@@@Z
+    ??0MailReceiver@@QEAA@VObjectGuid@@@Z
+    ??0MailSender@@QEAA@PEAUAuctionEntry@@@Z
+    ??0MailSender@@QEAA@PEAVObject@@W4MailStationery@@@Z
+    ??0MailSender@@QEAA@W4MailMessageType@@IW4MailStationery@@@Z
+    ??1AuctionHouseMgr@@QEAA@XZ
+    ??1Bag@@UEAA@XZ
+    ??1Guild@@QEAA@XZ
+    ??1GuildMgr@@QEAA@XZ
+    ??1MailDraft@@QEAA@XZ
+    ??_7Bag@@6B@ DATA
+    ?AddAItem@AuctionHouseMgr@@QEAAXPEAVItem@@@Z
+    ?AddGuild@GuildMgr@@QEAAXPEAVGuild@@@Z
+    ?AddItem@MailDraft@@QEAAAEAV1@PEAVItem@@@Z
+    ?AddMember@Guild@@QEAA?AW4GuildAddStatus@@VObjectGuid@@II@Z
+    ?AddRank@Guild@@IEAAXAEBV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@I@Z
+    ?AddToWorld@Bag@@UEAAXXZ
+    ?BroadcastChatMsgToOfficers@Guild@@QEAAXPEBVWorldSession@@PEBDI@Z
+    ?BroadcastEvent@Guild@@QEBAXW4GuildEvents@@PEBD11@Z
+    ?BroadcastEvent@Guild@@QEBAXW4GuildEvents@@VObjectGuid@@PEBD22@Z
+    ?BroadcastPacket@Guild@@QEBAXV?$unique_ptr@VServerPacket@@U?$default_delete@VServerPacket@@@std@@@std@@@Z
+    ?BroadcastPacketToRank@Guild@@QEBAXV?$unique_ptr@VServerPacket@@U?$default_delete@VServerPacket@@@std@@@std@@I@Z
+    ?BroadcastToGuild@Guild@@QEAAXPEBVWorldSession@@PEBDI@Z
+    ?BuildCreateUpdateBlockForPlayer@Bag@@UEBAXAEAVUpdateData@@PEAVPlayer@@@Z
+    ?CheckGuildStructure@Guild@@QEAA_NXZ
+    ?CleanUpPetitions@GuildMgr@@AEAAXXZ
+    ?CloneFrom@MailDraft@@QEAAXAEBV1@@Z
+    ?Create@Bag@@UEAA_NIIVObjectGuid@@@Z
+    ?Create@Guild@@QEAA_NPEAVPetition@@PEAVPlayer@@@Z
+    ?Create@Guild@@QEAA_NPEAVPlayer@@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@Z
+    ?CreateDefaultGuildRanks@Guild@@QEAAXH@Z
+    ?CreatePetition@GuildMgr@@QEAAXIPEAVPlayer@@AEBVObjectGuid@@AEBV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@Z
+    ?CreateRank@Guild@@QEAAXV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@I@Z
+    ?DelMember@Guild@@QEAA_NVObjectGuid@@_N@Z
+    ?DelRank@Guild@@QEAAXXZ
+    ?DeleteFromDB@Bag@@UEAAXXZ
+    ?DeletePetition@GuildMgr@@QEAAXPEAVPetition@@@Z
+    ?DeletePetitionByOwner@GuildMgr@@QEAAXVObjectGuid@@I@Z
+    ?DeletePetitionSignaturesByPlayer@GuildMgr@@QEAAXVObjectGuid@@I@Z
+    ?Disband@Guild@@QEAAXXZ
+    ?DisplayGuildEventLog@Guild@@QEAAXPEAVWorldSession@@@Z
+    ?GetAItem@AuctionHouseMgr@@QEAAPEAVItem@@I@Z
+    ?GetAccountsNumber@Guild@@QEAAIXZ
+    ?GetAuctionDeposit@AuctionHouseMgr@@SAIPEBUAuctionHouseEntry@@IPEAVItem@@@Z
+    ?GetAuctionHouseEntry@AuctionHouseMgr@@SAPEBUAuctionHouseEntry@@I@Z
+    ?GetAuctionHouseEntry@AuctionHouseMgr@@SAPEBUAuctionHouseEntry@@PEAVUnit@@@Z
+    ?GetAuctionHouseId@AuctionHouseMgr@@SAII@Z
+    ?GetAuctionHouseTeam@AuctionHouseMgr@@SAIPEBUAuctionHouseEntry@@@Z
+    ?GetAuctionsMap@AuctionHouseMgr@@QEAAPEAVAuctionHouseObject@@PEBUAuctionHouseEntry@@@Z
+    ?GetBagSize@Bag@@QEBAIXZ
+    ?GetBodyId@MailDraft@@QEBAIXZ
+    ?GetCOD@MailDraft@@QEBAIXZ
+    ?GetCreatedDay@Guild@@QEBAIXZ
+    ?GetCreatedMonth@Guild@@QEBAIXZ
+    ?GetCreatedYear@Guild@@QEBAIXZ
+    ?GetFreeSlots@Bag@@QEBAIXZ
+    ?GetGINFO@Guild@@QEBAAEBV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@XZ
+    ?GetGuildById@GuildMgr@@QEBAPEAVGuild@@I@Z
+    ?GetGuildByLeader@GuildMgr@@QEBAPEAVGuild@@AEBVObjectGuid@@@Z
+    ?GetGuildByName@GuildMgr@@QEBAPEAVGuild@@AEBV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@Z
+    ?GetGuildEventLog@Guild@@QEBAAEBV?$list@UGuildEventLogEntry@@V?$allocator@UGuildEventLogEntry@@@std@@@std@@XZ
+    ?GetGuildInviter@Guild@@QEBA?AVObjectGuid@@V2@@Z
+    ?GetGuildNameById@GuildMgr@@QEBA?AV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@I@Z
+    ?GetId@Guild@@QEAAIXZ
+    ?GetItemByEntry@Bag@@QEBAPEAVItem@@I@Z
+    ?GetItemByPos@Bag@@QEBAPEAVItem@@E@Z
+    ?GetItemCount@Bag@@QEBAIIPEBVItem@@@Z
+    ?GetLeaderGuid@Guild@@QEBA?AVObjectGuid@@XZ
+    ?GetLowestRank@Guild@@QEBAIXZ
+    ?GetMOTD@Guild@@QEBAAEBV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@XZ
+    ?GetMailMessageType@MailSender@@QEBA?AW4MailMessageType@@XZ
+    ?GetMailTemplateId@MailDraft@@QEBAGXZ
+    ?GetMemberSize@Guild@@QEBAIXZ
+    ?GetMemberSlot@Guild@@QEAAPEAUMemberSlot@@AEBV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@Z
+    ?GetMemberSlot@Guild@@QEAAPEAUMemberSlot@@VObjectGuid@@@Z
+    ?GetMoney@MailDraft@@QEBAIXZ
+    ?GetName@Guild@@QEBAAEBV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@XZ
+    ?GetPetitionByCharterGuid@GuildMgr@@QEAAPEAVPetition@@AEBVObjectGuid@@@Z
+    ?GetPetitionById@GuildMgr@@QEAAPEAVPetition@@I@Z
+    ?GetPetitionByOwnerGuid@GuildMgr@@QEAAPEAVPetition@@AEBVObjectGuid@@@Z
+    ?GetPlayer@MailReceiver@@QEBAPEAVPlayer@@XZ
+    ?GetPlayerGuid@MailReceiver@@QEBAAEBVObjectGuid@@XZ
+    ?GetPlayerGuild@GuildMgr@@QEAAPEAVGuild@@I@Z
+    ?GetRank@Guild@@QEAAHVObjectGuid@@@Z
+    ?GetRankName@Guild@@QEBA?AV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@I@Z
+    ?GetRankRights@Guild@@QEBAII@Z
+    ?GetRanksSize@Guild@@QEBAIXZ
+    ?GetSenderId@MailSender@@QEBAIXZ
+    ?GetSlotByItemGUID@Bag@@QEBAEVObjectGuid@@@Z
+    ?GetStationery@MailSender@@QEBA?AW4MailStationery@@XZ
+    ?GetSubject@MailDraft@@QEBAAEBV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@XZ
+    ?GuildMemberAdded@GuildMgr@@QEAAXII@Z
+    ?GuildMemberRemoved@GuildMgr@@QEAAXI@Z
+    ?HasRankRight@Guild@@QEBA_NII@Z
+    ?Instance@?$Singleton@VAuctionHouseMgr@@V?$SingleThreaded@VAuctionHouseMgr@@@MaNGOS@@V?$OperatorNew@VAuctionHouseMgr@@@3@V?$ObjectLifeTime@VAuctionHouseMgr@@@3@@MaNGOS@@SAAEAVAuctionHouseMgr@@XZ
+    ?Instance@?$Singleton@VGuildMgr@@V?$SingleThreaded@VGuildMgr@@@MaNGOS@@V?$OperatorNew@VGuildMgr@@@3@V?$ObjectLifeTime@VGuildMgr@@@3@@MaNGOS@@SAAEAVGuildMgr@@XZ
+    ?IsEmpty@Bag@@QEBA_NXZ
+    ?LoadAuctionHouses@AuctionHouseMgr@@QEAAXXZ
+    ?LoadAuctionItems@AuctionHouseMgr@@QEAAXXZ
+    ?LoadAuctions@AuctionHouseMgr@@QEAAXXZ
+    ?LoadFromDB@Bag@@UEAA_NIVObjectGuid@@PEAVField@@I@Z
+    ?LoadGuildEventLogFromDB@Guild@@QEAAXXZ
+    ?LoadGuildFromDB@Guild@@QEAA_NAEBV?$unique_ptr@VQueryResult@@U?$default_delete@VQueryResult@@@std@@@std@@@Z
+    ?LoadGuilds@GuildMgr@@QEAAXXZ
+    ?LoadMembersFromDB@Guild@@QEAA_NAEBV?$unique_ptr@VQueryResult@@U?$default_delete@VQueryResult@@@std@@@std@@@Z
+    ?LoadPetitions@GuildMgr@@QEAAXXZ
+    ?LoadRanksFromDB@Guild@@QEAA_NAEBV?$unique_ptr@VQueryResult@@U?$default_delete@VQueryResult@@@std@@@std@@@Z
+    ?LogGuildEvent@Guild@@QEAAXEVObjectGuid@@0E@Z
+    ?MakeNewAuctionHouseObject@AuctionHouseMgr@@AEAAPEAVAuctionHouseObject@@XZ
+    ?PassLeadership@Guild@@QEAA_NXZ
+    ?RemoveAItem@AuctionHouseMgr@@QEAA_NI@Z
+    ?RemoveFromWorld@Bag@@UEAAXXZ
+    ?RemoveGuild@GuildMgr@@QEAAXI@Z
+    ?RemoveItem@Bag@@QEAAXE@Z
+    ?RemoveOwnerAuctions@AuctionHouseMgr@@QEAAII@Z
+    ?Rename@Guild@@QEAAXAEAV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@Z
+    ?SaveToDB@Bag@@UEAAXXZ
+    ?SendAuctionExpiredMail@AuctionHouseMgr@@QEAAXPEAUAuctionEntry@@@Z
+    ?SendAuctionSuccessfulMail@AuctionHouseMgr@@QEAAXPEAUAuctionEntry@@@Z
+    ?SendAuctionWonMail@AuctionHouseMgr@@QEAAXPEAUAuctionEntry@@@Z
+    ?SendGuildRoster@Guild@@QEBAXPEAVWorldSession@@@Z
+    ?SendMailTo@MailDraft@@QEAAXAEBVMailReceiver@@AEBVMailSender@@W4MailCheckMask@@II@Z
+    ?SendQueryResponse@Guild@@QEBAXPEAVWorldSession@@@Z
+    ?SendReturnToSender@MailDraft@@QEAAXIVObjectGuid@@0@Z
+    ?SetCOD@MailDraft@@QEAAAEAV1@I@Z
+    ?SetEmblem@Guild@@QEAAXHHHHH@Z
+    ?SetGINFO@Guild@@QEAAXV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@Z
+    ?SetLeader@Guild@@QEAAXVObjectGuid@@@Z
+    ?SetMOTD@Guild@@QEAAXV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@Z
+    ?SetMailTemplate@MailDraft@@QEAAAEAV1@G_N@Z
+    ?SetMoney@MailDraft@@QEAAAEAV1@I@Z
+    ?SetRankName@Guild@@QEAAXIV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@Z
+    ?SetRankRights@Guild@@QEAAXII@Z
+    ?SetSubjectAndBody@MailDraft@@QEAAAEAV1@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@0@Z
+    ?SetSubjectAndBodyId@MailDraft@@QEAAAEAV1@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@I@Z
+    ?StoreItem@Bag@@QEAAXEPEAVItem@@@Z
+    ?Update@AuctionHouseMgr@@QEAAXXZ
+    ?UpdateAccountsNumber@Guild@@AEAAXXZ
+    ?deleteIncludedItems@MailDraft@@AEAAX_N@Z
+    ?prepareItems@MailDraft@@AEAA_NPEAVPlayer@@@Z
+    ?si_destroyed@?$Singleton@VAuctionHouseMgr@@V?$SingleThreaded@VAuctionHouseMgr@@@MaNGOS@@V?$OperatorNew@VAuctionHouseMgr@@@3@V?$ObjectLifeTime@VAuctionHouseMgr@@@3@@MaNGOS@@0_NA DATA
+    ?si_destroyed@?$Singleton@VGuildMgr@@V?$SingleThreaded@VGuildMgr@@@MaNGOS@@V?$OperatorNew@VGuildMgr@@@3@V?$ObjectLifeTime@VGuildMgr@@@3@@MaNGOS@@0_NA DATA
+    ?si_instance@?$Singleton@VAuctionHouseMgr@@V?$SingleThreaded@VAuctionHouseMgr@@@MaNGOS@@V?$OperatorNew@VAuctionHouseMgr@@@3@V?$ObjectLifeTime@VAuctionHouseMgr@@@3@@MaNGOS@@0PEAVAuctionHouseMgr@@EA DATA
+    ?si_instance@?$Singleton@VGuildMgr@@V?$SingleThreaded@VGuildMgr@@@MaNGOS@@V?$OperatorNew@VGuildMgr@@@3@V?$ObjectLifeTime@VGuildMgr@@@3@@MaNGOS@@0PEAVGuildMgr@@EA DATA

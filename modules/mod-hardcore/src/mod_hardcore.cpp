@@ -1,9 +1,11 @@
-// TortoiseWoW's hardcore mode entry: the Mysterious Stranger (creature 81030,
-// script_name npc_mysterious_stranger) gives quest 80388 "Stay Awhile and
-// Listen..."; its reward turns the character hardcore (Player::SetupHardcoreMode
-// in the core: money, items, bank, buyback, received mail and group are dropped).
-// The core keeps the status, the death rules and the guards; this module is only
-// the way in.
+// The hardcore mode: one life, trade and groups only among hardcore characters.
+// The way in is the Mysterious Stranger (creature 81030, script_name
+// npc_mysterious_stranger): the reward of quest 80388 "Stay Awhile and Listen..."
+// turns the character hardcore (money, items, bank, buyback, received mail and
+// group are dropped). The rules are in mod_hardcore_rules.cpp, the death and the
+// levels in mod_hardcore_death.cpp, the commands and the chat in
+// mod_hardcore_commands.cpp, the status in mod_hardcore_state.cpp; the core only
+// fires neutral hooks.
 #include "scriptPCH.h"
 #include "Config/Config.h"
 #include "Mcm/McmHooks.h"
@@ -37,7 +39,7 @@ namespace mod_hardcore
         {
             pQuestGiver->HandleEmote(EMOTE_ONESHOT_TALK);
             pQuestGiver->MonsterSay("You are aware this won't be easy, now go and stay safe on your journey.", LANG_UNIVERSAL, pPlayer);
-            return pPlayer->SetupHardcoreMode();
+            return EnterMode(pPlayer);
         }
         return false;
     }
@@ -162,9 +164,9 @@ namespace mod_hardcore
         if (HasTitle(player, title))
             return false;
         if (title == TITLE_STILL_ALIVE)
-            return player->GetLevel() != PLAYER_MAX_LEVEL && player->GetHardcoreStatus() == HARDCORE_MODE_STATUS_ALIVE;
+            return player->GetLevel() != PLAYER_MAX_LEVEL && StatusOf(player) == HARDCORE_STATUS_ALIVE;
         if (title == TITLE_IMMORTAL)
-            return player->GetHardcoreStatus() == HARDCORE_MODE_STATUS_IMMORTAL;
+            return StatusOf(player) == HARDCORE_STATUS_IMMORTAL;
         return false;
     }
 
@@ -236,7 +238,7 @@ namespace mod_hardcore
             {
                 int32 const value = atoi(level->c_str());
                 if (value > 0)
-                    player->SetHardcoreMessageLevel(value);
+                    SetMessageLevel(player, value);
             }
 
             // Tortoise Player.cpp:17269: titles the character has earned and does not have yet
@@ -252,7 +254,7 @@ namespace mod_hardcore
         // A level set with .hcmessages is written with the character; the same row mod-player-state reads.
         void OnSave(Player* player) override
         {
-            uint32 const level = player->GetHardcoreMessageLevel(0);
+            uint32 const level = MessageLevel(player, 0);
             if (!level)
                 return;
             auto saved = GetPlayerVariable(player, PlayerVariables::HardcoreMessageLevel);
@@ -293,15 +295,36 @@ namespace mod_hardcore
         }
     };
 
-    // The hooks of the core: the hardcore status and the deletion of a character.
+    uint8 ApiStatusOf(uint32 guidLow) { return StatusOfGuid(guidLow); }
+    void ApiSetStatus(Player* player, uint8 status) { if (player) ChangeStatus(player, status); }
+    bool ApiSetup(Player* player) { return EnterMode(player); }
+    ApiTable const g_api = { sizeof(ApiTable), &ApiStatusOf, &ApiSetStatus, &ApiSetup };
+
+    // The hooks of the core and the query of mod_hardcore_api.h.
     class HardcoreWorld : public WorldScript
     {
     public:
-        HardcoreWorld() : WorldScript("mod-hardcore_world", { WORLDHOOK_ON_STARTUP }) {}
+        HardcoreWorld() : WorldScript("mod-hardcore_world", { WORLDHOOK_ON_STARTUP, WORLDHOOK_ON_UPDATE, WORLDHOOK_ON_AFTER_CONFIG_LOAD }) {}
+
+        void OnUpdate(uint32 /*diff*/) override
+        {
+            OnWorldTick();
+        }
+
+        void OnAfterConfigLoad(bool /*reload*/) override
+        {
+            LoadStateConfig();
+        }
 
         bool OnMcmHook(uint32 id, McmHookArgs const* args) override
         {
-            if (OnRulesHook(id, args))
+            if (id == MOD_HARDCORE_API_HOOK)
+            {
+                if (auto* query = HookArgs<ApiQuery>(args))
+                    query->table = &g_api;
+                return true;
+            }
+            if (OnRulesHook(id, args) || OnDeathHook(id, args))
                 return true;
             if (id == MCM_HOOK_PLAYER_HARDCORE_STATUS && args && args->size >= sizeof(McmHookPlayerHardcoreStatus))
             {
@@ -312,7 +335,8 @@ namespace mod_hardcore
             else if (id == MCM_HOOK_CHAR_DELETE && args && args->size >= sizeof(McmHookCharDelete))
             {
                 auto const* hook = static_cast<McmHookCharDelete const*>(args);
-                if (hook->final_delete && IsHardcoreStatus(uint8(hook->hardcore_status)))
+                // a hardcore character is always deleted for good (mod_hardcore_death.cpp)
+                if (IsHardcoreStatus(StatusOfGuid(hook->guid_low)))
                 {
                     bool committed = true;
                     int64 const refund = RefundShopPurchases(hook->account_id, hook->guid_low, committed);
@@ -327,13 +351,13 @@ namespace mod_hardcore
         static void OnStatus(Player* player, uint8 oldStatus, uint8 newStatus)
         {
             // Player::SetupHardcoreMode: Tortoise Player.cpp:25111
-            if (oldStatus == HARDCORE_MODE_STATUS_NONE && newStatus == HARDCORE_MODE_STATUS_ALIVE)
+            if (oldStatus == HARDCORE_STATUS_NONE && newStatus == HARDCORE_STATUS_ALIVE)
             {
                 AwardTitle(player, TITLE_STILL_ALIVE);
                 ChangeTitle(player, TITLE_STILL_ALIVE);
             }
             // reaching the top level alive: Tortoise Player.cpp:3883-3886
-            else if (newStatus == HARDCORE_MODE_STATUS_IMMORTAL)
+            else if (newStatus == HARDCORE_STATUS_IMMORTAL)
             {
                 if (HasTitle(player, TITLE_STILL_ALIVE))
                     AwardTitle(player, -int8(TITLE_STILL_ALIVE));
@@ -341,7 +365,7 @@ namespace mod_hardcore
                 ChangeTitle(player, TITLE_IMMORTAL);
             }
             // the death: the purchases of the character are paid back (Tortoise Player.cpp:5942-5996)
-            else if (newStatus == HARDCORE_MODE_STATUS_DEAD && player->GetSession())
+            else if (newStatus == HARDCORE_STATUS_DEAD && player->GetSession())
             {
                 bool committed = true;
                 int64 const refund = RefundShopPurchases(player->GetSession()->GetAccountId(), player->GetGUIDLow(), committed);
@@ -374,6 +398,7 @@ void Addmod_hardcoreScripts()
     new mod_hardcore::HardcorePlayer();
     new mod_hardcore::HardcoreWorld();
     mod_hardcore::RegisterRules();
+    mod_hardcore::RegisterDeath();
 
     Script* newscript = new Script;
     newscript->Name = "npc_mysterious_stranger";

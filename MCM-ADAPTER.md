@@ -32,6 +32,8 @@ Homebind countdown (minor 50): `MCM_HOOK_PLAYER_HOMEBIND_EXPIRE` (44) is a notif
 
 Character state of a module (minor 51): `MCM_HOOK_PLAYER_KILLED` (45) is a notification at the end of `Player::KillPlayer`, with `just_died` = 1 for a new death (0 when a relog sets the corpse state again). `MCM_HOOK_PLAYER_SAVE` (46) fires inside the transaction of `Player::SaveToDB`, right after the `characters` row was written: a statement the module sends then is part of the same save (the row is a REPLACE, so a column the core does not write is back at its default unless the module writes it here). `MCM_HOOK_CHAR_ENUM_FLAGS` (47) lets a module change the `CHARACTER_FLAG_*` bits of one entry of the character list. Without a module nothing changes.
 
+Mail, guilds and auctions for modules (minor 52): the classes `MailDraft`, `MailSender`, `MailReceiver`, `Guild`, `GuildMgr` (with `sGuildMgr`), `AuctionHouseMgr` (with `sAuctionMgr`) and `Bag` are exported, so a module can send a mail with an item, pass a guild's leadership, take a character's auctions off the houses and walk the contents of a bag.
+
 ## Extension registries
 Script commands and conditions use ids from 1000 up (`McmRegisterScriptCommand`, `McmRegisterCondition`, `McmRegisterScriptLoader`). A duplicate id is refused, the first registration stands. The registries are sealed after the first world start hook; later registrations are refused with a log line.
 

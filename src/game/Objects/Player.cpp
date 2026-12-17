@@ -1167,319 +1167,6 @@ void Player::SetHardcoreStatus(uint8 status)
     }
 }
 
-Player::HardcoreInteractionResult Player::HandleHardcoreInteraction(Player const* target, bool checkLevelDiff) const
-{
-    if (!IsHardcore() && !target->IsHardcore())
-        return HardcoreInteractionResult::Allowed;
-
-    if (!IsHardcore())
-        return HardcoreInteractionResult::NotHardcore;
-
-    if (!target->IsHardcore())
-        return HardcoreInteractionResult::TargetNotHardcore;
-
-    if (checkLevelDiff && std::abs(int32(GetLevel()) - int32(target->GetLevel())) > 5)
-        return HardcoreInteractionResult::LevelLimitExceeded;
-
-    return HardcoreInteractionResult::Allowed;
-}
-
-char const* Player::HardcoreResultToString(HardcoreInteractionResult result)
-{
-    switch (result)
-    {
-        case HardcoreInteractionResult::LevelLimitExceeded:
-            return "Level difference between you and player exceeds 5.";
-        case HardcoreInteractionResult::NotHardcore:
-            return "Player is a Hardcore character while you are not.";
-        case HardcoreInteractionResult::TargetNotHardcore:
-            return "You are a Hardcore character while player is not.";
-        default:
-            return "";
-    }
-}
-
-// Starts hardcore mode: the character loses its money, its items (equipped
-// ones worth up to a silver, the hearthstone and quivers' ammunition stay),
-// its received mail and its group.
-bool Player::SetupHardcoreMode()
-{
-    if (IsHardcore())
-        return false;
-
-    SetHardcoreStatus(HARDCORE_MODE_STATUS_ALIVE);
-
-    if (Group* group = GetGroup())
-    {
-        group->RemoveAllInvites();
-        group->RemoveMember(GetObjectGuid(), GROUP_LEAVE);
-    }
-
-    if (GetTradeData())
-        TradeCancel(true);
-
-    SetMoney(0);
-
-    for (uint8 i = EQUIPMENT_SLOT_START; i < EQUIPMENT_SLOT_END; ++i)
-    {
-        if (Item* pItem = GetItemByPos(INVENTORY_SLOT_BAG_0, i))
-        {
-            if (pItem->GetProto()->SellPrice > 1 * SILVER)
-                DestroyItem(INVENTORY_SLOT_BAG_0, i, true);
-            else
-            {
-                pItem->ClearEnchantment(TEMP_ENCHANTMENT_SLOT, true);
-                pItem->ClearEnchantment(PERM_ENCHANTMENT_SLOT, true);
-            }
-        }
-    }
-
-    for (uint8 i = INVENTORY_SLOT_ITEM_START; i < INVENTORY_SLOT_ITEM_END; ++i)
-        if (Item* pItem = GetItemByPos(INVENTORY_SLOT_BAG_0, i))
-            if (pItem->GetEntry() != 6948)                  // Hearthstone
-                DestroyItem(INVENTORY_SLOT_BAG_0, i, true);
-
-    for (uint8 i = INVENTORY_SLOT_BAG_START; i < INVENTORY_SLOT_BAG_END; ++i)
-    {
-        Item* pBagItem = GetItemByPos(INVENTORY_SLOT_BAG_0, i);
-        if (!pBagItem)
-            continue;
-
-        bool const isQuiver = pBagItem->GetProto()->Class == ITEM_CLASS_QUIVER;
-        Bag* pBag = static_cast<Bag*>(pBagItem);
-        for (uint32 j = 0; j < pBag->GetBagSize(); ++j)
-            if (Item* pItem = pBag->GetItemByPos(j))
-                if (!isQuiver || pItem->GetProto()->Class != ITEM_CLASS_PROJECTILE)
-                    DestroyItem(i, j, true);
-
-        if (!isQuiver)
-            DestroyItem(INVENTORY_SLOT_BAG_0, i, true);
-    }
-
-    for (uint8 i = BANK_SLOT_ITEM_START; i < BANK_SLOT_ITEM_END; ++i)
-        if (GetItemByPos(INVENTORY_SLOT_BAG_0, i))
-            DestroyItem(INVENTORY_SLOT_BAG_0, i, true);
-
-    for (uint8 i = BANK_SLOT_BAG_START; i < BANK_SLOT_BAG_END; ++i)
-    {
-        Item* pBagItem = GetItemByPos(INVENTORY_SLOT_BAG_0, i);
-        if (!pBagItem)
-            continue;
-
-        Bag* pBag = static_cast<Bag*>(pBagItem);
-        for (uint32 j = 0; j < pBag->GetBagSize(); ++j)
-            if (pBag->GetItemByPos(j))
-                DestroyItem(i, j, true);
-        DestroyItem(INVENTORY_SLOT_BAG_0, i, true);
-    }
-
-    for (uint32 i = BUYBACK_SLOT_START; i < BUYBACK_SLOT_END; ++i)
-        RemoveItemFromBuyBackSlot(i, true);
-
-    // received mail, except Turtle's hardcore letters (sender 51550)
-    if (MasterPlayer* pMaster = GetSession()->GetMasterPlayer())
-    {
-        for (auto itr = pMaster->GetMailBegin(); itr != pMaster->GetMailEnd(); ++itr)
-        {
-            Mail* pMail = *itr;
-            if (pMail->state == MAIL_STATE_DELETED || (pMail->messageType == MAIL_CREATURE && pMail->sender == 51550))
-                continue;
-            pMail->state = MAIL_STATE_DELETED;
-        }
-        pMaster->MarkMailsUpdated();
-    }
-
-    // Auctions without a bidder are taken off the houses (world thread: the houses change only there);
-    // mail the character sent is deleted, hardcore letters (sender 51550) stay.
-    sWorld.GetMessager().AddMessage([guidLow = GetGUIDLow()](World* /*world*/)
-    {
-        sAuctionMgr.RemoveOwnerAuctions(guidLow);
-    });
-    CharacterDatabase.PExecute("DELETE FROM `item_instance` WHERE `guid` IN (SELECT `item_guid` FROM `mail_items` WHERE `mail_id` IN (SELECT `id` FROM `mail` WHERE `sender_guid` = %u AND `sender_guid` <> 51550))", GetGUIDLow());
-    CharacterDatabase.PExecute("DELETE FROM `mail_items` WHERE `mail_id` IN (SELECT `id` FROM `mail` WHERE `sender_guid` = %u AND `sender_guid` <> 51550)", GetGUIDLow());
-    CharacterDatabase.PExecute("DELETE FROM `mail` WHERE `sender_guid` = %u AND `sender_guid` <> 51550", GetGUIDLow());
-
-    sLog.Player(GetSession(), LOG_CHAR, LOG_LVL_MINIMAL, "%s turned on Hardcore mode.", GetGuidStr().c_str());
-
-    // the title Still Alive is awarded by mod-hardcore (MCM_HOOK_PLAYER_HARDCORE_STATUS)
-    ScheduleHardcoreItemSave();
-    return true;
-}
-
-void Player::HandleHardcoreDeath()
-{
-    SetHardcoreStatus(HARDCORE_MODE_STATUS_DEAD);
-    // Written at once, not with the next save: the death is announced and
-    // recorded now, and a crash before the save would bring the character back.
-    CharacterDatabase.PExecute("UPDATE `characters` SET `mortality_status` = %u WHERE `guid` = %u", uint32(HARDCORE_MODE_STATUS_DEAD), GetGUIDLow());
-    PlayDirectMusic(1171, this);
-    GetSession()->SendNotification("YOU HAVE DIED.\nYou will be disconnected in 300 seconds.");
-    ChatHandler(this).SendSysMessage("YOU HAVE DIED.\nYou will be disconnected in 300 seconds.");
-
-    sLog.Player(GetSession(), LOG_CHAR, LOG_LVL_MINIMAL, "Hardcore character %s died at %f %f %f map %u, level %u",
-        GetGuidStr().c_str(), GetPositionX(), GetPositionY(), GetPositionZ(), GetMapId(), GetLevel());
-
-    // On the world thread: the guild's next leader may be on another map.
-    if (GetGuildId())
-    {
-        sWorld.GetMessager().AddMessage([guildId = GetGuildId(), guid = GetObjectGuid()](World* /*world*/)
-        {
-            if (Guild* pGuild = sGuildMgr.GetGuildById(guildId))
-                if (pGuild->GetLeaderGuid() == guid)
-                    pGuild->PassLeadership();
-        });
-    }
-
-    SpawnHardcoreGravestone();
-    BuildPlayerRepop();
-    m_hardcoreKickTimer = 300 * IN_MILLISECONDS;
-}
-
-// A gravestone with the character's name and level marks the place.
-void Player::SpawnHardcoreGravestone()
-{
-    // None below level 10: characters were made and killed to leave their names as messages.
-    if (GetLevel() < 10)
-        return;
-
-    auto pInfo = std::make_unique<GameObjectInfo>();
-    pInfo->type = GAMEOBJECT_TYPE_GENERIC;
-    pInfo->name = std::string("Grave of ") + GetName() + " (level " + std::to_string(GetLevel()) + ")";
-    pInfo->size = 1.0f;
-    pInfo->_generic.floatingTooltip = 1;
-    pInfo->_generic.highlight = 1;
-    if (GetLevel() >= 50)
-        pInfo->displayId = 2452;
-    else if (GetLevel() >= 40)
-        pInfo->displayId = 19;
-    else if (GetLevel() >= 30)
-        pInfo->displayId = 399;
-    else if (GetLevel() >= 20)
-        pInfo->displayId = 403;
-    else
-        pInfo->displayId = GetTeam() == HORDE ? 499 : 22660;
-
-    uint32 const entry = sObjectMgr.AddRuntimeGameObjectTemplate(std::move(pInfo));
-    uint32 const duration = GetLevel() * GetLevel() * 2 * MINUTE;
-    SummonGameObject(entry, GetPositionX(), GetPositionY(), GetPositionZ(), GetOrientation(), 0, 0, 0, 0, duration, false);
-}
-
-// "A tragedy has occurred. Hardcore character %s (level %u) %s." for everyone
-// whose hardcore message level (default 40) is reached; Inferno deaths go to GMs.
-void Player::AnnounceHardcoreDeath(Unit const* pKiller)
-{
-    if (GetLevel() < 10)
-        return;
-
-    Unit const* attacker = pKiller ? pKiller->GetCharmerOrOwnerPlayerOrPlayerItself() : nullptr;
-    if (!attacker)
-        attacker = pKiller;
-
-    std::ostringstream deathReason;
-    if (IsHC60())
-        deathReason << "A tragedy has occured. Inferno character " << GetName() << " (level " << GetLevel() << ") ";
-
-    if (attacker && attacker != this)
-    {
-        deathReason << "has fallen ";
-        if (attacker->IsPlayer())
-            deathReason << "in PvP ";
-        deathReason << "to " << attacker->GetName() << " (level " << attacker->GetLevel() << ")";
-    }
-    else if (IsMirrorTimerActive(MirrorTimer::BREATH))
-        deathReason << "has drowned";
-    else if (IsMirrorTimerActive(MirrorTimer::ENVIRONMENTAL))
-        deathReason << "has burned to death";
-    else if (IsMirrorTimerActive(MirrorTimer::FATIGUE))
-        deathReason << "has died from exhaustion";
-    else
-        deathReason << "died of natural causes";
-
-    if (AreaEntry const* pArea = AreaEntry::GetById(GetCachedAreaId()))
-        deathReason << " in " << pArea->Name;
-
-    if (IsHC60())
-    {
-        deathReason << ". They laughed in the face of death, but have learnt that death always has the last laugh.";
-        sWorld.SendGMText(LANG_GM_ANNOUNCE_COLOR, "Inferno", deathReason.str().c_str());
-    }
-    else
-        sWorld.SendHardcoreWorldText(50300, GetLevel(), 40, GetName(), GetLevel(), deathReason.str().c_str());
-}
-
-void Player::MailHardcoreReward(uint32 itemId, char const* subject, std::string const& body)
-{
-    Item* item = Item::CreateItem(itemId, 1, GetObjectGuid());
-    if (!item)
-        return;
-    item->SaveToDB();
-
-    MailDraft(subject, body)
-        .AddItem(item)
-        .SendMailTo(this, MailSender(MAIL_CREATURE, uint32(16547), MAIL_STATIONERY_DEFAULT), MAIL_CHECK_MASK_COPIED, 0, 30 * DAY);
-}
-
-void Player::LogHardcoreDeath() const
-{
-    uint32 attackerEntry = 0;
-    if (!GetAttackers().empty())
-        if (Creature const* pAttacker = (*GetAttackers().begin())->ToCreature())
-            attackerEntry = pAttacker->GetEntry();
-
-    CharacterDatabase.PExecute("REPLACE INTO `hardcore_deaths` (`guid`, `race`, `class`, `level`, `attacker_entry`, `position_x`, `position_y`, `position_z`, `map`) "
-        "VALUES (%u, %u, %u, %u, %u, %f, %f, %f, %u)", GetGUIDLow(), GetRace(), GetClass(), GetLevel(), attackerEntry,
-        GetPositionX(), GetPositionY(), GetPositionZ(), GetMapId());
-}
-
-void Player::HandleHardcoreLevelUp(uint32 level)
-{
-    if (!IsHardcore())
-        return;
-
-    if (level == PLAYER_MAX_LEVEL)
-    {
-        if (IsHC60())
-        {
-            sWorld.SendGMText(LANG_GM_ANNOUNCE_COLOR, "Inferno",
-                (std::string(GetName()) + " has laughed in the face of death in the Hardcore challenge. " + GetName() + " has begun the Inferno Challenge!").c_str());
-            return;
-        }
-
-        sWorld.SendWorldText(50302, GetName(), GetName());
-        SetHardcoreStatus(HARDCORE_MODE_STATUS_IMMORTAL);
-        // mod-hardcore swaps the title Still Alive for Immortal (MCM_HOOK_PLAYER_HARDCORE_STATUS)
-        MailHardcoreReward(80189, "Lockbox of the Immortal Soul",
-            "Greetings, hero! Like you I undertook the same journey you have. I weathered the greatest dangers and foes without ever losing consciousness or falling to the brink of death.\n\n"
-            "Now I stand immortal, just as you do. I have reached the peak of my power!\n\n"
-            "To celebrate your ascension in the ranks of immortality, I have attached a tabard that only we can wear.\n\n"
-            " Wear it with pride and continue to avoid death! If you continue on this path, we shall meet one day.");
-        return;
-    }
-
-    if (level == 20 || level == 30 || level == 40 || level == 50)
-        sWorld.SendHardcoreWorldText(50301, level, 35, GetName(), level);
-
-    CheckInfernoInvite();
-}
-
-// Hardcore characters between 55 and 59 get the letter that starts the
-// Inferno attunement, once.
-void Player::CheckInfernoInvite()
-{
-    if (GetLevel() < 55 || GetLevel() >= PLAYER_MAX_LEVEL || !IsHardcore() || HasCustomFlag(CUSTOM_PLAYER_FLAG_HC_SENT_INFERNO_INVITE))
-        return;
-
-    Item* item = Item::CreateItem(61457, 1, GetObjectGuid());
-    if (!item)
-        return;
-    item->SaveToDB();
-
-    MailDraft("A Mysterious Missive", "This quest is the beginning of the Inferno Mode attunement.\n\nCompletion of this chain will result in PERMANENT hardcore gameplay, even upon reaching level 60.")
-        .AddItem(item)
-        .SendMailTo(this, MailSender(MAIL_CREATURE, uint32(81030), MAIL_STATIONERY_DEFAULT), MAIL_CHECK_MASK_COPIED, 0, 30 * DAY);
-
-    SetCustomFlag(CUSTOM_PLAYER_FLAG_HC_SENT_INFERNO_INVITE);
-}
 void Player::Update(uint32 update_diff, uint32 p_time)
 {
     if (!IsInWorld())
@@ -1504,29 +1191,6 @@ void Player::Update(uint32 update_diff, uint32 p_time)
     UpdatePvPFlagTimer(update_diff);
 
     UpdatePvPContestedFlagTimer(update_diff);
-
-    // TortoiseWoW: a dead hardcore character is logged out after a while; a
-    // fresh hardcore character's inventory is saved soon after the setup.
-    if (m_hardcoreStatus == HARDCORE_MODE_STATUS_DEAD && m_hardcoreKickTimer)
-    {
-        if (update_diff >= m_hardcoreKickTimer)
-        {
-            m_hardcoreKickTimer = 0;
-            GetSession()->LogoutRequest(time(nullptr) - 20);
-            return;
-        }
-        m_hardcoreKickTimer -= update_diff;
-    }
-    if (m_hardcoreSaveItemsTimer && IsHardcore())
-    {
-        if (update_diff >= m_hardcoreSaveItemsTimer)
-        {
-            m_hardcoreSaveItemsTimer = 0;
-            _SaveInventory();
-        }
-        else
-            m_hardcoreSaveItemsTimer -= update_diff;
-    }
 
     // Delay delete duel
     if (m_duel && m_duel->finished)
@@ -3464,10 +3128,6 @@ void Player::GiveXP(uint32 xp, Unit const* victim)
     if (!IsAlive())
         return;
 
-    // TortoiseWoW: hardcore characters gain no experience in battlegrounds.
-    if (IsHardcoreInBattleGround())
-        return;
-
     uint32 level = GetLevel();
 
     // XP to money conversion processed in Player::RewardQuest
@@ -3576,8 +3236,6 @@ void Player::GiveLevel(uint32 level)
 
         sWorld.SendGMText(LANG_GM_ANNOUNCE_COLOR, "LevelUpAlert", message.str().c_str());
     }
-
-    HandleHardcoreLevelUp(level);
 
     // leave lower level bg queue on levelup
     for (int queueSlot = 0; queueSlot < PLAYER_MAX_BATTLEGROUND_QUEUES; ++queueSlot)
@@ -4814,10 +4472,6 @@ void Player::DeleteFromDB(ObjectGuid playerGuid, uint32 accountId, bool updateRe
     {
         if (data && data->uiLevel < charDelete_minLvl)
             charDelete_method = 0;
-
-        // TortoiseWoW: a hardcore character is always deleted for good
-        if (data && IsHardcoreStatus(data->uiHardcoreStatus))
-            charDelete_method = 0;
     }
 
     uint32 lowGuid = playerGuid.GetCounter();
@@ -5103,17 +4757,6 @@ void Player::BuildPlayerRepop()
 
     ApplyGhostForm();
 
-    // TortoiseWoW: a hardcore character leaves no corpse and stays where it died.
-    if (IsHardcore())
-    {
-        SetHealth(1);
-        SetRooted(true);
-        RemoveFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_SKINNABLE);
-        InterruptSpellsCastedOnMe(false, true);
-        m_deathTimer = 0;
-        SetDeathState(DEAD);
-        return;
-    }
     if (McmHookWanted(MCM_HOOK_PLAYER_BUILD_REPOP))
     {
         McmHookPlayerBuildRepop mcmHook;
@@ -5180,17 +4823,14 @@ void Player::ResurrectPlayer(float restore_percent, bool applySickness)
     ResurrectPlayer(restore_percent, applySickness, false);
 }
 
-void Player::ResurrectPlayer(float restore_percent, bool applySickness, bool forceHardcore)
+void Player::ResurrectPlayer(float restore_percent, bool applySickness, bool force)
 {
-    // TortoiseWoW: a hardcore character has only one life.
-    if (IsHardcore() && !forceHardcore)
-        return;
     if (McmHookWanted(MCM_HOOK_PLAYER_CAN_RESURRECT))
     {
         McmHookPlayerCanResurrect mcmHook;
         McmHookInit(mcmHook, MCM_HOOK_PLAYER_CAN_RESURRECT);
         mcmHook.player = this;
-        mcmHook.force = forceHardcore ? 1 : 0;
+        mcmHook.force = force ? 1 : 0;
         McmFireHook(mcmHook);
         if (mcmHook.result)
             return;
@@ -5262,8 +4902,8 @@ void Player::KillPlayer()
     //SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_NOT_IN_PVP);
 
     SetUInt32Value(UNIT_DYNAMIC_FLAGS, UNIT_DYNFLAG_NONE);
-    bool noReleaseWindow = IsHardcore();
-    if (!noReleaseWindow && McmHookWanted(MCM_HOOK_PLAYER_RELEASE_WINDOW))
+    bool noReleaseWindow = false;
+    if (McmHookWanted(MCM_HOOK_PLAYER_RELEASE_WINDOW))
     {
         McmHookPlayerReleaseWindow mcmHook;
         McmHookInit(mcmHook, MCM_HOOK_PLAYER_RELEASE_WINDOW);
@@ -5288,11 +4928,7 @@ void Player::KillPlayer()
     UpdateObjectVisibility();
 
     if (justDied)
-    {
         ++m_totalDeaths;
-        if (IsHardcore() && m_hardcoreStatus != HARDCORE_MODE_STATUS_DEAD)
-            HandleHardcoreDeath();
-    }
 
     if (McmHookWanted(MCM_HOOK_PLAYER_KILLED))
     {

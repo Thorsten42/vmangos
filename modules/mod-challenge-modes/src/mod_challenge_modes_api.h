@@ -1,11 +1,12 @@
 // The challenge modes of TortoiseWoW (Slow & Steady, Exhaustion, War, Hardcore, Vagrant's Endeavor, Boaring, Craftmaster, Lunatic,
 // Brewmaster, Heroic): the ids, the spell of each and HasChallenge. The core has no member for them; a module that needs to know
 // whether a player takes part in a challenge includes this file and calls HasChallenge(player, CHALLENGE_X).
-// A challenge is on while the character knows its spell. Hardcore is the exception: it is the core's own mortality status, so
-// HasChallenge(player, CHALLENGE_HARDCORE) is Player::IsHardcore() and can never disagree with it.
+// A challenge is on while the character knows its spell. Hardcore is the exception: it is mod-hardcore's status, so
+// HasChallenge(player, CHALLENGE_HARDCORE) is mod_hardcore::IsHardcore() and can never disagree with it.
 #pragma once
 
 #include "scriptPCH.h"
+#include "../../mod-hardcore/src/mod_hardcore_api.h"
 
 enum Challenges
 {
@@ -26,7 +27,7 @@ enum ChallengeSpells
     SPELL_SLOW_AND_STEADY = 50000,
     SPELL_EXHAUSTION_MODE = 50004,
     SPELL_WAR_MODE = 50008,
-    SPELL_HARDCORE = 50001,                     // the spellbook entry only; the state is Player::IsHardcore()
+    SPELL_HARDCORE = 50001,                     // the spellbook entry only; the state is mod_hardcore::IsHardcore()
     SPELL_VARGANT_MODE = 50014,
     SPELL_BOARING_MODE = 50071,
     SPELL_CRAFTMASTER = 57738,
@@ -59,7 +60,7 @@ inline bool HasChallenge(Player const* player, Challenges challenge)
     if (!player)
         return false;
     if (challenge == CHALLENGE_HARDCORE)
-        return player->IsHardcore();
+        return mod_hardcore::IsHardcore(player);
     uint32 const spell = ChallengeSpell(challenge);
     return spell && player->HasSpell(spell);
 }

@@ -3,6 +3,7 @@
 #include "chronoboon_world_buffs.h"
 #include "../../mod-player-state/src/mod_player_state_api.h"
 #include "../../mod-challenge-modes/src/mod_challenge_modes_api.h"
+#include "../../mod-hardcore/src/mod_hardcore_api.h"
 #include "Bag.h"
 #include "Utilities/EventProcessor.h"
 #include <algorithm>
@@ -2227,7 +2228,7 @@ bool QuestRewarded_npc_mysterious_stranger(Player* pPlayer, Creature* pQuestGive
     {
         pQuestGiver->HandleEmote(EMOTE_ONESHOT_TALK);
         pQuestGiver->MonsterSayToPlayer("You are aware this won't be easy, now go and stay safe on your journey.", pPlayer);
-        if (pPlayer->SetupHardcoreMode())
+        if (mod_hardcore::SetupHardcoreMode(pPlayer))
             return true;
     }
     return false;

@@ -1,8 +1,8 @@
 // The challenge modes of TortoiseWoW as a module: the create-screen choice (MCM_HOOK_CHAR_CREATE_EXTRA stores the mask, the
 // first login learns the spells), the XP rules (MCM_HOOK_PLAYER_XP_RATE, OnGiveXP, the quest, exploration and rest XP hooks and
 // the XP loss of a Slow & Steady death), War mode PvP (MCM_HOOK_PLAYER_PVP_STATE) and the equip rules of Craftmaster and
-// Vagrant's Endeavor (MCM_HOOK_PLAYER_CAN_EQUIP). Hardcore is the core's own mortality status: bit 0 of the mask calls
-// Player::SetupHardcoreMode and HasChallenge(CHALLENGE_HARDCORE) is Player::IsHardcore().
+// Vagrant's Endeavor (MCM_HOOK_PLAYER_CAN_EQUIP). Hardcore is mod-hardcore's status: bit 0 of the mask calls
+// mod_hardcore::SetupHardcoreMode and HasChallenge(CHALLENGE_HARDCORE) is mod_hardcore::IsHardcore().
 // Not here (open): the double weapon skill of exhaustion, the Lunatic level override of dungeon entrances, the
 // battleground ban, titles and reward mails (the core has no titles).
 #include "mod_challenge_modes_api.h"
@@ -46,7 +46,7 @@ namespace mod_challenge_modes
                         player->LearnSpell(MaskSpells[i], false);
 
                 if (mask & 1u)
-                    player->SetupHardcoreMode();
+                    mod_hardcore::SetupHardcoreMode(player);
 
                 SetPlayerVariable(player, PlayerVariables::PendingChallengeMask, "0");
             }

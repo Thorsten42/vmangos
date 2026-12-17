@@ -1230,27 +1230,10 @@ class Player final: public Unit
         QuestStatusMap& getQuestStatusMap() { return mQuestStatus; }
 
         // TortoiseWoW's hardcore mode
-        enum class HardcoreInteractionResult
-        {
-            Allowed = 1,
-            NotHardcore,
-            TargetNotHardcore,
-            LevelLimitExceeded
-        };
         uint8 GetHardcoreStatus() const { return m_hardcoreStatus; }
         void SetHardcoreStatus(uint8 status);
         bool IsHardcore() const { return IsHardcoreStatus(m_hardcoreStatus); }
         bool IsHC60() const { return m_hardcoreStatus == HARDCORE_MODE_STATUS_HC60; }
-        bool SetupHardcoreMode();
-        void HandleHardcoreLevelUp(uint32 level);
-        void SpawnHardcoreGravestone();
-        void HandleHardcoreDeath();
-        void AnnounceHardcoreDeath(Unit const* pKiller);
-        void LogHardcoreDeath() const;
-        void CheckInfernoInvite();
-        HardcoreInteractionResult HandleHardcoreInteraction(Player const* target, bool checkLevelDiff) const;
-        static char const* HardcoreResultToString(HardcoreInteractionResult result);
-        void ScheduleHardcoreItemSave() { if (!m_hardcoreSaveItemsTimer) m_hardcoreSaveItemsTimer = 1 * IN_MILLISECONDS; }
         uint32 GetTotalDeaths() const { return m_totalDeaths; }
         bool HasCustomFlag(CustomPlayerFlags flag) const { return (m_customFlags & flag) == flag; }
         void SetCustomFlag(CustomPlayerFlags flag) { m_customFlags |= flag; }
@@ -1550,7 +1533,6 @@ class Player final: public Unit
         void SetPersonalXpRate(float rate) { if (rate >= 0) m_personalXpRate = rate; }
         float GetPersonalXpRate() const { return m_personalXpRate; }
         void GiveXP(uint32 xp, Unit const* victim);
-        bool IsHardcoreInBattleGround() const { return IsHardcore() && InBattleGround(); }
         void GiveLevel(uint32 level);
         void InitStatsForLevel(bool reapplyMods = false);
 
@@ -2175,8 +2157,8 @@ class Player final: public Unit
 #endif
         uint32 SelectResurrectionSpellId() const;
         void ResurrectPlayer(float restore_percent, bool applySickness = false);
-        // forceHardcore: also a hardcore character (it has only one life otherwise)
-        void ResurrectPlayer(float restore_percent, bool applySickness, bool forceHardcore);
+        // force: passed to MCM_HOOK_PLAYER_CAN_RESURRECT (a module may keep a character dead unless forced)
+        void ResurrectPlayer(float restore_percent, bool applySickness, bool force);
         void BuildPlayerRepop();
         void RepopAtGraveyard();
         void ApplyGhostForm();
@@ -2607,7 +2589,6 @@ class Player final: public Unit
         // character variables). Announcements go out on the map thread of the
         // player they are about and read it for every other player.
         std::atomic<int32> m_hardcoreMessageLevel{-1};
-        void MailHardcoreReward(uint32 itemId, char const* subject, std::string const& body);
 
     public:
         // A script sets it to let this player open the vendor list of a creature that has no vendor flag (checked in
