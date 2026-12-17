@@ -23,3 +23,5 @@ mod-shell-coin
 mod-challenge-modes
 # 2026-12-17 (MCM-1387): Tortoise warrior spell scripts, build on spells-warrior
 mod-spells-warrior
+# 2026-12-17 (MCM-1387): Tortoise mage spell scripts, build on spells-mage
+mod-spells-mage
