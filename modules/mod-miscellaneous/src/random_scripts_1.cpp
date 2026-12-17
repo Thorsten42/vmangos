@@ -2116,32 +2116,7 @@ bool GossipSelect_npc_ropaw(Player* p_Player, Creature* p_Creature, uint32 /*uiS
     return true;
 }
 
-bool GossipHello_ArenaMaster(Player* player, Creature* creature)
-{
-    player->ADD_GOSSIP_ITEM(GOSSIP_ICON_BATTLE, 66862, GOSSIP_SENDER_MAIN, 1);
-    if (player->GetGroup())
-        player->ADD_GOSSIP_ITEM(GOSSIP_ICON_BATTLE, 66863, GOSSIP_SENDER_MAIN, 2);
-    player->PlayerTalkClass->SendGossipMenu(195007, creature->GetGUID());
-
-    return true;
-}
-
-bool GossipSelect_ArenaMaster(Player* player, Creature* creature, uint32 sender, uint32 action)
-{
-    switch (action)
-    {
-    case 1:
-    case 2:
-        // The MCM core has no arena (Blood Ring) yet: the queue join is an open gap (MCM-1385 item 5),
-        // so the player is told instead of being silently ignored.
-        ChatHandler(player->GetSession()).SendSysMessage("The arena is not open on this server yet.");
-        sLog.Out(LOG_BASIC, LOG_LVL_MINIMAL, "[mod-miscellaneous] arena queue refused for guid %u (no arena in this core)", player->GetGUIDLow());
-        break;
-    }
-
-    player->CLOSE_GOSSIP_MENU();
-    return true;
-}
+// arena_master (creatures 81026, 50099) is registered by mod-arena.
 
 #define MINING_PICK 2901
 #define ORNATE_SPLYGLASS 5507
@@ -7018,12 +6993,6 @@ void AddSC_random_scripts_1()
     newscript->pQuestAcceptNPC = &QuestAccept_npc_mysterious_stranger;
     newscript->pQuestRewardedNPC = &QuestRewarded_npc_mysterious_stranger;
     newscript->RegisterSelf();
-
-    newscript = new Script;
-    newscript->Name = "arena_master";
-    newscript->pGossipHello = &GossipHello_ArenaMaster;
-    newscript->pGossipSelect = &GossipSelect_ArenaMaster;
-    newscript->RegisterSelf(false);
 
     newscript = new Script;
     newscript->Name = "npc_ropaw";
