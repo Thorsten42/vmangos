@@ -1019,7 +1019,9 @@ void HonorMgr::Update()
     uint8 displayRank = m_rank.rank;
     bool keepDisplay = false;
     uint32 honorBar = uint32(m_rankPoints >= 0.0f ? m_rankPoints : -1 * m_rankPoints);
-    honorBar = uint8(((honorBar - m_rank.minRP) / (m_rank.maxRP - m_rank.minRP)) * (m_rank.positive ? 255 : -255));
+    // an empty rank range (a module's rank table, or rank 0) gives an empty bar, not a division by zero
+    float const rankRange = m_rank.maxRP - m_rank.minRP;
+    honorBar = rankRange > 0.0f ? uint8(((honorBar - m_rank.minRP) / rankRange) * (m_rank.positive ? 255 : -255)) : 0;
     if (McmHookWanted(MCM_HOOK_PLAYER_HONOR_RANK_DISPLAY))
     {
         McmHookPlayerHonorRankDisplay mcmHook;
