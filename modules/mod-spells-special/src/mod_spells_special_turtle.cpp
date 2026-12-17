@@ -484,6 +484,56 @@ struct spell_item_toggle_gm_invisibility : public SpellScript
     }
 };
 
+// Tortoise spells_turtle.cpp:585
+struct spell_item_teresas_copper_coin : public SpellScript
+{
+    bool OnEffectExecute(Spell* spell, SpellEffectIndex /*effIdx*/) const override
+    {
+        Player* player = spell->m_caster->ToPlayer();
+        if (!player || !spell->m_CastItem)
+            return false;
+
+        if (player->FindNearestGameObject(1000220, 3.0f))
+        {
+            player->HandleEmoteCommand(EMOTE_ONESHOT_KNEEL);
+            player->PlayDirectSound(1204, player);
+            if (CreatureInfo const* creatureInfo = sObjectMgr.GetCreatureTemplate(51301))
+            {
+                player->KilledMonster(creatureInfo, ObjectGuid());
+                spell->ForceConsumeCastItem();
+            }
+        }
+
+        player->GetSession()->SendNotification("Requires Stormwind Fountain.");
+        return false;
+    }
+};
+
+// Tortoise spells_turtle.cpp:609
+struct spell_item_spitelash_shrine_offering : public SpellScript
+{
+    bool OnEffectExecute(Spell* spell, SpellEffectIndex /*effIdx*/) const override
+    {
+        Player* player = spell->m_caster->ToPlayer();
+        if (!player || !spell->m_CastItem)
+            return false;
+
+        if (GameObject* shrine = player->FindNearestGameObject(2010801, 10.0f))
+        {
+            player->SummonGameObject(2010804, shrine->GetPositionX(), shrine->GetPositionY(), shrine->GetPositionZ(), 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 4, true);
+            if (CreatureInfo const* dummy = sObjectMgr.GetCreatureTemplate(60312))
+            {
+                player->KilledMonster(dummy, ObjectGuid());
+                spell->ForceConsumeCastItem();
+            }
+        }
+        else
+            player->GetSession()->SendNotification("Requires Spitelash Shrine.");
+
+        return false;
+    }
+};
+
 // Tortoise spells_turtle.cpp:652
 struct spell_item_display_debug : public SpellScript
 {
@@ -938,6 +988,52 @@ struct spell_reindeer_transformation : public SpellScript
     }
 };
 
+// Tortoise spells_turtle.cpp:1201
+// With the core's MAX_PET_STABLES (2) the check below always refuses the cast; the body is kept as Tortoise has it.
+struct spell_turtle_glyph_of_the_beastkeeper : public SpellScript
+{
+    enum
+    {
+        RequiredStableSlots = 3,
+    };
+
+    SpellCastResult OnCheckCast(Spell* spell, bool /*strict*/) const override
+    {
+        Player* player = spell->m_caster->ToPlayer();
+        if (!player || !spell->m_CastItem)
+            return SPELL_CAST_OK;
+
+        if (player->m_stableSlots < RequiredStableSlots)
+        {
+            player->GetSession()->SendNotification("You must unlock the third pet stable slot first.");
+            return SPELL_FAILED_DONT_REPORT;
+        }
+
+        if (player->m_stableSlots >= MAX_PET_STABLES)
+        {
+            player->GetSession()->SendNotification("You have already unlocked all pet stable slots.");
+            return SPELL_FAILED_DONT_REPORT;
+        }
+
+        return SPELL_CAST_OK;
+    }
+
+    bool OnEffectExecute(Spell* spell, SpellEffectIndex effIdx) const override
+    {
+        if (effIdx != EFFECT_INDEX_0)
+            return true;
+
+        Player* player = spell->m_caster->ToPlayer();
+        if (!player || !spell->m_CastItem)
+            return false;
+
+        player->m_stableSlots = MAX_PET_STABLES;
+        player->GetSession()->SendNotification("You have unlocked the fourth pet stable slot.");
+        spell->ForceConsumeCastItem();
+        return false;
+    }
+};
+
 // Tortoise spells_turtle.cpp:1245
 struct spell_turtle_taming_quest_credit : public AuraScript
 {
@@ -998,6 +1094,8 @@ void RegisterTurtleScripts()
     RegisterSpellScript("spell_item_ritual_table", &GetSpellScript<spell_item_ritual_table>);
     RegisterSpellScript("spell_item_teleport_to_gm_island", &GetSpellScript<spell_item_teleport_to_gm_island>);
     RegisterSpellScript("spell_item_toggle_gm_invisibility", &GetSpellScript<spell_item_toggle_gm_invisibility>);
+    RegisterSpellScript("spell_item_teresas_copper_coin", &GetSpellScript<spell_item_teresas_copper_coin>);
+    RegisterSpellScript("spell_item_spitelash_shrine_offering", &GetSpellScript<spell_item_spitelash_shrine_offering>);
     RegisterSpellScript("spell_item_display_debug", &GetSpellScript<spell_item_display_debug>);
     RegisterSpellScript("spell_item_jukebox", &GetSpellScript<spell_item_jukebox>);
     RegisterSpellScript("spell_item_illusion", &GetSpellScript<spell_item_illusion>);
@@ -1008,6 +1106,7 @@ void RegisterTurtleScripts()
     RegisterSpellScript("spell_item_magic_wings", &GetSpellScript<spell_item_magic_wings>);
     RegisterSpellScript("spell_item_trick_or_treat", &GetSpellScript<spell_item_trick_or_treat>);
     RegisterSpellScript("spell_reindeer_transformation", &GetSpellScript<spell_reindeer_transformation>);
+    RegisterSpellScript("spell_turtle_glyph_of_the_beastkeeper", &GetSpellScript<spell_turtle_glyph_of_the_beastkeeper>);
     RegisterAuraScript("spell_turtle_taming_quest_credit", &GetAuraScript<spell_turtle_taming_quest_credit>);
 }
 }
