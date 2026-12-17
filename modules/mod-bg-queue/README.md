@@ -32,3 +32,10 @@ battleground), on `AllBattlegroundScript::OnBattlegroundEnd`: each player gets
 divided by `level / 10` above level 20 and by 3 in the arena (type 4, "short BGs"). Characters with the
 Heroic, Vagrant's Endeavor or Craftmaster challenge or in hardcore mode get none. A level-60 player gets
 nothing (`GiveXP` at the maximum level). Config: `mod-bg-queue.Experience` (default 1).
+
+## Level brackets (world SQL)
+
+`data/sql/world/2026_12_17_00_bg_queue_brackets.sql` sets `battleground_template.min_level` = 0 for Warsong
+Gulch and Arathi Basin, as on TortoiseWoW (the minimap menu offers both at any level). The core (API minor 47)
+has TortoiseWoW's 8 brackets: with min level 0 they are 1, 2-9, 10-19, 20-29, 30-39, 40-49, 50-59 and 60;
+Alterac Valley (min level 51) keeps one bracket 51-60.
