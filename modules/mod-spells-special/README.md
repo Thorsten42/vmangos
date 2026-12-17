@@ -70,7 +70,7 @@ data), the Sunnyglade battleground NPCs (need a core battleground) and the boss 
 | `spell_item_spitelash_shrine_offering` | 48305 (1) | spells_turtle.cpp:609 | ported (core Spell::ForceConsumeCastItem, API minor 30) |
 | `spell_turtle_toy_collection` | 46003,46096 (2) | spells_turtle.cpp:633 | not registered: provided by mod-collection-toy |
 | `spell_item_display_debug` | 56043,56044,56045 (3) | spells_turtle.cpp:652 | ported |
-| `spell_item_gm_flight_mode` | 56046 (1) | spells_turtle.cpp:681 | blocked: needs core Player::SetFlying(bool) |
+| `spell_item_gm_flight_mode` | 56046 (1) | spells_turtle.cpp:681 | ported (SetFlying is the core's fly cheat `Player::SetCheatFly`: swim-state move flags and the anticheat exemption of `PLAYER_CHEAT_FLY`; no core change) |
 | `spell_item_jukebox` | 29999 (1) | spells_turtle.cpp:713 | ported |
 | `spell_item_illusion` | 31960,31961,31962,31963,31964,31965,3... (40) | spells_turtle.cpp:741 | ported (Player::hasIllusion flag writes dropped: member absent in this core, only read by the Tortoise per-viewer display filter) |
 | `spell_item_jukebox_music` | 57531,57532,57533,57534,57535,57536,5... (16) | spells_turtle.cpp:954 | ported |
@@ -87,5 +87,14 @@ data), the Sunnyglade battleground NPCs (need a core battleground) and the boss 
 | `go_wsg_flag` | GO 179830,179831 | battleground.cpp:212 | ported (GameObjectAI) |
 | `go_av_ryson_eye` | GO 178584 | battleground_alterac.cpp:3986 | ported (GameObjectAI) |
 
-Registered by the module: 49 ported new (spell_cast_in_combat and the three ForceConsumeCastItem scripts with API
-minors 28 and 30), 15 replace a script of the same name that the core registers itself, 2 blocked on a missing core API, 4 not registered because another module already provides the script.
+Registered by the module: 50 ported new (spell_cast_in_combat and the three ForceConsumeCastItem scripts with API
+minors 28 and 30; gm_flight_mode without a core change), 15 replace a script of the same name
+that the core registers itself, 1 blocked on a missing core API (guild_house_teleport), 4 not registered because another module already provides the script.
+
+## GM flight mode
+
+Tortoise `Player::SetFlying` (Player.cpp:24919) sets the swimming and levitating move flags and the Tortoise movement handler
+keeps the swim flag while the player flies (MovementHandler.cpp:392). The core's fly cheat (`Player::SetCheatFly`, the
+`.cheat fly` command) gives the same flight with the swim-state flags of `Player::SetFly`, and the movement anticheat already
+exempts a player with `PLAYER_CHEAT_FLY` from the fly-hack checks, so the script calls it; nothing in the core changes.
+`.cheat status` lists the flight as "Fly".
