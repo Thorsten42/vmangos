@@ -28,6 +28,8 @@ Experience (minor 48): in/out hooks carry the core's own value in, so a module t
 
 Instance reset (minor 49): `MCM_HOOK_INSTANCE_RESET_PLAYERS` (43) fires in `DungeonMap::Reset` when an instance with players inside is reset by any method but "reset all" (which only warns them). `invalidate` comes in as the core's choice (1 for a global reset); a module that sets it to 1 makes every player inside lose instance validity: no kill XP and the 1-minute homebind countdown, until a rebind or leaving the dungeon makes them valid again.
 
+Homebind countdown (minor 50): `MCM_HOOK_PLAYER_HOMEBIND_EXPIRE` (44) is a notification from `Player::UpdateHomebindTime` when the 1-minute countdown of an invalid instance ends, right before the core teleports the player to its homebind. `death_state` carries the player's `DeathState`; a module may change the player (revive it, for one) before the teleport. Without a module nothing changes.
+
 ## Extension registries
 Script commands and conditions use ids from 1000 up (`McmRegisterScriptCommand`, `McmRegisterCondition`, `McmRegisterScriptLoader`). A duplicate id is refused, the first registration stands. The registries are sealed after the first world start hook; later registrations are refused with a log line.
 
