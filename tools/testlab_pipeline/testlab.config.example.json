@@ -9,7 +9,6 @@
   "selection": "rows",
   "bots": "off",
   "bots_dir": "",
-  "bots_data": false,
   "extract": { "enabled": true, "threads": 4, "flags": "-f 1 -h 1", "extractor_dir": "" },
   "database": {
     "host": "127.0.0.1", "port": 3306, "user": "root", "password": "",

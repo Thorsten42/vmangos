@@ -965,7 +965,6 @@ function Invoke-Preflight {
     $runtimeDllDirRaw = [string](Get-JsonValue $config "runtime_dll_dir" "")
     $runtimeDllDir = Resolve-ConfigPath -Path $runtimeDllDirRaw -Root $root
     $start = ConvertTo-ConfigBool -Value (Get-JsonValue $config "start" $null) -Default $true -Name "start"
-    $botsData = ConvertTo-ConfigBool -Value (Get-JsonValue $config "bots_data" $null) -Default $false -Name "bots_data"
     $cmakeGeneratorCfg = [string](Get-JsonValue $config "cmake_generator" "")
     $cmakeArchCfg = [string](Get-JsonValue $config "cmake_arch" "")
 
@@ -985,7 +984,6 @@ function Invoke-Preflight {
         ServerDir             = $serverDir
         Selection             = $selection
         Bots                  = $bots
-        BotsData              = $botsData
         BotsDir               = $botsDir
         BotsLink              = (Join-Path $sourceDir "modules\TortoiseBots")
         ExtractEnabled        = $extractEnabled
@@ -1561,20 +1559,6 @@ function Invoke-DatabasePrep {
         Write-Host ("Rows SQL import is not required for selection '{0}'." -f $Context.Selection)
     }
 
-    # Optional install step "bots-data" (off by default; config "bots_data": true): the TortoiseBots data tables.
-    if ($Context.BotsData) {
-        $botsSqlDir = Join-Path $Context.DbRepoDir "sql\optional\bots"
-        foreach ($botsFile in @("ai_playerbot_tables.sql", "tortoise_bots_hire_gear.sql", "bots_hire_npcs.sql")) {
-            $botsPath = Join-Path $botsSqlDir $botsFile
-            if (-not (Test-Path -LiteralPath $botsPath -PathType Leaf)) {
-                throw ("bots-data: package file not found: {0}" -f $botsPath)
-            }
-            Invoke-MySql -Context $Context -Database $Context.DbNames[0] -InputFile $botsPath | Out-Null
-            Write-Host ("bots-data: imported {0}." -f $botsFile)
-        }
-    } else {
-        Write-Host "bots-data: skipped (optional, bots_data is off)."
-    }
 }
 
 function Set-ConfigLines {
