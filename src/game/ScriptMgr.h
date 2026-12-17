@@ -278,6 +278,9 @@ struct AuraScript
     // called in Unit::SpellHealingBonusTaken for every SPELL_AURA_DUMMY aura with a script on the healed unit,
     // before the core's own taken mods; takenTotalMod is the percent factor applied to the heal
     virtual void OnSpellHealingBonusTaken(Aura* /*aura*/, SpellCaster const* /*caster*/, SpellEntry const* /*spellInfo*/, SpellEffectIndex /*effIdx*/, float /*healAmount*/, DamageEffectType /*damageType*/, uint32 /*stack*/, Spell* /*spell*/, float& /*takenTotalMod*/) {}
+    // Hooks below are appended (API minor 37): all keep the default behaviour.
+    // called for the first effect of every scripted aura of a unit after a SPELL_AURA_MOD_CASTING_SPEED_NOT_STACK aura changed its cast speed
+    virtual void OnCastSpeedChanged(Aura* /*aura*/) {}
 };
 
 struct Script

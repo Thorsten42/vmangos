@@ -2475,6 +2475,28 @@ static void NotifyAuraScriptsAfterShapeshift(Unit* target, ShapeshiftForm oldFor
     }
 }
 
+// Tell the aura scripts of the unit that its cast speed changed.
+static void NotifyAuraScriptsCastSpeedChanged(Unit* target)
+{
+    std::vector<SpellAuraHolder*> holders;
+    holders.reserve(target->GetSpellAuraHolderMap().size());
+
+    for (auto const& itr : target->GetSpellAuraHolderMap())
+        if (!itr.second->IsDeleted() && itr.second->GetAuraScript())
+            holders.push_back(itr.second);
+
+    for (SpellAuraHolder* holder : holders)
+    {
+        if (holder->IsDeleted())
+            continue;
+
+        holder->SetInUse(true);
+        if (Aura* aura = holder->GetAuraByEffectIndex(EFFECT_INDEX_0))
+            holder->GetAuraScript()->OnCastSpeedChanged(aura);
+        holder->SetInUse(false);
+    }
+}
+
 void Aura::HandleAuraModShapeshift(bool apply, bool Real)
 {
     if (!Real)
@@ -5155,6 +5177,7 @@ void Aura::HandleModCastingSpeed(bool apply, bool /*Real*/)
     }
 
     GetTarget()->UpdateCastSpeed();
+    NotifyAuraScriptsCastSpeedChanged(GetTarget());
 }
 
 void Aura::HandleModAttackSpeed(bool apply, bool /*Real*/)
