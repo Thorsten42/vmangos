@@ -204,6 +204,9 @@ struct SpellScript
     virtual bool OnTakePower(Spell* /*spell*/) const { return true; }
     // called in Spell::TakeAmmo, return false to skip taking ammo
     virtual bool OnTakeAmmo(Spell* /*spell*/) const { return true; }
+    // Hooks below are appended (API minor 28): all keep the default behaviour.
+    // called where Spell::CheckCast / CheckPetCast refuse a non-combat spell while the caster is in combat, true allows the cast
+    virtual bool OnCanCastNonCombatSpellInCombat(Spell* /*spell*/) const { return false; }
 };
 
 struct AuraScript
