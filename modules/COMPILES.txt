@@ -5,3 +5,12 @@
 # (they target the Tortoise core API; not ported yet).
 # 2026-12-17: mod-hardcore, written against the MCM core (API minor 15).
 mod-hardcore
+# 2026-12-17 (MCM-1384): ported to the MCM core, build on modules-fix
+mod-stratholme
+mod-event-mirage-raceway
+mod-lower-karazhan-halls
+mod-stormwind-vaults
+mod-easter-egg-loot
+mod-zulgurub
+mod-upper-karazhan-halls
+mod-zone-silithus
