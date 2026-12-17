@@ -19253,8 +19253,8 @@ void Player::LeaveBattleground(bool teleportToEntryPoint)
         // nor more Waiting to Resurrect
         RemoveAurasDueToSpell(2584);
 
-        // leaving a running arena match counts as a death, so the match can end
-        if (bg->IsArena() && bg->GetStatus() == STATUS_IN_PROGRESS)
+        // leaving a running arena match alive counts as a death, so the match can end (a dead leaver was counted when he died)
+        if (bg->IsArena() && bg->GetStatus() == STATUS_IN_PROGRESS && IsAlive())
             bg->UpdatePlayerScore(this, SCORE_DEATHS, 1);
 
         if (!IsGameMaster() &&

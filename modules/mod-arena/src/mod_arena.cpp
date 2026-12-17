@@ -234,6 +234,16 @@ namespace mod_arena
             {
                 OpenDoorEvent(BG_EVENT_DOOR);
 
+                // the teams as they begin (who left during the preparation is not counted)
+                m_teamMembers[0].clear();
+                m_teamMembers[1].clear();
+                for (auto const& itr : GetPlayers())
+                {
+                    Player* player = sObjectMgr.GetPlayer(itr.first);
+                    Team team = player ? player->GetTeam() : itr.second.playerTeam;
+                    m_teamMembers[team == ALLIANCE ? 0 : 1].insert(itr.first);
+                }
+
                 // health and power once more: vanilla has no Preparation spell (cooldowns stay, see AddPlayer)
                 for (auto const& itr : GetPlayers())
                 {
@@ -253,6 +263,7 @@ namespace mod_arena
                 RemoveArenaAuras(player, false);
 
                 m_playerScores[player->GetObjectGuid()] = new BattleGroundBRScore;
+                m_teamMembers[player->GetTeam() == ALLIANCE ? 0 : 1].insert(player->GetObjectGuid());
 
                 RemoveAllArenaSpellCooldown(player);
             }
@@ -331,9 +342,9 @@ namespace mod_arena
                     }
 
                     // a whole team dead ends the match
-                    if (m_allianceDeaths >= GetMaxPlayersPerTeam())
+                    if (m_allianceDeaths >= GetTeamDeathLimit(0))
                         EndBattleGround(HORDE);
-                    else if (m_hordeDeaths >= GetMaxPlayersPerTeam())
+                    else if (m_hordeDeaths >= GetTeamDeathLimit(1))
                         EndBattleGround(ALLIANCE);
                 }
             }
@@ -358,12 +369,23 @@ namespace mod_arena
 
                 m_allianceDeaths = 0;
                 m_hordeDeaths = 0;
+                m_teamMembers[0].clear();
+                m_teamMembers[1].clear();
                 m_totalTime = 0;
                 m_arenaId = GetNextArenaId();
             }
 
+            // deaths that end the match for a team: its size, or the players it really had when a match runs short
+            // (test mode begins with fewer players than the maximum)
+            uint32 GetTeamDeathLimit(uint32 teamIndex) const
+            {
+                uint32 members = uint32(m_teamMembers[teamIndex].size());
+                return (members && members < GetMaxPlayersPerTeam()) ? members : GetMaxPlayersPerTeam();
+            }
+
             uint32 m_allianceDeaths = 0;
             uint32 m_hordeDeaths = 0;
+            std::set<ObjectGuid> m_teamMembers[BG_TEAMS_COUNT];
             uint32 m_totalTime = 0;
             uint32 m_arenaId = 0;
     };
