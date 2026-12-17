@@ -202,6 +202,15 @@ bool IsLightningStrikeNatureDamageSpell(uint32 spellId)
     }
 }
 
+// Tortoise spell_shaman.cpp:190
+bool IsHealingWayAffectedSpell(SpellEntry const* spellInfo)
+{
+    return spellInfo && spellInfo->IsFitToFamily<SPELLFAMILY_SHAMAN,
+        CF_SHAMAN_HEALING_WAVE,
+        CF_SHAMAN_LESSER_HEALING_WAVE,
+        CF_SHAMAN_CHAIN_HEAL>();
+}
+
 
 bool IsLightningShieldSpell(SpellEntry const* spellInfo)
 {
@@ -1093,6 +1102,17 @@ struct spell_shaman_stormstrike : public AuraScript
     }
 };
 
+// Tortoise spell_shaman.cpp:1084
+struct spell_shaman_healing_way : public AuraScript
+{
+    void OnSpellHealingBonusTaken(Aura* aura, SpellCaster const* /*caster*/, SpellEntry const* spellInfo, SpellEffectIndex /*effIdx*/, float /*healAmount*/, DamageEffectType /*damageType*/, uint32 /*stack*/, Spell* /*spell*/, float& takenTotalMod) override
+    {
+        if (!aura || aura->GetId() != SPELL_SHAMAN_HEALING_WAY || !IsHealingWayAffectedSpell(spellInfo))
+            return;
+
+        takenTotalMod *= (aura->GetModifier()->m_amount + 100.0f) / 100.0f;
+    }
+};
 
 
 // Tortoise spell_shaman.cpp:1095
@@ -1700,6 +1720,7 @@ void Addmod_spells_shamanScripts()
     RegisterAuraScript("spell_shaman_improved_water_shield", &GetAuraScript<spell_shaman_improved_water_shield>);
     RegisterAuraScript("spell_shaman_calming_winds", &GetAuraScript<spell_shaman_calming_winds>);
     RegisterAuraScript("spell_shaman_stormstrike", &GetAuraScript<spell_shaman_stormstrike>);
+    RegisterAuraScript("spell_shaman_healing_way", &GetAuraScript<spell_shaman_healing_way>);
     RegisterAuraScript("spell_shaman_lightning_shield", &GetAuraScript<spell_shaman_lightning_shield>);
     RegisterAuraScript("spell_shaman_call_of_earth", &GetAuraScript<spell_shaman_call_of_earth>);
     RegisterAuraScript("spell_shaman_undertow", &GetAuraScript<spell_shaman_undertow>);
