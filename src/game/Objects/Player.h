@@ -1441,6 +1441,7 @@ class Player final: public Unit
         void SendChannelUpdate(uint32 time) const;
         void UpdateChannelStartPosition();
         void CastItemCombatSpell(Unit* Target, WeaponAttackType attType);
+        void CastItemCombatSpell(Unit* Target, WeaponAttackType attType, float chanceMultiplier);
         void CastItemUseSpell(Item* item, SpellCastTargets const& targets);
 
         ItemSetEffect* GetItemSetEffect(uint32 setId);
