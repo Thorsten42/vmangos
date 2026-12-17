@@ -3,3 +3,5 @@
 mod-shop.Enable = 1
 # Shop items with region_locked != 0 are offered only when it equals this value.
 mod-shop.Region = 0
+# How long after a purchase the refund NPC can refund it, in seconds. Default: 172800 (two days)
+mod-shop.RefundWindowSeconds = 172800

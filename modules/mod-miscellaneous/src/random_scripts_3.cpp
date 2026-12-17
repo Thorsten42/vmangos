@@ -2,6 +2,8 @@
 #include "mcm_compat.h"
 #include "../../mod-player-state/src/mod_player_state_api.h"
 #include "../../mod-shell-coin/src/mod_shell_coin_api.h"
+#include "../../mod-shop/src/mod_shop_api.h"
+#include "../../mod-custom-character-skins/src/mod_custom_character_skins_api.h"
 #include "mcm_compat.h"
 #include "Utilities/EventProcessor.h"
 #include "GuardAI.h"
@@ -7497,13 +7499,13 @@ enum
     GOSSIP_CONFIRM_REFUND = 61906,
 };
 
-inline bool CanRefundShopItem(ShopLogEntry* pEntry, Player* player)
+inline bool CanRefundShopItem(ShopLogEntry const* pEntry, Player* player)
 {
     if (!pEntry->refunded && pEntry->charGuid == player->GetGUIDLow() &&
-        (pEntry->dateUnix + sWorld.getConfig(CONFIG_UINT32_SHOP_REFUND_WINDOW)) > time(nullptr))
+        (pEntry->dateUnix + GetShopRefundWindow()) > time(nullptr))
     {
 
-        auto shopEntry = sObjectMgr.GetShopEntryInfo(pEntry->itemEntry);
+        auto shopEntry = GetShopEntryInfo(pEntry->itemEntry);
         //no skins illu's or fashion in auto refund.
         if (!shopEntry || (shopEntry->Category == 2 || shopEntry->Category == 7 || shopEntry->Category == 8))
             return false;
@@ -7523,7 +7525,7 @@ inline bool CanRefundShopItem(ShopLogEntry* pEntry, Player* player)
             // Skins - check if skin is applied
             else if (pProto->Spells[0].SpellId == 56053)
             {
-                if (CustomCharacterSkinEntry const* pCustomSkin = sObjectMgr.GetCustomCharacterSkin(pEntry->itemEntry))
+                if (auto pCustomSkin = GetCustomCharacterSkin(pEntry->itemEntry))
                 {
                     uint8 skinId = player->GetGender() == GENDER_MALE ? pCustomSkin->male_id : pCustomSkin->female_id;
                     return skinId != 0 && player->GetByteValue(PLAYER_BYTES, 0) == skinId;
@@ -7562,16 +7564,17 @@ static std::map<uint32 /*low guid*/, uint32 /*shopId*/> g_refundGossipState;
 
 bool GossipHello_ShopRefundNPC(Player* player, Creature* creature)
 {
-    auto history = sObjectMgr.GetShopLogEntries(player->GetSession()->GetAccountId());
+    auto history = GetShopLogEntries(player->GetSession()->GetAccountId());
 
     uint32 count = 0;
     for (auto itr : history)
     {
-        if (CanRefundShopItem(itr, player))
+        if (CanRefundShopItem(itr.get(), player))
         {
             if (ItemPrototype const* pProto = sObjectMgr.GetItemPrototype(itr->itemEntry))
             {
-                std::string const* name = &pProto->Name1;
+                std::string const baseName = pProto->Name1 ? pProto->Name1 : "";
+                std::string const* name = &baseName;
                 int loc_idx = player->GetSession()->GetSessionDbLocaleIndex();
                 if (loc_idx >= 0)
                 {
@@ -7603,7 +7606,7 @@ bool RemoveSpecialEffectOnRefund(uint32 itemId, uint32 spellId, Player* pPlayer)
     // Skins - unapply skin
     if (spellId == 56053)
     {
-        if (CustomCharacterSkinEntry const* pCustomSkin = sObjectMgr.GetCustomCharacterSkin(itemId))
+        if (auto pCustomSkin = GetCustomCharacterSkin(itemId))
         {
             uint8 skinId = pPlayer->GetGender() == GENDER_MALE ? pCustomSkin->male_id : pCustomSkin->female_id;
             if (skinId != 0 && pPlayer->GetByteValue(PLAYER_BYTES, 0) == skinId)
@@ -7670,9 +7673,9 @@ bool GossipSelect_ShopRefundNPC(Player* pPlayer, Creature* pCreature, uint32 /*u
     {
         if (uiAction == GOSSIP_ACTION_INFO_DEF + 1)
         {
-            if (ShopLogEntry* pEntry = sObjectMgr.GetShopLogEntry(shopId))
+            if (auto pEntry = GetShopLogEntry(shopId))
             {
-                if (CanRefundShopItem(pEntry, pPlayer))
+                if (CanRefundShopItem(pEntry.get(), pPlayer))
                 {
                     ItemPrototype const* pProto = sObjectMgr.GetItemPrototype(pEntry->itemEntry);
 

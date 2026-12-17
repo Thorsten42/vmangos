@@ -3,6 +3,8 @@
 #include "scriptPCH.h"
 #include "ScriptObjects.h"
 #include "Chat.h"
+#include "mod_custom_character_skins_api.h"
+#include "../../mod-player-state/src/mod_player_state_api.h"
 
 #include <map>
 
@@ -53,6 +55,17 @@ namespace
                 ChatHandler(player).SendSysMessage("This skin is not supported by your character's gender.");
                 return false;
             }
+            // the skin the character had before any token, so a refund can put it back (not when it already wears a token skin)
+            uint8 const current = player->GetByteValue(PLAYER_BYTES, 0);
+            bool wearsToken = false;
+            for (auto const& entry : g_skins)
+            {
+                uint8 const tokenSkin = player->GetGender() == GENDER_MALE ? entry.second.male : entry.second.female;
+                if (tokenSkin && current == tokenSkin)
+                    wearsToken = true;
+            }
+            if (!wearsToken || !GetPlayerVariable(player, PlayerVariables::OriginalSkinByte))
+                SetPlayerVariable(player, PlayerVariables::OriginalSkinByte, std::to_string(current));
             player->SetByteValue(PLAYER_BYTES, 0, skin);
             player->SetDisplayId(15435);
             if (skin == 6 && player->GetRace() == RACE_UNDEAD)
