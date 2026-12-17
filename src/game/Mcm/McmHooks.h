@@ -91,6 +91,7 @@ enum McmHookId : std::uint32_t
     MCM_HOOK_PLAYER_KILLED = 56,            // notification: the end of Player::KillPlayer, the corpse state is set (McmHookPlayerKilled)
     MCM_HOOK_PLAYER_SAVE = 57,              // notification: Player::SaveToDB inside its transaction, after the characters row was written (McmHookPlayerSave)
     MCM_HOOK_CHAR_ENUM_FLAGS = 58,          // the character list: the character flags of one entry before they are sent (McmHookCharEnumFlags)
+    MCM_HOOK_UNIT_ATTACK_OUTCOME = 59,      // notification: Unit::ProcSkillsAndReactives, a melee or ranged attack was a crit, parry, dodge or block, after the core's reactive states (McmHookUnitAttackOutcome)
     MCM_HOOK_COUNT
 };
 
@@ -601,6 +602,16 @@ struct McmHookCharEnumFlags : McmHookArgs
 {
     std::uint32_t guid_low;         // the listed character; it is offline
     std::uint32_t flags;            // in: the core's CHARACTER_FLAG_* bits; out: the bits to send
+};
+
+struct McmHookUnitAttackOutcome : McmHookArgs
+{
+    void* unit;                     // Unit*: the side whose reactions are updated (the attacker, or the victim when is_victim is 1)
+    void* target;                   // Unit*: the other side of the attack
+    std::uint32_t proc_extra;       // PROC_EX_* of the attack (at least one of crit, parry, dodge, block)
+    std::uint32_t is_victim;        // 1 = unit was attacked, 0 = unit attacked
+    std::uint32_t att_type;         // WeaponAttackType
+    std::uint32_t spell_id;         // the attack's spell, 0 for a white swing
 };
 
 #endif

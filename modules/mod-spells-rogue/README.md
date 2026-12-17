@@ -12,7 +12,7 @@ Tortoise are only API shims, listed under Differences.
 | script name | spell ids | Tortoise file:line | status |
 |---|---|---|---|
 | `spell_rogue_eviscerate` | 2098,6760-6762,8623-8624,11299-11300,31016 | spell_rogue.cpp:147 | replaced stock |
-| `spell_rogue_surprise_attack` | 52511 | spell_rogue.cpp:158 | blocked: needs core `REACTIVE_ROGUE_DODGE` (value 6 of `ReactiveType`) recorded with `StartReactiveTimer` when a rogue attack is dodged, and the custom `AURA_STATE_TARGET_DODGED` (14, defined in `SpellDefines.h`) set and cleared from the same place; the core has neither producer |
+| `spell_rogue_surprise_attack` | 52511 | spell_rogue.cpp:158 | ported (core: `REACTIVE_ROGUE_DODGE` in the free reactive slot 4 and `MCM_HOOK_UNIT_ATTACK_OUTCOME`, API minor 58; the module records the dodge, Tortoise Unit.cpp:9596) |
 | `spell_rogue_noxious_assault` | 52714-52717 | spell_rogue.cpp:179 | ported |
 | `spell_rogue_mark_for_death` | 52538 | spell_rogue.cpp:202 | ported |
 | `spell_rogue_exploit_vulnerability` | 52539 | spell_rogue.cpp:213 | ported |
@@ -32,9 +32,8 @@ Tortoise are only API shims, listed under Differences.
 | `spell_rogue_improved_sap_vanish` | 14093 | spell_rogue.cpp:621 | ported |
 
 18 distinct script names (20 spec rows: blackjack and rupture each have a spell part and an aura part): 17
-registered, 2 of them (eviscerate, vanish) replace a script of the same name that the core registers itself
-(`src/scripts/spells/spell_rogue.cpp`); 1 blocked (surprise_attack). A blocked script is not registered, so
-its spell runs without a script until the core grows the dodge reaction.
+registered (surprise_attack since API minor 58), 2 of them (eviscerate, vanish) replace a script of the same name that
+the core registers itself (`src/scripts/spells/spell_rogue.cpp`); none blocked.
 
 ## How the replacement works
 
@@ -68,6 +67,12 @@ by script id, so the module's script replaces the core's; no core change is need
 - vanish: `Spell::AddExecuteLogTarget` of Tortoise does not exist in the core and `AddExecuteLogInfo` is
   protected; the module reaches it through a derived-class member pointer (`SpellExecuteLogAccess`), no core
   change. If the core makes the function public, that helper can go.
+- surprise_attack: Tortoise records the dodge inside `Unit::ProcSkillsAndReactives` (Unit.cpp:9596) and clears it in
+  `ClearAllReactives` / `UpdateReactives` (Unit.cpp:10091, 10134). Here the core has `REACTIVE_ROGUE_DODGE` = 4 (Tortoise
+  numbers it 6; slot 4 was unused, so the reactive arrays of `Unit` keep their size and layout) and clears
+  `AURA_STATE_TARGET_DODGED` at the end of that window and in `ClearAllReactives`; the producer is the module's
+  `MCM_HOOK_UNIT_ATTACK_OUTCOME` handler (`RogueDodgeReaction`): a rogue player whose attack was dodged gets the aura state
+  and the target for 4 seconds. Without the module nothing sets either.
 - The core vanish script (`RogueVanishScript`) only removes root and slow and re-stealths; the Tortoise one
   handles the Sanctuary effect (drops hostile references except contested guards, interrupts, combat stop)
   and the purge trigger; with the module on, the Tortoise behaviour replaces it.

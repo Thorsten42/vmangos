@@ -9164,6 +9164,20 @@ void Unit::ProcSkillsAndReactives(bool isVictim, Unit* pTarget, uint32 procFlag,
                     StartReactiveTimer(REACTIVE_OVERPOWER, pTarget->GetObjectGuid());
                 }
             }
+
+            // a module's reactive states, after the core's own
+            if (McmHookWanted(MCM_HOOK_UNIT_ATTACK_OUTCOME))
+            {
+                McmHookUnitAttackOutcome mcmHook;
+                McmHookInit(mcmHook, MCM_HOOK_UNIT_ATTACK_OUTCOME);
+                mcmHook.unit = this;
+                mcmHook.target = pTarget;
+                mcmHook.proc_extra = procExtra;
+                mcmHook.is_victim = isVictim ? 1 : 0;
+                mcmHook.att_type = uint32(attType);
+                mcmHook.spell_id = procSpell ? procSpell->Id : 0;
+                McmFireHook(mcmHook);
+            }
         }
     }
 }
@@ -9757,6 +9771,8 @@ void Unit::ClearAllReactives()
         ModifyAuraState(AURA_STATE_DEFENSE, false);
     if (GetClass() == CLASS_HUNTER && HasAuraState(AURA_STATE_HUNTER_PARRY))
         ModifyAuraState(AURA_STATE_HUNTER_PARRY, false);
+    if (HasAuraState(AURA_STATE_TARGET_DODGED))
+        ModifyAuraState(AURA_STATE_TARGET_DODGED, false);
 
     if (GetClass() == CLASS_WARRIOR && IsPlayer())
         static_cast<Player*>(this)->ClearComboPoints();
@@ -9795,6 +9811,10 @@ void Unit::UpdateReactives(uint32 p_time)
                 case REACTIVE_OVERPOWER:
                     if (GetClass() == CLASS_WARRIOR && IsPlayer())
                         static_cast<Player*>(this)->ClearComboPoints();
+                    break;
+                case REACTIVE_ROGUE_DODGE:
+                    if (HasAuraState(AURA_STATE_TARGET_DODGED))
+                        ModifyAuraState(AURA_STATE_TARGET_DODGED, false);
                     break;
                 default:
                     break;

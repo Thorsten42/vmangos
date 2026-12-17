@@ -45,6 +45,8 @@ Mail, guilds and auctions for modules (minor 57): the classes `MailDraft`, `Mail
 
 Chat for modules (minor 57): `PlayerSocial` is exported (a module can honour a player's ignore list), `Player::HasExtraFlag`/`SetExtraFlag` give a module its own saved `extra_flags` bits, and chat type 0x5E (`CHAT_MSG_RESERVED_5E`) is no longer handled by the core: it reaches `MCM_HOOK_PLAYER_CHAT_UNKNOWN_TYPE`.
 
+Attack outcome (minor 58): `MCM_HOOK_UNIT_ATTACK_OUTCOME` (59) is a notification from `Unit::ProcSkillsAndReactives` when a melee or ranged attack was a crit, parry, dodge or block, after the core set its own reactive states: the unit whose reactions are updated, the other side, the `PROC_EX_*` bits, whether the unit was the victim, the attack type and the spell (0 for a swing). `REACTIVE_ROGUE_DODGE` takes the reactive slot 4 that nothing used (the arrays of `Unit` keep their size): no core code starts it; when its window ends, or `Unit::ClearAllReactives` runs, the core clears `AURA_STATE_TARGET_DODGED` if it is set. Without a module nothing changes.
+
 ## Extension registries
 Script commands and conditions use ids from 1000 up (`McmRegisterScriptCommand`, `McmRegisterCondition`, `McmRegisterScriptLoader`). A duplicate id is refused, the first registration stands. The registries are sealed after the first world start hook; later registrations are refused with a log line.
 

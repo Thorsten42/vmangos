@@ -752,6 +752,8 @@ enum ReactiveType
     REACTIVE_HUNTER_PARRY = 2,
     REACTIVE_CRIT = 3,
     //REACTIVE_HUNTER_CRIT  = 4,
+    REACTIVE_ROGUE_DODGE = 4,                               // the unused slot 4: the attacker's target dodged; nothing in the core starts it,
+                                                            // a module does (with AURA_STATE_TARGET_DODGED); its end clears that aura state
     REACTIVE_OVERPOWER = 5
 };
 
