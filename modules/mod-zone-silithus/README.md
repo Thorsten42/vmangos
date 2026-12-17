@@ -32,4 +32,12 @@ Taken from the core:
 - **unloaded** (`module unload mod-zone-silithus` on a running server, or `mod-zone-silithus.Enable = 0` for the next
   start): the names find no script, and the core gives the creatures their `ai_name`.
 
+## Data notes (load smoke, 2026-12-17)
+
+Checked against the Tortoise source world (`tw_world_cur`); the converted world is identical, so none of this is a converter loss:
+
+- Anachronos the Ancient (15381) has `npc_flags 0` and `gossip_menu_id 0` in the source, so the module's GetAI is the only hook and the NPC offers no gossip.
+- The Scarab Gong (180717, `go_scarab_gong`, spell 49451) works only while game event 85 ("AQ War Effort (gong)") runs; the event is in the source with a 999999999 minute occurrence and is not active by default.
+- The wind stone script reacts to its activation spell only (OnActivateBySpell).
+
 Made by trt's `scripts/am1_modules.py`.
