@@ -828,6 +828,7 @@ class Player final: public Unit
         void SetGMVisible(bool on, bool notify = false);
 
         void SetCheatFly(bool on, bool notify = false);
+        void SetFlying(bool flying);
         void SetCheatGravity(bool on, bool notify = false);
         void SetCheatBeastmaster(bool on, bool notify = false);
         void SetCheatGod(bool on, bool notify = false);

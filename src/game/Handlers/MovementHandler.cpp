@@ -413,9 +413,23 @@ void WorldSession::HandleMovementOpcodes(WorldPackets::Movement::MovementPacket 
 #else
     data << m_clientMoverGuid.GetRawValue();
 #endif
-    packet.movementInfo.Write(data);
 
-    pMover->SendMovementMessageToSet(std::move(data), true, _player);
+    // A flying player keeps the swimming flag the client drops when it jumps (the space bar): the
+    // mover's state and the packet carry it again, and the player is sent the correction too.
+    MovementInfo sentInfo = packet.movementInfo;
+    Player* exceptPlayer = _player;
+    if (_player->HasCheatOption(PLAYER_CHEAT_FLY) && !sentInfo.HasMovementFlag(MOVEFLAG_SWIMMING))
+    {
+        sentInfo.AddMovementFlag(MOVEFLAG_SWIMMING);
+        sentInfo.RemoveMovementFlag(MOVEFLAG_MASK_MOVING);
+        pMover->m_movementInfo.AddMovementFlag(MOVEFLAG_SWIMMING);
+        pMover->m_movementInfo.RemoveMovementFlag(MOVEFLAG_MASK_MOVING);
+        pMover->ClearUnitState(UNIT_STATE_MOVING);
+        exceptPlayer = nullptr;
+    }
+    sentInfo.Write(data);
+
+    pMover->SendMovementMessageToSet(std::move(data), true, exceptPlayer);
 }
 
 /*

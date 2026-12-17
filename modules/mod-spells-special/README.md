@@ -70,7 +70,7 @@ data), the Sunnyglade battleground NPCs (need a core battleground) and the boss 
 | `spell_item_spitelash_shrine_offering` | 48305 (1) | spells_turtle.cpp:609 | ported (core Spell::ForceConsumeCastItem, API minor 30) |
 | `spell_turtle_toy_collection` | 46003,46096 (2) | spells_turtle.cpp:633 | not registered: provided by mod-collection-toy |
 | `spell_item_display_debug` | 56043,56044,56045 (3) | spells_turtle.cpp:652 | ported |
-| `spell_item_gm_flight_mode` | 56046 (1) | spells_turtle.cpp:681 | ported (SetFlying is the core's fly cheat `Player::SetCheatFly`: swim-state move flags and the anticheat exemption of `PLAYER_CHEAT_FLY`; no core change) |
+| `spell_item_gm_flight_mode` | 56046 (1) | spells_turtle.cpp:681 | ported (`Player::SetFlying` and the space-bar re-sync in `HandleMovementOpcodes`) |
 | `spell_item_jukebox` | 29999 (1) | spells_turtle.cpp:713 | ported |
 | `spell_item_illusion` | 31960,31961,31962,31963,31964,31965,3... (40) | spells_turtle.cpp:741 | ported (Player::hasIllusion flag writes dropped: member absent in this core, only read by the Tortoise per-viewer display filter) |
 | `spell_item_jukebox_music` | 57531,57532,57533,57534,57535,57536,5... (16) | spells_turtle.cpp:954 | ported |
@@ -103,7 +103,8 @@ needed the reload). A Tortoise characters database brings its rows along unchang
 ## GM flight mode
 
 Tortoise `Player::SetFlying` (Player.cpp:24919) sets the swimming and levitating move flags and the Tortoise movement handler
-keeps the swim flag while the player flies (MovementHandler.cpp:392). The core's fly cheat (`Player::SetCheatFly`, the
-`.cheat fly` command) gives the same flight with the swim-state flags of `Player::SetFly`, and the movement anticheat already
-exempts a player with `PLAYER_CHEAT_FLY` from the fly-hack checks, so the script calls it; nothing in the core changes.
+keeps the swim flag while the player flies (MovementHandler.cpp:392). `Player::SetFlying` here does the same: swimming and
+keep-swim-state flags (Tortoise's levitating flag is this core's keep-swim-state flag), no hover, jumping and falling removed, the
+swimming flag kept on switching off in water, and the fly cheat option for the movement anticheat. The movement handler adds
+the swimming flag again to a flying player's packet that lacks it (the space bar) and sends the correction to the player too.
 `.cheat status` lists the flight as "Fly".

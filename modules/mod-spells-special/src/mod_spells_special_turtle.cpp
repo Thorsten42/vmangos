@@ -759,9 +759,8 @@ struct spell_item_display_debug : public SpellScript
 
 // Tortoise spells_turtle.cpp:681
 // Tortoise Player::SetFlying (Player.cpp:24919) puts the swimming and levitating flags on the player and its movement
-// handler keeps the swim flag while the player flies (MovementHandler.cpp:392). The core's fly cheat does the same with
-// the swim-state flags (Player::SetFly) and the movement anticheat lets a player with PLAYER_CHEAT_FLY keep them, so
-// SetFlying(on) is SetCheatFly(on) here and the item needs no core change.
+// handler keeps the swim flag while the player flies (MovementHandler.cpp:392); Player::SetFlying here does the same
+// (the levitating flag of that core is the keep-swim-state flag) and the movement handler re-syncs the space bar.
 struct spell_item_gm_flight_mode : public SpellScript
 {
     bool OnEffectExecute(Spell* spell, SpellEffectIndex /*effIdx*/) const override
@@ -774,7 +773,7 @@ struct spell_item_gm_flight_mode : public SpellScript
 
         if (player->GetDisplayId() == 6299 || player->GetDisplayId() == 4566)
         {
-            player->SetCheatFly(false);
+            player->SetFlying(false);
             player->SetObjectScale(player->GetNativeScale());
             player->UpdateSpeed(MOVE_SWIM, false, 1.0f);
             player->UpdateSpeed(MOVE_RUN, false, 1.0f);
@@ -783,7 +782,7 @@ struct spell_item_gm_flight_mode : public SpellScript
         }
         else
         {
-            player->SetCheatFly(true);
+            player->SetFlying(true);
             player->SetDisplayId(player->GetTeam() == ALLIANCE ? 6299 : 4566);
             player->SetObjectScale(0.7f);
             player->UpdateSpeed(MOVE_SWIM, false, 6.0f);

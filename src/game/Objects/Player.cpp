@@ -2814,6 +2814,31 @@ void Player::SetCheatFly(bool on, bool notify)
     }
 }
 
+// The flight of the GM flight item: the swimming and keep-swim-state flags, no hover, no jumping or
+// falling, the fly cheat option for the movement anticheat. Switching it off keeps the swimming
+// flag of a player who is in water.
+void Player::SetFlying(bool flying)
+{
+    SetCheatOption(PLAYER_CHEAT_FLY, flying);
+
+    if (flying)
+    {
+        m_movementInfo.AddMovementFlag(MOVEFLAG_SWIMMING);
+        m_movementInfo.AddMovementFlag(MOVEFLAG_KEEP_SWIM_STATE);
+        m_movementInfo.RemoveMovementFlag(MOVEFLAG_JUMPING);
+        m_movementInfo.RemoveMovementFlag(MOVEFLAG_FALLINGFAR);
+    }
+    else
+    {
+        if (!IsInWater())
+            m_movementInfo.RemoveMovementFlag(MOVEFLAG_SWIMMING);
+        m_movementInfo.RemoveMovementFlag(MOVEFLAG_KEEP_SWIM_STATE);
+    }
+
+    GetSession()->RejectMovementPacketsFor(100);
+    SendHeartBeat(true);
+}
+
 void Player::SetCheatGravity(bool on, bool notify)
 {
     SetCheatOption(PLAYER_CHEAT_DISABLE_GRAVITY, on);
