@@ -54,3 +54,6 @@ MoneyToString
 =??0ProcSystemArguments@@QEAA@PEAVUnit@@IIIIIW4WeaponAttackType@@PEBVSpellEntry@@PEBVSpell@@@Z
 =?GetWeaponAttackType@SpellEntry@@QEBA?AW4WeaponAttackType@@XZ
 =?rand_chance@@YANXZ
+# Hunter spell scripts: SpellEntry::CalculateDuration(WorldObject const*, Unit const*, AuraScript*), ProcSystemArguments constructor
+=?CalculateDuration@SpellEntry@@QEBAHPEBVWorldObject@@PEBVUnit@@PEAUAuraScript@@@Z
+=??0ProcSystemArguments@@QEAA@PEAVUnit@@IIIIIW4WeaponAttackType@@PEBVSpellEntry@@PEBVSpell@@@Z
