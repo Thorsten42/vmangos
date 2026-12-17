@@ -1,8 +1,9 @@
 // The challenge modes of TortoiseWoW as a module: the create-screen choice (MCM_HOOK_CHAR_CREATE_EXTRA stores the mask, the
-// first login learns the spells), the XP rules (MCM_HOOK_PLAYER_XP_RATE, OnGiveXP), War mode PvP (MCM_HOOK_PLAYER_PVP_STATE) and the
-// equip rules of Craftmaster and Vagrant's Endeavor (MCM_HOOK_PLAYER_CAN_EQUIP). Hardcore is the core's own mortality status:
-// bit 0 of the mask calls Player::SetupHardcoreMode and HasChallenge(CHALLENGE_HARDCORE) is Player::IsHardcore().
-// Not here (open): exhaustion (no rested XP, double weapon skill), the Lunatic level override of dungeon entrances, the
+// first login learns the spells), the XP rules (MCM_HOOK_PLAYER_XP_RATE, OnGiveXP, the quest, exploration and rest XP hooks and
+// the XP loss of a Slow & Steady death), War mode PvP (MCM_HOOK_PLAYER_PVP_STATE) and the equip rules of Craftmaster and
+// Vagrant's Endeavor (MCM_HOOK_PLAYER_CAN_EQUIP). Hardcore is the core's own mortality status: bit 0 of the mask calls
+// Player::SetupHardcoreMode and HasChallenge(CHALLENGE_HARDCORE) is Player::IsHardcore().
+// Not here (open): the double weapon skill of exhaustion, the Lunatic level override of dungeon entrances, the
 // battleground ban, titles and reward mails (the core has no titles).
 #include "mod_challenge_modes_api.h"
 #include "../../mod-player-state/src/mod_player_state_api.h"
@@ -113,6 +114,20 @@ namespace mod_challenge_modes
         }
     };
 
+    // Slow & Steady death: 5% of the level's XP, not below the start of the level, nothing at the last level
+    void LoseDeathXp(Player* player)
+    {
+        uint32 const percent = 5;
+        if (player->GetLevel() >= sWorld.getConfig(CONFIG_UINT32_MAX_PLAYER_LEVEL))
+            return;
+        uint32 const curXp = player->GetUInt32Value(PLAYER_XP);
+        uint32 xp = player->GetUInt32Value(PLAYER_NEXT_LEVEL_XP) / (100 / percent);
+        if (xp >= curXp)
+            xp = curXp;
+        player->SendLogXPGain(xp, player, 0);
+        player->SetUInt32Value(PLAYER_XP, curXp - xp);
+    }
+
     class ChallengeWorld : public WorldScript
     {
     public:
@@ -147,13 +162,77 @@ namespace mod_challenge_modes
                         hook->kill_rate = 1.0f;     // Slow & Steady skips the XP rates
                         hook->elite_rate = 1.0f;
                     }
-                    if (hook->mode != 1)
+                    if (hook->mode == 2 && args->size >= offsetof(McmHookPlayerXpRate, share) + sizeof(hook->share))
+                    {
+                        // a member's share of a group kill: each factor cuts the share to a whole number
+                        if (slow)
+                            hook->share = uint32(hook->share * g_slowXpFactor);
+                        if (war)
+                            hook->share = uint32(hook->share * g_warXpFactor);
+                    }
+                    else if (hook->mode != 1)
                     {
                         if (slow)
                             hook->multiplier *= g_slowXpFactor;
                         if (war)
                             hook->multiplier *= g_warXpFactor;
                     }
+                    return true;
+                }
+                case MCM_HOOK_PLAYER_QUEST_XP:
+                {
+                    if (args->size < sizeof(McmHookPlayerQuestXp))
+                        return false;
+                    auto* hook = const_cast<McmHookPlayerQuestXp*>(static_cast<McmHookPlayerQuestXp const*>(args));
+                    Player const* player = static_cast<Player const*>(hook->player);
+                    Quest const* quest = static_cast<Quest const*>(hook->quest);
+                    // Slow & Steady skips the quest XP rate, War mode gives more; Heroic: only quests 3+ levels above, none from the last level
+                    if (HasChallenge(player, CHALLENGE_SLOW_AND_STEADY))
+                        hook->rate = 1.0f;
+                    if (HasChallenge(player, CHALLENGE_WAR_MODE))
+                        hook->give_multiplier *= g_warXpFactor;
+                    if (HasChallenge(player, CHALLENGE_HEROIC) &&
+                        (player->GetLevel() >= g_heroicMaxLevel || player->GetQuestLevelForPlayer(quest) < player->GetLevel() + 3))
+                        hook->rate = 0.0f;
+                    return true;
+                }
+                case MCM_HOOK_PLAYER_EXPLORE_XP:
+                {
+                    if (args->size < sizeof(McmHookPlayerExploreXp))
+                        return false;
+                    auto* hook = const_cast<McmHookPlayerExploreXp*>(static_cast<McmHookPlayerExploreXp const*>(args));
+                    Player const* player = static_cast<Player const*>(hook->player);
+                    if (HasChallenge(player, CHALLENGE_WAR_MODE))
+                    {
+                        // the bonus part of the factor; 0.2f itself for the default 1.2 (1.2f - 1.0f is not 0.2f)
+                        float const bonus = g_warXpFactor == 1.2f ? 0.2f : g_warXpFactor - 1.0f;
+                        hook->xp = uint32(hook->xp + hook->xp * bonus);
+                    }
+                    if (HasChallenge(player, CHALLENGE_HEROIC))
+                        hook->xp = 0;
+                    return true;
+                }
+                case MCM_HOOK_PLAYER_REST:
+                {
+                    if (args->size < sizeof(McmHookPlayerRest))
+                        return false;
+                    auto* hook = const_cast<McmHookPlayerRest*>(static_cast<McmHookPlayerRest const*>(args));
+                    // Exhaustion: the rest pool stays empty
+                    if (hook->stage == 1 && HasChallenge(static_cast<Player const*>(hook->player), CHALLENGE_EXHAUSTION_MODE))
+                        hook->value = 0.0f;
+                    return true;
+                }
+                case MCM_HOOK_UNIT_KILLED:
+                {
+                    if (args->size < sizeof(McmHookUnitKilled))
+                        return false;
+                    auto const* hook = static_cast<McmHookUnitKilled const*>(args);
+                    Unit* killer = static_cast<Unit*>(hook->killer);
+                    Player* victim = static_cast<Player*>(hook->victim);
+                    // Slow & Steady: a death not caused by a player (or a player's pet or charm) costs XP, outside battlegrounds
+                    if (victim && killer && HasChallenge(victim, CHALLENGE_SLOW_AND_STEADY) && !victim->InBattleGround() &&
+                        !killer->GetCharmerOrOwnerPlayerOrPlayerItself())
+                        LoseDeathXp(victim);
                     return true;
                 }
                 case MCM_HOOK_PLAYER_PVP_STATE:
@@ -217,6 +296,10 @@ void Addmod_challenge_modesScripts()
     mod_challenge_modes::g_slowXpFactor = sConfig.GetFloatDefault("mod-challenge-modes.SlowXpFactor", 0.5f);
     mod_challenge_modes::g_warXpFactor = sConfig.GetFloatDefault("mod-challenge-modes.WarXpFactor", 1.2f);
     mod_challenge_modes::g_heroicMaxLevel = sConfig.GetIntDefault("mod-challenge-modes.HeroicMaxLevel", 58);
+    McmWantHook(MCM_HOOK_PLAYER_QUEST_XP);
+    McmWantHook(MCM_HOOK_PLAYER_EXPLORE_XP);
+    McmWantHook(MCM_HOOK_PLAYER_REST);
+    McmWantHook(MCM_HOOK_UNIT_KILLED);
     new mod_challenge_modes::ChallengePlayer();
     new mod_challenge_modes::ChallengeWorld();
     sLog.outString("[mod-challenge-modes] create-screen challenges, XP rules, War mode PvP and equip rules registered");
