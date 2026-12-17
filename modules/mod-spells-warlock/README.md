@@ -1,8 +1,8 @@
 # mod-spells-warlock
 
 The Tortoise warlock spell scripts (`src/scripts/spells/spell_warlock.cpp` of the Tortoise core, 37 spell/aura
-script names plus one GameObjectAI) as a module for the MCM core. Needs core API minor 22 (spell hooks) plus the
-export of `rand_chance` (commit "exports: warlock", MCM_API_MINOR is bumped on merge).
+script names plus one GameObjectAI) as a module for the MCM core. Needs core API minor 37 (spell hooks of minor 22,
+the export of `rand_chance`, AuraScript::OnCastSpeedChanged of minor 37 for rapid_deterioration).
 
 Each script is the Tortoise body, with the Tortoise file and line above its struct. Changes against Tortoise are
 only API shims: `optional` instead of `std::optional`, `CalculateSpellEffectValue` instead of `CalculateSpellDamage`,
@@ -30,7 +30,7 @@ of the protected `Unit::SetStat`, and a spell-id match for the Tortoise-only mas
 | `spell_warlock_dark_harvest` | 52550-52552 | spell_warlock.cpp:883 | ported (CF_WARLOCK_DARK_HARVEST mask bit absent: matched by spell id) |
 | `spell_warlock_death_coil` | 6789,17925-17926 | spell_warlock.cpp:1040 | ported |
 | `spell_warlock_soul_entrapment` | 51706-51708 | spell_warlock.cpp:1052 | ported |
-| `spell_warlock_rapid_deterioration` | 52555-52556 | spell_warlock.cpp:1105 | blocked: needs AuraScript hook OnCastSpeedChanged (core hook absent) |
+| `spell_warlock_rapid_deterioration` | 52555-52556 | spell_warlock.cpp:1105 | ported (core hook AuraScript::OnCastSpeedChanged, API minor 37) |
 | `spell_warlock_unleashed_potential` | 51721-51723 | spell_warlock.cpp:1201 | ported |
 | `spell_warlock_unleashed_potential_effect` | 51718-51720 | spell_warlock.cpp:1180 | ported |
 | `spell_warlock_felstone` | 51697 | spell_warlock.cpp:1212 | ported |
@@ -53,6 +53,6 @@ of the protected `Unit::SetStat`, and a spell-id match for the Tortoise-only mas
 | `spell_warlock_ritual_of_doom` | 18540 | spell_warlock.cpp:1685 | ported (HasSpellCooldown -> !IsSpellReady) |
 | `spell_warlock_power_overwhelming` | 51714 | spell_warlock.cpp:1722 | ported |
 
-35 registrations by the module (34 spell/aura names + the GameObjectAI): 29 new, 6 replace a script of the same
+36 registrations by the module (35 spell/aura names + the GameObjectAI): 30 new, 6 replace a script of the same
 name that the core registers itself (conflagrate, life_tap, create_healthstone, ritual_of_summoning,
-curse_of_idiocy, inferno). 3 blocked and not registered (demonic_sacrifice and devour_magic keep the core's script).
+curse_of_idiocy, inferno). 2 blocked and not registered (demonic_sacrifice and devour_magic, which keep the core's script).
