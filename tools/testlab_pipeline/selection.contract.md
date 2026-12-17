@@ -108,7 +108,8 @@ module DLLs under `<source>/bin/modules/Release/`.
       "source": "pipeline",
       "module_sql": true,
       "pipeline": {
-        "source_db": "tw_world_src", "tortoise_sql_dir": "", "live_db": "",
+        "source_db": "tw_world_src", "source_dump": "", "source_dump_sha256": "",
+        "tortoise_sql_dir": "", "live_db": "",
         "table_list": "", "work_prefix": "", "run_dir": "", "keep_work_dbs": false
       },
       "dump": { "file": "", "sha256": "" }
@@ -178,13 +179,15 @@ module DLLs under `<source>/bin/modules/Release/`.
 |---|---|---|
 | `source` | `pipeline` | `pipeline`, `dump` or `stock` |
 | `module_sql` | `true` | apply `modules/<m>/data/sql/{world,character,characters,auth}/*.sql` of every selected module |
-| `pipeline.source_db` | `tw_world_src` | database on the same server holding the Tortoise world to convert |
-| `pipeline.tortoise_sql_dir` | empty | used only when `source_db` does not exist: the Tortoise repository's `sql/` folder; the installer builds `<work_prefix>_src` from `base/tw_world_*.sql` + `database_updates/world/*.sql` + `wip_updates/*.sql` (mysql `--force`, errors logged) |
-| `pipeline.live_db` | empty | the live world dump database (`tw_world_cur` in the lab); empty skips the `live_overlay` check and `generic_spell_ai` compares with `source_db` |
+| `pipeline.source_db` | `tw_world_src` | database on the same server holding the Tortoise world to convert; used as is when it exists |
+| `pipeline.source_dump` | empty | used only when `source_db` does not exist: a `.sql`/`.sql.gz` mysqldump of `tw_world_src`, imported into `<work_prefix>_src`. When this and `tortoise_sql_dir` are both empty, the db repository's published `dumps/tw_world_src/tw_world_src.sql.gz` is used if present. Checked: SHA-256 (`source_dump_sha256`, else `<file>.sha256`) and, when `tw_world_src.counts.tsv` sits next to the file, every table's row count |
+| `pipeline.source_dump_sha256` | empty | expected SHA-256 of `source_dump` (64 hex) |
+| `pipeline.tortoise_sql_dir` | empty | used only when `source_db` does not exist: the private Tortoise repository's `sql/` folder (`tortoise/tortoise-wow`, branch `1181dev`); the installer builds `<work_prefix>_src` with the db repository's `tools/db/build_repo_world.py` (`base/tw_world_*.sql`, the client-DBC tables of `sql/tortoise_source/client_dbc_tables.sql`, `database_updates/world/*.sql`, `wip_updates/*.sql`); any file with an error stops the install. Setting both `tortoise_sql_dir` and `source_dump` is an error |
+| `pipeline.live_db` | empty | the private live world dump database (`tw_world_cur` in the lab). Empty: the `live_overlay` check runs against the staged copy `<work_prefix>_srclive` instead (proves every staged live-only row reached the result), and `generic_spell_ai` compares with the source |
 | `pipeline.table_list` | empty | `convert_run.py --table-list` TSV (optional) |
-| `pipeline.work_prefix` | `vmlin_<prefix>` | work databases `<work_prefix>_srclive`, `_vm`, `_conv`; must match `^(vmlin_` or `t1_)[A-Za-z0-9_]+$` (a `convert_run.py` rule) |
+| `pipeline.work_prefix` | `vmlin_<prefix>` | work databases `<work_prefix>_src` (only when built or imported), `_srclive`, `_vm`, `_conv`; must match `^(vmlin_` or `t1_)[A-Za-z0-9_]+$` (a `convert_run.py` rule) |
 | `pipeline.run_dir` | `<server_dir>/logs/world-<source>-<stamp>` | logs of every step and gate |
-| `pipeline.keep_work_dbs` | `false` | keep `_srclive` / `_vm` after the run |
+| `pipeline.keep_work_dbs` | `false` | keep `_src` / `_srclive` / `_vm` after the run |
 | `dump.file` | empty | `.sql` or `.sql.gz` converted world dump (required for `dump`) |
 | `dump.sha256` | empty | verified when set; `<file>.manifest.json` is printed when present |
 
@@ -218,7 +221,7 @@ gates and the summary says the install is unchecked.
 |---|---|---|
 | `generic_spell_ai` | `generic_spell_ai.py check --db <world> [--source-db]` | pipeline (on the converted db), dump |
 | `carry_src` | `carry_src.py check` and `origin` | pipeline; dump only with `gates.carry_source_db` |
-| `live_overlay` | `live_overlay.py check --cur <live_db>` | pipeline with `live_db` |
+| `live_overlay` | `live_overlay.py check --cur <live_db>`, without `live_db` `--cur <work_prefix>_srclive` | pipeline |
 | `bots_rows_excluded` | no `creature_template`/`creature` rows 95000-95067 | bots off (always) |
 | `bg_safe_locs` | `bg_safe_locs.py check --dbc <data_dir>/dbc/WorldSafeLocs.dbc` | pipeline, dump (after the module SQL) |
 | `boot_gate` | `boot_gate.py` with the generated `etc/mangosd.conf`, the staged `mangosd.exe`, the world port | after the server layout; PASS needs `World initialized.` and a `Loaded dynamic module` line per selected module; `boot_max_errors` (-1 = report only) |
