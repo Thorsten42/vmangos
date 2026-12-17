@@ -130,7 +130,7 @@ class AuctionHouseObject
         }
 
         bool RemoveAuction(AuctionEntry* entry);
-        // Hardcore: removes the owner's auctions that have no bidder yet (item and row deleted); returns how many.
+        // Removes the owner's auctions that have no bidder yet (item and row deleted); returns how many.
         uint32 RemoveOwnerAuctions(uint32 ownerGuidLow);
 
         void Update();
@@ -175,9 +175,6 @@ class AuctionHouseMgr
         void SendAuctionSuccessfulMail(AuctionEntry* auction);
         void SendAuctionExpiredMail(AuctionEntry* auction);
         static uint32 GetAuctionDeposit(AuctionHouseEntry const* entry, uint32 time, Item* pItem);
-        // TortoiseWoW: a hardcore character gets no auction mail (it may have
-        // bid or sold before it took the challenge).
-        static bool IsHardcoreCharacter(ObjectGuid guid);
         // Runs RemoveOwnerAuctions on every real auction house; call on the world thread.
         uint32 RemoveOwnerAuctions(uint32 ownerGuidLow);
 

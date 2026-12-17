@@ -12,6 +12,7 @@
 #include "ScriptObjects.h"
 #include "Pet.h"
 #include "World.h"
+#include "../../mod-hardcore/src/mod_hardcore_api.h"
 #include <atomic>
 #include <mutex>
 #include <set>
@@ -196,7 +197,7 @@ namespace mod_arena
             // Not hardcore: the invitation is accepted for the player after a second.
             void OnPlayerInvited(Player* player) override
             {
-                if (player->IsHardcore())
+                if (mod_hardcore::IsHardcore(player))
                     return;
 
                 BattleGroundTypeId bgTypeId = GetTypeID();

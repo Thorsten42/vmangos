@@ -687,34 +687,6 @@ enum PlayerRestState
     REST_STATE_EXHAUSTED  = 5
 };
 
-// TortoiseWoW: `characters`.`mortality_status`
-enum HardcoreStatus : uint8
-{
-    HARDCORE_MODE_STATUS_NONE     = 0,
-    HARDCORE_MODE_STATUS_ALIVE    = 1,
-    HARDCORE_MODE_STATUS_IMMORTAL = 2,                      // reached 60 without dying
-    HARDCORE_MODE_STATUS_DEAD     = 3,
-    HARDCORE_MODE_STATUS_HC60     = 4,                      // Inferno: hardcore for good, also at 60
-};
-
-inline char const* HardcoreStatusToString(uint8 status)
-{
-    switch (status)
-    {
-        case HARDCORE_MODE_STATUS_NONE:     return "None";
-        case HARDCORE_MODE_STATUS_ALIVE:    return "Alive";
-        case HARDCORE_MODE_STATUS_IMMORTAL: return "Immortal";
-        case HARDCORE_MODE_STATUS_DEAD:     return "Dead";
-        case HARDCORE_MODE_STATUS_HC60:     return "HC60";
-    }
-    return "Unknown";
-}
-
-inline bool IsHardcoreStatus(uint8 status)
-{
-    return status == HARDCORE_MODE_STATUS_ALIVE || status == HARDCORE_MODE_STATUS_DEAD || status == HARDCORE_MODE_STATUS_HC60;
-}
-
 // TortoiseWoW: `characters`.`custom_flags` (Turtle's customFlags values)
 enum CustomPlayerFlags : uint32
 {
@@ -1189,7 +1161,6 @@ class Player final: public Unit
         bool SatisfyQuestExclusiveGroup(Quest const* qInfo, bool msg) const;
         bool SatisfyQuestNextChain(Quest const* qInfo, bool msg) const;
         bool SatisfyQuestPrevChain(Quest const* qInfo, bool msg) const;
-        bool SatisfyQuestHardcore(Quest const* qInfo, bool msg) const;
         bool TakeOrReplaceQuestStartItems(uint32 questId, bool msg, bool giveQuestStartItem);
         bool GetQuestRewardStatus(uint32 questId) const;
         QuestStatusData const* GetQuestStatusData(uint32 questId) const;
@@ -1230,45 +1201,13 @@ class Player final: public Unit
         QuestStatusMap& GetQuestStatusMap() { return mQuestStatus; };
         QuestStatusMap& getQuestStatusMap() { return mQuestStatus; }
 
-        // TortoiseWoW's hardcore mode
-        enum class HardcoreInteractionResult
-        {
-            Allowed = 1,
-            NotHardcore,
-            TargetNotHardcore,
-            LevelLimitExceeded
-        };
-        uint8 GetHardcoreStatus() const { return m_hardcoreStatus; }
-        void SetHardcoreStatus(uint8 status);
-        bool IsHardcore() const { return IsHardcoreStatus(m_hardcoreStatus); }
-        bool IsHC60() const { return m_hardcoreStatus == HARDCORE_MODE_STATUS_HC60; }
-        bool SetupHardcoreMode();
-        void HandleHardcoreLevelUp(uint32 level);
-        void SpawnHardcoreGravestone();
-        void HandleHardcoreDeath();
-        void AnnounceHardcoreDeath(Unit const* pKiller);
-        void LogHardcoreDeath() const;
-        void CheckInfernoInvite();
-        HardcoreInteractionResult HandleHardcoreInteraction(Player const* target, bool checkLevelDiff) const;
-        static char const* HardcoreResultToString(HardcoreInteractionResult result);
-        // hides Unit::HasHCImmunity, which asks this one for a player
-        bool HasHCImmunity() const;
-        void SetHCImmunityTimer(uint32 secs) { m_hardcoreImmunityTime = time(nullptr) + secs; }
-        void ScheduleHardcoreItemSave() { if (!m_hardcoreSaveItemsTimer) m_hardcoreSaveItemsTimer = 1 * IN_MILLISECONDS; }
         uint32 GetTotalDeaths() const { return m_totalDeaths; }
         bool HasCustomFlag(CustomPlayerFlags flag) const { return (m_customFlags & flag) == flag; }
         void SetCustomFlag(CustomPlayerFlags flag) { m_customFlags |= flag; }
-        bool IsHCChat() const { return !(m_ExtraFlags & PLAYER_EXTRA_DISABLE_HC_CHAT); }
-        void SetHCChat(bool on) { if (!on) m_ExtraFlags |= PLAYER_EXTRA_DISABLE_HC_CHAT; else m_ExtraFlags &= ~PLAYER_EXTRA_DISABLE_HC_CHAT; }
+        // `characters`.`extra_flags` bits a module keeps (saved with the character)
+        bool HasExtraFlag(uint32 flag) const { return (m_ExtraFlags & flag) != 0; }
+        void SetExtraFlag(uint32 flag, bool on) { if (on) m_ExtraFlags |= flag; else m_ExtraFlags &= ~flag; }
         bool IsMirrorTimerActive(MirrorTimer::Type timer) const { return m_mirrorTimers[timer].IsActive(); }
-        // From which level of the character concerned this player sees hardcore
-        // announcements (.hcmessages). Safe from any thread.
-        uint32 GetHardcoreMessageLevel(uint32 defaultLevel) const
-        {
-            int32 const level = m_hardcoreMessageLevel.load();
-            return level < 0 ? defaultLevel : uint32(level);
-        }
-        void SetHardcoreMessageLevel(int32 level) { m_hardcoreMessageLevel.store(level); }
 
         void SendQuestCompleteEvent(uint32 questId) const;
         void SendQuestReward(Quest const* pQuest, uint32 XP) const;
@@ -1554,7 +1493,6 @@ class Player final: public Unit
         void SetPersonalXpRate(float rate) { if (rate >= 0) m_personalXpRate = rate; }
         float GetPersonalXpRate() const { return m_personalXpRate; }
         void GiveXP(uint32 xp, Unit const* victim);
-        bool IsHardcoreInBattleGround() const { return IsHardcore() && InBattleGround(); }
         void GiveLevel(uint32 level);
         void InitStatsForLevel(bool reapplyMods = false);
 
@@ -2179,8 +2117,8 @@ class Player final: public Unit
 #endif
         uint32 SelectResurrectionSpellId() const;
         void ResurrectPlayer(float restore_percent, bool applySickness = false);
-        // forceHardcore: also a hardcore character (it has only one life otherwise)
-        void ResurrectPlayer(float restore_percent, bool applySickness, bool forceHardcore);
+        // force: passed to MCM_HOOK_PLAYER_CAN_RESURRECT (a module may keep a character dead unless forced)
+        void ResurrectPlayer(float restore_percent, bool applySickness, bool force);
         void BuildPlayerRepop();
         void RepopAtGraveyard();
         void ApplyGhostForm();
@@ -2597,21 +2535,17 @@ class Player final: public Unit
         static void RemovePetitionsAndSigns(ObjectGuid guid, uint32 exceptPetitionId = 0);
 
     private:
-        // TortoiseWoW's hardcore mode. At the tail, before the reserved block:
-        // Player may grow there without moving a member a module reads.
-        uint8 m_hardcoreStatus = HARDCORE_MODE_STATUS_NONE;
+        // At the tail, before the reserved block: Player may grow there without
+        // moving a member a module reads.
+        uint8 m_unusedLayoutPad2 = 0;                   // unused: keeps the member offsets of Player stable for built modules
         uint32 m_totalDeaths = 0;
         uint32 m_customFlags = 0;
         uint32 m_unusedLayoutPad0 = 0;                  // unused: keeps the member offsets of Player stable for built modules
         bool m_unusedLayoutPad1 = false;                // unused: keeps the member offsets of Player stable for built modules
-        uint32 m_hardcoreKickTimer = 0;
-        uint32 m_hardcoreSaveItemsTimer = 0;
-        mutable time_t m_hardcoreImmunityTime = 0;
-        // .hcmessages, negative while unset (not saved: this core has no
-        // character variables). Announcements go out on the map thread of the
-        // player they are about and read it for every other player.
-        std::atomic<int32> m_hardcoreMessageLevel{-1};
-        void MailHardcoreReward(uint32 itemId, char const* subject, std::string const& body);
+        uint32 m_unusedLayoutPad3 = 0;                  // unused: keeps the member offsets of Player stable for built modules
+        uint32 m_unusedLayoutPad4 = 0;                  // unused: keeps the member offsets of Player stable for built modules
+        time_t m_unusedLayoutPad5 = 0;                  // unused: keeps the member offsets of Player stable for built modules
+        int32 m_unusedLayoutPad6 = 0;                   // unused: keeps the member offsets of Player stable for built modules
 
     public:
         // A script sets it to let this player open the vendor list of a creature that has no vendor flag (checked in

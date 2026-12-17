@@ -12,6 +12,7 @@
 #include "CreatureEventAI.h"
 #include "ThreatManager.h"
 #include "ScriptMgr.h"
+#include "../../mod-hardcore/src/mod_hardcore_api.h"
 #include "Map.h"
 #include "Cell.h"
 #include "CellImpl.h"
@@ -111,10 +112,10 @@ namespace McmTw
         if (!p || challenge >= sizeof(spells) / sizeof(spells[0]))
             return false;
         if (challenge == 3)
-            return p->IsHardcore();
+            return mod_hardcore::IsHardcore(p);
         return p->HasSpell(spells[challenge]);
     }
-    bool IsHardcore(Player const* p) { return p && p->IsHardcore(); }
+    bool IsHardcore(Player const* p) { return mod_hardcore::IsHardcore(p); }
     uint32 GetContentPhase(World const& /*w*/) { return 0; }
 }
 

@@ -68,5 +68,10 @@ BattleGround
 BattleGroundMgr
 BattleGroundQueue
 MailDraft
-MailReceiver
 MailSender
+MailReceiver
+Guild
+GuildMgr
+AuctionHouseMgr
+Bag
+PlayerSocial

@@ -424,10 +424,6 @@ bool GuardMgr::SummonGuard(Creature* pCivilian, Unit* pEnemy)
     if (!pCivilian || !pEnemy)
         return false;
 
-    // Civilians don't call guards on mortal (hardcore) players
-    if (Player const* pPlayer = pEnemy->ToPlayer())
-        if (pPlayer->IsHardcore())
-            return false;
     if (McmHookWanted(MCM_HOOK_CREATURE_CAN_AGGRO))
     {
         McmHookCreatureCanAggro mcmHook;

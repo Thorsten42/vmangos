@@ -622,10 +622,6 @@ void World::LoadConfigSettings(bool reload)
 
     m_timeZoneOffset = sConfig.GetIntDefault("TimeZoneOffset", 0) * HOUR;
 
-    // TortoiseWoW's hardcore mode
-    m_hardcoreDiffProtection = sConfig.GetIntDefault("Hardcore.DiffProtection", 1100);
-    m_hardcoreDisableDuel = sConfig.GetBoolDefault("Hardcore.Disable.Duel", false);
-
     setConfig(CONFIG_BOOL_ALLOW_TWO_SIDE_ACCOUNTS,            "AllowTwoSide.Accounts", false);
     setConfig(CONFIG_BOOL_ALLOW_TWO_SIDE_INTERACTION_CHAT,    "AllowTwoSide.Interaction.Chat", false);
     setConfig(CONFIG_BOOL_ALLOW_TWO_SIDE_INTERACTION_CHANNEL, "AllowTwoSide.Interaction.Channel", false);
@@ -2051,12 +2047,6 @@ void World::Update(uint32 diff)
     m_currentTime = std::chrono::time_point_cast<std::chrono::milliseconds>(Clock::now());
     m_currentDiff = diff;
 
-    // TortoiseWoW: a slow update counts for the next few; hardcore characters do not die meanwhile.
-    if (diff > m_hardcoreDiffProtection && m_diffThresholdHits < 20)
-        m_diffThresholdHits += 5;
-    if (m_diffThresholdHits > 0)
-        --m_diffThresholdHits;
-
     // Update the different timers
     for (auto& timer : m_timers)
     {
@@ -2343,51 +2333,6 @@ void World::SendWorldText(int32 string_id, ...)
     }
 
     va_end(ap);
-}
-
-void World::SendHardcoreWorldText(int32 string_id, uint32 level, uint32 defaultMinLevel, ...)
-{
-    va_list ap;
-    va_start(ap, defaultMinLevel);
-
-    MaNGOS::WorldWorldTextBuilder wt_builder(string_id, &ap);
-    MaNGOS::LocalizedPacketListDo<MaNGOS::WorldWorldTextBuilder> wt_do(wt_builder);
-    for (const auto& itr : m_sessions)
-    {
-        WorldSession* session = itr.second;
-        Player* player = session ? session->GetPlayer() : nullptr;
-        if (!player || !player->IsInWorld())
-            continue;
-
-        // Not the player's variables: this runs on the map thread of the
-        // character the text is about, and they belong to their owner's.
-        if (player->GetHardcoreMessageLevel(defaultMinLevel) <= level)
-            wt_do(player);
-    }
-
-    va_end(ap);
-}
-
-void World::SendHardcoreMessage(WorldPacket const* packet, WorldSession* self)
-{
-    for (const auto& itr : m_sessions)
-    {
-        WorldSession* session = itr.second;
-        if (!session)
-            continue;
-
-        if (session == self)
-        {
-            session->SendPacket(packet);
-            continue;
-        }
-
-        Player* player = session->GetPlayer();
-        if (player && player->IsInWorld() && player->IsHCChat() &&
-            (player->IsHardcore() || player->IsHC60() || session->GetSecurity() > SEC_PLAYER) &&
-            !(player->GetSocial() && player->GetSocial()->HasIgnore(self->GetPlayer()->GetObjectGuid())))
-            session->SendPacket(packet);
-    }
 }
 
 // Send a System Message to all players in the same battleground or queue (except self if mentioned)

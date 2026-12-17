@@ -44,7 +44,7 @@ enum McmHookId : std::uint32_t
     MCM_HOOK_PLAYER_XP_RATE = 11,   // to every WorldScript before the XP of a creature kill is scaled for a Player (McmHookPlayerXpRate); a module may change the rates
     MCM_HOOK_PLAYER_PVP_STATE = 12, // to every WorldScript when Unit::SetPvP is called on a Player (McmHookPlayerPvpState); a module may change state
     MCM_HOOK_PLAYER_CAN_EQUIP = 13, // to every WorldScript when a Player equips an item and the core found no objection (McmHookPlayerCanEquip); a module may change result
-    MCM_HOOK_PLAYER_HARDCORE_STATUS = 14, // to every WorldScript after Player::SetHardcoreStatus changed the status (McmHookPlayerHardcoreStatus); return value ignored
+    MCM_HOOK_PLAYER_HARDCORE_STATUS = 14, // no longer fired by the core (the status is a module's); the id and McmHookPlayerHardcoreStatus stay reserved
     MCM_HOOK_CHAR_DELETE = 15,      // to every WorldScript when Player::DeleteFromDB starts on a character, before anything is removed (McmHookCharDelete); return value ignored
     // guarded (McmWantHook) from here on
     MCM_HOOK_PLAYER_HONOR_RANK_DISPLAY = 16, // HonorMgr::Update before the rank byte (PLAYER_BYTES_3) and the honor bar are written (McmHookPlayerHonorRankDisplay); a module may change rank or keep both fields as they are
@@ -88,6 +88,9 @@ enum McmHookId : std::uint32_t
     MCM_HOOK_HONOR_UPDATE = 53,             // HonorMgr::Update: before the rank is computed from the rank points (McmHookHonorUpdate)
     MCM_HOOK_BG_REPUTATION = 54,            // BattleGround::RewardReputationToTeam: the reputation every player of a team gets (McmHookBgReputation)
     MCM_HOOK_PVP_KILL_REWARD = 55,          // notification: Player::RewardSinglePlayerAtKill of a player or of a unit a player charms or owns (McmHookPvpKillReward)
+    MCM_HOOK_PLAYER_KILLED = 56,            // notification: the end of Player::KillPlayer, the corpse state is set (McmHookPlayerKilled)
+    MCM_HOOK_PLAYER_SAVE = 57,              // notification: Player::SaveToDB inside its transaction, after the characters row was written (McmHookPlayerSave)
+    MCM_HOOK_CHAR_ENUM_FLAGS = 58,          // the character list: the character flags of one entry before they are sent (McmHookCharEnumFlags)
     MCM_HOOK_COUNT
 };
 
@@ -170,15 +173,15 @@ struct McmHookPlayerCanEquip : McmHookArgs
 struct McmHookPlayerHardcoreStatus : McmHookArgs
 {
     void* player;                   // Player*
-    std::uint32_t old_status;       // HARDCORE_MODE_STATUS_* before
-    std::uint32_t new_status;       // HARDCORE_MODE_STATUS_* now (the status is already stored)
+    std::uint32_t old_status;
+    std::uint32_t new_status;
 };
 
 struct McmHookCharDelete : McmHookArgs
 {
     std::uint32_t account_id;       // the owning account, 0 when unknown
     std::uint32_t guid_low;         // the character; it may be offline
-    std::uint32_t hardcore_status;  // HARDCORE_MODE_STATUS_* from the player cache, 0 when the character is unknown
+    std::uint32_t hardcore_status;  // reserved: always 0 (a module that keeps a status looks it up by guid_low)
     std::uint32_t final_delete;     // 1 when the character's rows are removed for good (delete method 0), 0 when it is only hidden
     std::uint32_t force_final;      // in: 0; out: 1 = remove the rows for good even where the core would only hide the character
 };
@@ -296,7 +299,7 @@ struct McmHookPlayerGraceEvent : McmHookArgs
 struct McmHookPlayerDisconnectTimer : McmHookArgs
 {
     void* player;                   // Player*
-    std::uint32_t timer_ms;         // in: the core's delay (120000; 10000 for a hardcore character while that code is in the core); out: the delay to use
+    std::uint32_t timer_ms;         // in: the core's delay (120000); out: the delay to use
 };
 
 struct McmHookGmCommandTarget : McmHookArgs
@@ -580,6 +583,24 @@ struct McmHookPvpKillReward : McmHookArgs
     void* killer;                   // Player*: the player who gets the kill reward alone (not in a group)
     void* victim;                   // Unit*: a player, or a creature a player charms or owns (pet, guardian, charmed unit)
     std::uint32_t victim_is_player; // 1 = the victim is a player
+};
+
+struct McmHookPlayerKilled : McmHookArgs
+{
+    void* player;                   // Player*: in the corpse state, the release window or timer already set
+    std::uint32_t just_died;        // 1 when the player came from JUST_DIED (a new death), 0 for a corpse state set again (a relog)
+};
+
+struct McmHookPlayerSave : McmHookArgs
+{
+    void* player;                   // Player*: CharacterDatabase has the save's transaction open; a statement sent now joins it
+                                    // (the characters row is a REPLACE: a column the core does not write is back at its default)
+};
+
+struct McmHookCharEnumFlags : McmHookArgs
+{
+    std::uint32_t guid_low;         // the listed character; it is offline
+    std::uint32_t flags;            // in: the core's CHARACTER_FLAG_* bits; out: the bits to send
 };
 
 #endif

@@ -202,23 +202,9 @@ void WorldSession::HandleSendMail(WorldPackets::Mail::SendMail const& packet)
         return;
     }
 
-    // TortoiseWoW: mail of hardcore characters carries no money nor items
+    // a module may refuse a mail with money, COD or an item
     if (req->money || req->COD || !req->itemGuid.IsEmpty())
     {
-        if (GetPlayer() && GetPlayer()->IsHardcore())
-        {
-            SendMailResult(0, MAIL_SEND, MAIL_ERR_DISABLED_FOR_TRIAL_ACC);
-            SendNotification("Hardcore characters can use mail, but with no attachments.");
-            return;
-        }
-
-        PlayerCacheData const* pCache = sObjectMgr.GetPlayerDataByGUID(req->receiver.GetCounter());
-        if (pCache && IsHardcoreStatus(pCache->uiHardcoreStatus))
-        {
-            SendMailResult(0, MAIL_SEND, MAIL_ERR_RECIPIENT_NOT_FOUND);
-            SendNotification("Hardcore characters can not receive attachments and gold in mail.");
-            return;
-        }
         if (McmHookWanted(MCM_HOOK_PLAYER_CAN_SEND_MAIL))
         {
             McmHookPlayerCanSendMail mcmHook;

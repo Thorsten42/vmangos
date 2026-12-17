@@ -3882,9 +3882,6 @@ bool WorldObject::IsValidAttackTarget(Unit const* target, bool checkAlive) const
 
         if (playerAffectingTarget->IsPvP())
         {
-            // TortoiseWoW: a hardcore character doesn't flag itself by accident
-            if (playerAffectingAttacker->IsHardcore() && !playerAffectingAttacker->IsPvP())
-                return false;
             if (McmHookWanted(MCM_HOOK_UNIT_CAN_TARGET))
             {
                 McmHookUnitCanTarget mcmHook;

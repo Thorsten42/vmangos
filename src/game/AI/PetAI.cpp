@@ -706,10 +706,6 @@ bool PetAI::CanAttack(Unit* target)
     if (!m_creature->IsValidAttackTarget(target, false))
         return false;
 
-    // TortoiseWoW: the warlock's Infernal (89) and Doomguard (11859) leave hardcore characters alone.
-    if ((m_creature->GetEntry() == 89 || m_creature->GetEntry() == 11859) &&
-        target->IsPlayer() && static_cast<Player const*>(target)->IsHardcore())
-        return false;
     if (McmHookWanted(MCM_HOOK_CREATURE_CAN_AGGRO))
     {
         McmHookCreatureCanAggro mcmHook;

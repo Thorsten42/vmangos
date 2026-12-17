@@ -42,12 +42,6 @@ void WorldSession::HandleDuelAcceptedOpcode(WorldPackets::Duel::DuelAccepted con
     if (pl == pl->m_duel->initiator || !plTarget || !plTarget->m_duel || pl == plTarget || pl->m_duel->startTime != 0 || plTarget->m_duel->startTime != 0)
         return;
 
-    // TortoiseWoW
-    if (sWorld.IsHardcoreDuelDisabled() && (pl->IsHardcore() || plTarget->IsHardcore()))
-    {
-        ChatHandler(pl->IsHardcore() ? pl : plTarget).SendSysMessage("Hardcore players are not allowed to duel.");
-        return;
-    }
     if (McmHookWanted(MCM_HOOK_PLAYER_CAN_DUEL))
     {
         McmHookPlayerCanDuel mcmHook;

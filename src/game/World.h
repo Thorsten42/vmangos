@@ -754,11 +754,6 @@ class World
         void LoadConfigSettings(bool reload = false);
 
         void SendWorldText(int32 string_id, ...);
-        // TortoiseWoW: hardcore announcements, to players whose hardcore message
-        // level (`.hcmessages`, default defaultMinLevel) is at most level
-        void SendHardcoreWorldText(int32 string_id, uint32 level, uint32 defaultMinLevel, ...);
-        // TortoiseWoW: the hardcore characters' chat
-        void SendHardcoreMessage(WorldPacket const* packet, WorldSession* self);
         void SendWorldTextToBGAndQueue(int32 string_id, uint32 queuedPlayerLevel, uint32 queueType, ...);
         void SendBroadcastTextToWorld(uint32 textId, ObjectGuid senderGuid = ObjectGuid());
 
@@ -892,10 +887,6 @@ class World
         static uint32 GetCurrentMSTime() { return m_currentMSTime; }
         static TimePoint GetCurrentClockTime() { return m_currentTime; }
         static uint32 GetCurrentDiff() { return m_currentDiff; }
-        // TortoiseWoW: the world has been updating too slowly for hardcore characters to die fairly.
-        bool HitsDiffThreshold() const { return m_diffThresholdHits > 0; }
-        // TortoiseWoW: Hardcore.Disable.Duel
-        bool IsHardcoreDuelDisabled() const { return m_hardcoreDisableDuel; }
 
         // Manually override timer update secs to force a faster update
         void SetWorldUpdateTimer(WorldTimers timer, uint32 current);
@@ -1017,12 +1008,6 @@ class World
         static uint32 m_currentDiff;
 
         Messager<World> m_messager;
-
-        // TortoiseWoW's hardcore mode. Members, not config enum values: a new
-        // value would move the config arrays modules read inline.
-        std::atomic<uint32> m_diffThresholdHits{0};
-        uint32 m_hardcoreDiffProtection = 1100;
-        bool m_hardcoreDisableDuel = false;
 };
 
 extern uint32 realmID;

@@ -1071,16 +1071,6 @@ PerformanceLog.SlowPacketBroadcast = 0
 #        Min kills that players must obtain to enter in weekly honor calculation
 #        Default: 0 (auto select based on patch)
 #
-#    Hardcore.DiffProtection
-#        TortoiseWoW: a world update longer than this many milliseconds keeps
-#        hardcore characters from dying for the next few updates.
-#        Default: 1100
-#
-#    Hardcore.Disable.Duel
-#        TortoiseWoW: hardcore characters cannot accept or be accepted for a duel.
-#        Default: 0 (duels allowed)
-#                 1 (no duels)
-#
 #    RpDecay
 #        Determines the percentage of rank points (RP) decay per week
 #        If set to 0 there will be no decay
@@ -1319,8 +1309,6 @@ MaxPlayerLevel = 60
 StartPlayerLevel = 1
 StartPlayerMoney = 0
 MinHonorKills = 0
-Hardcore.DiffProtection = 1100
-Hardcore.Disable.Duel = 0
 RpDecay = 0.2
 MaintenanceDay = 3
 InstantLogout = 1

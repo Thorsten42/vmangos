@@ -24,6 +24,7 @@ EndScriptData
 
 #include "scriptPCH.h"
 #include "mcm_compat.h"
+#include "../../mod-hardcore/src/mod_hardcore_api.h"
 #include "boss_omen.h"
 #include "CritterAI.h"
 #include <array>
@@ -1336,7 +1337,7 @@ struct npc_the_cleanerAI : public ScriptedAI
 
         if (Player* pPlayer = m_creature->GetVictim()->ToPlayer())
         {
-            if (pPlayer->IsHardcore())
+            if (mod_hardcore::IsHardcore(pPlayer))
             {
                 m_creature->GetThreatManager().modifyThreatPercent(pPlayer, -101);
                 pPlayer->TeleportToHomebind();

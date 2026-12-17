@@ -471,10 +471,6 @@ void PlayerMenu::SendQuestGiverQuestDetails(Quest const* pQuest, ObjectGuid npcG
     packet->autoFinish = ActivateAccept; // I have no idea here this is used
     GetMenuSession()->SendPacket(std::move(packet));
 
-    // TortoiseWoW: hardcore characters are warned before a PvP quest flags them
-    if (Player const* pPlayer = GetMenuSession()->GetPlayer())
-        if (pPlayer->IsHardcore() && pQuest->GetType() == QUEST_TYPE_PVP)
-            GetMenuSession()->SendNotification("This quest will flag you for PvP.");
     if (McmHookWanted(MCM_HOOK_PLAYER_CAN_TAKE_QUEST))
         if (Player* pPlayer = GetMenuSession()->GetPlayer())
         {

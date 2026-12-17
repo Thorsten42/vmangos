@@ -33,8 +33,7 @@ int PetEventAI::Permissible(Creature const* creature)
 
 void PetEventAI::MoveInLineOfSight(Unit* pWho)
 {
-    // TortoiseWoW: hardcore characters' login and transport immunity
-    if (m_creature->GetVictim() || pWho->HasHCImmunity())
+    if (m_creature->GetVictim())
         return;
     if (McmHookWanted(MCM_HOOK_CREATURE_CAN_AGGRO))
     {

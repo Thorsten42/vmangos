@@ -175,9 +175,6 @@ bool ShipTransport::TeleportTransport(uint32 newMapid, float x, float y, float z
                 if (!player->IsAlive())
                     player->ResurrectPlayer(1.0f);
 
-                // TortoiseWoW: no fall damage right after the transport's teleport
-                if (player->IsHardcore())
-                    player->SetHCImmunityTimer(20);
                 if (McmHookWanted(MCM_HOOK_PLAYER_GRACE_EVENT))
                 {
                     McmHookPlayerGraceEvent mcmHook;
