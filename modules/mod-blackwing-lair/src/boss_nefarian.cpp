@@ -724,10 +724,43 @@ struct spell_shadow_flame_script : public SpellScript
     }
 };
 
+// Tortoise boss_nefarian.cpp:741. 23397 Nefarian's Warrior Class Call: a berserker stance that holds the target in it.
+// No other shapeshift can be cast while it lasts; when it ends the target goes back to the regular Berserker Stance (2458).
+struct spell_nefarian_warrior_call : public AuraScript
+{
+    bool BlocksShapeshift(Aura* /*aura*/) override { return true; }
+
+    uint32 GetShapeshiftExitSpell(Aura* /*aura*/, ShapeshiftForm form) override
+    {
+        return form == FORM_BERSERKERSTANCE ? 2458 : 0;
+    }
+};
+
 // Tortoise boss_nefarian.cpp:753. 23410 Wild Magic (the mage call's Nefarian-side aura): a periodic aura with no
 // triggered spell; the script owns it so the core does not log "not handled custom case" on every tick.
 struct spell_nefarian_wild_magic : public AuraScript
 {
+};
+
+// Tortoise boss_nefarian.cpp:758. 23603 Nefarian's Mage Class Call: a polymorph into one of three random forms.
+struct spell_nefarian_mage_call : public AuraScript
+{
+    bool OnTransformDisplay(Aura* /*aura*/, uint32& displayId, float& /*scale*/) override
+    {
+        switch (urand(0, 2))
+        {
+            case 0:
+                displayId = 1060;
+                break;
+            case 1:
+                displayId = 4473;
+                break;
+            case 2:
+                displayId = 7898;
+                break;
+        }
+        return true;
+    }
 };
 }
 
@@ -747,6 +780,8 @@ void AddSC_boss_nefarian()
 
     RegisterSpellScript("spell_nefarian_corrupted_totems", &GetSpellScript<spell_nefarian_corrupted_totems>);
     RegisterSpellScript("spell_shadow_flame_script", &GetSpellScript<spell_shadow_flame_script>);
+    RegisterAuraScript("spell_nefarian_warrior_call", &GetAuraScript<spell_nefarian_warrior_call>);
+    RegisterAuraScript("spell_nefarian_mage_call", &GetAuraScript<spell_nefarian_mage_call>);
     RegisterAuraScript("spell_nefarian_wild_magic", &GetAuraScript<spell_nefarian_wild_magic>);
 }
 

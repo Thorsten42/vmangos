@@ -43,11 +43,8 @@ and the Scepter run zeroed. The full list, grouped, is `docs/am2-bwl-module-off-
 ## Spell and aura scripts
 
 Registered in `boss_nefarian.cpp` with `spell_nefarian_corrupted_totems`: `spell_shadow_flame_script` (Tortoise
-`boss_nefarian.cpp:725`) and the aura `spell_nefarian_wild_magic` (`:753`).
-
-Blocked, the core has no hook for them (left out, core untouched): `spell_nefarian_warrior_call` needs
-`AuraScript::BlocksShapeshift(Aura*)` and `AuraScript::GetShapeshiftExitSpell(Aura*, ShapeshiftForm)` (shapeshift cast
-refused while the aura lasts, and the form to fall back to when it ends); `spell_nefarian_mage_call` needs
-`AuraScript::OnTransformDisplay(Aura*, uint32& displayId, float& scale)` (the polymorph display chosen per apply).
+`boss_nefarian.cpp:725`), the auras `spell_nefarian_warrior_call` (`:741`), `spell_nefarian_wild_magic` (`:753`) and
+`spell_nefarian_mage_call` (`:758`). The warrior call uses `AuraScript::BlocksShapeshift` and
+`AuraScript::GetShapeshiftExitSpell` of core API minor 40, the mage call `AuraScript::OnTransformDisplay` of minor 41.
 
 Made by trt's `scripts/am1_modules.py` (AM1); the AM2 move was by hand, from `docs/am2-bwl-module-move-spec.md`.
