@@ -11,21 +11,40 @@ lab worlds, ports, or databases.
 
 ## Selections
 
-`selection` is required and must be exactly one of `mcm`, `rows`, `cpp`, `both`.
-Anything else is a clear error before any write.
+`selection` is optional and must be exactly one of `all` (default), `mcm`, `rows`, `cpp`,
+`both`. Anything else is a clear error before any write.
 
-| selection | CMake configure flags | what is built |
+| selection | CMake configure flags | what is built and loaded |
 |---|---|---|
+| `all` (default) | `-DMODULES=dynamic -DMCM_CPP_COMPILES=OFF` plus `-DMODULE_<NAME>=dynamic` for every module and `=disabled` for each `modules.off` entry | core + every module under `modules/` (a folder with `src/`, `TortoiseBots` excluded) except `modules.off` |
 | `mcm` | `-DMODULES=disabled` | core only (`mangosd`, `realmd`), no content module |
 | `rows` | `-DMODULES=disabled -DMODULE_MOD_TORTOISE_DB_SCRIPTS=dynamic` | core + rows DLL (`mod-tortoise-db-scripts`) |
-| `cpp` | `-DMODULES=disabled -DMCM_CPP_COMPILES=ON` | core + only the C++ modules listed in `<source>/modules/COMPILES.txt` (currently empty, so core only) |
-| `both` | `-DMODULES=disabled -DMCM_CPP_COMPILES=ON -DMODULE_MOD_TORTOISE_DB_SCRIPTS=dynamic` | rows DLL + the C++ list |
+| `cpp` | `-DMODULES=disabled -DMCM_CPP_COMPILES=ON` | core + only the modules listed in `<source>/modules/COMPILES.txt` |
+| `both` | `-DMODULES=disabled -DMCM_CPP_COMPILES=ON -DMODULE_MOD_TORTOISE_DB_SCRIPTS=dynamic` | rows DLL + the `COMPILES.txt` list |
 
-The rows module target is `mod_mod_tortoise_db_scripts`; its Windows output is
-`<source>/bin/modules/Release/mod-tortoise-db-scripts.dll`. When `modules/COMPILES.txt`
-is empty, `cpp` and `both` do not require a C++ module target. A module listed in
-`COMPILES.txt` is a module directory name under `modules/` (for example `mod-foo`) and
-its dynamic DLL is selected from `<source>/bin/modules/Release`.
+`<NAME>` is the folder name upper-cased with every non-alphanumeric character turned
+into `_` (`mod-world-safe-locs` -> `MODULE_MOD_WORLD_SAFE_LOCS`), the core CMake rule.
+With `all` every discovered module gets an explicit value, so a reused build folder never
+keeps a stale per-module cache value.
+
+### modules.off
+
+`"modules": { "off": ["mod-lab", "mod-probe"] }` switches single modules off. It applies
+only to `selection` = `all`; a non-empty list with any other selection is an error.
+Names are folder names under `modules/`, matched case-sensitively; an unknown name is an
+error (a typo must not leave a module on). An off module is not built, its DLL is removed
+from `<server_dir>/bin/modules` if an earlier install put it there, its config is not
+copied, and its `data/sql` is not applied.
+
+### COMPILES.txt
+
+`modules/COMPILES.txt` is the legacy allow-list read only by `-DMCM_CPP_COMPILES=ON`
+(selections `cpp` and `both`). An empty list there means "no C++ module". Selection
+`all` ignores the file: "every module" is the default and the off list is the only way
+to exclude one.
+
+The module target of a folder `mod-foo` is `mod_mod-foo` (`mod_` + folder name) and its
+Windows output is `<source>/bin/modules/Release/mod-foo.dll`.
 
 ## Bots flag
 
@@ -46,7 +65,7 @@ its dynamic DLL is selected from `<source>/bin/modules/Release`.
 Always derived:
 
 - `-DCMAKE_BUILD_TYPE=Release`
-- The selection flags above.
+- The selection flags above (for `all` one `-DMODULE_<NAME>=dynamic|disabled` per module).
 - If `bots` is not `off`: `-DMODULE_TORTOISEBOTS=<static|dynamic>`.
 - If `extract.enabled` is true: `-DBUILD_EXTRACTORS=ON`.
 
@@ -55,9 +74,10 @@ reports it available, otherwise `Visual Studio 17 2022` with `-A x64`. Optional
 `cmake_generator` / `cmake_arch` config keys override these. The Linux twin defaults to
 `Unix Makefiles` unless `cmake_generator` is set.
 
-The build uses `ALL_BUILD` in the selected CMake configuration (Release), or the
-explicit core/rows/selected-module targets, and never requires a C++ module target when
-the C++ list is empty. The installer passes multiple targets to `cmake --build --target`,
+Selection `all` builds `ALL_BUILD` (Visual Studio) or `all` (other generators) in the
+Release configuration, then verifies that every selected module's DLL exists. The other
+selections build the explicit core/rows/selected-module targets and never require a C++
+module target when the C++ list is empty. The installer passes multiple targets to `cmake --build --target`,
 so CMake 3.15 or newer is required. When extraction is enabled the extractor targets are
 `MapExtractor`, `VMapExtractor`, `VMapAssembler`, `MoveMapGenerator`. Core outputs on
 Windows are `<source>/bin/Release/mangosd.exe`, `<source>/bin/Release/realmd.exe`, and
@@ -76,13 +96,29 @@ module DLLs under `<source>/bin/modules/Release/`.
   "data_dir": "C:/WOW/testlab/server/data",
   "build_dir": "C:/WOW/testlab/build",
   "server_dir": "C:/WOW/testlab/server",
-  "selection": "rows",
+  "selection": "all",
+  "modules": { "off": [] },
   "bots": "off",
   "bots_dir": "",
   "extract": { "enabled": true, "threads": 4, "flags": "-f 1 -h 1", "extractor_dir": "" },
   "database": {
     "host": "127.0.0.1", "port": 3306, "user": "root", "password": "",
-    "prefix": "vmtest", "mysql": "C:/path/to/mysql.exe", "mysqldump": "C:/path/to/mysqldump.exe"
+    "prefix": "vmtest", "mysql": "C:/path/to/mysql.exe", "mysqldump": "C:/path/to/mysqldump.exe",
+    "world": {
+      "source": "pipeline",
+      "module_sql": true,
+      "pipeline": {
+        "source_db": "tw_world_src", "tortoise_sql_dir": "", "live_db": "",
+        "table_list": "", "work_prefix": "", "run_dir": "", "keep_work_dbs": false
+      },
+      "dump": { "file": "", "sha256": "" }
+    }
+  },
+  "gates": {
+    "enabled": true,
+    "boot_gate": true, "carry_src": true, "bg_safe_locs": true,
+    "generic_spell_ai": true, "live_overlay": true,
+    "boot_max_errors": -1, "boot_wait": 300, "carry_source_db": ""
   },
   "backup": { "enabled": true, "dir": "C:/WOW/testlab/backups" },
   "ports": { "world": 8085, "realm": 3724, "soap": 7878 },
@@ -104,7 +140,8 @@ module DLLs under `<source>/bin/modules/Release/`.
 - If a repo directory is present and `repo_url` is set, run `git fetch` and a fast-forward
   only checkout/merge (`git checkout`, `git merge --ff-only`); never force, never reset.
 - Verify the core has `CMakeLists.txt`, `modules/mod-tortoise-db-scripts`, and
-  `tools/extract_all.ps1`. Verify the database repo has `sql/setup_databases.ps1`.
+  `tools/extract_all.ps1`. Verify the database repo has `sql/setup_databases.ps1` and,
+  for the pipeline route or the gates, the `tools/db` scripts they run.
 - `git` is required only when repository operations are configured.
 
 ### Database rules
@@ -131,15 +168,60 @@ module DLLs under `<source>/bin/modules/Release/`.
   -MySQL <mysql>` (no `-Password` argument; pass the password in the child
   `MYSQL_PASSWORD` environment), verify exit code 0 and a `migrations` table in the world
   database.
-- Rows SQL import is required only for `selection` = `rows` or `both`:
-  1. Import `<source>/modules/mod-tortoise-db-scripts/sql/module_tables.sql` into
-     `<prefix>`.
-  2. Run `python <source>/modules/mod-tortoise-db-scripts/sql/import/apply.py --db
-     <prefix> --host ... --port ... --user ... --mysql <mysql>` (no `--password`
-     argument; pass the password in the child `TW_DB_PASSWORD` environment).
-  3. Require `PACKAGE PASS` and counts 6704 (`conditions`), 99588
-     (`generic_scripts`), and 267 (`mcm_condition_map`).
-  `mcm` and `cpp` do not import the rows package.
+- After `setup_databases.ps1` (the stock vmangos base) and the core migration sync, the
+  world content comes from `database.world.source` (see "World content" below), then the
+  core migration sync runs again, then the module SQL.
+
+### World content (`database.world`)
+
+| key | default | meaning |
+|---|---|---|
+| `source` | `pipeline` | `pipeline`, `dump` or `stock` |
+| `module_sql` | `true` | apply `modules/<m>/data/sql/{world,character,characters,auth}/*.sql` of every selected module |
+| `pipeline.source_db` | `tw_world_src` | database on the same server holding the Tortoise world to convert |
+| `pipeline.tortoise_sql_dir` | empty | used only when `source_db` does not exist: the Tortoise repository's `sql/` folder; the installer builds `<work_prefix>_src` from `base/tw_world_*.sql` + `database_updates/world/*.sql` + `wip_updates/*.sql` (mysql `--force`, errors logged) |
+| `pipeline.live_db` | empty | the live world dump database (`tw_world_cur` in the lab); empty skips the `live_overlay` check and `generic_spell_ai` compares with `source_db` |
+| `pipeline.table_list` | empty | `convert_run.py --table-list` TSV (optional) |
+| `pipeline.work_prefix` | `vmlin_<prefix>` | work databases `<work_prefix>_srclive`, `_vm`, `_conv`; must match `^(vmlin_` or `t1_)[A-Za-z0-9_]+$` (a `convert_run.py` rule) |
+| `pipeline.run_dir` | `<server_dir>/logs/world-<source>-<stamp>` | logs of every step and gate |
+| `pipeline.keep_work_dbs` | `false` | keep `_srclive` / `_vm` after the run |
+| `dump.file` | empty | `.sql` or `.sql.gz` converted world dump (required for `dump`) |
+| `dump.sha256` | empty | verified when set; `<file>.manifest.json` is printed when present |
+
+- `pipeline`: the regen chain of the database repository (`tools/db/regen_world_live.sh`)
+  with the stock world as the base: `live_overlay stage` -> `convert_c0` -> clone of the
+  stock world + `widen_to_source` -> rows package `00`-`30` -> `convert_run` (C1,C3,C2,C4,
+  C5,C7,C6) -> package overlays `40,45,46,47,48,53,90` + `sql/overlay/90_repo_newer_values.sql`
+  -> the other package files (`49`-`58`) -> `carry_src apply` (last write) -> conversion
+  gates -> the converted tables are moved into `<prefix>` (`RENAME TABLE`). Existing work
+  databases are refused without `-ForceDb`. Every database tool runs through
+  `dbtool_shim.py`, which points its mysql/mysqldump calls at the configured server (the
+  tools default to the lab server) and passes the password only in `MYSQL_PWD`.
+- `dump`: `<prefix>` is dropped and re-created (`utf8mb4_general_ci`) and the dump is
+  imported (gunzipped first when `.gz`); it must contain a `migrations` table.
+- `stock`: the plain vmangos world. When `mod-tortoise-db-scripts` is selected the rows
+  package is imported (`module_tables.sql`, then `apply.py` with `TW_DB_PASSWORD`), and the
+  installer requires `PACKAGE PASS` and the counts in the package's own `EXPECTED.txt`
+  (`conditions`, `generic_scripts`, `mcm_condition_map`).
+- Module SQL: world files of all selected modules first, then character/characters
+  (into `<prefix>_characters`) and auth (into `<prefix>_logon`), each pass in byte order of
+  the full path. A failing file stops the install.
+
+### Self-check gates (`gates`)
+
+Each gate is PASS, FAIL or SKIP (with the reason). Any FAIL stops the install before the
+logon rows and the start; the table is printed and written to
+`<server_dir>/etc/testlab.gates.json`. `gates.enabled=false` or `-NoGates` skips all
+gates and the summary says the install is unchecked.
+
+| gate | runs | when |
+|---|---|---|
+| `generic_spell_ai` | `generic_spell_ai.py check --db <world> [--source-db]` | pipeline (on the converted db), dump |
+| `carry_src` | `carry_src.py check` and `origin` | pipeline; dump only with `gates.carry_source_db` |
+| `live_overlay` | `live_overlay.py check --cur <live_db>` | pipeline with `live_db` |
+| `bots_rows_excluded` | no `creature_template`/`creature` rows 95000-95067 | bots off (always) |
+| `bg_safe_locs` | `bg_safe_locs.py check --dbc <data_dir>/dbc/WorldSafeLocs.dbc` | pipeline, dump (after the module SQL) |
+| `boot_gate` | `boot_gate.py` with the generated `etc/mangosd.conf`, the staged `mangosd.exe`, the world port | after the server layout; PASS needs `World initialized.` and a `Loaded dynamic module` line per selected module; `boot_max_errors` (-1 = report only) |
 
 ### Runtime DLL rules
 
@@ -171,9 +253,11 @@ checkout exists. If `runtime_dll_dir` is configured it is validated immediately.
    paths, tools, client `Data/` when extraction is enabled and `-NoExtract` is not set,
    data layout when extraction is disabled, runtime DLLs (deferred after clone on a
    fresh checkout with no `runtime_dll_dir`, reported clearly by `-CheckOnly`), and DB
-   connectivity (`SELECT 1`). Print the selected mode, bots linkage, and derived CMake
-   flags. Stop before any write when an input is missing (except deferred runtime DLL
-   lookup). `-CheckOnly` performs validation and prints resolved flags without writing.
+   connectivity (`SELECT 1`), the module selection (`modules.off`), and the world
+   source inputs (source db / dump file / work prefix). Print the selected mode, bots
+   linkage, derived CMake flags and the install plan (modules on/off, world steps,
+   gates). Stop before any write when an input is missing (except deferred runtime DLL
+   lookup and the module list of a not yet cloned source). `-CheckOnly` is this dry run.
 2. **Source/db repos:** resolve/clone/fetch as above and verify required files. Resolve
    deferred runtime DLLs after the source checkout and before build/staging.
 3. **Build:** stage the bots junction when enabled and remove a stale
@@ -190,13 +274,14 @@ checkout exists. If `runtime_dll_dir` is configured it is validated immediately.
 5. **DB prep:** perform existence/backup/non-empty guard/`-ForceDb` handling (backup
    existing target DBs first; refuse any non-empty target DB without `-ForceDb`; drop
    all four configured DBs with `-ForceDb`), run `setup_databases.ps1` without a
-   command-line password (child `MYSQL_PASSWORD`), verify `migrations`, and for
-   `rows`/`both` import the rows tables/package and verify `PACKAGE PASS` plus
-   6704/99588/267 (password via child `TW_DB_PASSWORD`).
+   command-line password (child `MYSQL_PASSWORD`), verify `migrations`, build the world
+   content (`pipeline` / `dump` / `stock`, above), sync core migrations, apply the module
+   SQL, then the bots SQL when bots is on.
 6. **Server layout/templates:** create
    `<server_dir>/{bin,etc,etc/modules,logs,bin/modules}`; copy `mangosd.exe`,
-   `realmd.exe`, the rows DLL (`rows`/`both`), selected C++ DLLs, bots DLL when dynamic,
-   and the runtime DLLs next to the executables. Copy selected modules'
+   `realmd.exe`, the DLL of every selected module (stale DLLs of modules no longer
+   selected are removed), bots DLL when dynamic, and the runtime DLLs next to the
+   executables. Copy selected modules'
    `conf/*.conf.dist` to `<server_dir>/etc/modules/<basename>.conf` (the core config
    loader reads `etc/modules/` relative to `mangosd.conf`). Copy
    `<build_dir>/src/mangosd/mangosd.conf.dist` and
@@ -205,7 +290,9 @@ checkout exists. If `runtime_dll_dir` is configured it is validated immediately.
    `WorldServerPort`, `BindIP = "0.0.0.0"`, `SkipCinematics = 1`,
    `SOAP.Enabled = 0`, `SOAP.Port`, `RealmServerPort`, and adding
    `VanillaLayoutMaxBuild = 7272` to `realmd.conf`. Keep all other defaults.
-   Write `<server_dir>/etc/testlab.resolved.json` with resolved non-secret values.
+   Write `<server_dir>/etc/testlab.resolved.json` with resolved non-secret values
+   (including `selected_modules`, `off_modules`, `world_source`). Then the self-check
+   gates (above); any FAIL stops here.
 7. **Logon rows:** replace `realmlist` id 1 with the configured realm name/addresses/
    world port (`icon=1`, `realmflags=0`, `timezone=1`, `allowedSecurityLevel=0`,
    `population=0`, `gamebuild_min=0`, `gamebuild_max=0`, `flag=2`, `realmbuilds`
@@ -220,19 +307,20 @@ checkout exists. If `runtime_dll_dir` is configured it is validated immediately.
    ..\etc\realmd.conf` and `mangosd.exe -c ..\etc\mangosd.conf` from `bin/` as normal
    children, capturing stdout/stderr to `logs/installer-realmd.log` and
    `logs/installer-mangosd.log`. Wait up to 120 s for `World initialized.` in
-   `<server_dir>/logs/Server.log` and for the world/realm TCP ports to accept. For
-   `rows`/`both`, verify `Loaded dynamic module mod-tortoise-db-scripts` and
-   `MCM ABI ... api=1.8`. For `bots=dynamic`, verify `Loaded dynamic module
-   TortoiseBots`. For `cpp`/`both` with entries in `modules/COMPILES.txt`, verify
-   `Loaded dynamic module <module>` for each selected C++ module. Print a PASS/FAIL
+   `<server_dir>/logs/Server.log` and for the world/realm TCP ports to accept. Verify
+   `Loaded dynamic module <module>` for every selected module and, when
+   `mod-tortoise-db-scripts` is selected, `MCM ABI ... api=X.Y`. For `bots=dynamic`,
+   verify `Loaded dynamic module TortoiseBots`. Print a PASS/FAIL
    summary (ports, DB names, account username, generated password only if generated)
    and next steps. On failure stop only the processes this installer started and exit
    non-zero.
 
 ## Linux twin status
 
-`setup-testlab.sh` implements the same selection contract and config schema in Bash,
-reading the JSON config through one `python3` helper. **It is written for parity and has
+`setup-testlab.sh` implements the installer v1 contract (selections `mcm`, `rows`,
+`cpp`, `both`; stock world + rows package) in Bash, reading the JSON config through one
+`python3` helper. **The v2 keys (`all`, `modules.off`, `database.world`, `gates`) are not
+implemented there; it refuses them with a pointer to the Windows installer.** **It is written for parity and has
 NOT been run; Windows is the tested path.** It requires `pwsh` for the Windows PowerShell
 companion scripts. `tools/extract_all.ps1` is Windows-only, so client extraction on Linux
 is NOT RUN/blocked (use `extract.enabled=false` with pre-extracted data). Linux
