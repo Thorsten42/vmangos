@@ -1122,10 +1122,23 @@ AutoAttackCheckResult Player::CanAutoAttackTarget(Unit const* pVictim) const
 
 void Player::SetHardcoreStatus(uint8 status)
 {
+    uint8 const oldStatus = m_hardcoreStatus;
     m_hardcoreStatus = status;
 
     if (PlayerCacheData* pCache = sObjectMgr.GetPlayerDataByGUID(GetGUIDLow()))
         pCache->uiHardcoreStatus = status;
+
+    // MCM: modules follow the status (MCM_HOOK_PLAYER_HARDCORE_STATUS, Mcm/McmHooks.h)
+    if (oldStatus != status)
+    {
+        McmHookPlayerHardcoreStatus mcmHook;
+        mcmHook.size = sizeof(mcmHook);
+        mcmHook.id = MCM_HOOK_PLAYER_HARDCORE_STATUS;
+        mcmHook.player = this;
+        mcmHook.old_status = oldStatus;
+        mcmHook.new_status = status;
+        ScriptRegistry<WorldScript>::ForEach([&](WorldScript* script) { script->OnMcmHook(mcmHook.id, &mcmHook); });
+    }
 }
 
 bool Player::HasHCImmunity() const
@@ -1274,7 +1287,7 @@ bool Player::SetupHardcoreMode()
 
     sLog.Player(GetSession(), LOG_CHAR, LOG_LVL_MINIMAL, "%s turned on Hardcore mode.", GetGuidStr().c_str());
 
-    // Tortoise also awards the title Still Alive here; this core has no titles.
+    // the title Still Alive is awarded by mod-hardcore (MCM_HOOK_PLAYER_HARDCORE_STATUS)
     ScheduleHardcoreItemSave();
     return true;
 }
@@ -1420,7 +1433,7 @@ void Player::HandleHardcoreLevelUp(uint32 level)
 
         sWorld.SendWorldText(50302, GetName(), GetName());
         SetHardcoreStatus(HARDCORE_MODE_STATUS_IMMORTAL);
-        // Tortoise also swaps the title Still Alive for Immortal here; this core has no titles.
+        // mod-hardcore swaps the title Still Alive for Immortal (MCM_HOOK_PLAYER_HARDCORE_STATUS)
         MailHardcoreReward(80189, "Lockbox of the Immortal Soul",
             "Greetings, hero! Like you I undertook the same journey you have. I weathered the greatest dangers and foes without ever losing consciousness or falling to the brink of death.\n\n"
             "Now I stand immortal, just as you do. I have reached the peak of my power!\n\n"
@@ -4771,12 +4784,13 @@ void Player::DeleteFromDB(ObjectGuid playerGuid, uint32 accountId, bool updateRe
     uint32 charDelete_method = sWorld.getConfig(CONFIG_UINT32_CHARDELETE_METHOD);
     uint32 charDelete_minLvl = sWorld.getConfig(CONFIG_UINT32_CHARDELETE_MIN_LEVEL);
 
+    PlayerCacheData const* data = sObjectMgr.GetPlayerDataByGUID(playerGuid);
+
     // if we want to finally delete the character or the character does not meet the level requirement, we set it to mode 0
     if (deleteFinally)
         charDelete_method = 0;
     else
     {
-        PlayerCacheData const* data = sObjectMgr.GetPlayerDataByGUID(playerGuid);
         if (data && data->uiLevel < charDelete_minLvl)
             charDelete_method = 0;
 
@@ -4786,6 +4800,18 @@ void Player::DeleteFromDB(ObjectGuid playerGuid, uint32 accountId, bool updateRe
     }
 
     uint32 lowGuid = playerGuid.GetCounter();
+
+    // MCM: modules see the character before it goes (MCM_HOOK_CHAR_DELETE, Mcm/McmHooks.h)
+    {
+        McmHookCharDelete mcmHook;
+        mcmHook.size = sizeof(mcmHook);
+        mcmHook.id = MCM_HOOK_CHAR_DELETE;
+        mcmHook.account_id = accountId;
+        mcmHook.guid_low = lowGuid;
+        mcmHook.hardcore_status = data ? data->uiHardcoreStatus : 0;
+        mcmHook.final_delete = charDelete_method == 0 ? 1 : 0;
+        ScriptRegistry<WorldScript>::ForEach([&](WorldScript* script) { script->OnMcmHook(mcmHook.id, &mcmHook); });
+    }
 
     // convert corpse to bones if exist (to prevent exiting Corpse in World without DB entry)
     // bones will be deleted by corpse/bones deleting thread shortly

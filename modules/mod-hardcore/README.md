@@ -1,6 +1,6 @@
 # mod-hardcore
 
-TortoiseWoW's hardcore mode entry for the MCM vmangos core (needs core API minor 15).
+TortoiseWoW's hardcore mode entry for the MCM vmangos core (needs core API minor 21).
 
 The core holds hardcore mode itself: the status (`characters`.`mortality_status`),
 `Player::SetupHardcoreMode`, the death rules (no corpse, no resurrection, rooted ghost,
@@ -23,13 +23,27 @@ This module is the way in.
 Quest 80388 itself (MinLevel 1, MaxLevel 1, reward spell 50006 "Hardcore") and the quest
 relations of 81030 come with the world copy; no row of them is changed.
 
+- `.hcmessages <level>` is kept across relogs: the level is written to `character_variables`
+  (`PlayerVariables::HardcoreMessageLevel`, the row mod-player-state reads) with the character's
+  save and put back into the player on login.
+- The level-2 strip: from level 2 on, quest 80388 is taken out of every character's quest log
+  on level-up (Tortoise `Player.cpp:3916`).
+- Titles Still Alive (18) and Immortal (52): `character_titles` (guid, title, active), the active
+  title in `PLAYER_BYTES_3` byte 2, the addon channel `TWT_TITLES` (`TW_TITLES` requests
+  `Titles:List` and `ChangeTitle:<id>`). Still Alive is awarded when hardcore mode starts, swapped
+  for Immortal at level 60 without Inferno, and awarded on login when earned and missing.
+- Shop refunds: a hardcore death (`MCM_HOOK_PLAYER_HARDCORE_STATUS`, new status Dead) and the
+  deletion of a hardcore character (`MCM_HOOK_CHAR_DELETE`) pay every unrefunded purchase of the
+  character back into `shop_coins` and set `shop_logs.refunded`; eggs (item 92010) follow the egg
+  rules (never opened: full price, opened but not refunded: 40 tokens, refunded: nothing).
+
 ## Not ported
 
-- Tortoise's level-2 strip of quest 80388 (`RemoveQuest(80388)` on level-up).
-- The Still Alive / Immortal titles (this core has no titles).
 - Removal of the character's auctions and of mail it sent: the core's
   `AuctionHouseObject` is not exported to modules.
-- The create-screen challenge mask (entry B), `.hcmessages`, shop refunds, LFT, guild bank.
+- LFT: this core has no LFT; the older LFG queue already keeps hardcore and mortal players apart.
+- Guild bank restrictions: this core has no guild bank.
+- Tortoise's other titles (Hero of Azeroth, Cartographer, ...) and the GM `.title` command.
 
 ## Switch
 

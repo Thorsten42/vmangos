@@ -35,6 +35,8 @@ enum McmHookId : std::uint32_t
     MCM_HOOK_PLAYER_XP_RATE = 11,   // to every WorldScript before the XP of a creature kill is scaled for a Player (McmHookPlayerXpRate); a module may change the rates
     MCM_HOOK_PLAYER_PVP_STATE = 12, // to every WorldScript when Unit::SetPvP is called on a Player (McmHookPlayerPvpState); a module may change state
     MCM_HOOK_PLAYER_CAN_EQUIP = 13, // to every WorldScript when a Player equips an item and the core found no objection (McmHookPlayerCanEquip); a module may change result
+    MCM_HOOK_PLAYER_HARDCORE_STATUS = 14, // to every WorldScript after Player::SetHardcoreStatus changed the status (McmHookPlayerHardcoreStatus); return value ignored
+    MCM_HOOK_CHAR_DELETE = 15,      // to every WorldScript when Player::DeleteFromDB starts on a character, before anything is removed (McmHookCharDelete); return value ignored
     MCM_HOOK_COUNT
 };
 
@@ -111,6 +113,21 @@ struct McmHookPlayerCanEquip : McmHookArgs
     void const* item;               // Item const* being equipped, may be nullptr (an item prototype is checked)
     void const* proto;              // ItemPrototype const*
     std::uint32_t result;           // in: 0 = the item may be equipped; out: an InventoryResult (EQUIP_ERR_*) to refuse it
+};
+
+struct McmHookPlayerHardcoreStatus : McmHookArgs
+{
+    void* player;                   // Player*
+    std::uint32_t old_status;       // HARDCORE_MODE_STATUS_* before
+    std::uint32_t new_status;       // HARDCORE_MODE_STATUS_* now (the status is already stored)
+};
+
+struct McmHookCharDelete : McmHookArgs
+{
+    std::uint32_t account_id;       // the owning account, 0 when unknown
+    std::uint32_t guid_low;         // the character; it may be offline
+    std::uint32_t hardcore_status;  // HARDCORE_MODE_STATUS_* from the player cache, 0 when the character is unknown
+    std::uint32_t final_delete;     // 1 when the character's rows are removed for good (delete method 0), 0 when it is only hidden
 };
 
 struct McmHookWorldStarted : McmHookArgs
