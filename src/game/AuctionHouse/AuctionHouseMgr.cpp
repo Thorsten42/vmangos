@@ -73,6 +73,37 @@ bool AuctionHouseObject::RemoveAuction(AuctionEntry* entry)
     return false;
 }
 
+uint32 AuctionHouseObject::RemoveOwnerAuctions(uint32 ownerGuidLow)
+{
+    std::vector<AuctionEntry*> entries;
+    for (auto const& itr : AuctionsMap)
+        if (itr.second->owner == ownerGuidLow && !itr.second->bidder)
+            entries.push_back(itr.second);
+
+    for (AuctionEntry* entry : entries)
+    {
+        entry->DeleteFromDB();
+        Item* pItem = sAuctionMgr.GetAItem(entry->itemGuidLow);
+        sAuctionMgr.RemoveAItem(entry->itemGuidLow);
+        if (pItem)
+        {
+            pItem->DeleteFromDB();
+            delete pItem;
+        }
+        RemoveAuction(entry);
+        delete entry;
+    }
+    return uint32(entries.size());
+}
+
+uint32 AuctionHouseMgr::RemoveOwnerAuctions(uint32 ownerGuidLow)
+{
+    uint32 removed = 0;
+    for (auto const& house : m_vRealAuctionHouses)
+        removed += house->RemoveOwnerAuctions(ownerGuidLow);
+    return removed;
+}
+
 void AuctionHouseObject::AddAuction(AuctionEntry* ah)
 {
     MANGOS_ASSERT(ah);
