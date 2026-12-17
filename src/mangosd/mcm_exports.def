@@ -6972,3 +6972,35 @@ EXPORTS
     ?si_instance@?$Singleton@VBattleGroundMgr@@V?$SingleThreaded@VBattleGroundMgr@@@MaNGOS@@V?$OperatorNew@VBattleGroundMgr@@@3@V?$ObjectLifeTime@VBattleGroundMgr@@@3@@MaNGOS@@0PEAVBattleGroundMgr@@EA DATA
     ?InArena@Player@@QEBA_NXZ
     ?SendStartMessage@BattleGround@@UEAAXH@Z
+    ??0MailDraft@@QEAA@G_NW4LocaleConstant@@@Z
+    ??0MailDraft@@QEAA@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@0@Z
+    ??0MailDraft@@QEAA@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@I@Z
+    ??0MailDraft@@QEAA@XZ
+    ??0MailReceiver@@QEAA@PEAVPlayer@@@Z
+    ??0MailReceiver@@QEAA@PEAVPlayer@@VObjectGuid@@@Z
+    ??0MailReceiver@@QEAA@VObjectGuid@@@Z
+    ??0MailSender@@QEAA@PEAUAuctionEntry@@@Z
+    ??0MailSender@@QEAA@PEAVObject@@W4MailStationery@@@Z
+    ??0MailSender@@QEAA@W4MailMessageType@@IW4MailStationery@@@Z
+    ??1MailDraft@@QEAA@XZ
+    ?AddItem@MailDraft@@QEAAAEAV1@PEAVItem@@@Z
+    ?CloneFrom@MailDraft@@QEAAXAEBV1@@Z
+    ?GetBodyId@MailDraft@@QEBAIXZ
+    ?GetCOD@MailDraft@@QEBAIXZ
+    ?GetMailMessageType@MailSender@@QEBA?AW4MailMessageType@@XZ
+    ?GetMailTemplateId@MailDraft@@QEBAGXZ
+    ?GetMoney@MailDraft@@QEBAIXZ
+    ?GetPlayer@MailReceiver@@QEBAPEAVPlayer@@XZ
+    ?GetPlayerGuid@MailReceiver@@QEBAAEBVObjectGuid@@XZ
+    ?GetSenderId@MailSender@@QEBAIXZ
+    ?GetStationery@MailSender@@QEBA?AW4MailStationery@@XZ
+    ?GetSubject@MailDraft@@QEBAAEBV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@XZ
+    ?SendMailTo@MailDraft@@QEAAXAEBVMailReceiver@@AEBVMailSender@@W4MailCheckMask@@II@Z
+    ?SendReturnToSender@MailDraft@@QEAAXIVObjectGuid@@0@Z
+    ?SetCOD@MailDraft@@QEAAAEAV1@I@Z
+    ?SetMailTemplate@MailDraft@@QEAAAEAV1@G_N@Z
+    ?SetMoney@MailDraft@@QEAAAEAV1@I@Z
+    ?SetSubjectAndBody@MailDraft@@QEAAAEAV1@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@0@Z
+    ?SetSubjectAndBodyId@MailDraft@@QEAAAEAV1@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@I@Z
+    ?deleteIncludedItems@MailDraft@@AEAAX_N@Z
+    ?prepareItems@MailDraft@@AEAA_NPEAVPlayer@@@Z

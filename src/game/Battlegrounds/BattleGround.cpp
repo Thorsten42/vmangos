@@ -623,6 +623,23 @@ void BattleGround::RewardReputationToTeam(uint32 factionId, uint32 reputation, T
     if (!factionEntry)
         return;
 
+    // a module may set the reputation of each battleground (MCM_HOOK_BG_REPUTATION, Mcm/McmHooks.h)
+    if (McmHookWanted(MCM_HOOK_BG_REPUTATION))
+    {
+        McmHookBgReputation mcmHook;
+        McmHookInit(mcmHook, MCM_HOOK_BG_REPUTATION);
+        mcmHook.battleground = this;
+        mcmHook.bg_type_id = GetTypeID();
+        mcmHook.weekend = BattleGroundMgr::IsBgWeekend(GetTypeID()) ? 1 : 0;
+        mcmHook.faction_id = factionId;
+        mcmHook.team = teamId;
+        mcmHook.reputation = reputation;
+        McmFireHook(mcmHook);
+        reputation = mcmHook.reputation;
+        if (!reputation)
+            return;
+    }
+
     for (const auto& itr : m_players)
     {
         Player* pPlayer = sObjectMgr.GetPlayer(itr.first);
