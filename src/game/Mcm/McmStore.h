@@ -4,7 +4,7 @@
 //   struct MyState { uint32 hits = 0; };
 //   McmObjectData<MyState>(creature, "mod-x.state").hits++;      // created on first use, destroyed with the object
 //
-// Rules (the contract, MCM-ADAPTER.md "Module data"):
+// Rules (the contract, MCM-ADAPTER.md "Reserved block and store"):
 //  - the key is a string unique to the module ("<module>.<what>"); the same key on the same object is the same data;
 //  - the data is created by the module and destroyed by the core when the object is destroyed, through the destroy callback
 //    the module passed (the template does this for you with delete). Modules are never unloaded, so the callback stays valid;
