@@ -1,12 +1,10 @@
 #include "scriptPCH.h"
+#include "mcm_compat.h"
+#include "mcm_compat.h"
 #include "Utilities/EventProcessor.h"
 #include "GuardAI.h"
 #include "PetAI.h"
 #include "Language.h"
-#include "MountManager.hpp"
-#include "CompanionManager.hpp"
-#include "ToyManager.hpp"
-#include "Shop/ShopMgr.h"
 
 namespace mod_miscellaneous
 {
@@ -325,7 +323,7 @@ bool GOSelect_go_grain_sacks(Player* pPlayer, GameObject* pGo, uint32 sender, ui
         {
             if (CreatureInfo const* cInfo = sObjectMgr.GetCreatureTemplate(60323))
                 pPlayer->KilledMonster(cInfo, ObjectGuid());
-            pGo->Deactivate(150);
+            DeactivateGameObject(pGo, 150);
             // Purple smoke effect: 
             pPlayer->SummonGameObject(2000560, pGo->GetPositionX(), pGo->GetPositionY(), pGo->GetPositionZ(), 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 150, true);
         }
@@ -948,7 +946,7 @@ bool GOSelect_go_blast_powder_keg(Player* pPlayer, GameObject* pGo, uint32 sende
     if (action == GOSSIP_ACTION_INFO_DEF + 1)
     {
         pPlayer->HandleEmote(EMOTE_ONESHOT_KNEEL);
-        pGo->Deactivate(150);
+        DeactivateGameObject(pGo, 150);
         if (CreatureInfo const* cInfo = sObjectMgr.GetCreatureTemplate(60328))
             pPlayer->KilledMonster(cInfo, ObjectGuid());
     }
@@ -1757,7 +1755,7 @@ bool GossipSelect_npc_lord_crukzogg(Player* pPlayer, Creature* pCreature, uint32
     {
         pCreature->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_NOT_SELECTABLE | UNIT_FLAG_SPAWNING);
         DoAfterTime(pPlayer, 1 * IN_MILLISECONDS, [player = pPlayer, npc = pCreature]() {
-            npc->SendPlaySpellVisual(SPELL_VISUAL_KIT_DRINK);
+            npc->SendPlaySpellVisualKit(SPELL_VISUAL_KIT_DRINK);
             player->DestroyItemCount(60345, 1, true);
             player->SaveInventoryAndGoldToDB();
             });
@@ -6645,7 +6643,7 @@ bool QuestComplete_go_mysterious_mailbox(Player* player, GameObject* obj, Quest 
         if (player->IsHardcore() && player->GetLevel() < 60)
         {
             player->SetHardcoreStatus(HARDCORE_MODE_STATUS_HC60);
-            sLog.out(LOG_HARDCORE_MODE, "Player %s turned on Infernal mode by completing quest at level %u.", player->GetName(), player->GetLevel());
+            sLog.Out(LOG_BASIC, LOG_LVL_BASIC, "Player %s turned on Infernal mode by completing quest at level %u.", player->GetName(), player->GetLevel());
             return true;
         }
     }
