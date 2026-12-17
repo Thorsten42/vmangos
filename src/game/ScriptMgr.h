@@ -61,6 +61,7 @@ class SpellCaster;
 class SpellCastTargets;
 class SpellEntry;
 class Spell;
+class Totem;
 
 typedef std::multimap<uint32, ScriptInfo> ScriptMap;
 typedef std::map<uint32, ScriptMap > ScriptMapMap;
@@ -211,6 +212,9 @@ struct SpellScript
     // called in the mount check of Spell::CheckCast (SPELL_AURA_MOUNTED): a result other than SPELL_CAST_OK refuses the cast,
     // SPELL_CAST_OK allows the mount where the map does not allow mounts; no value keeps the default check
     virtual optional<SpellCastResult> OnCheckMount(Spell* /*spell*/) const { return optional<SpellCastResult>(); }
+    // Hooks below are appended (API minor 35): all keep the default behaviour.
+    // called in Spell::EffectDestroyAllTotems for each totem of the caster, before the totem is unsummoned
+    virtual void OnDestroyTotem(Spell* /*spell*/, Totem* /*totem*/) const {}
 };
 
 struct AuraScript
