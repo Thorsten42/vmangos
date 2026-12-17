@@ -5421,6 +5421,9 @@ float Unit::GetSpellCritChance(Unit const* pVictim, SpellEntry const* spellProto
     }
 
     // percent done
+    if (spell)
+        spell->OnSpellCritChanceCalculate(pVictim, critChance);
+
     // only players use intelligence for critical chance computations
     if (Player* modOwner = GetSpellModOwner())
         modOwner->ApplySpellMod(spellProto->Id, SPELLMOD_CRITICAL_CHANCE, critChance, spell);

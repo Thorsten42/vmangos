@@ -176,6 +176,33 @@ struct SpellScript
     virtual void OnSummon(Spell* /*spell*/, GameObject* /*summon*/) const {}
     // called from dispel effect handler if we successfully remove a debuff
     virtual void OnSuccessfulDispel(Spell* /*spell*/, SpellEffectIndex /*effIdx*/) const {}
+    // Hooks below are appended (API minor 22): all are no-op by default.
+    // called at the end of Spell::finish for success and failure (OnSuccessfulFinish is success only)
+    virtual void OnFinish(Spell* /*spell*/, bool /*ok*/) const {}
+    // called when a finisher spent combo points, before they are cleared
+    virtual void OnComboPointsSpent(Spell* /*spell*/, uint8 /*comboPoints*/) const {}
+    // called after the target list of an effect was resolved, allows editing the list
+    virtual void OnTargetMapFilled(Spell* /*spell*/, SpellEffectIndex /*effIdx*/, uint32 /*targetMode*/, std::list<Unit*>& /*targets*/) const {}
+    // called at the end of Spell::Prepare proc flag setup
+    virtual void OnPrepareProcFlags(Spell* /*spell*/, bool& /*canTrigger*/, uint32& /*procAttacker*/, uint32& /*procVictim*/) const {}
+    // called in Spell::DoAllEffectOnTarget right before the proc system is fed (heal, damage, dispel)
+    virtual void OnBeforeProc(Spell* /*spell*/, Unit* /*target*/, SpellMissInfo /*missInfo*/, uint32& /*procAttacker*/, uint32& /*procVictim*/, uint32& /*procEx*/, bool& /*triggerWeaponProcs*/) const {}
+    // called after a heal landed, gain is the effective heal (overheal excluded)
+    virtual void OnAfterHeal(Spell* /*spell*/, Unit* /*target*/, uint32 /*heal*/, int32 /*gain*/, bool /*crit*/) const {}
+    // called in the school damage and weapon damage effect handlers before the damage is added, damage may be modified
+    virtual void OnEffectDamageCalculate(Spell* /*spell*/, SpellEffectIndex /*effIdx*/, float& /*damage*/) const {}
+    // called in the heal effect handler before bonuses, return false to skip the default heal
+    virtual bool OnEffectHealCalculate(Spell* /*spell*/, SpellEffectIndex /*effIdx*/, int32& /*heal*/) const { return true; }
+    // called after the effect handler ran (counterpart of OnEffectExecute)
+    virtual void OnEffectExecuted(Spell* /*spell*/, SpellEffectIndex /*effIdx*/) const {}
+    // called when the crit chance of the spell is calculated, before spell mods
+    virtual void OnSpellCritChanceCalculate(Spell* /*spell*/, Unit const* /*victim*/, float& /*critChance*/) const {}
+    // called in Spell::CalculatePowerCost, a returned value replaces the cost
+    virtual optional<uint32> OnCalculatePowerCost(SpellEntry const* /*spellInfo*/, Unit* /*caster*/, Spell* /*spell*/, Item* /*castItem*/) const { return optional<uint32>(); }
+    // called in Spell::TakePower, return false to skip taking power
+    virtual bool OnTakePower(Spell* /*spell*/) const { return true; }
+    // called in Spell::TakeAmmo, return false to skip taking ammo
+    virtual bool OnTakeAmmo(Spell* /*spell*/) const { return true; }
 };
 
 struct AuraScript

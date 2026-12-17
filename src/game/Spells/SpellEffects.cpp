@@ -310,7 +310,13 @@ void Spell::EffectSchoolDMG(SpellEffectIndex effect_idx)
     if (unitTarget && unitTarget->IsAlive())
     {
         // MCM: rows of a module (spell_damage_falloff) change the damage of a spell without a script (Mcm/McmExtensions.h)
-        if (!m_spellScript)
+        if (m_spellScript)
+        {
+            float scriptDamage = float(damage);
+            m_spellScript->OnEffectDamageCalculate(this, effect_idx, scriptDamage);
+            damage = int32(scriptDamage);
+        }
+        else
             damage = int32(McmSpellDamage(this, unitTarget, effect_idx, float(damage)));
 
         if (damage >= 0)
@@ -1813,6 +1819,14 @@ void Spell::EffectHeal(SpellEffectIndex effIdx)
             return;
 
         float addhealth = damage;
+        if (m_spellScript)
+        {
+            int32 scriptHeal = damage;
+            if (!m_spellScript->OnEffectHealCalculate(this, effIdx, scriptHeal))
+                return;
+            addhealth = float(scriptHeal);
+        }
+
         addhealth = caster->SpellHealingBonusDone(unitTarget, m_spellInfo, effIdx, addhealth, HEAL, 1, this);
         addhealth = unitTarget->SpellHealingBonusTaken(caster, m_spellInfo, effIdx, addhealth, HEAL, 1, this);
 
@@ -3519,6 +3533,9 @@ void Spell::EffectWeaponDmg(SpellEffectIndex effIdx)
         bonus = m_casterUnit->SpellDamageBonusDone(unitTarget, m_spellInfo, effIdx, bonus, SPELL_DIRECT_DAMAGE);
         bonus = unitTarget->SpellDamageBonusTaken(m_casterUnit, m_spellInfo, effIdx, bonus, SPELL_DIRECT_DAMAGE);
     }
+
+    if (m_spellScript)
+        m_spellScript->OnEffectDamageCalculate(this, effIdx, bonus);
 
     // prevent negative damage
     m_damage += bonus > 0.f ? bonus : 0.f;
