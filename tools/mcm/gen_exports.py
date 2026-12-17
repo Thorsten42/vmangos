@@ -1,23 +1,43 @@
 #!/usr/bin/env python3
 """Generate the export list of the host executable (Windows) from the core's static libraries.
 
-The API a module may call is the list of classes in --classes (one name per line, '#' comments); every public member of a
+The API a module may call is the list of classes in --classes (one name per line, '#' comments); every member of a
 listed class that a library defines is exported, plus the vtable of the class (modules derive from some of them) and the
-Singleton<T>::Instance of a listed class. Nothing else is exported: the list of classes IS the reviewed API surface.
+Singleton<T>::Instance of a listed class. Besides the classes, --symbols lists free functions and namespace-level
+variables a module may use (reviewed, one per line):
+  name              a free function or variable of the global namespace, every overload / the variable (matched in the libraries)
+  Ns::name          the same inside a namespace (Ns::Inner::name nests)
+  =<mangled> [DATA] one symbol taken literally (a single member, a single overload, or one the host executable itself defines)
 
-  dumpbin /linkermember:1 game.lib > game.syms        (once per library, from a VS prompt)
-  gen_exports.py --classes modules/mcm_export_classes.txt [--symbols modules/mcm_export_symbols.txt] --out src/mangosd/mcm_exports.def game.syms shared.syms ...
+The committed list is append-only: every entry already in --out is kept (pinned) as long as the symbol still exists in
+the core, whether or not the rules above select it. An entry whose symbol no longer exists in any library (renamed,
+removed) is reported and the run refuses to write unless --drop-gone is given; a lambda instantiation, which no module
+can import, is dropped by itself when its hash changes. Output is sorted and deterministic for the same libraries and lists.
 
-Besides the classes, --symbols lists free functions and namespace-level variables a module may use (reviewed, one per line):
-  name             a free function or variable of the global namespace, every overload / the variable (matched in the libraries)
-  Ns::name         the same inside a namespace (Ns::Inner::name nests)
-  =<mangled> [DATA] a symbol the host executable itself defines (not in any library), taken literally
+  # regenerate (from the build directory of a Release build; runs dumpbin itself)
+  gen_exports.py --classes modules/mcm_export_classes.txt --symbols modules/mcm_export_symbols.txt \
+      --out src/mangosd/mcm_exports.def --build-dir <build> [--config Release]
+  # the same from saved dumps (dumpbin /linkermember:1 x.lib > x.syms, once per library; all of CORE_LIBS)
+  gen_exports.py --classes ... --symbols ... --out src/mangosd/mcm_exports.def game.syms shared.syms ...
+  # check: fail when the committed list lacks a core symbol that a built module needs (the undefined externals of
+  # its object files); writes nothing
+  gen_exports.py --classes ... --symbols ... --out src/mangosd/mcm_exports.def --build-dir <build> --check
 """
-import argparse, re, sys
+import argparse, glob, os, re, shutil, subprocess, sys
 
-# header-only fingerprint helpers: inline in abi_layout.h on purpose, so each side computes them from the headers it saw.
-# A copy the core's library happens to carry out of line is not API.
+# header-only helpers: inline on purpose, so each side computes them from the headers it saw (abi_layout.h fingerprints,
+# the McmHookCall.h call-site wrappers). A copy the core's library happens to carry out of line (the optimizer did not
+# inline one call) is not API: selecting it would make the list depend on inlining decisions.
 HEADER_ONLY = {'McmAbiStrict', 'McmHookEnumHash', 'McmToolchainTag'}
+HEADER_ONLY_SCAN = ('src/game/Mcm/*.h',)          # plus every 'inline <type> Mcm<Name>(' found in these headers
+
+# the static libraries of the host executable (src/mangosd links them), relative to the build directory
+CORE_LIBS = ('src/game/{c}/game.lib', 'src/scripts/{c}/scripts.lib', 'src/shared/{c}/shared.lib',
+             'src/framework/{c}/framework.lib', 'dep/g3dlite/{c}/g3dlite.lib', 'dep/gsoap/{c}/gsoap.lib',
+             'dep/recastnavigation/Detour/{c}/Detour.lib', 'dep/cpptrace/{c}/cpptrace.lib', 'dep/src/zlib/{c}/zlib.lib',
+             'modules/{c}/modules.lib')
+EXE_OBJS = 'src/mangosd/mangosd.dir/{c}/*.obj'     # what the executable defines itself (Main.cpp ...)
+MODULE_OBJS = 'modules/mod_*.dir/{c}'              # one directory of object files per dynamic module
 
 def class_of(sym):
     """('Class', is_data) when sym is a member / vtable of a plain class, else None."""
@@ -55,47 +75,190 @@ def free_symbol(sym, wanted):
     full = '::'.join(list(reversed(ns)) + [m.group(1)])
     return full if full in wanted else None
 
+def is_lambda(sym):
+    return '<lambda_' in sym
+
+def find_dumpbin():
+    exe = os.environ.get('DUMPBIN') or shutil.which('dumpbin')
+    if exe:
+        return exe
+    hits = glob.glob('C:/Program Files*/Microsoft Visual Studio/*/*/VC/Tools/MSVC/*/bin/Hostx64/x64/dumpbin.exe')
+    if not hits:
+        sys.exit('dumpbin not found: run from a VS prompt or set DUMPBIN')
+    return sorted(hits, key=lambda p: [int(x) if x.isdigit() else x for x in re.split(r'(\d+)', p)])[-1]
+
+def dumpbin(args):
+    return subprocess.run([find_dumpbin(), '/nologo'] + args, capture_output=True, text=True, errors='replace',
+                          check=True).stdout
+
+def lib_symbols(text):
+    """public C++ symbols of a library (dumpbin /linkermember:1) or of object files (dumpbin /symbols, defined externals)"""
+    out = set()
+    for line in text.splitlines():
+        m = re.match(r'\s+[0-9A-Fa-f]+\s+(\?\S+)\s*$', line)
+        if m:
+            out.add(m.group(1))
+            continue
+        m = re.match(r'\s*[0-9A-Fa-f]+\s+[0-9A-Fa-f]+\s+(SECT[0-9A-Fa-f]+|ABS)\s.*\bExternal\s+\|\s+(\?\S+)', line)
+        if m:
+            out.add(m.group(2))
+    return out
+
+def obj_symbols(text):
+    """(defined, undefined) external C++ symbols of object files (dumpbin /symbols)"""
+    defined, undef = set(), set()
+    for line in text.splitlines():
+        m = re.match(r'\s*[0-9A-Fa-f]+\s+[0-9A-Fa-f]+\s+(UNDEF|SECT[0-9A-Fa-f]+|ABS)\s.*\b(?:External|WeakExternal)\s+\|\s+(\?\S+)', line)
+        if m:
+            (undef if m.group(1) == 'UNDEF' else defined).add(m.group(2))
+    return defined, undef
+
+def objs_symbols(objs):
+    defined, undef = set(), set()
+    for i in range(0, len(objs), 40):               # keep the command line short
+        d, u = obj_symbols(dumpbin(['/symbols'] + objs[i:i + 40]))
+        defined |= d
+        undef |= u
+    return defined, undef
+
+def header_only_names(root):
+    names = set(HEADER_ONLY)
+    for pat in HEADER_ONLY_SCAN:
+        for h in sorted(glob.glob(os.path.join(root, pat))):
+            text = open(h, encoding='utf-8', errors='replace').read()
+            for m in re.finditer(r'^[ \t]*inline\s+[\w:<>\s\*&]+?\b(Mcm\w+)\s*\(', text, re.M):
+                names.add(m.group(1))
+    return names
+
+def read_def(path):
+    """{symbol: is_data} of a .def file (empty when it does not exist)"""
+    out = {}
+    if not os.path.exists(path):
+        return out
+    for line in open(path, encoding='utf-8'):
+        line = line.split(';', 1)[0].strip()
+        if not line or line == 'EXPORTS':
+            continue
+        parts = line.split()
+        out[parts[0]] = len(parts) > 1 and parts[1] == 'DATA'
+    return out
+
 def main():
-    ap = argparse.ArgumentParser()
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--classes', required=True)
     ap.add_argument('--symbols')
-    ap.add_argument('--out', required=True)
-    ap.add_argument('syms', nargs='+')
+    ap.add_argument('--out', required=True, help='the committed .def: read (pinned entries) and rewritten')
+    ap.add_argument('--build-dir', help='build directory: dump the core libraries (and for --check the modules) with dumpbin')
+    ap.add_argument('--config', default='Release')
+    ap.add_argument('--drop-gone', action='store_true', help='drop entries whose symbol no longer exists in the core')
+    ap.add_argument('-v', '--verbose', action='store_true', help='list the pinned and the new entries')
+    ap.add_argument('--check', action='store_true', help='write nothing; fail when the committed list lacks a symbol a module needs')
+    ap.add_argument('--root', default=os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')),
+                    help='source root for the header-only scan (default: this script\'s repository)')
+    ap.add_argument('syms', nargs='*', help='saved dumpbin outputs (instead of --build-dir)')
     a = ap.parse_args()
+    if not a.syms and not a.build_dir:
+        ap.error('give --build-dir or saved dumpbin outputs')
+    if a.check and not a.build_dir:
+        ap.error('--check needs --build-dir (the modules\' object files)')
+
     classes = {l.split('#')[0].strip() for l in open(a.classes, encoding='utf-8')} - {''}
-    wanted, literal = set(), []
+    wanted, literal = set(), {}
     if a.symbols:
         for l in open(a.symbols, encoding='utf-8'):
             l = l.split('#')[0].strip()
             if l.startswith('='):
-                literal.append(l[1:].strip())
+                sym, _, flag = l[1:].strip().partition(' ')
+                literal[sym] = flag.strip() == 'DATA'
             elif l:
                 wanted.add(l)
-    out = {}
-    for f in a.syms:
-        for line in open(f, encoding='utf-8', errors='replace'):
-            m = re.match(r'\s+[0-9A-Fa-f]+\s+(\?\S+)\s*$', line)           # dumpbin /linkermember:1 of a library
-            if not m:
-                m = re.search(r'External\s+\|\s+(\?\S+)', line)               # dumpbin /symbols of an object file
-            if not m:
-                continue
-            s = m.group(1)
-            c = class_of(s)
-            if c and (c[0] in classes or c[0] == 'Mcm'):
-                out[s] = c[1]
-            elif singleton_of(s) in classes:
-                out[s] = s.startswith('?si_')
-            else:
-                f = free_symbol(s, wanted)
-                if f:
-                    out[s] = s[len(s.split('@@', 1)[0]) + 2:][:1] == '3'      # '3' after the name = variable
-    for l in literal:
-        sym, _, flag = l.partition(' ')
-        out[sym] = flag.strip() == 'DATA'
-    with open(a.out, 'w', newline='\n') as o:
-        o.write('; generated by tools/mcm/gen_exports.py from modules/mcm_export_classes.txt - do not edit, regenerate\nEXPORTS\n')
-        for s in sorted(out):
-            o.write('    %s%s\n' % (s, ' DATA' if out[s] else ''))
-    print('%d exports from %d classes' % (len(out), len(classes)))
+    HEADER_ONLY.update(header_only_names(a.root))
 
-main()
+    core = set()                      # every public C++ symbol of the core's libraries: what the rules select from
+    exe = set()                       # what mangosd's own objects define; only to tell a gone entry, never selected
+                                      # (they carry out-of-line copies of header inlines the optimizer happened to keep)
+    if a.build_dir:
+        for rel in CORE_LIBS:
+            lib = os.path.join(a.build_dir, rel.format(c=a.config))
+            if not os.path.exists(lib):
+                sys.exit('missing library %s (build the core first)' % lib)
+            core |= lib_symbols(dumpbin(['/linkermember:1', lib]))
+        exe_objs = sorted(glob.glob(os.path.join(a.build_dir, EXE_OBJS.format(c=a.config))))
+        if exe_objs:
+            exe = objs_symbols(exe_objs)[0]
+    for f in a.syms:
+        core |= lib_symbols(open(f, encoding='utf-8', errors='replace').read())
+
+    selected = {}
+    for s in sorted(core):
+        if is_lambda(s):              # a lambda's type is local to its translation unit: no module can name it
+            continue
+        c = class_of(s)
+        if c and (c[0] in classes or c[0] == 'Mcm'):
+            selected[s] = c[1]
+        elif singleton_of(s) in classes:
+            selected[s] = s.startswith('?si_')
+        elif free_symbol(s, wanted):
+            selected[s] = s[len(s.split('@@', 1)[0]) + 2:][:1] == '3'      # '3' after the name = variable
+    selected.update(literal)          # literal lines are taken as written (the executable may define them)
+
+    committed = read_def(a.out)
+    gone = sorted(s for s in committed if s not in core and s not in exe and s not in literal)
+    gone_lambda = [s for s in gone if is_lambda(s)]
+    gone_other = [s for s in gone if not is_lambda(s)]
+    pinned = sorted(s for s in committed if s not in selected and s not in gone)
+    new = sorted(s for s in selected if s not in committed)
+
+    result = dict(selected)
+    for s in committed:
+        result.setdefault(s, committed[s])
+    dropped = gone if a.drop_gone else gone_lambda
+    for s in dropped:
+        result.pop(s, None)
+
+    print('%d entries: %d selected by the lists (%d classes, %d names, %d literal), %d pinned (only in %s), %d new, %d gone'
+          % (len(result), len(selected), len(classes), len(wanted), len(literal), len(pinned), os.path.basename(a.out),
+             len(new), len(gone)))
+    if a.verbose:
+        for s in pinned:
+            print('  pinned: %s' % s)
+        for s in new:
+            print('  new: %s' % s)
+    for s in gone_lambda:
+        print('  gone (lambda instantiation, dropped): %s' % s)
+    for s in gone_other:
+        print('  gone (not in the core%s): %s' % (', dropped' if a.drop_gone else '', s))
+
+    if a.check:
+        missing = {}
+        for d in sorted(glob.glob(os.path.join(a.build_dir, MODULE_OBJS.format(c=a.config)))):
+            mod = os.path.basename(os.path.dirname(d))[len('mod_'):-len('.dir')]
+            objs = sorted(glob.glob(os.path.join(d, '*.obj')))
+            if not objs:
+                continue
+            defined, undef = objs_symbols(objs)
+            for s in sorted((undef - defined) & (core | exe)):
+                if s not in committed:
+                    missing.setdefault(s, []).append(mod)
+        if not a.verbose:
+            for s in new:
+                print('  new on regeneration: %s' % s)
+        for s in sorted(missing):
+            print('  MISSING (needed by %s): %s' % (', '.join(missing[s]), s))
+        if missing:
+            print('check FAILED: %d core symbols that modules need are not in %s' % (len(missing), a.out))
+            return 1
+        print('check passed: every core symbol the built modules need is in %s' % a.out)
+        return 0
+
+    if gone_other and not a.drop_gone:
+        print('refusing to write: %d entries no longer exist in the core (renamed or removed?); look at them, then rerun with --drop-gone'
+              % len(gone_other))
+        return 2
+    with open(a.out, 'w', newline='\n') as o:
+        o.write('; generated by tools/mcm/gen_exports.py (append-only: existing entries are kept) - do not edit, regenerate\nEXPORTS\n')
+        for s in sorted(result):
+            o.write('    %s%s\n' % (s, ' DATA' if result[s] else ''))
+    return 0
+
+sys.exit(main())
