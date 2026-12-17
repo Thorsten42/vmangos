@@ -18,6 +18,7 @@
 
 #include "PetEventAI.h"
 #include "Pet.h"
+#include "Mcm/McmHookCall.h"
 
 PetEventAI::PetEventAI(Creature* pCreature) : CreatureEventAI(pCreature)
 {}
@@ -35,6 +36,17 @@ void PetEventAI::MoveInLineOfSight(Unit* pWho)
     // TortoiseWoW: hardcore characters' login and transport immunity
     if (m_creature->GetVictim() || pWho->HasHCImmunity())
         return;
+    if (McmHookWanted(MCM_HOOK_CREATURE_CAN_AGGRO))
+    {
+        McmHookCreatureCanAggro mcmHook;
+        McmHookInit(mcmHook, MCM_HOOK_CREATURE_CAN_AGGRO);
+        mcmHook.creature = m_creature;
+        mcmHook.target = pWho;
+        mcmHook.stage = 2;
+        McmFireHook(mcmHook);
+        if (mcmHook.result)
+            return;
+    }
 
     //Check for OOC LOS Event
     if (!m_bEmptyList)

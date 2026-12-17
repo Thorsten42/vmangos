@@ -4431,7 +4431,7 @@ EXPORTS
     ?LoadAreaTriggerScripts@ScriptMgr@@QEAAXXZ
     ?LoadAreaTriggerTeleports@ObjectMgr@@QEAAXXZ
     ?LoadAreaTriggers@ObjectMgr@@QEAAXXZ
-    ?LoadAura@Player@@AEAAXAEAUAuraSaveStruct@@I@Z
+    ?LoadAura@Player@@QEAAXAEAUAuraSaveStruct@@I@Z
     ?LoadBattlegroundEntranceTriggers@ObjectMgr@@QEAAXXZ
     ?LoadBroadcastTextLocales@ObjectMgr@@QEAAXXZ
     ?LoadBroadcastTexts@ObjectMgr@@QEAAXXZ
@@ -4680,6 +4680,7 @@ EXPORTS
     ?McmRunAreaTriggerHooks@@YAXPEAVPlayer@@I@Z
     ?McmRunEarlyModuleLoader@@YAXXZ
     ?McmRunScriptCommand@@YA_NPEAVMap@@AEBUScriptInfo@@PEAVWorldObject@@2@Z
+    ?McmWantHook@@YAXI@Z
     ?McmRunScriptLoaders@@YAXXZ
     ?McmScriptCommandCheck@@YA_NAEBUScriptInfo@@PEBD@Z
     ?McmScriptCommandKnown@@YA_NI@Z
@@ -5210,7 +5211,7 @@ EXPORTS
     ?SatisfyQuestTimed@Player@@QEBA_NPEBVQuest@@_N@Z
     ?Save@InstanceData@@UEAAPEBDXZ
     ?SaveAllPlayers@ObjectAccessor@@QEAAXXZ
-    ?SaveAura@Player@@AEAA_NPEBVSpellAuraHolder@@AEAUAuraSaveStruct@@@Z
+    ?SaveAura@Player@@QEAA_NPEBVSpellAuraHolder@@AEAUAuraSaveStruct@@@Z
     ?SaveCreatureRespawnTime@MapPersistentState@@QEAAXI_J@Z
     ?SaveGORespawnTime@MapPersistentState@@QEAAXI_J@Z
     ?SaveGoldToDB@Player@@QEAAXXZ
@@ -6710,13 +6711,8 @@ EXPORTS
     ?ApplyRaceChange@Player@@QEAA_NEEII@Z
     ?ChangeRace@Player@@QEAA_NEEII@Z
     ?IsEnabled@Pet@@QEBA_NXZ
-    ?IsIgnoringTitles@Player@@QEBA_NXZ
     ?MoneyToString@@YA?AV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@I@Z
     ?RemoveTransmogsToItem@Player@@QEAAXI@Z
-    ?RemoveWorldBuffsIfAlreadySuspended@Player@@QEAAXXZ
-    ?RestoreSuspendedWorldBuffs@Player@@QEAA_NXZ
-    ?SetIgnoringTitles@Player@@QEAAX_N@Z
-    ?SuspendWorldBuffs@Player@@QEAA_NXZ
     ?sTalentStore@@3V?$DBCStorage@UTalentEntry@@@@A DATA
     ?sTalentTabStore@@3V?$DBCStorage@UTalentTabEntry@@@@A DATA
     ?McmPlayerXpRates@@YAXPEBVPlayer@@IAEAM11@Z

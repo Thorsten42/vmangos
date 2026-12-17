@@ -7,7 +7,11 @@
 //  - every args struct starts with McmHookArgs; size is sizeof of the struct the CORE built. A module reads a field only
 //    when size covers it (a newer core appends fields, never reorders), and ignores an id it does not know (returns false);
 //  - the hook ids are append-only and listed here; adding one is a minor bump, changing the meaning of one is a major;
-//  - the return value means "I handled it"; what the core does with it is part of the hook's description below.
+//  - the return value means "I handled it"; what the core does with it is part of the hook's description below;
+//  - guarded hooks (MCM_HOOK_PLAYER_HONOR_RANK_DISPLAY and every later id): the core builds and sends the args only after a module
+//    asked for the id with McmWantHook(id), at registration (before the world starts). Without one the call site costs one array
+//    read, and the core does what it did before the hook existed. Every field a module does not set stays as the core filled it
+//    (a "result" / "veto" / "keep" field starts at 0 = the core's own way).
 #ifndef MANGOS_MCM_HOOKS_H
 #define MANGOS_MCM_HOOKS_H
 
@@ -18,6 +22,11 @@ struct McmHookArgs
     std::uint32_t size;
     std::uint32_t id;
 };
+
+#define MCM_HOOK_WANT_LIMIT 256
+
+// A module asks the core to dispatch a guarded hook id (exported; call it while registering). Unknown ids are ignored.
+void McmWantHook(std::uint32_t id);
 
 enum McmHookId : std::uint32_t
 {
@@ -37,6 +46,30 @@ enum McmHookId : std::uint32_t
     MCM_HOOK_PLAYER_CAN_EQUIP = 13, // to every WorldScript when a Player equips an item and the core found no objection (McmHookPlayerCanEquip); a module may change result
     MCM_HOOK_PLAYER_HARDCORE_STATUS = 14, // to every WorldScript after Player::SetHardcoreStatus changed the status (McmHookPlayerHardcoreStatus); return value ignored
     MCM_HOOK_CHAR_DELETE = 15,      // to every WorldScript when Player::DeleteFromDB starts on a character, before anything is removed (McmHookCharDelete); return value ignored
+    // guarded (McmWantHook) from here on
+    MCM_HOOK_PLAYER_HONOR_RANK_DISPLAY = 16, // HonorMgr::Update before the rank byte (PLAYER_BYTES_3) and the honor bar are written (McmHookPlayerHonorRankDisplay); a module may change rank or keep both fields as they are
+    // the veto hooks below: result / veto != 0 stops what the core was about to do; the module has told the client (the core sends nothing more)
+    MCM_HOOK_PLAYER_CAN_GROUP_INVITE = 17,  // GroupHandler: invite (stage 0), invite into the inviter's existing group (1), accept (2) (McmHookPlayerCanGroupInvite)
+    MCM_HOOK_PLAYER_CAN_TRADE = 18,         // TradeHandler: before a trade opens between two players (McmHookPlayerCanTrade)
+    MCM_HOOK_PLAYER_CAN_SEND_MAIL = 19,     // MailHandler: a mail with money, COD or an item, before the receiver is looked up (McmHookPlayerCanSendMail)
+    MCM_HOOK_PLAYER_CAN_USE_AUCTION = 20,   // AuctionHouseHandler: the auctioneer is clicked (McmHookPlayerCanUseAuction)
+    MCM_HOOK_AUCTION_MAIL_SEND = 21,        // AuctionHouse: before an auction mail to a character (McmHookAuctionMailSend); skip != 0 = no mail
+    MCM_HOOK_LFG_MATCH_KEY = 22,            // LFGMgr: a player or a group leader joins the queue (McmHookLfgMatchKey); only equal keys are matched
+    MCM_HOOK_UNIT_CAN_TARGET = 23,          // spell targeting and attack validity between players (McmHookUnitCanTarget)
+    MCM_HOOK_CREATURE_CAN_AGGRO = 24,       // creature AI, guards and creature casts on a unit (McmHookCreatureCanAggro)
+    MCM_HOOK_PLAYER_ENV_DAMAGE = 25,        // environmental damage, mirror timers, falls (McmHookPlayerEnvDamage)
+    MCM_HOOK_PLAYER_GRACE_EVENT = 26,    // notification: a moment after which the core may give a character a short grace (falls, aggro): a transport teleport, a move on a transport, a lost socket (McmHookPlayerGraceEvent)
+    MCM_HOOK_PLAYER_DISCONNECT_TIMER = 27,  // WorldSession: a lost socket keeps the character in the world this long (McmHookPlayerDisconnectTimer)
+    MCM_HOOK_GM_COMMAND_TARGET = 28,        // GM commands that hurt or remove a player (.damage, .die, .fear, .kick) (McmHookGmCommandTarget)
+    MCM_HOOK_PINFO_EXTRA_LINE = 29,         // .pinfo: after the guild line; a module prints lines of its own (McmHookPinfoExtraLine)
+    MCM_HOOK_PLAYER_CHAT_UNKNOWN_TYPE = 30, // ChatHandler: a chat type the core does not handle (McmHookPlayerChatUnknownType); handled != 0 = no error log
+    MCM_HOOK_PLAYER_BUILD_REPOP = 31,       // Player::BuildPlayerRepop after the ghost form (McmHookPlayerBuildRepop); no_corpse != 0 = the core stops there, dead without a corpse
+    MCM_HOOK_PLAYER_CAN_RESURRECT = 32,     // Player::ResurrectPlayer start (McmHookPlayerCanResurrect)
+    MCM_HOOK_PLAYER_RELEASE_WINDOW = 33,    // Player::KillPlayer (McmHookPlayerReleaseWindow); no_release != 0 = the client shows no release button
+    MCM_HOOK_PLAYER_CAN_TAKE_QUEST = 34,    // quests: may take (stage 0), PvP flag on accept (1), details shown (2) (McmHookPlayerCanTakeQuest)
+    MCM_HOOK_PLAYER_CAN_DUEL = 35,          // DuelHandler: the duel is accepted, before it starts (McmHookPlayerCanDuel)
+    MCM_HOOK_UNIT_DEAL_DAMAGE = 36,         // Unit::DealDamage before the health check (McmHookUnitDealDamage)
+    MCM_HOOK_UNIT_KILLED = 37,              // notification: Unit::Kill killed a player, after the kill rewards (McmHookUnitKilled)
     MCM_HOOK_COUNT
 };
 
@@ -128,6 +161,14 @@ struct McmHookCharDelete : McmHookArgs
     std::uint32_t guid_low;         // the character; it may be offline
     std::uint32_t hardcore_status;  // HARDCORE_MODE_STATUS_* from the player cache, 0 when the character is unknown
     std::uint32_t final_delete;     // 1 when the character's rows are removed for good (delete method 0), 0 when it is only hidden
+    std::uint32_t force_final;      // in: 0; out: 1 = remove the rows for good even where the core would only hide the character
+};
+
+struct McmHookPlayerHonorRankDisplay : McmHookArgs
+{
+    void* player;                   // Player*
+    std::uint32_t rank;             // in: the rank the core shows (HonorRankInfo::rank); out: the rank to show
+    std::uint32_t keep;             // in: 0; out: 1 = neither the rank byte nor the honor bar is written (the client keeps what it shows)
 };
 
 struct McmHookWorldStarted : McmHookArgs
@@ -140,6 +181,180 @@ struct McmHookSpellHitUnit : McmHookArgs
     void* caster;                   // Unit* (the casting Player)
     void* target;                   // Unit* (the Player hit)
     void const* spell_info;         // SpellEntry const*
+};
+
+
+struct McmHookPlayerCanGroupInvite : McmHookArgs
+{
+    void* player;                   // Player*: the inviter (stage 0, 1) or the one who accepts (stage 2)
+    void* target;                   // Player*: the invited (stage 0, 1); stage 2: the same as player
+    void* group;                    // Group*: the group joined (stage 1, 2), nullptr at stage 0
+    std::uint32_t stage;            // 0 invite, 1 invite into an existing group, 2 accept
+    std::uint32_t result;           // out: 1 = refused
+};
+
+struct McmHookPlayerCanTrade : McmHookArgs
+{
+    void* player;                   // Player*: the one who opens the trade
+    void* other;                    // Player*
+    std::uint32_t result;           // out: 1 = refused
+};
+
+struct McmHookPlayerCanSendMail : McmHookArgs
+{
+    void* player;                   // Player*: the sender
+    std::uint64_t receiver_guid;    // ObjectGuid raw value of the receiver; it may be offline
+    std::uint32_t money;
+    std::uint32_t cod;
+    std::uint32_t has_item;         // 1 = an item is attached
+    std::uint32_t result;           // out: 1 = refused
+};
+
+struct McmHookPlayerCanUseAuction : McmHookArgs
+{
+    void* player;                   // Player*
+    std::uint64_t auctioneer_guid;  // ObjectGuid raw value
+    std::uint32_t result;           // out: 1 = refused
+};
+
+enum McmAuctionMailKind : std::uint32_t
+{
+    MCM_AUCTION_MAIL_OUTBID = 0,            // the old bidder's money back
+    MCM_AUCTION_MAIL_CANCELLED_BIDDER = 1,  // the bidder's money back when the owner cancels
+    MCM_AUCTION_MAIL_WON = 2,               // the item to the buyer
+    MCM_AUCTION_MAIL_SUCCESSFUL = 3,        // the money to the owner
+    MCM_AUCTION_MAIL_EXPIRED = 4,           // the item back to the owner
+};
+
+struct McmHookAuctionMailSend : McmHookArgs
+{
+    std::uint64_t character_guid;   // ObjectGuid raw value of the receiver; it may be offline
+    std::uint32_t kind;             // McmAuctionMailKind
+    std::uint32_t skip;             // out: 1 = no mail (what it carried is lost)
+};
+
+struct McmHookLfgMatchKey : McmHookArgs
+{
+    void* player;                   // Player*: the queued player or the group leader
+    std::uint32_t key;              // in: 0; out: players and groups are matched only with an equal key
+};
+
+struct McmHookUnitCanTarget : McmHookArgs
+{
+    void const* caster;             // WorldObject const*: the caster (stage 0, 1) or the attacker (stage 2)
+    void const* caster_player;      // Player const*: the player behind the caster (owner of a game object), may be nullptr at stage 1
+    void const* target;             // Unit const*
+    void const* spell_info;         // SpellEntry const*, nullptr at stage 2
+    std::uint32_t stage;            // 0 explicitly selected spell target, 1 friendly area target, 2 attack on a PvP-flagged player
+    std::uint32_t result;           // out: 1 = not a valid target (0: SPELL_FAILED_BAD_TARGETS, 1: left out, 2: not attackable)
+};
+
+struct McmHookCreatureCanAggro : McmHookArgs
+{
+    void const* creature;           // Creature const*
+    void const* target;             // Unit const*
+    void const* spell_info;         // SpellEntry const*, stage 4 only
+    std::uint32_t stage;            // 0 proximity aggro (BasicAI), 1 pet may attack (PetAI), 2 line of sight (PetEventAI), 3 civilian calls guards, 4 charm spell cast with CF_IGNORE_HARDCORE_TARGETS
+    std::uint32_t result;           // out: 1 = refused (stage 4: SPELL_FAILED_BAD_TARGETS)
+};
+
+struct McmHookPlayerEnvDamage : McmHookArgs
+{
+    void* player;                   // Player*
+    std::uint32_t stage;            // 0 Player::EnvironmentalDamage start, 1 mirror timer activation, 2 fall under the map, 3 fall damage computed
+    std::uint32_t type;             // stage 0: EnvironmentalDamageType, 1: MirrorTimer::Type, 2, 3: DAMAGE_FALL_TO_VOID / DAMAGE_FALL
+    std::uint32_t damage;           // stage 0, 3: in/out the damage; 1, 2: 0
+    std::uint32_t veto;             // out: 1 = no damage (0, 3), timer not active (1), only the graveyard teleport (2)
+};
+
+struct McmHookPlayerGraceEvent : McmHookArgs
+{
+    void* player;                   // Player*
+    std::uint32_t stage;            // 0 a transport teleported the player, 1 movement on a transport, 2 the socket was lost (Player::OnDisconnected; the character stays in the world)
+};
+
+struct McmHookPlayerDisconnectTimer : McmHookArgs
+{
+    void* player;                   // Player*
+    std::uint32_t timer_ms;         // in: the core's delay (120000; 10000 for a hardcore character while that code is in the core); out: the delay to use
+};
+
+struct McmHookGmCommandTarget : McmHookArgs
+{
+    void* handler;                  // ChatHandler*
+    void* target;                   // Unit*: the command's target
+    char const* command;            // "damage", "die", "fear", "kick"
+    char const* args;               // the command's arguments, may be nullptr
+    std::uint32_t result;           // out: 1 = refused; the module printed why (the core marks the error as sent)
+};
+
+struct McmHookPinfoExtraLine : McmHookArgs
+{
+    void* handler;                  // ChatHandler*
+    std::uint64_t target_guid;      // ObjectGuid raw value
+    std::uint32_t account_id;
+    std::uint32_t online;           // 1 = the character is online
+};
+
+struct McmHookPlayerChatUnknownType : McmHookArgs
+{
+    void* player;                   // Player*
+    std::uint32_t type;             // ChatMsg
+    std::uint32_t lang;             // Language
+    char const* message;
+    std::uint32_t handled;          // out: 1 = the module handled it
+};
+
+struct McmHookPlayerBuildRepop : McmHookArgs
+{
+    void* player;                   // Player*: a ghost now
+    std::uint32_t no_corpse;        // out: 1 = no corpse; the core clears the death timer, sets DEAD and stops
+};
+
+struct McmHookPlayerCanResurrect : McmHookArgs
+{
+    void* player;                   // Player*
+    std::uint32_t force;            // the core's force argument of ResurrectPlayer
+    std::uint32_t result;           // out: 1 = stays dead
+};
+
+struct McmHookPlayerReleaseWindow : McmHookArgs
+{
+    void* player;                   // Player*
+    std::uint32_t no_release;       // out: 1 = PLAYER_FIELD_BYTE_NO_RELEASE_WINDOW instead of the release timer
+};
+
+struct McmHookPlayerCanTakeQuest : McmHookArgs
+{
+    void* player;                   // Player*
+    void const* quest;              // Quest const*
+    std::uint32_t stage;            // 0 Player::CanTakeQuest, 1 a PvP quest is accepted (PvP flag), 2 quest details were sent
+    std::uint32_t msg;              // stage 0: 1 = the core would tell the player why not
+    std::uint32_t result;           // out: stage 0: 1 = cannot take; 1: 1 = no PvP flag; 2: ignored
+};
+
+struct McmHookPlayerCanDuel : McmHookArgs
+{
+    void* player;                   // Player*: the one who accepts
+    void* target;                   // Player*: the opponent
+    std::uint32_t result;           // out: 1 = refused
+};
+
+struct McmHookUnitDealDamage : McmHookArgs
+{
+    void* attacker;                 // Unit*
+    void* victim;                   // Unit*
+    void const* spell_info;         // SpellEntry const*, may be nullptr
+    std::uint32_t stage;            // 0 before the health check (damage in/out), 1 the damage would kill (veto)
+    std::uint32_t damage;           // in/out at stage 0
+    std::uint32_t veto;             // out at stage 1: 1 = no damage is dealt (DealDamage returns 0)
+};
+
+struct McmHookUnitKilled : McmHookArgs
+{
+    void* killer;                   // Unit*
+    void* victim;                   // Player*
+    void const* spell_info;         // SpellEntry const*, may be nullptr
 };
 
 #endif

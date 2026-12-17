@@ -22,6 +22,21 @@ Taken from the core:
 - `src/scripts/world/boss_omen.cpp`
 - `src/scripts/world/boss_omen.h`
 
+## Chronoboon Displacer
+
+`chronoboon_world_buffs.cpp` (moved out of the core's `Player`): the Chronoboon Displacer (83000) saves the 15 world
+buffs of the character in `character_aura_suspended` and takes them off; the Supercharged one (83001) applies them again.
+While a set is suspended, a PlayerScript (ON_UPDATE, every 3 minutes) strips the same buffs. The table belongs to the
+module (created at registration, `data/sql/characters`); the core migration 20261217130000 that first made it stays in the
+migration list so databases that applied it keep starting without an extra-migration warning.
+
+## Honor rank title masker
+
+The gossip script `title_masker` hides the honor rank title for 5 gold. The choice is the variable `IgnoreTitles` (1000) of
+mod-player-state (`character_variables`; mod-player-state copies the old `characters`.`ignore_titles` = 1 rows in once);
+`honor_rank_display.cpp` answers the core's `MCM_HOOK_PLAYER_HONOR_RANK_DISPLAY` and keeps the rank byte and the honor bar
+as they are for such a character. Without mod-player-state loaded the choice is not saved.
+
 ## The switch
 
 - **loaded**: its C++ runs, as before;

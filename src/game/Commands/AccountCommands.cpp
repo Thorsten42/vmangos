@@ -29,6 +29,7 @@
 #include "Util.h"
 #include "AsyncCommandHandlers.h"
 #include "Anticheat.h"
+#include "Mcm/McmHookCall.h"
 
 bool ChatHandler::HandleAccountCommand(char* args)
 {
@@ -509,6 +510,21 @@ bool ChatHandler::HandleKickPlayerCommand(char *args)
         SendSysMessage("Cannot kick a Hardcore Character.");
         SetSentErrorMessage(true);
         return false;
+    }
+    if (McmHookWanted(MCM_HOOK_GM_COMMAND_TARGET))
+    {
+        McmHookGmCommandTarget mcmHook;
+        McmHookInit(mcmHook, MCM_HOOK_GM_COMMAND_TARGET);
+        mcmHook.handler = this;
+        mcmHook.target = target;
+        mcmHook.command = "kick";
+        mcmHook.args = args;
+        McmFireHook(mcmHook);
+        if (mcmHook.result)
+        {
+            SetSentErrorMessage(true);
+            return false;
+        }
     }
 
     // send before target pointer invalidate

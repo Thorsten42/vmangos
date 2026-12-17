@@ -22,6 +22,8 @@ Additive (minor bump): a new exported function, a new hook id, a new capability,
 ## Hooks
 New hooks are ids of `OnMcmHook(uint32 id, void* args)`; `args` starts with its size. A module that does not know an id answers false and the core does its default. The hook enums are generated from `src/game/Mcm/*.inc`.
 
+Guarded hooks (`MCM_HOOK_PLAYER_HONOR_RANK_DISPLAY` = 16 and every later id in `src/game/Mcm/McmHooks.h`): the core builds and sends the args only when a module called the exported `McmWantHook(id)` while registering (refused once the world has started); the core side is `src/game/Mcm/McmHookCall.h` (`McmHookWanted`, `McmHookInit`, `McmFireHook`). Every out field starts at 0 = the core does what it did before the hook existed.
+
 ## Extension registries
 Script commands and conditions use ids from 1000 up (`McmRegisterScriptCommand`, `McmRegisterCondition`, `McmRegisterScriptLoader`). A duplicate id is refused, the first registration stands. The registries are sealed after the first world start hook; later registrations are refused with a log line.
 

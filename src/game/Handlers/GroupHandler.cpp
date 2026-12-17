@@ -32,6 +32,7 @@
 #include "Utilities/Random.h"
 #include "SocialMgr.h"
 #include "Util.h"
+#include "Mcm/McmHookCall.h"
 
 /* differeces from off:
     -you can uninvite yourself - is is useful
@@ -80,6 +81,17 @@ void WorldSession::HandleGroupInviteOpcode(WorldPackets::Group::GroupInvite cons
         SendPartyResult(PARTY_OP_INVITE, packet.memberName, ERR_BAD_PLAYER_NAME_S);
         SendNotification("%s", Player::HardcoreResultToString(hardcoreResult));
         return;
+    }
+    if (McmHookWanted(MCM_HOOK_PLAYER_CAN_GROUP_INVITE))
+    {
+        McmHookPlayerCanGroupInvite mcmHook;
+        McmHookInit(mcmHook, MCM_HOOK_PLAYER_CAN_GROUP_INVITE);
+        mcmHook.player = GetPlayer();
+        mcmHook.target = player;
+        mcmHook.stage = 0;
+        McmFireHook(mcmHook);
+        if (mcmHook.result)
+            return;
     }
 
     // Can't group with
@@ -131,6 +143,18 @@ void WorldSession::HandleGroupInviteOpcode(WorldPackets::Group::GroupInvite cons
             SendPartyResult(PARTY_OP_INVITE, packet.memberName, ERR_BAD_PLAYER_NAME_S);
             SendNotification("You are able to group up only with other Hardcore characters as long as the difference between your levels isn't higher than 5.");
             return;
+        }
+        if (McmHookWanted(MCM_HOOK_PLAYER_CAN_GROUP_INVITE))
+        {
+            McmHookPlayerCanGroupInvite mcmHook;
+            McmHookInit(mcmHook, MCM_HOOK_PLAYER_CAN_GROUP_INVITE);
+            mcmHook.player = GetPlayer();
+            mcmHook.target = player;
+            mcmHook.group = group;
+            mcmHook.stage = 1;
+            McmFireHook(mcmHook);
+            if (mcmHook.result)
+                return;
         }
     }
 
@@ -198,6 +222,18 @@ void WorldSession::HandleGroupAcceptOpcode(NullClientPacket const& /*packet*/)
     {
         SendNotification("You are able to group up only with other Hardcore characters as long as the difference between your levels isn't higher than 5.");
         return;
+    }
+    if (McmHookWanted(MCM_HOOK_PLAYER_CAN_GROUP_INVITE))
+    {
+        McmHookPlayerCanGroupInvite mcmHook;
+        McmHookInit(mcmHook, MCM_HOOK_PLAYER_CAN_GROUP_INVITE);
+        mcmHook.player = GetPlayer();
+        mcmHook.target = GetPlayer();
+        mcmHook.group = group;
+        mcmHook.stage = 2;
+        McmFireHook(mcmHook);
+        if (mcmHook.result)
+            return;
     }
 
     Player* leader = sObjectMgr.GetPlayer(group->GetLeaderGuid());

@@ -27,6 +27,8 @@ enum class PlayerVariables : uint32
     FreeTalentResets,
     OriginalSkinByte,
     PendingChallengeMask,
+    // not a Tortoise id: "1" = the character hides its honor rank title (mod-miscellaneous; was `characters`.`ignore_titles`)
+    IgnoreTitles = 1000,
 };
 
 namespace mod_player_state

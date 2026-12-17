@@ -38,6 +38,7 @@
 #include "MoveSpline.h"
 #include "Geometry.h"
 #include "ScriptObjects.h"
+#include "Mcm/McmHookCall.h"
 
 void WorldSession::HandleMoveWorldportAckOpcode(NullClientPacket const& /*packet*/)
 {
@@ -1099,6 +1100,14 @@ void WorldSession::HandleMoverRelocation(Unit* pMover, MovementInfo& movementInf
         // TortoiseWoW: against fall damage from transport glitches
         if (pPlayerMover && pPlayerMover->IsHardcore())
             pPlayerMover->SetHCImmunityTimer(10);
+        if (pPlayerMover && McmHookWanted(MCM_HOOK_PLAYER_GRACE_EVENT))
+        {
+            McmHookPlayerGraceEvent mcmHook;
+            McmHookInit(mcmHook, MCM_HOOK_PLAYER_GRACE_EVENT);
+            mcmHook.player = pPlayerMover;
+            mcmHook.stage = 1;
+            McmFireHook(mcmHook);
+        }
 
         if (!pMover->GetTransport())
         {
@@ -1163,7 +1172,18 @@ void WorldSession::HandleMoverRelocation(Unit* pMover, MovementInfo& movementInf
             // even after the player has been teleported away
             // TODO: discard movement packets after the player is rooted
             // TortoiseWoW: a hardcore character is only taken to the graveyard
-            if (pPlayerMover->IsAlive() && !pPlayerMover->IsHardcore())
+            bool voidVeto = false;
+            if (McmHookWanted(MCM_HOOK_PLAYER_ENV_DAMAGE))
+            {
+                McmHookPlayerEnvDamage mcmHook;
+                McmHookInit(mcmHook, MCM_HOOK_PLAYER_ENV_DAMAGE);
+                mcmHook.player = pPlayerMover;
+                mcmHook.stage = 2;
+                mcmHook.type = uint32(DAMAGE_FALL_TO_VOID);
+                McmFireHook(mcmHook);
+                voidVeto = mcmHook.veto != 0;
+            }
+            if (pPlayerMover->IsAlive() && !pPlayerMover->IsHardcore() && !voidVeto)
             {
                 if (pPlayerMover->InBattleGround())
                     pPlayerMover->EnvironmentalDamage(DAMAGE_FALL_TO_VOID, pPlayerMover->GetHealth());

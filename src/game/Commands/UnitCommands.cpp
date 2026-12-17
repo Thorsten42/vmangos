@@ -27,6 +27,7 @@
 #include "GridNotifiersImpl.h"
 #include "CellImpl.h"
 #include "Utilities/Random.h"
+#include "Mcm/McmHookCall.h"
 
 bool ChatHandler::HandleGUIDCommand(char* /*args*/)
 {
@@ -2435,6 +2436,21 @@ bool ChatHandler::HandleDamageCommand(char* args)
         SetSentErrorMessage(true);
         return false;
     }
+    if (McmHookWanted(MCM_HOOK_GM_COMMAND_TARGET))
+    {
+        McmHookGmCommandTarget mcmHook;
+        McmHookInit(mcmHook, MCM_HOOK_GM_COMMAND_TARGET);
+        mcmHook.handler = this;
+        mcmHook.target = target;
+        mcmHook.command = "damage";
+        mcmHook.args = args;
+        McmFireHook(mcmHook);
+        if (mcmHook.result)
+        {
+            SetSentErrorMessage(true);
+            return false;
+        }
+    }
 
     // flat melee damage without resistence/etc reduction
     if (!*args)
@@ -2715,6 +2731,21 @@ bool ChatHandler::HandleDieHelper(Unit* target)
             SetSentErrorMessage(true);
             return false;
         }
+        if (McmHookWanted(MCM_HOOK_GM_COMMAND_TARGET))
+        {
+            McmHookGmCommandTarget mcmHook;
+            McmHookInit(mcmHook, MCM_HOOK_GM_COMMAND_TARGET);
+            mcmHook.handler = this;
+            mcmHook.target = player;
+            mcmHook.command = "die";
+            mcmHook.args = nullptr;
+            McmFireHook(mcmHook);
+            if (mcmHook.result)
+            {
+                SetSentErrorMessage(true);
+                return false;
+            }
+        }
 
         if (player->GetInvincibilityHpThreshold())
             player->SetCheatGod(false);
@@ -2753,6 +2784,21 @@ bool ChatHandler::HandleFearCommand(char* args)
         SendSysMessage("Cannot fear a Hardcore Character.");
         SetSentErrorMessage(true);
         return false;
+    }
+    if (McmHookWanted(MCM_HOOK_GM_COMMAND_TARGET))
+    {
+        McmHookGmCommandTarget mcmHook;
+        McmHookInit(mcmHook, MCM_HOOK_GM_COMMAND_TARGET);
+        mcmHook.handler = this;
+        mcmHook.target = target;
+        mcmHook.command = "fear";
+        mcmHook.args = args;
+        McmFireHook(mcmHook);
+        if (mcmHook.result)
+        {
+            SetSentErrorMessage(true);
+            return false;
+        }
     }
 
     uint32 spellId = 0;

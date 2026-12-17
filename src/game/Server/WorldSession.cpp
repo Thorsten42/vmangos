@@ -46,6 +46,7 @@
 #include "ScriptObjects.h"
 
 #include <limits>
+#include "Mcm/McmHookCall.h"
 
 // select opcodes appropriate for processing in Map::Update context for current session state
 static bool MapSessionFilterHelper(WorldSession* session, OpcodeHandler const& opHandle)
@@ -491,6 +492,15 @@ bool WorldSession::ForcePlayerLogoutDelay()
             SetDisconnectedSession();
             // TortoiseWoW: a hardcore character leaves the world sooner
             m_disconnectTimer = GetPlayer()->IsHardcore() ? 10000 : 120000;
+            if (McmHookWanted(MCM_HOOK_PLAYER_DISCONNECT_TIMER))
+            {
+                McmHookPlayerDisconnectTimer mcmHook;
+                McmHookInit(mcmHook, MCM_HOOK_PLAYER_DISCONNECT_TIMER);
+                mcmHook.player = GetPlayer();
+                mcmHook.timer_ms = m_disconnectTimer;
+                McmFireHook(mcmHook);
+                m_disconnectTimer = mcmHook.timer_ms;
+            }
             GetPlayer()->OnDisconnected();
             GetPlayer()->SaveToDB();
             return true;

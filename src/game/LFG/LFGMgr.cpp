@@ -31,6 +31,7 @@
 #include "LFGMgr.h"
 #include "LFGQueue.h"
 #include "Opcodes.h"
+#include "Mcm/McmHookCall.h"
 
 INSTANTIATE_SINGLETON_1(LFGMgr);
 
@@ -53,6 +54,7 @@ void LFGMgr::AddToQueue(Player* leader, uint32 queueAreaID)
         groupInfo.team = leader->GetTeam();
         groupInfo.areaId = queueAreaID;
         groupInfo.isHardcore = leader->IsHardcore();
+        groupInfo.matchKey = McmLfgMatchKey(leader);
         groupInfo.playerCount = grp->GetMembersCount();
         groupInfo.groupTimer = 5 * MINUTE * IN_MILLISECONDS; // Minute timer for SMSG_MEETINGSTONE_IN_PROGRESS
 
@@ -71,6 +73,7 @@ void LFGMgr::AddToQueue(Player* leader, uint32 queueAreaID)
         playerInfo.team = leader->GetTeam();
         playerInfo.areaId = queueAreaID;
         playerInfo.isHardcore = leader->IsHardcore();
+        playerInfo.matchKey = McmLfgMatchKey(leader);
         playerInfo.hasQueuePriority = false;
         playerInfo.playerClass = leader->GetClass();
         if (sWorld.getConfig(CONFIG_BOOL_LFG_MATCHMAKING))

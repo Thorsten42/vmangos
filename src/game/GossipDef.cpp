@@ -26,6 +26,7 @@
 #include "WorldPacket.h"
 #include "WorldSession.h"
 #include "Formulas.h"
+#include "Mcm/McmHookCall.h"
 
 GossipMenu::GossipMenu(WorldSession* session) : m_session(session)
 {
@@ -474,6 +475,16 @@ void PlayerMenu::SendQuestGiverQuestDetails(Quest const* pQuest, ObjectGuid npcG
     if (Player const* pPlayer = GetMenuSession()->GetPlayer())
         if (pPlayer->IsHardcore() && pQuest->GetType() == QUEST_TYPE_PVP)
             GetMenuSession()->SendNotification("This quest will flag you for PvP.");
+    if (McmHookWanted(MCM_HOOK_PLAYER_CAN_TAKE_QUEST))
+        if (Player* pPlayer = GetMenuSession()->GetPlayer())
+        {
+            McmHookPlayerCanTakeQuest mcmHook;
+            McmHookInit(mcmHook, MCM_HOOK_PLAYER_CAN_TAKE_QUEST);
+            mcmHook.player = pPlayer;
+            mcmHook.quest = pQuest;
+            mcmHook.stage = 2;
+            McmFireHook(mcmHook);
+        }
 }
 
 void PlayerMenu::SendQuestGiverOfferReward(Quest const* pQuest, ObjectGuid npcGuid, bool EnableNext) const

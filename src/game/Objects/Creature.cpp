@@ -57,6 +57,7 @@
 #include "Utilities/Random.h"
 #include "Mcm/McmLab.h"
 #include "Mcm/McmExtensions.h"
+#include "Mcm/McmHookCall.h"
 
 uint32 CreatureData::GetRandomRespawnTime() const
 {
@@ -4022,6 +4023,21 @@ SpellCastResult Creature::TryToCast(Unit* pTarget, SpellEntry const* pSpellInfo,
         if (Player const* pPlayerTarget = pTarget->ToPlayer())
             if (pPlayerTarget->IsHardcore())
                 return SPELL_FAILED_BAD_TARGETS;
+    if ((uiCastFlags & CF_IGNORE_HARDCORE_TARGETS) && pSpellInfo->IsCharmSpell())
+    {
+        if (McmHookWanted(MCM_HOOK_CREATURE_CAN_AGGRO))
+        {
+            McmHookCreatureCanAggro mcmHook;
+            McmHookInit(mcmHook, MCM_HOOK_CREATURE_CAN_AGGRO);
+            mcmHook.creature = this;
+            mcmHook.target = pTarget;
+            mcmHook.spell_info = pSpellInfo;
+            mcmHook.stage = 4;
+            McmFireHook(mcmHook);
+            if (mcmHook.result)
+                return SPELL_FAILED_BAD_TARGETS;
+        }
+    }
 
     if (GetMotionMaster()->GetCurrentMovementGeneratorType() == TIMED_FLEEING_MOTION_TYPE)
         return SPELL_FAILED_FLEEING;

@@ -33,6 +33,7 @@
 #include "Util.h"
 #include "Chat.h"
 #include "Anticheat.h"
+#include "Mcm/McmHookCall.h"
 
 // please DO NOT use iterator++, because it is slower than ++iterator!!!
 // post-incrementation is always slower than pre-incrementation !
@@ -45,6 +46,16 @@ void WorldSession::HandleAuctionHelloOpcode(WorldPackets::AuctionHouse::AuctionH
     {
         SendNotification("Hardcore characters can not trade, nor buy on Auction House.");
         return;
+    }
+    if (McmHookWanted(MCM_HOOK_PLAYER_CAN_USE_AUCTION))
+    {
+        McmHookPlayerCanUseAuction mcmHook;
+        McmHookInit(mcmHook, MCM_HOOK_PLAYER_CAN_USE_AUCTION);
+        mcmHook.player = GetPlayer();
+        mcmHook.auctioneer_guid = packet.auctioneerGuid.GetRawValue();
+        McmFireHook(mcmHook);
+        if (mcmHook.result)
+            return;
     }
 
     Creature* unit = GetPlayer()->GetNPCIfCanInteractWith(packet.auctioneerGuid, UNIT_NPC_FLAG_AUCTIONEER);
@@ -164,6 +175,8 @@ void WorldSession::SendAuctionOutbiddedMail(AuctionEntry* auction, uint32 oldBid
     // TortoiseWoW: the bid of a character that is hardcore by now is not paid back.
     if (AuctionHouseMgr::IsHardcoreCharacter(oldBidder_guid))
         return;
+    if (McmAuctionMailSkipped(oldBidder_guid.GetRawValue(), MCM_AUCTION_MAIL_OUTBID))
+        return;
 
     // old bidder exist
     if (oldBidder || oldBidder_accId)
@@ -191,6 +204,8 @@ void WorldSession::SendAuctionCancelledToBidderMail(AuctionEntry* auction)
         bidder_accId = sObjectMgr.GetPlayerAccountIdByGUID(bidder_guid);
 
     if (AuctionHouseMgr::IsHardcoreCharacter(bidder_guid))
+        return;
+    if (McmAuctionMailSkipped(bidder_guid.GetRawValue(), MCM_AUCTION_MAIL_CANCELLED_BIDDER))
         return;
 
     // bidder exist
