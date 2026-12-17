@@ -1184,7 +1184,8 @@ void Unit::Kill(Unit* pVictim, SpellEntry const* spellProto, bool durabilityLoss
         McmFireHook(mcmHook);
     }
 
-    if (pPlayerVictim)
+    // the damage of Spirit of Redemption's own ending is no kill for honor
+    if (pPlayerVictim && !(spellProto && spellProto->Id == 27965))
         pPlayerVictim->RewardHonorOnDeath();
 
     // To be replaced if possible using ProcDamageAndSpell

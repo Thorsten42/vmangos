@@ -474,7 +474,7 @@ namespace mod_sunnyglade
                                 NodeOccupied(node, (teamIndex == 0) ? ALLIANCE : HORDE);
 
                                 bool isBGWeekend = BattleGroundMgr::IsBgWeekend(GetTypeID());
-                                RewardHonorToTeam(isBGWeekend ? 7 : 4, (teamIndex == BG_TEAM_ALLIANCE) ? ALLIANCE : HORDE);
+                                RewardBonusHonorToTeam(isBGWeekend ? 7 : 4, (teamIndex == BG_TEAM_ALLIANCE) ? ALLIANCE : HORDE, 0);
 
                                 UpdateNodeWorldState(node);
 
@@ -701,8 +701,8 @@ namespace mod_sunnyglade
                 // rewards
                 bool isBGWeekend = BattleGroundMgr::IsBgWeekend(GetTypeID());
                 RewardReputationToTeam(FACTION_TIMEWARDENS, isBGWeekend ? 150 : 75, winner);
-                RewardHonorToTeam(isBGWeekend ? 150 : 75, winner);
-                RewardHonorToTeam(isBGWeekend ? 80 : 40, loser);
+                RewardBonusHonorToTeam(isBGWeekend ? 150 : 75, winner, 0);
+                RewardBonusHonorToTeam(isBGWeekend ? 80 : 40, loser, 0);
 
                 BattleGround::EndBattleGround(winner);
             }

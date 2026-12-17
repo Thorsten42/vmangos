@@ -79,6 +79,7 @@ namespace mod_honor_rules
     float g_rateAV = 0.75f;
     float g_rateWS = 1.25f;
     float g_rateAB = 1.25f;
+    float g_rateSV = 1.25f;
     bool g_arenaCoin = true;
     bool g_capRankPoints = true;
     bool g_cityProtector = true;
@@ -86,6 +87,7 @@ namespace mod_honor_rules
     float g_repRateAV = 0.85f;
     float g_repRateWS = 1.15f;
     float g_repRateAB = 1.15f;
+    float g_repRateSV = 1.15f;
     uint32 g_abWeekendRep = 20;
 
     uint32 const SPELL_RESURRECTION_SICKNESS = 15007;
@@ -188,6 +190,7 @@ namespace mod_honor_rules
             case BATTLEGROUND_AV: rate = g_rateAV; break;
             case BATTLEGROUND_WS: rate = g_rateWS; break;
             case BATTLEGROUND_AB: rate = g_rateAB; break;
+            case BattleGroundTypeId(5): rate = g_rateSV; break;      // Sunnyglade Valley
             default: break;
         }
         hook->honor = std::max(1u, uint32(honor * rate));
@@ -301,20 +304,25 @@ namespace mod_honor_rules
     {
         Player* player = static_cast<Player*>(hook->player);
         float cp = hook->cp;
-        if (cp <= 0.0f || !player)
+        // a spell effect with 0 points still gives the least honor (1)
+        if (!player || cp < 0.0f || (cp == 0.0f && hook->type != QUEST))
         {
             hook->skip = 1;
             return;
         }
 
+        // a creature that is not a racial leader shows the first rank in the credit line, a racial leader the last
+        hook->creature_credit_rank = (HONOR_RANK_COUNT - POSITIVE_HONOR_RANK_COUNT) + 1;
+
         // a racial leader gives a fixed honor (the core's value is for the 1.12 pool)
-        if (hook->type == HONORABLE && g_racialLeaderHonor > 0.0f && hook->source)
+        if (hook->type == HONORABLE && hook->source)
             if (Creature const* creature = static_cast<Unit const*>(hook->source)->ToCreature())
                 if (creature->IsRacialLeader())
-                    cp = g_racialLeaderHonor;
-
-        // a creature that is not a racial leader shows the first rank in the credit line
-        hook->creature_credit_rank = (HONOR_RANK_COUNT - POSITIVE_HONOR_RANK_COUNT) + 1;
+                {
+                    hook->creature_credit_rank = HONOR_RANK_COUNT;
+                    if (g_racialLeaderHonor > 0.0f)
+                        cp = g_racialLeaderHonor;
+                }
 
         if (hook->type == DISHONORABLE)
         {
@@ -483,6 +491,7 @@ namespace mod_honor_rules
         {
             case BATTLEGROUND_AV: rate = g_repRateAV; break;
             case BATTLEGROUND_WS: rate = g_repRateWS; break;
+            case BattleGroundTypeId(5): rate = g_repRateSV; break;   // Sunnyglade Valley
             case BATTLEGROUND_AB:
                 rate = g_repRateAB;
                 // the only reputation of Arathi Basin is its resource tick
@@ -704,6 +713,7 @@ void Addmod_honor_rulesScripts()
     mod_honor_rules::g_rateAV = sConfig.GetFloatDefault("mod-honor-rules.BattleGround.Rate.AV", 0.75f);
     mod_honor_rules::g_rateWS = sConfig.GetFloatDefault("mod-honor-rules.BattleGround.Rate.WS", 1.25f);
     mod_honor_rules::g_rateAB = sConfig.GetFloatDefault("mod-honor-rules.BattleGround.Rate.AB", 1.25f);
+    mod_honor_rules::g_rateSV = sConfig.GetFloatDefault("mod-honor-rules.BattleGround.Rate.SV", 1.25f);
     mod_honor_rules::g_arenaCoin = sConfig.GetBoolDefault("mod-honor-rules.ArenaCoin", true);
     mod_honor_rules::g_capRankPoints = sConfig.GetBoolDefault("mod-honor-rules.CapRankPointsOnUpdate", true);
     mod_honor_rules::g_cityProtector = sConfig.GetBoolDefault("mod-honor-rules.CityProtector", true);
@@ -711,6 +721,7 @@ void Addmod_honor_rulesScripts()
     mod_honor_rules::g_repRateAV = sConfig.GetFloatDefault("mod-honor-rules.BattleGround.Rate.Reputation.AV", 0.85f);
     mod_honor_rules::g_repRateWS = sConfig.GetFloatDefault("mod-honor-rules.BattleGround.Rate.Reputation.WS", 1.15f);
     mod_honor_rules::g_repRateAB = sConfig.GetFloatDefault("mod-honor-rules.BattleGround.Rate.Reputation.AB", 1.15f);
+    mod_honor_rules::g_repRateSV = sConfig.GetFloatDefault("mod-honor-rules.BattleGround.Rate.Reputation.SV", 1.15f);
     mod_honor_rules::g_abWeekendRep = sConfig.GetIntDefault("mod-honor-rules.BattleGround.AB.WeekendReputation", 20);
     McmWantHook(MCM_HOOK_HONOR_ADD);
     McmWantHook(MCM_HOOK_HONOR_RANK);

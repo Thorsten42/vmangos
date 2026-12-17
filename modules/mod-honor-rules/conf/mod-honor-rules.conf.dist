@@ -59,6 +59,7 @@ mod-honor-rules.BattleGroundTables = 1
 mod-honor-rules.BattleGround.Rate.AV = 0.75
 mod-honor-rules.BattleGround.Rate.WS = 1.25
 mod-honor-rules.BattleGround.Rate.AB = 1.25
+mod-honor-rules.BattleGround.Rate.SV = 1.25
 
 # mod-honor-rules.SpellHonorFactor
 #     A spell that adds honor gives max(1, ceil(base points x factor)). 0 = the base points.
@@ -97,6 +98,7 @@ mod-honor-rules.BountyQuests = 1
 mod-honor-rules.BattleGround.Rate.Reputation.AV = 0.85
 mod-honor-rules.BattleGround.Rate.Reputation.WS = 1.15
 mod-honor-rules.BattleGround.Rate.Reputation.AB = 1.15
+mod-honor-rules.BattleGround.Rate.Reputation.SV = 1.15
 
 # mod-honor-rules.BattleGround.AB.WeekendReputation
 #     Reputation of an Arathi Basin resource tick while its weekend holiday is active, before the rate (0 = the core's 10).
