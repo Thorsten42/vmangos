@@ -1,0 +1,12 @@
+###################################################################################################
+# mod-spells-druid module configuration
+###################################################################################################
+
+[ModuleConf]
+
+# mod-spells-druid.Enable
+#     Register the Tortoise druid spell scripts. When 0 the module registers nothing: the core's
+#     own druid scripts (enrage, ferocious bite, swiftmend) stay bound and the other script names
+#     of the world database find no script.
+#     Default: 1
+mod-spells-druid.Enable = 1
