@@ -6737,3 +6737,6 @@ EXPORTS
     ?UpdateAI@TotemAI@@UEAAXI@Z
     ?GetTalentSpellCost@@YAII@Z
     ?GetSpellSpecific@Spells@@YA?AW4SpellSpecific@@I@Z
+    ?CalculateDuration@SpellEntry@@QEBAHPEBVWorldObject@@PEBVUnit@@PEAUAuraScript@@@Z
+    ?rand_chance@@YANXZ
+    ?sSpellItemEnchantmentStore@@3V?$DBCStorage@USpellItemEnchantmentEntry@@@@A DATA

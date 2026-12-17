@@ -46,3 +46,7 @@ MoneyToString
 =?GetCastTime@SpellEntry@@QEBAIPEBVSpellCaster@@PEAVSpell@@@Z
 # Paladin spell scripts: Spells::GetSpellSpecific (free function in a namespace)
 =?GetSpellSpecific@Spells@@YA?AW4SpellSpecific@@I@Z
+# Rogue spell scripts: SpellEntry::CalculateDuration, rand_chance, sSpellItemEnchantmentStore
+=?CalculateDuration@SpellEntry@@QEBAHPEBVWorldObject@@PEBVUnit@@PEAUAuraScript@@@Z
+=?rand_chance@@YANXZ
+=?sSpellItemEnchantmentStore@@3V?$DBCStorage@USpellItemEnchantmentEntry@@@@A DATA

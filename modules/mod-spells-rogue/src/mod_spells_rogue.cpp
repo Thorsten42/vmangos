@@ -1,0 +1,708 @@
+// Tortoise rogue spell scripts, ported to the MCM core's spell and aura script API.
+// Each struct carries the Tortoise file and line it was taken from; the bodies are the Tortoise bodies
+// with only API shims (see README.md). The names that the core's own src/scripts/spells/spell_rogue.cpp
+// registers as well (eviscerate, vanish) are registered here after the core ran its AddSC, and
+// Script::RegisterSelf stores by script id, so the module's script is the one that is bound.
+#include "scriptPCH.h"
+#include "Config/Config.h"
+#include "Item.h"
+#include "Player.h"
+#include "SpellClassMask.h"
+#include "ThreatManager.h"
+
+namespace mod_spells_rogue
+{
+
+namespace
+{
+
+// Tortoise src/scripts/spells/spell_rogue.cpp:6
+enum RogueSpells
+{
+    SPELL_ROGUE_BLACKJACK_R1                  = 14076,
+    SPELL_ROGUE_BLACKJACK_R2                  = 14094,
+    SPELL_ROGUE_BLACKJACK_DEBUFF_R1           = 52532,
+    SPELL_ROGUE_BLACKJACK_DEBUFF_R2           = 52533,
+    SPELL_ROGUE_RELENTLESS_STRIKES            = 14181,
+    SPELL_ROGUE_TASTE_FOR_BLOOD_R1            = 14174,
+    SPELL_ROGUE_TASTE_FOR_BLOOD_R2            = 14175,
+    SPELL_ROGUE_TASTE_FOR_BLOOD_TRIGGER_R1    = 52528,
+    SPELL_ROGUE_TASTE_FOR_BLOOD_TRIGGER_R2    = 52529,
+    SPELL_ROGUE_VANISH_PURGE                  = 18461,
+    SPELL_ROGUE_BLADE_FLURRY_TRIGGER          = 22482,
+    SPELL_ROGUE_CLEAN_ESCAPE_TRIGGER          = 23583,
+    SPELL_ROGUE_HONOR_AMONG_THIEVES_TRIGGER   = 52513,
+    SPELL_ROGUE_EXPLOIT_VULNERABILITY         = 52539,
+    SPELL_ROGUE_CLOAKED_IN_SHADOWS_R1         = 52707,
+    SPELL_ROGUE_CLOAKED_IN_SHADOWS_R2         = 52709,
+    SPELL_ROGUE_SHADOW_OF_DEATH               = 52710,
+    SPELL_ROGUE_SHADOW_OF_DEATH_DAMAGE        = 52711,
+};
+
+// Tortoise src/scripts/spells/spell_rogue.cpp:28
+template <class T>
+SpellScript* GetSpellScript(SpellEntry const*)
+{
+    return new T();
+}
+
+template <class T>
+AuraScript* GetAuraScript(SpellEntry const*)
+{
+    return new T();
+}
+
+// Tortoise src/scripts/spells/spell_rogue.cpp:40
+void RegisterSpellScript(char const* name, SpellScript* (*getter)(SpellEntry const*))
+{
+    Script* script = new Script;
+    script->Name = name;
+    script->GetSpellScript = getter;
+    script->RegisterSelf();
+}
+
+void RegisterAuraScript(char const* name, AuraScript* (*getter)(SpellEntry const*))
+{
+    Script* script = new Script;
+    script->Name = name;
+    script->GetAuraScript = getter;
+    script->RegisterSelf();
+}
+
+// Tortoise src/scripts/spells/spell_rogue.cpp:56
+void RegisterSpellAndAuraScript(char const* name, SpellScript* (*spellGetter)(SpellEntry const*), AuraScript* (*auraGetter)(SpellEntry const*))
+{
+    Script* script = new Script;
+    script->Name = name;
+    script->GetSpellScript = spellGetter;
+    script->GetAuraScript = auraGetter;
+    script->RegisterSelf();
+}
+
+// Shim: Tortoise Spell::m_caster is a WorldObject; the core keeps the unit caster in m_casterUnit.
+Player* CasterPlayer(Spell const* spell)
+{
+    return spell->m_casterUnit ? spell->m_casterUnit->ToPlayer() : nullptr;
+}
+
+// Shim: Spell::AddExecuteLogInfo is protected in the core. Naming it through a derived class gives the
+// same member without a core change (the class is never instantiated).
+struct SpellExecuteLogAccess : public Spell
+{
+    static void Add(Spell* spell, SpellEffectIndex effIdx, ObjectGuid const& target)
+    {
+        (spell->*(&SpellExecuteLogAccess::AddExecuteLogInfo))(effIdx, WorldPackets::Spell::SpellLogExecute::ExecuteLogInfo(target));
+    }
+};
+
+// Tortoise src/scripts/spells/spell_rogue.cpp:65
+bool IsRoguePoison(SpellEntry const* spellInfo)
+{
+    return spellInfo && spellInfo->IsFitToFamily<SPELLFAMILY_ROGUE,
+        CF_ROGUE_INSTANT_POISON, CF_ROGUE_CRIPPLING_POISON, CF_ROGUE_MIND_NUMBING_POISON,
+        CF_ROGUE_DEADLY_POISON, CF_ROGUE_WOUND_POISON>();
+}
+
+uint32 GetBlackjackDebuff(Unit const* caster)
+{
+    if (!caster)
+        return 0;
+
+    if (caster->HasAura(SPELL_ROGUE_BLACKJACK_R2))
+        return SPELL_ROGUE_BLACKJACK_DEBUFF_R2;
+
+    if (caster->HasAura(SPELL_ROGUE_BLACKJACK_R1))
+        return SPELL_ROGUE_BLACKJACK_DEBUFF_R1;
+
+    return 0;
+}
+
+bool IsSapOrBlind(SpellEntry const* spellInfo)
+{
+    return spellInfo && spellInfo->IsFitToFamily<SPELLFAMILY_ROGUE, CF_ROGUE_SAP, CF_ROGUE_BLIND>();
+}
+
+float GetMeleeAttackPowerAgainst(Unit const* caster, Unit const* target)
+{
+    float attackPower = caster->GetTotalAttackPowerValue(BASE_ATTACK);
+    if (target)
+        attackPower += caster->GetTotalAuraModifierByMiscMask(SPELL_AURA_MOD_MELEE_ATTACK_POWER_VERSUS, target->GetCreatureTypeMask());
+
+    return attackPower;
+}
+
+void CastBlackjackDebuff(Unit* caster, Unit* target)
+{
+    if (!caster || !target || !target->IsAlive())
+        return;
+
+    if (uint32 debuff = GetBlackjackDebuff(caster))
+        caster->CastSpell(target, debuff, true);
+}
+
+void CastRoguePoisonFromWeapon(Player* player, Unit* target, WeaponAttackType attackType)
+{
+    Item* weapon = player->GetWeaponForAttack(attackType, true, true);
+    if (!weapon)
+        return;
+
+    uint32 enchantId = weapon->GetEnchantmentId(TEMP_ENCHANTMENT_SLOT);
+    SpellItemEnchantmentEntry const* enchant = sSpellItemEnchantmentStore.LookupEntry(enchantId);
+    if (!enchant)
+        return;
+
+    for (int s = 0; s < 3; ++s)
+    {
+        if (enchant->type[s] != ITEM_ENCHANTMENT_TYPE_COMBAT_SPELL)
+            continue;
+
+        uint32 procSpellId = enchant->spellid[s];
+        SpellEntry const* spellInfo = sSpellMgr.GetSpellEntry(procSpellId);
+        if (!IsRoguePoison(spellInfo))
+            continue;
+
+        if (spellInfo->IsPositiveSpell())
+            player->CastSpell(player, procSpellId, true, weapon);
+        else
+            player->CastSpell(target, procSpellId, true, weapon);
+
+        uint32 charges = weapon->GetEnchantmentCharges(TEMP_ENCHANTMENT_SLOT);
+        if (charges > 1)
+            weapon->SetEnchantmentCharges(TEMP_ENCHANTMENT_SLOT, charges - 1);
+        else if (charges == 1)
+        {
+            player->ApplyEnchantment(weapon, TEMP_ENCHANTMENT_SLOT, false);
+            weapon->ClearEnchantment(TEMP_ENCHANTMENT_SLOT);
+        }
+        break;
+    }
+}
+
+// Tortoise src/scripts/spells/spell_rogue.cpp:147
+struct spell_rogue_eviscerate : public SpellScript
+{
+    void OnEffectDamageCalculate(Spell* spell, SpellEffectIndex /*effIdx*/, float& damage) const override
+    {
+        Player* player = CasterPlayer(spell);
+        if (player)
+            if (uint32 combo = player->GetComboPoints())
+                damage += int32(GetMeleeAttackPowerAgainst(player, spell->GetUnitTarget()) * combo * 0.03f);
+    }
+};
+
+// Tortoise src/scripts/spells/spell_rogue.cpp:179
+struct spell_rogue_noxious_assault : public SpellScript
+{
+    void OnEffectDamageCalculate(Spell* spell, SpellEffectIndex /*effIdx*/, float& damage) const override
+    {
+        Player* player = CasterPlayer(spell);
+        if (!player)
+            return;
+
+        damage += player->GetTotalAttackPowerValue(BASE_ATTACK) * 0.3f;
+    }
+
+    void OnAfterHit(Spell* spell) const override
+    {
+        Player* player = CasterPlayer(spell);
+        Unit* target = spell->GetUnitTarget();
+        if (!player || !target || !target->IsAlive())
+            return;
+
+        CastRoguePoisonFromWeapon(player, target, BASE_ATTACK);
+        CastRoguePoisonFromWeapon(player, target, OFF_ATTACK);
+    }
+};
+
+// Tortoise src/scripts/spells/spell_rogue.cpp:202
+struct spell_rogue_mark_for_death : public SpellScript
+{
+    void OnHit(Spell* spell, SpellMissInfo missInfo) const override
+    {
+        if (missInfo != SPELL_MISS_NONE || !spell->m_casterUnit)
+            return;
+
+        spell->m_casterUnit->CastSpell(spell->m_casterUnit, SPELL_ROGUE_EXPLOIT_VULNERABILITY, true);
+    }
+};
+
+// Tortoise src/scripts/spells/spell_rogue.cpp:213
+struct spell_rogue_exploit_vulnerability : public AuraScript
+{
+    int32 OnAuraValueCalculate(Aura* /*aura*/, Unit* caster, Unit* /*target*/, SpellEntry const* /*spellProto*/, SpellEffectIndex effIdx, Item* /*castItem*/, int32 value) override
+    {
+        if (!caster)
+            return value;
+
+        float const attackPower = caster->GetTotalAttackPowerValue(BASE_ATTACK);
+
+        switch (effIdx)
+        {
+            case EFFECT_INDEX_0:
+                return int32(attackPower * 0.18f);
+            case EFFECT_INDEX_1:
+            case EFFECT_INDEX_2:
+                return int32(attackPower * 0.30f);
+            default:
+                return value;
+        }
+    }
+};
+
+// Tortoise src/scripts/spells/spell_rogue.cpp:235
+struct spell_rogue_blackjack : public SpellScript, public AuraScript
+{
+    void OnPrepareProcFlags(Spell* spell, bool& canTrigger, uint32& procAttacker, uint32& procVictim) const override
+    {
+        if (!IsSapOrBlind(spell->m_spellInfo))
+            return;
+
+        canTrigger = true;
+        procAttacker = PROC_FLAG_DEAL_HARMFUL_ABILITY;
+        procVictim = PROC_FLAG_NONE;
+    }
+
+    void OnHit(Spell* spell, SpellMissInfo missInfo) const override
+    {
+        if (missInfo != SPELL_MISS_RESIST && missInfo != SPELL_MISS_IMMUNE && missInfo != SPELL_MISS_IMMUNE2)
+            return;
+
+        if (!IsSapOrBlind(spell->m_spellInfo))
+            return;
+
+        CastBlackjackDebuff(spell->m_casterUnit, spell->GetUnitTarget());
+    }
+
+    void OnBeforeProc(Spell* spell, Unit* /*target*/, SpellMissInfo /*missInfo*/, uint32& procAttacker, uint32& procVictim, uint32& procEx, bool& /*triggerWeaponProcs*/) const override
+    {
+        if (!IsSapOrBlind(spell->m_spellInfo))
+            return;
+
+        procAttacker = PROC_FLAG_NONE;
+        procVictim = PROC_FLAG_NONE;
+        procEx = PROC_EX_NONE;
+    }
+
+    void OnAfterApply(Aura* aura, bool apply) override
+    {
+        if (apply || !IsSapOrBlind(aura->GetSpellProto()))
+            return;
+
+        AuraRemoveMode const removeMode = aura->GetRemoveMode();
+        if (removeMode != AURA_REMOVE_BY_EXPIRE && removeMode != AURA_REMOVE_BY_DEFAULT && removeMode != AURA_REMOVE_BY_CANCEL)
+            return;
+
+        CastBlackjackDebuff(aura->GetCaster(), aura->GetTarget());
+    }
+};
+
+// Tortoise src/scripts/spells/spell_rogue.cpp:281
+struct spell_rogue_preparation : public SpellScript
+{
+    bool OnEffectExecute(Spell* spell, SpellEffectIndex /*effIdx*/) const override
+    {
+        Player* player = CasterPlayer(spell);
+        if (!player)
+            return false;
+
+        // Shim: the core keeps cooldowns in a CooldownContainer keyed by spell id and removes by SpellEntry;
+        // the container is copied first because RemoveSpellCooldown erases from it.
+        std::vector<SpellEntry const*> toRemove;
+        for (auto const& cooldown : player->GetCooldownMap())
+        {
+            SpellEntry const* spellInfo = sSpellMgr.GetSpellEntry(cooldown.first);
+            if (spellInfo && spellInfo->SpellFamilyName == SPELLFAMILY_ROGUE &&
+                    spellInfo->Id != spell->m_spellInfo->Id && spellInfo->GetRecoveryTime() > 0)
+                toRemove.push_back(spellInfo);
+        }
+        for (SpellEntry const* spellInfo : toRemove)
+            player->RemoveSpellCooldown(spellInfo, true);
+
+        return false;
+    }
+};
+
+// Tortoise src/scripts/spells/spell_rogue.cpp:302
+struct spell_rogue_deadly_throw_poison : public SpellScript
+{
+    bool OnEffectExecute(Spell* spell, SpellEffectIndex effIdx) const override
+    {
+        if (effIdx != EFFECT_INDEX_0)
+            return true;
+
+        Player* player = CasterPlayer(spell);
+        Unit* target = spell->GetUnitTarget();
+        if (!player || !target || target == player)
+            return false;
+
+        CastRoguePoisonFromWeapon(player, target, OFF_ATTACK);
+        return false;
+    }
+};
+
+// Tortoise src/scripts/spells/spell_rogue.cpp:319
+struct spell_rogue_vanish : public SpellScript
+{
+    bool OnEffectExecute(Spell* spell, SpellEffectIndex effIdx) const override
+    {
+        if (spell->m_spellInfo->Effect[effIdx] == SPELL_EFFECT_SANCTUARY)
+        {
+            Unit* target = spell->GetUnitTarget();
+            if (!target)
+                return false;
+
+            bool noGuards = true;
+
+            target->InterruptSpellsCastedOnMe(true);
+            target->InterruptAttacksOnMe(0.0f, true);
+            target->m_lastSanctuaryTime = WorldTimer::getMSTime();
+            target->CombatStop();
+
+            HostileReference* reference = target->GetHostileRefManager().getFirst();
+            while (reference)
+            {
+                HostileReference* nextReference = reference->next();
+                if (!reference->getSource()->getOwner()->IsContestedGuard())
+                {
+                    reference->removeReference();
+                    delete reference;
+                }
+                else
+                    noGuards = false;
+
+                reference = nextReference;
+            }
+
+            if (noGuards && target->IsPlayer())
+                static_cast<Player*>(target)->SetCannotBeDetectedTimer(1000);
+
+            SpellExecuteLogAccess::Add(spell, effIdx, target->GetObjectGuid());
+            return false;
+        }
+
+        if (spell->m_spellInfo->Effect[effIdx] != SPELL_EFFECT_TRIGGER_SPELL ||
+                spell->m_spellInfo->EffectTriggerSpell[effIdx] != SPELL_ROGUE_VANISH_PURGE)
+            return true;
+
+        Unit* target = spell->GetUnitTarget();
+        if (!target)
+            return false;
+
+        target->RemoveSpellsCausingAura(SPELL_AURA_MOD_ROOT);
+        target->RemoveSpellsCausingAura(SPELL_AURA_MOD_DECREASE_SPEED);
+        target->RemoveSpellsCausingAura(SPELL_AURA_MOD_STALKED);
+
+        if (Player* player = target->ToPlayer())
+            player->CastHighestStealthRank();
+
+        return false;
+    }
+};
+
+// Tortoise src/scripts/spells/spell_rogue.cpp:377
+struct spell_rogue_honor_among_thieves : public AuraScript
+{
+    optional<SpellAuraProcResult> OnProc(Unit* /*owner*/, Unit* victim, uint32 /*damage*/, int32 /*originalAmount*/, Aura* aura, SpellEntry const* /*procSpell*/, uint32 /*procFlag*/, uint32 /*procEx*/, uint32 cooldown) override
+    {
+        if (!victim || !victim->IsAlive())
+            return SPELL_AURA_PROC_FAILED;
+
+        Unit* auraCaster = aura->GetCaster();
+        if (!auraCaster || !auraCaster->IsAlive())
+            return SPELL_AURA_PROC_FAILED;
+
+        // Shim: the core has no HasSpellCooldown; IsSpellReady answers the same for a spell with its own cooldown entry.
+        SpellEntry const* honorTrigger = sSpellMgr.GetSpellEntry(SPELL_ROGUE_HONOR_AMONG_THIEVES_TRIGGER);
+        if (cooldown && honorTrigger && !auraCaster->IsSpellReady(honorTrigger))
+            return SPELL_AURA_PROC_FAILED;
+
+        int32 comboPoints = aura->GetModifier()->m_amount;
+        auraCaster->CastCustomSpell(auraCaster, SPELL_ROGUE_HONOR_AMONG_THIEVES_TRIGGER, &comboPoints, nullptr, nullptr, true, nullptr, aura);
+
+        // Shim: Tortoise AddSpellCooldown takes an end time in seconds, the core AddCooldown a duration in milliseconds.
+        if (cooldown && honorTrigger)
+            auraCaster->AddCooldown(honorTrigger, nullptr, false, cooldown * 1000);
+
+        return SPELL_AURA_PROC_OK;
+    }
+};
+
+// Tortoise src/scripts/spells/spell_rogue.cpp:401
+struct spell_rogue_clean_escape : public AuraScript
+{
+    optional<SpellAuraProcResult> OnProc(Unit* owner, Unit* victim, uint32 /*damage*/, int32 /*originalAmount*/, Aura* aura, SpellEntry const* procSpell, uint32 /*procFlag*/, uint32 /*procEx*/, uint32 /*cooldown*/) override
+    {
+        if (!victim || !victim->IsAlive() || !procSpell || procSpell->Effect[EFFECT_INDEX_0] == SPELL_EFFECT_NONE)
+            return SPELL_AURA_PROC_FAILED;
+
+        owner->CastSpell(victim, SPELL_ROGUE_CLEAN_ESCAPE_TRIGGER, true, nullptr, aura);
+        return SPELL_AURA_PROC_OK;
+    }
+};
+
+// Tortoise src/scripts/spells/spell_rogue.cpp:413
+struct spell_rogue_blade_flurry : public AuraScript
+{
+    optional<SpellAuraProcResult> OnProc(Unit* owner, Unit* victim, uint32 damage, int32 /*originalAmount*/, Aura* aura, SpellEntry const* procSpell, uint32 /*procFlag*/, uint32 /*procEx*/, uint32 /*cooldown*/) override
+    {
+        if (aura->GetEffIndex() != EFFECT_INDEX_1)
+            return SPELL_AURA_PROC_CANT_TRIGGER;
+
+        if (!victim || !victim->IsAlive() || (procSpell && procSpell->Id == SPELL_ROGUE_BLADE_FLURRY_TRIGGER))
+            return SPELL_AURA_PROC_FAILED;
+
+        Unit* target = owner->SelectRandomUnfriendlyTarget(victim, 5.0f, false, true, true);
+        if (!target)
+            return SPELL_AURA_PROC_FAILED;
+
+        int32 basepoints = damage * 100 / owner->CalcArmorReducedDamage(victim, 100);
+        owner->CastCustomSpell(target, SPELL_ROGUE_BLADE_FLURRY_TRIGGER, &basepoints, nullptr, nullptr, true, nullptr, aura);
+        return SPELL_AURA_PROC_OK;
+    }
+};
+
+// Tortoise src/scripts/spells/spell_rogue.cpp:433
+struct spell_rogue_improved_ambush : public AuraScript
+{
+    optional<SpellAuraProcResult> OnProc(Unit* owner, Unit* /*victim*/, uint32 /*damage*/, int32 /*originalAmount*/, Aura* aura, SpellEntry const* /*procSpell*/, uint32 /*procFlag*/, uint32 /*procEx*/, uint32 /*cooldown*/) override
+    {
+        int32 energy = aura->GetModifier()->m_amount;
+        owner->CastCustomSpell(owner, aura->GetSpellProto()->EffectTriggerSpell[aura->GetEffIndex()], &energy, nullptr, nullptr, true, nullptr, aura);
+        return SPELL_AURA_PROC_OK;
+    }
+};
+
+// Tortoise src/scripts/spells/spell_rogue.cpp:443
+struct spell_rogue_setup : public AuraScript
+{
+    optional<SpellProcEventTriggerCheck> OnCheckProc(Unit const* owner, Unit* victim, SpellAuraHolder* holder, SpellEntry const* /*procSpell*/, uint32 procFlag, uint32 procExtra, WeaponAttackType /*attType*/, bool isVictim) override
+    {
+        if (!owner || !owner->IsPlayer() || !victim || !victim->IsAlive() || !isVictim)
+            return SPELL_PROC_TRIGGER_FAILED;
+
+        if (!(procFlag & (PROC_FLAG_TAKE_MELEE_SWING | PROC_FLAG_TAKE_MELEE_ABILITY | PROC_FLAG_TAKE_HARMFUL_SPELL)))
+            return SPELL_PROC_TRIGGER_FAILED;
+
+        if (!(procExtra & (PROC_EX_DODGE | PROC_EX_RESIST)))
+            return SPELL_PROC_TRIGGER_FAILED;
+
+        float chance = holder->GetSpellProto()->procChance;
+        if (Player* modOwner = owner->GetSpellModOwner())
+        {
+            modOwner->ApplySpellMod(holder->GetId(), SPELLMOD_CHANCE_OF_SUCCESS, chance);
+            if (modOwner->HasCheatOption(PLAYER_CHEAT_ALWAYS_PROC))
+                return SPELL_PROC_TRIGGER_OK;
+        }
+
+        return roll_chance_f(chance) ? SPELL_PROC_TRIGGER_OK : SPELL_PROC_TRIGGER_ROLL_FAILED;
+    }
+
+    optional<SpellAuraProcResult> OnProc(Unit* owner, Unit* victim, uint32 /*damage*/, int32 /*originalAmount*/, Aura* aura, SpellEntry const* /*procSpell*/, uint32 /*procFlag*/, uint32 /*procEx*/, uint32 /*cooldown*/) override
+    {
+        if (!owner || !victim || !victim->IsAlive())
+            return SPELL_AURA_PROC_FAILED;
+
+        owner->CastSpell(victim, aura->GetSpellProto()->EffectTriggerSpell[aura->GetEffIndex()], true, nullptr, aura);
+        return SPELL_AURA_PROC_OK;
+    }
+};
+
+// Tortoise src/scripts/spells/spell_rogue.cpp:477
+struct spell_rogue_rupture_spell : public SpellScript
+{
+    mutable bool m_triggeredTasteForBlood = false;
+
+    void OnCast(Spell* spell) const override
+    {
+        if (m_triggeredTasteForBlood)
+            return;
+
+        Player* player = CasterPlayer(spell);
+        if (!player)
+            return;
+
+        uint32 triggerSpellId = 0;
+        uint32 bonusPerComboPoint = 0;
+        if (player->HasAura(SPELL_ROGUE_TASTE_FOR_BLOOD_R2))
+        {
+            triggerSpellId = SPELL_ROGUE_TASTE_FOR_BLOOD_TRIGGER_R2;
+            bonusPerComboPoint = 2;
+        }
+        else if (player->HasAura(SPELL_ROGUE_TASTE_FOR_BLOOD_R1))
+        {
+            triggerSpellId = SPELL_ROGUE_TASTE_FOR_BLOOD_TRIGGER_R1;
+            bonusPerComboPoint = 1;
+        }
+
+        if (!triggerSpellId)
+            return;
+
+        uint8 const comboPoints = player->GetComboPoints();
+        if (!comboPoints)
+            return;
+
+        Unit* target = spell->GetUnitTarget();
+        int32 duration = spell->m_spellInfo->CalculateDuration(player, target, nullptr);
+        if (duration <= 0)
+            return;
+
+        int32 bonus = int32(comboPoints * bonusPerComboPoint);
+        // Shim: the core's Unit::AddAura has no base points argument; the trigger is cast on the rogue with the
+        // base points and its holder is looked up afterwards.
+        player->CastCustomSpell(player, triggerSpellId, &bonus, nullptr, nullptr, true);
+        if (SpellAuraHolder* holder = player->GetSpellAuraHolder(triggerSpellId))
+        {
+            holder->SetAuraMaxDuration(duration);
+            holder->SetAuraDuration(duration);
+            holder->UpdateAuraDuration();
+        }
+
+        m_triggeredTasteForBlood = true;
+    }
+};
+
+// Tortoise src/scripts/spells/spell_rogue.cpp:527
+struct spell_rogue_rupture_aura : public AuraScript
+{
+    int32 OnAuraValueCalculate(Aura* /*aura*/, Unit* caster, Unit* target, SpellEntry const* spellProto, SpellEffectIndex effIdx, Item* /*castItem*/, int32 value) override
+    {
+        if (!spellProto || spellProto->EffectApplyAuraName[effIdx] != SPELL_AURA_PERIODIC_DAMAGE || !caster || !caster->IsPlayer())
+            return value;
+
+        uint8 comboPoints = caster->ToPlayer()->GetComboPoints();
+        if (comboPoints > 3)
+            comboPoints = 3;
+
+        return value + int32(GetMeleeAttackPowerAgainst(caster, target) * comboPoints / 100);
+    }
+};
+
+// Tortoise src/scripts/spells/spell_rogue.cpp:542
+struct spell_rogue_cloaked_in_shadows : public AuraScript
+{
+    int32 OnAuraValueCalculate(Aura* /*aura*/, Unit* caster, Unit* /*target*/, SpellEntry const* /*spellProto*/, SpellEffectIndex effIdx, Item* /*castItem*/, int32 value) override
+    {
+        if (!caster || effIdx != EFFECT_INDEX_0)
+            return value;
+
+        Aura* talent = caster->GetAura(SPELL_ROGUE_CLOAKED_IN_SHADOWS_R2, EFFECT_INDEX_0);
+        if (!talent)
+            talent = caster->GetAura(SPELL_ROGUE_CLOAKED_IN_SHADOWS_R1, EFFECT_INDEX_0);
+        if (!talent)
+            return value;
+
+        return int32(caster->GetMaxHealth() * talent->GetModifier()->m_amount / 100);
+    }
+};
+
+// Tortoise src/scripts/spells/spell_rogue.cpp:559
+struct spell_rogue_shadow_of_death : public AuraScript
+{
+    uint8 m_comboPoints = 0;
+    int32 m_maxDamage = 0;
+    int32 m_accumulatedDamage = 0;
+    bool m_reachedCapacity = false;
+
+    void Detonate(Aura* aura)
+    {
+        if (m_accumulatedDamage <= 0)
+            return;
+
+        Unit* caster = aura->GetCaster();
+        Unit* target = aura->GetTarget();
+        if (!target->IsAlive() || !caster || !caster->IsAlive())
+            return;
+
+        int32 damage = m_accumulatedDamage;
+        if (Aura* relentlessStrikes = caster->GetAura(SPELL_ROGUE_RELENTLESS_STRIKES, EFFECT_INDEX_1))
+            damage += damage * relentlessStrikes->GetModifier()->m_amount * relentlessStrikes->GetStackAmount() / 100;
+
+        m_accumulatedDamage = 0;
+        caster->CastCustomSpell(target, SPELL_ROGUE_SHADOW_OF_DEATH_DAMAGE, &damage, nullptr, nullptr, true, nullptr, aura);
+    }
+
+    void OnAfterApply(Aura* aura, bool apply) override
+    {
+        Unit* caster = aura->GetCaster();
+        if (apply)
+        {
+            if (caster && caster->IsPlayer())
+            {
+                m_comboPoints = caster->ToPlayer()->GetComboPoints();
+                m_maxDamage = int32(caster->GetTotalAttackPowerValue(BASE_ATTACK) * m_comboPoints) / 2;
+            }
+        }
+        else
+        {
+            if (m_reachedCapacity || aura->GetRemoveMode() == AURA_REMOVE_BY_EXPIRE)
+                Detonate(aura);
+        }
+    }
+
+    optional<SpellAuraProcResult> OnProc(Unit* /*owner*/, Unit* /*victim*/, uint32 damage, int32 /*originalAmount*/, Aura* aura, SpellEntry const* /*procSpell*/, uint32 /*procFlag*/, uint32 /*procEx*/, uint32 /*cooldown*/) override
+    {
+        Unit* auraCaster = aura->GetCaster();
+        if (!auraCaster || !auraCaster->IsAlive() || !m_comboPoints)
+            return SPELL_AURA_PROC_FAILED;
+
+        m_accumulatedDamage = std::min(m_accumulatedDamage + int32(damage * 0.1f * m_comboPoints), m_maxDamage);
+
+        if (m_accumulatedDamage >= m_maxDamage)
+        {
+            m_reachedCapacity = true;
+            Detonate(aura);
+            aura->GetTarget()->RemoveAurasDueToSpell(SPELL_ROGUE_SHADOW_OF_DEATH);
+        }
+
+        return SPELL_AURA_PROC_OK;
+    }
+};
+
+// Tortoise src/scripts/spells/spell_rogue.cpp:621
+struct spell_rogue_improved_sap_vanish : public SpellScript
+{
+    void OnEffectExecuted(Spell* spell, SpellEffectIndex effIdx) const override
+    {
+        if (spell->m_spellInfo->Effect[effIdx] != SPELL_EFFECT_SANCTUARY)
+            return;
+
+        Unit* target = spell->GetUnitTarget();
+        if (Player* player = target ? target->ToPlayer() : nullptr)
+            player->CastHighestStealthRank();
+    }
+};
+}
+
+} // namespace mod_spells_rogue
+
+// Tortoise spell_rogue.cpp:634 (AddSC_rogue_spell_scripts)
+void Addmod_spells_rogueScripts()
+{
+    using namespace mod_spells_rogue;
+    // conf/mod-spells-rogue.conf: off, nothing is registered -- the core's own rogue scripts stay bound.
+    if (!sConfig.GetBoolDefault("mod-spells-rogue.Enable", true))
+    {
+        sLog.outString("[mod-spells-rogue] disabled by mod-spells-rogue.Enable -- no script registered");
+        return;
+    }
+    RegisterSpellScript("spell_rogue_eviscerate", &GetSpellScript<spell_rogue_eviscerate>);
+    // spell_rogue_surprise_attack (Tortoise :158) is not registered: the core has no REACTIVE_ROGUE_DODGE reactive
+    // type and nothing records a dodge for the rogue (see README).
+    RegisterSpellScript("spell_rogue_noxious_assault", &GetSpellScript<spell_rogue_noxious_assault>);
+    RegisterSpellScript("spell_rogue_mark_for_death", &GetSpellScript<spell_rogue_mark_for_death>);
+    RegisterSpellAndAuraScript("spell_rogue_blackjack", &GetSpellScript<spell_rogue_blackjack>, &GetAuraScript<spell_rogue_blackjack>);
+    RegisterSpellScript("spell_rogue_preparation", &GetSpellScript<spell_rogue_preparation>);
+    RegisterSpellScript("spell_rogue_deadly_throw_poison", &GetSpellScript<spell_rogue_deadly_throw_poison>);
+    RegisterSpellScript("spell_rogue_vanish", &GetSpellScript<spell_rogue_vanish>);
+    RegisterAuraScript("spell_rogue_exploit_vulnerability", &GetAuraScript<spell_rogue_exploit_vulnerability>);
+    RegisterAuraScript("spell_rogue_honor_among_thieves", &GetAuraScript<spell_rogue_honor_among_thieves>);
+    RegisterAuraScript("spell_rogue_clean_escape", &GetAuraScript<spell_rogue_clean_escape>);
+    RegisterAuraScript("spell_rogue_blade_flurry", &GetAuraScript<spell_rogue_blade_flurry>);
+    RegisterAuraScript("spell_rogue_improved_ambush", &GetAuraScript<spell_rogue_improved_ambush>);
+    RegisterAuraScript("spell_rogue_setup", &GetAuraScript<spell_rogue_setup>);
+    RegisterSpellAndAuraScript("spell_rogue_rupture", &GetSpellScript<spell_rogue_rupture_spell>, &GetAuraScript<spell_rogue_rupture_aura>);
+    RegisterAuraScript("spell_rogue_cloaked_in_shadows", &GetAuraScript<spell_rogue_cloaked_in_shadows>);
+    RegisterAuraScript("spell_rogue_shadow_of_death", &GetAuraScript<spell_rogue_shadow_of_death>);
+    RegisterSpellScript("spell_rogue_improved_sap_vanish", &GetSpellScript<spell_rogue_improved_sap_vanish>);
+    sLog.outString("[mod-spells-rogue] Tortoise rogue spell scripts registered from the module");
+}
