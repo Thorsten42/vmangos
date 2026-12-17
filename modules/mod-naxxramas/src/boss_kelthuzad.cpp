@@ -112,7 +112,7 @@ enum Events
 };
 
 // the shiny thing in center that despawns after pull
-static constexpr float pullPortal[3] = { 3716.379883f, -5106.779785f, 132.9f };
+static constexpr float pullPortal[3] = { 3716.379883f, -5106.779785f, 142.0f };   // the room floor (ROOM_FLOOR_Z): 132.9 was 8.4 yd under it, the portal was never seen
 static constexpr float ROOM_RADIUS = 82.0f;
 static constexpr float ROOM_FLOOR_Z = 142.0f;
 

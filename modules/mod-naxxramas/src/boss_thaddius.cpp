@@ -373,8 +373,10 @@ struct boss_thaddiusAddsAI : public ScriptedAI
     void HandleReviveEvent()
     {
         Reset();
-        DoResetThreat();
-    
+        // an add that revives alone has an empty threat list: DoResetThreat logs an error for that and does nothing else
+        if (!m_creature->GetThreatManager().isThreatListEmpty())
+            DoResetThreat();
+
         if (Unit* nearestTarget = m_creature->SelectAttackingTarget(ATTACKING_TARGET_NEAREST, 0))
         {
             Aggro(nearestTarget);

@@ -1,5 +1,4 @@
-// Kel'Thuzad's Shadow Fissure, taken out of boss_kelthuzad.cpp: it goes to mod-naxxramas and its rows,
-// while Kel'Thuzad, his adds and his spell script stay in the core (trt A30, AM1).
+// Kel'Thuzad's Shadow Fissure.
 #include "scriptPCH.h"
 #include "naxxramas.h"
 

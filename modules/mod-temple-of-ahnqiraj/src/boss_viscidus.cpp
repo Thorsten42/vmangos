@@ -213,7 +213,7 @@ struct boss_viscidusAI : public ScriptedAI
             DoCast(m_creature, SPELL_VISCIDUS_TELEPORT, true);
         }
 
-        // Reset() runs at spawn and at evade with no threat list; DoResetThreat would log an error (trt B161)
+        // Reset() runs at spawn and at evade with no threat list; DoResetThreat would log an error
         if (!m_creature->GetThreatManager().isThreatListEmpty())
             DoResetThreat();
         m_creature->SetVisibility(VISIBILITY_ON);

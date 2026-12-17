@@ -1,5 +1,4 @@
-// The Crypt Guards and Anub'Rekhan's door, taken out of boss_anubrekhan.cpp: they go to mod-naxxramas and its
-// rows, while Anub'Rekhan stays in the core (trt A30, AM1).
+// The Crypt Guards and Anub'Rekhan's door.
 #include "scriptPCH.h"
 #include "naxxramas.h"
 

@@ -401,10 +401,7 @@ struct npc_necrotic_shard : public ScriptedAI
         if (m_creature->GetEntry() == NPC_DAMAGED_NECROTIC_SHARD &&
                 !m_creature->FindNearestCreature(NPC_CULTIST_ENGINEER, 100.0f, true) &&
                 !m_creature->FindNearestCreature(NPC_SHADOW_OF_DOOM, 100.0f, true))
-        {
-            m_creature->CastSpell(m_creature, SPELL_DMG_BOOST_AT_PYLON_DEATH, true);
             m_creature->DoKillUnit();
-        }
     }
 };
 
@@ -520,8 +517,9 @@ struct ShadowOfDoomAI : public ScriptedAI
     uint32 m_uiFear_Timer;
     uint32 m_uiMindFlay_Timer;
     uint32 m_uiScourgeStrike_Timer;
+    bool m_bSpoke;
 
-    ShadowOfDoomAI(Creature* pCreature) : ScriptedAI(pCreature)
+    ShadowOfDoomAI(Creature* pCreature) : ScriptedAI(pCreature), m_bSpoke(false)
     {
         Reset();
     }
@@ -535,16 +533,15 @@ struct ShadowOfDoomAI : public ScriptedAI
 
     void Aggro(Unit* pWho) override
     {
-    }
+        // once, at its first aggro
+        if (m_bSpoke)
+            return;
+        m_bSpoke = true;
 
-    void JustSummoned(Creature* creature) override
-    {
-        uint32 rnd;
-        rnd = urand(0, 1);
-        if (rnd)
-            creature->MonsterSay(LANG_SHADOW_OF_DOOM_TEST_0, LANG_UNIVERSAL, 0);
+        if (urand(0, 1))
+            m_creature->MonsterSay(LANG_SHADOW_OF_DOOM_TEST_0, LANG_UNIVERSAL, 0);
         else
-            creature->MonsterSay(LANG_SHADOW_OF_DOOM_TEST_1, LANG_UNIVERSAL, 0);
+            m_creature->MonsterSay(LANG_SHADOW_OF_DOOM_TEST_1, LANG_UNIVERSAL, 0);
     }
 
     void UpdateAI(const uint32 uiDiff) override
@@ -698,7 +695,7 @@ struct SpectralSoldierAI : public ScriptedAI
 
         if (_shoutTimer < uiDiff)
         {
-            if (DoCastSpellIfCan(m_creature, SPELL_SUNDER_ARMOR) == CAST_OK)
+            if (DoCastSpellIfCan(m_creature, SPELL_DEMORALIZING_SHOUT) == CAST_OK)
                 _shoutTimer = 30000;
         }
         else

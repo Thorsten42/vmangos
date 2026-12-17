@@ -262,8 +262,28 @@ struct boss_fankrissAI : public ScriptedAI
         entangleRotationTimer = 45000 + add;
     }
 
-    size_t GetHatchlingSpawnAmount()
+    // Hatchlings leave the world by death or by their timed despawn; only the death
+    // reaches SummonedCreatureJustDied, so the live count is read from the guids.
+    void RecountHatchlings()
     {
+        uint32 alive = 0;
+        for (auto& batch : hatchlingVec)
+        {
+            batch.hatchlings.remove_if([this](const ObjectGuid& guid)
+            {
+                Creature* c = m_creature->GetMap()->GetCreature(guid);
+                return !c || !c->IsAlive();
+            });
+            alive += (uint32)batch.hatchlings.size();
+        }
+        aliveHatchlings = alive;
+    }
+
+    // pending: hatchlings of the batch still being built, not yet in hatchlingVec
+    size_t GetHatchlingSpawnAmount(size_t pending = 0)
+    {
+        RecountHatchlings();
+        aliveHatchlings += (uint32)pending;
         size_t spawnAmount = std::min(MAX_HATCHLINGS_PER_WEB, MAX_HATCHLINGS - aliveHatchlings);
         if (spawnAmount > 2)
             spawnAmount = (size_t)urand((uint32)2, (uint32)spawnAmount);
@@ -308,7 +328,7 @@ struct boss_fankrissAI : public ScriptedAI
                 for (size_t x = 0; x < 3; x++)
                 {
                     const SpawnLocation& sLoc = entangleSpells[x].second;
-                    size_t spawnAmount = GetHatchlingSpawnAmount();
+                    size_t spawnAmount = GetHatchlingSpawnAmount(batch.size());
                     for (size_t s = 0; s < spawnAmount; s++)
                     {
                         SummonHatchling(batch, sLoc);
@@ -333,8 +353,11 @@ struct boss_fankrissAI : public ScriptedAI
         {
             ReinitializeWebTimers();
         }
-        else {
+        else if (entangleRotationTimer >= uiDiff) {
             entangleRotationTimer -= uiDiff;
+        }
+        else {
+            entangleRotationTimer = 0;   // due, but a web is still to be cast: stay due; the subtraction would wrap the unsigned timer and the rotation would never restart
         }
     }
 

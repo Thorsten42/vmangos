@@ -65,6 +65,7 @@ struct boss_skeramAI : public ScriptedAI
     {
         m_pInstance = (ScriptedInstance*)pCreature->GetInstanceData();
         IsImage = false;
+        m_maxMeleeAllowed = 3;      // an image never runs Aggro, so it starts with the boss's value (copied in JustSummoned), not an uninitialised one
         Reset();
     }
 
@@ -95,7 +96,7 @@ struct boss_skeramAI : public ScriptedAI
         m_creature->SetVisibility(VISIBILITY_ON);
 
         ImageA = nullptr;
-        ImageA = nullptr;
+        ImageB = nullptr;
         ControlledPlayerGUID.Clear();
 
         // The raised ledges around Skeram's platforms are a pathing nightmare, there is no
@@ -287,6 +288,7 @@ struct boss_skeramAI : public ScriptedAI
         if (auto* imageAI = dynamic_cast<boss_skeramAI*>(skeramImage->AI()))
         {
             imageAI->IsImage = true;
+            imageAI->m_maxMeleeAllowed = m_maxMeleeAllowed;
             // Reset Earthshock timer just in case
             imageAI->EarthShock_Timer = 2000;
         }

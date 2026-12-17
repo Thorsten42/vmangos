@@ -138,7 +138,7 @@ struct boss_bug_trioAI : public ScriptedAI
             m_bIsEating = true;
 
             // Sprint to dead bug and clear target
-            m_creature->UpdateSpeed(MOVE_RUN, true, 2.7f);
+            m_creature->UpdateSpeed(MOVE_RUN, false, 2.7f);
             m_creature->GetMotionMaster()->MovePoint(1, pWho->GetPositionX(), pWho->GetPositionY(), pWho->GetPositionZ());
             m_creature->SetTargetGuid(ObjectGuid());
         }

@@ -1,5 +1,4 @@
-// The runes a raid douses with Aqual Quintessence, taken out of instance_molten_core.cpp: they go to
-// mod-molten_core and their rows; the instance followed them into the module in AM2.
+// The runes a raid douses with Aqual Quintessence.
 #include "scriptPCH.h"
 #include "molten_core.h"
 
@@ -103,7 +102,7 @@ bool GOHello_go_rune_MC(Player* pPlayer, GameObject* pGo)
                 pInstance->GetData(TYPE_RAGNAROS) != DONE)
         {
             pInstance->SetData(TypeDomoSpawn, DONE);
-            if (Creature* Domo = pPlayer->SummonCreature(NPC_DOMO, 758.089f, -1176.71f, -118.640f, 3.12414f, TEMPSUMMON_MANUAL_DESPAWN, 2 * HOUR * IN_MILLISECONDS))
+            if (Creature* Domo = pPlayer->SummonCreature(NPC_DOMO, DOMO_SUMMON_X, DOMO_SUMMON_Y, DOMO_SUMMON_Z, DOMO_SUMMON_O, TEMPSUMMON_MANUAL_DESPAWN, 2 * HOUR * IN_MILLISECONDS))
                 DoScriptText(-1409004, Domo);
         }
     }

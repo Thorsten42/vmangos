@@ -136,7 +136,8 @@ struct boss_sulfuronAI : public ScriptedAI
         //DarkStrike_Timer
         if (Darkstrike_Timer < diff)
         {
-            if (DoCastSpellIfCan(m_creature->GetVictim(), SPELL_DARKSTRIKE) == CAST_OK)
+            // Dark Strike costs 250 mana and the Harbinger has none: an unflagged cast was refused every update
+            if (DoCastSpellIfCan(m_creature->GetVictim(), SPELL_DARKSTRIKE, CF_TRIGGERED) == CAST_OK)
                 Darkstrike_Timer = urand(15000, 18000);
         }
         else Darkstrike_Timer -= diff;

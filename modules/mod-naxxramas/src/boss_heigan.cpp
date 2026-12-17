@@ -295,12 +295,12 @@ struct boss_heiganAI : public ScriptedAI
 
     void EventStartDance()
     {
-        portedPlayersThisPhase.clear();
-
-        if (DoCastSpellIfCan(m_creature, SPELL_TELEPORT_SELF, CF_TRIGGERED) != CAST_OK)
+        if (m_creature->CastSpell(m_creature, SPELL_TELEPORT_SELF, true) != SPELL_CAST_OK)
         {
+            m_events.ScheduleEvent(EVENT_DANCE, Milliseconds(100), 0, PHASE_FIGHT);
             return;
         }
+        portedPlayersThisPhase.clear();
         currentPhase = PHASE_DANCE;
 
         m_creature->SetReactState(REACT_PASSIVE);

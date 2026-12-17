@@ -1,5 +1,4 @@
-// The Ouro Spawner, the dirt mounds, the scarabs and the sandworm base, taken out of boss_ouro.cpp: they go
-// to mod-temple-of-ahnqiraj and its rows, while Ouro stays in the core (trt A29, AM1).
+// The Ouro Spawner, the dirt mounds, the scarabs and the sandworm base.
 #include "scriptPCH.h"
 #include "temple_of_ahnqiraj.h"
 

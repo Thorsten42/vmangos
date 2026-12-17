@@ -1,5 +1,4 @@
-// The rotting and diseased maggots, taken out of boss_loatheb.cpp: they go to mod-naxxramas and its rows,
-// while Loatheb, his eye stalks and his spell script stay in the core (trt A30, AM1).
+// The rotting and diseased maggots.
 #include "scriptPCH.h"
 #include "naxxramas.h"
 

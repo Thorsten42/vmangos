@@ -1,5 +1,4 @@
-// Princess Huhuran, taken out of boss_huhuran.cpp: she goes to mod-temple-of-ahnqiraj and its rows, while
-// her Poison Bolt Volley's spell script stays in the core (trt A29, AM1).
+// Princess Huhuran.
 #include "scriptPCH.h"
 #include "temple_of_ahnqiraj.h"
 
@@ -92,8 +91,10 @@ struct boss_huhuranAI : public ScriptedAI
                 m_uiFrenzyTimer = urand(10000, 20000);
             }
         }
-        else
+        else if (m_uiFrenzyTimer >= uiDiff)
             m_uiFrenzyTimer -= uiDiff;
+        else
+            m_uiFrenzyTimer = 0;   // expired but not castable now (Frenzy still on her, or Berserk): stay due, retried every update; the subtraction would wrap the unsigned timer
 
         // No longer cast wyvern string during enrage
         if (!m_bBerserk)
@@ -131,7 +132,7 @@ struct boss_huhuranAI : public ScriptedAI
         {
             m_creature->RemoveAurasDueToSpell(SPELL_FRENZY);
 
-            if (DoCastSpellIfCan(m_creature, SPELL_BERSERK, CF_AURA_NOT_PRESENT))
+            if (DoCastSpellIfCan(m_creature, SPELL_BERSERK, CF_AURA_NOT_PRESENT) == CAST_OK)
             {
                 DoScriptText(EMOTE_GENERIC_BERSERK, m_creature);
                 m_bBerserk = true;

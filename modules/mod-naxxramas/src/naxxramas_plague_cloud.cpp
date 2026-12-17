@@ -1,5 +1,4 @@
-// The plague clouds, taken out of boss_heigan.cpp: they go to mod-naxxramas and its rows (NullAI), while
-// Heigan and his spell script stay in the core (trt A30, AM1).
+// The plague clouds (NullAI in the rows).
 #include "scriptPCH.h"
 #include "naxxramas.h"
 

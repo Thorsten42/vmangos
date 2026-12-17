@@ -166,7 +166,8 @@ struct mob_flesh_hunterAI : public ScriptedAI
                         m_creature->GetThreatManager().modifyThreatPercent(pConsumeTarget, -100);
                         m_uiConsumeDamage_Timer = 1000;
                         m_bPlayerConsumedCharged = true;
-                        pConsumeTarget->SetHealth(pConsumeTarget->GetHealth() - pConsumeTarget->GetMaxHealth() / 10.0f);
+                        uint32 const drain = pConsumeTarget->GetMaxHealth() / 10;
+                        pConsumeTarget->SetHealth(pConsumeTarget->GetHealth() > drain ? pConsumeTarget->GetHealth() - drain : 1);
                     }
                 }
                 else

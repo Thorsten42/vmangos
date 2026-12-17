@@ -246,7 +246,9 @@ static Player* SelectRandomAliveNotStomach(instance_temple_of_ahnqiraj* instance
     }
 
     if (temp.empty())
+    {
         return nullptr;
+    }
 
     j = temp.begin();
 
@@ -1170,9 +1172,9 @@ struct eye_of_cthunAI : public ScriptedAI
         m_creature->InterruptNonMeleeSpells(false);
         //Select random target for dark beam to start on and start the trigger
         Unit* target = m_creature->SelectAttackingTarget(ATTACKING_TARGET_RANDOM, 0);
-        // trt B111: the pull's zone pulse reaches the eye through AttackStart, which adds no threat, so its
-        // threat list holds only who has hit it. Empty, this returned false on every update: the phase never
-        // ended and the beams stopped. Fall back to the pick the green beams use.
+        // the pull's zone pulse reaches the eye through AttackStart, which adds no threat, so its
+        // threat list holds only who has hit it. Empty, the update would return false every time: the phase
+        // would never end and the beams stop. Fall back to the pick the green beams use.
         if (!target)
             target = SelectRandomAliveNotStomach(m_pInstance);
         if (target) {
