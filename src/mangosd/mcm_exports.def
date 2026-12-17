@@ -6708,3 +6708,21 @@ EXPORTS
     ?sTalentStore@@3V?$DBCStorage@UTalentEntry@@@@A DATA
     ?sTalentTabStore@@3V?$DBCStorage@UTalentTabEntry@@@@A DATA
     ?McmPlayerXpRates@@YAXPEBVPlayer@@IAEAM11@Z
+    ?sChrClassesStore@@3V?$DBCStorage@UChrClassesEntry@@@@A DATA
+    ??0GuardAI@@QEAA@PEAVCreature@@@Z
+    ??0PetAI@@QEAA@PEAVCreature@@@Z
+    ??0TotemAI@@QEAA@PEAVCreature@@@Z
+    ?DamageTaken@CritterAI@@UEAAXPEAVUnit@@AEAI@Z
+    ?SpellHit@CritterAI@@UEAAXPEAVSpellCaster@@PEBVSpellEntry@@@Z
+    ?UpdateAI@CritterAI@@UEAAXI@Z
+    ?MoveInLineOfSight@GuardAI@@UEAAXPEAVUnit@@@Z
+    ?UpdateAI@GuardAI@@UEAAXI@Z
+    ?AttackStart@PetAI@@UEAAXPEAVUnit@@@Z
+    ?AttackedBy@PetAI@@UEAAXPEAVUnit@@@Z
+    ?KilledUnit@PetAI@@UEAAXPEAVUnit@@@Z
+    ?MoveInLineOfSight@PetAI@@UEAAXPEAVUnit@@@Z
+    ?MovementInform@PetAI@@UEAAXII@Z
+    ?OwnerAttackedBy@PetAI@@UEAAXPEAVUnit@@@Z
+    ?UpdateAI@PetAI@@UEAAXI@Z
+    ?UpdateAI@TotemAI@@UEAAXI@Z
+    ?GetTalentSpellCost@@YAII@Z

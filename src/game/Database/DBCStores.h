@@ -60,7 +60,7 @@ extern DBCStorage <BankBagSlotPricesEntry>       sBankBagSlotPricesStore;
 //extern DBCStorage <ChatChannelsEntry>           sChatChannelsStore; -- accessed using function, no usable index
 extern DBCStorage <CharacterFacialHairStylesEntry>  sCharacterFacialHairStylesStore;
 extern DBCStorage <CharSectionsEntry>            sCharSectionsStore;
-extern DBCStorage <ChrClassesEntry>              sChrClassesStore;
+extern MCM_CORE_API DBCStorage <ChrClassesEntry>              sChrClassesStore;
 extern DBCStorage <ChrRacesEntry>                sChrRacesStore;
 extern DBCStorage <CinematicSequencesEntry>      sCinematicSequencesStore;
 extern DBCStorage <CreatureDisplayInfoEntry>     sCreatureDisplayInfoStore;
