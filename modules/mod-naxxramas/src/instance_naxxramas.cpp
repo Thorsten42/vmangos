@@ -23,6 +23,8 @@ EndScriptData */
 
 #include "scriptPCH.h"
 #include "naxxramas.h"
+#include "ScriptObjects.h"
+#include "Mcm/McmHooks.h"
 #include "Geometry.h"
 
 namespace mod_naxxramas
@@ -1477,8 +1479,45 @@ SpellScript* GetScript_UnrelentingRiderShadowBoltVolley(SpellEntry const*)
     return new spell_unrelenting_rider_shadow_bolt_volley();
 }
 
+// Answers the lab module's MCM_HOOK_LAB_ENCOUNTER for this module's own instance data only: phase 0 says whether the slot is
+// offered (every boss slot: the lab's SetData(DONE) is all the real kill leaves behind in this instance), phase 1 logs that
+// it acted. One log line when it acts.
+class NaxxramasLabEncounterWorld : public WorldScript
+{
+public:
+    NaxxramasLabEncounterWorld() : WorldScript("mod-naxxramas_lab_encounter") {}
+
+    bool OnMcmHook(uint32 id, McmHookArgs const* args) override
+    {
+        if (id != MCM_HOOK_LAB_ENCOUNTER || !args || args->size < sizeof(McmHookLabEncounter))
+            return false;
+        McmHookLabEncounter* const hook = const_cast<McmHookLabEncounter*>(static_cast<McmHookLabEncounter const*>(args));
+        Map* const map = static_cast<Map*>(hook->map);
+        if (!map || !dynamic_cast<instance_naxxramas*>(map->GetInstanceData()))
+            return false;
+        if (hook->type > TYPE_KELTHUZAD)
+        {
+            if (!hook->phase)
+            {
+                sLog.outString("[mod-naxxramas] lab instance done: map %u slot %u: not handled by mod-naxxramas", map->GetId(), hook->type);
+                if (Player* const gm = static_cast<Player*>(hook->gm))
+                    ChatHandler(gm).PSendSysMessage("Slot %u: not handled by mod-naxxramas.", hook->type);
+            }
+            return false;
+        }
+        if (!hook->phase)
+        {
+            hook->offered = 1;
+            return true;
+        }
+        sLog.outString("[mod-naxxramas] lab instance done: map %u slot %u marked DONE", map->GetId(), hook->type);
+        return true;
+    }
+};
+
 void AddSC_instance_naxxramas()
 {
+    new NaxxramasLabEncounterWorld();
     Script* pNewScript;
 
     pNewScript = new Script;
