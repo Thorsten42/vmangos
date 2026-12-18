@@ -660,9 +660,14 @@ void CreatureEventAI::JustRespawned()
 {
     m_bFightSinceSpawn = false;
     Reset();
+    ClearMeleeSpell();                                      // a respawn starts without it; the SPAWNED rows below set it again
+    ClearMeleePicker();                                     // likewise
+    ClearSwingCast();                                       // likewise
+    LeaveThreatPool();                                      // a respawned creature is in no pool
 
     BasicAI::JustRespawned();
 
+    m_bCanSummonGuards = m_creature->CanSummonGuards();
     m_bSpawnedPending = false;
 
     if (m_bEmptyList)
@@ -1048,6 +1053,10 @@ void CreatureEventAI::JustDied(Unit* killer)
 {
     m_bFightSinceSpawn = false;
     Reset();
+    ClearMeleeSpell();                                      // a dead creature swings nothing
+    ClearMeleePicker();                                     // nor picks
+    ClearSwingCast();                                       // nor casts around a swing
+    LeaveThreatPool();                                      // a dead creature is in no pool
 
     if (m_bEmptyList)
         return;
@@ -1103,6 +1112,9 @@ void CreatureEventAI::SummonedCreatureJustDied(Creature* pUnit)
 
 void CreatureEventAI::SummonedCreatureDespawn(Creature* pUnit)
 {
+    if (!pUnit)
+        return;
+
     BasicAI::SummonedCreatureDespawn(pUnit);
 
     if (m_bEmptyList)
@@ -1374,6 +1386,10 @@ void CreatureEventAI::SpellHit(SpellCaster* pCaster, SpellEntry const* pSpellEnt
 // one whose action killed or despawned the creature leaves nothing to hit.
 void CreatureEventAI::DamageTaken(Unit* pDoneBy, uint32& uiDamage)
 {
+    // a creature with a melee height limit: the attacker that can reach it is told to stop its melee swing (before any rule, and with no rules at all)
+    if (pDoneBy && m_creature->GetMeleeZLimit() < 1.0f && pDoneBy->CanReachWithMeleeSpellAttack(m_creature))
+        pDoneBy->SendMeleeAttackStop(m_creature);
+
     if (m_bEmptyList || m_bInDamageTaken || !pDoneBy || !uiDamage)
         return;
 
@@ -2168,7 +2184,6 @@ void CreatureEventAI::UpdateEventsOn_UpdateAI(uint32 const diff, bool Combat)
             switch (i.Event.event_type)
             {
                 case EVENT_T_TIMER_OOC:
-                case EVENT_T_TIMER_ALIVE:
                 case EVENT_T_FRIENDLY_MISSING_BUFF:
                     ProcessEvent(i);
                     break;

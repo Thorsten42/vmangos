@@ -367,6 +367,9 @@ void CreatureEventAIMgr::LoadCreatureEventAI_Events()
                 case EVENT_T_KILL:
                     if (temp.kill.repeatMax < temp.kill.repeatMin)
                         sLog.Out(LOG_DBERROR, LOG_LVL_MINIMAL, "CreatureEventAI:  Creature %u is using event(%u) with param2 < param1 (RepeatMax < RepeatMin). Event will never repeat.", temp.creature_id, i);
+                    // PlayerOnly (param3) still restricts a flagged event to players
+                    if ((temp.event_flags & EFLAG_KILL_ANY_VICTIM) && temp.kill.playerOnly)
+                        sLog.Out(LOG_DBERROR, LOG_LVL_MINIMAL, "CreatureEventAI:  Creature %u has EFLAG_KILL_ANY_VICTIM (0x100) and param3 PlayerOnly in event(%u): PlayerOnly wins, the flag does nothing.", temp.creature_id, i);
                     break;
                 case EVENT_T_TARGET_CASTING:
                     if (temp.target_casting.repeatMax < temp.target_casting.repeatMin)

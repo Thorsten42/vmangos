@@ -134,6 +134,20 @@ void PetEventAI::AttackStart(Unit* pWho)
     } 
 }
 
+// A pet that is hit also puts the attacker on its creature owner's threat list
+void PetEventAI::AttackedBy(Unit* pAttacker)
+{
+    if (!m_creature->GetVictim())
+        AttackStart(pAttacker);
+
+    Unit* pOwnerUnit = m_creature->GetCharmerOrOwner();
+    if (Creature* pOwner = pOwnerUnit ? pOwnerUnit->ToCreature() : nullptr)
+    {
+        pOwner->AddThreat(pAttacker);
+        pOwner->SetInCombatWith(pAttacker);
+    }
+}
+
 Unit* PetEventAI::FindTargetForAttack() const
 {
     if (Unit* pTaunter = m_creature->GetTauntTarget())
@@ -220,6 +234,8 @@ void PetEventAI::OwnerAttackedBy(Unit* pAttacker)
 {
     // Called when owner takes damage. This function helps keep pets from running off
     //  simply due to owner gaining aggro.
+    if (!pAttacker)
+        return;
 
     // Prevent pet from disengaging from current target
     if (m_creature->GetVictim() && m_creature->GetVictim()->IsAlive())
@@ -237,6 +253,10 @@ void PetEventAI::OwnerAttacked(Unit* pTarget)
 {
     // Called when owner attacks something. Allows defensive pets to know
     //  that they need to assist
+
+    // Target might be nullptr if called from spell with invalid cast targets
+    if (!pTarget)
+        return;
 
     // Prevent pet from disengaging from current target
     if (m_creature->GetVictim() && m_creature->GetVictim()->IsAlive())
