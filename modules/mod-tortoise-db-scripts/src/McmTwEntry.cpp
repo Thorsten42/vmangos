@@ -15,6 +15,7 @@
 #include "ObjectMgr.h"
 #include "World.h"
 #include "Mcm/McmStore.h"
+#include "Mcm/McmHooks.h"
 #include "McmTwGenericInstance.h"
 #include "Spells/SpellAuras.h"
 
@@ -151,6 +152,22 @@ namespace
     {
     public:
         TwWorldScript() : WorldScript("mod_tortoise_db_scripts_world", { WORLDHOOK_ON_STARTUP }) {}
+        bool OnMcmHook(uint32 id, McmHookArgs const* args) override
+        {
+            // the lab's .lab instance done: only the rows instance data of the map the game master stands on answers
+            if (id != MCM_HOOK_LAB_ENCOUNTER || !args || args->size < sizeof(McmHookLabEncounter))
+                return false;
+            McmHookLabEncounter* const hook = const_cast<McmHookLabEncounter*>(static_cast<McmHookLabEncounter const*>(args));
+            Map* const map = static_cast<Map*>(hook->map);
+            McmGenericInstanceData* const data = map ? dynamic_cast<McmGenericInstanceData*>(map->GetInstanceData()) : nullptr;
+            if (!data)
+                return false;
+            McmLabEncounterArgs labArgs{ sizeof(McmLabEncounterArgs), hook->type, static_cast<Player*>(hook->gm), false };
+            if (!data->OnMcmHook(hook->phase ? MCM_HOOK_LAB_ENCOUNTER_DONE : MCM_HOOK_LAB_ENCOUNTER_OFFERED, &labArgs))
+                return false;
+            hook->offered = labArgs.offered ? 1 : 0;
+            return true;
+        }
         void OnStartup() override
         {
             std::string list;
