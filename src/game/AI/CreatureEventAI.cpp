@@ -150,6 +150,10 @@ CreatureEventAI::CreatureEventAI(Creature* c) : BasicAI(c)
     m_bEmptyList = m_CreatureEventAIList.empty();
     m_Phase = 0;
 
+    // keep this AI through a possess or a charm
+    if (c->HasExtraFlag(CREATURE_FLAG_EXTRA_EVENTAI_AT_CONTROL))
+        SetUseAiAtControl(true);
+
     //Handle Spawned Events
     // A summon gets its AI before it enters the map, so its SPAWNED steps would land on a creature not yet in the world:
     // they wait for OnAddToWorld. A static spawn gets its AI in Creature::AddToWorld, already in the world.
