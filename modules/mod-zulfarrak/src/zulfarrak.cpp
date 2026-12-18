@@ -115,6 +115,9 @@ struct npc_sergeant_blyAI : public ScriptedAI
                         //weegli doesn't fight - he goes & blows up the door
                         if (Creature* weegli = pInstance->instance->GetCreature(pInstance->GetData64(ENTRY_WEEGLI)))
                         {
+                            // He is in Bly's creature group (leader 81555, aggro + evade together): a hit on the crew would pull him back
+                            // in, his run to the door would end in his despawn, and the group's leave-combat would make the crew evade.
+                            weegli->LeaveCreatureGroup();
                             weegli->AI()->DoAction();
                             DoScriptText(SAY_WEEGLI, weegli);
                         }
@@ -326,19 +329,19 @@ struct npc_weegli_blastfuseAI : public ScriptedAI
             regen = true;
 
             Creature* pOro = m_creature->GetMap()->GetCreature(pInstance->GetData64(ENTRY_ORO));
-            if (pOro->IsAlive())
+            if (pOro && pOro->IsAlive())
                 pOro->SetHealthPercent(100.0f);
 
             Creature* pMurta = m_creature->GetMap()->GetCreature(pInstance->GetData64(ENTRY_MURTA));
-            if (pMurta->IsAlive())
+            if (pMurta && pMurta->IsAlive())
                 pMurta->SetHealthPercent(100.0f);
 
             Creature* pBly = m_creature->GetMap()->GetCreature(pInstance->GetData64(ENTRY_BLY));
-            if (pBly->IsAlive())
+            if (pBly && pBly->IsAlive())
                 pBly->SetHealthPercent(100.0f);
 
             Creature* pRaven = m_creature->GetMap()->GetCreature(pInstance->GetData64(ENTRY_RAVEN));
-            if (pRaven->IsAlive())
+            if (pRaven && pRaven->IsAlive())
                 pRaven->SetHealthPercent(100.0f);
 
             if (m_creature->IsAlive())
@@ -353,15 +356,15 @@ struct npc_weegli_blastfuseAI : public ScriptedAI
         if (pInstance->GetData(EVENT_PYRAMID) != PYRAMID_KILLED_ALL_TROLLS)
         {
             Creature* pOro = m_creature->GetMap()->GetCreature(pInstance->GetData64(ENTRY_ORO));
-            if (!pOro->SelectHostileTarget() || !pOro->GetVictim())
+            if (pOro && pOro->IsAlive() && (!pOro->SelectHostileTarget() || !pOro->GetVictim()))
                 ((CreatureAI*)pOro->AI())->AttackStart(m_creature->GetVictim());
 
             Creature* pMurta = m_creature->GetMap()->GetCreature(pInstance->GetData64(ENTRY_MURTA));
-            if (!pMurta->SelectHostileTarget() || !pMurta->GetVictim())
+            if (pMurta && pMurta->IsAlive() && (!pMurta->SelectHostileTarget() || !pMurta->GetVictim()))
                 ((CreatureAI*)pMurta->AI())->AttackStart(m_creature->GetVictim());
 
             Creature* pBly = m_creature->GetMap()->GetCreature(pInstance->GetData64(ENTRY_BLY));
-            if (!pBly->SelectHostileTarget() || !pBly->GetVictim())
+            if (pBly && pBly->IsAlive() && (!pBly->SelectHostileTarget() || !pBly->GetVictim()))
                 ((CreatureAI*)pBly->AI())->AttackStart(m_creature->GetVictim());
         }
 
@@ -573,9 +576,7 @@ enum zumrahConsts
     NPC_WITCH_DOCTOR_ZUMRAH = 7271,
     ZUMRAH_HOSTILE_FACTION = 37,
 
-    SAY_ZUMRAH_TRIGGER = 3622,
-    SAY_ZUMRAH_YELL = 6221,
-    SAY_ZUMRAH_KILLED = 6222
+    SAY_ZUMRAH_TRIGGER = 3622
 };
 
 bool OnTrigger_at_zumrah(Player* pPlayer, const AreaTriggerEntry *at)

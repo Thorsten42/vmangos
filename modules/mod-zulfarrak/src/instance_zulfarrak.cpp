@@ -186,8 +186,15 @@ public:
                 RazjalGUID = pCreature->GetGUID();
                 break;
             case NPC_GAHZRILLA:
+                // Her SPAWNED rules ran in Unit::AddToWorld, before this call, reading slot 2 (GetData) as it was:
+                // the first one walks (slot 2 = 0) and only then is the encounter IN_PROGRESS. A second one
+                // finds slot 2 = 1, so the walk is gated off; a rows package on this world may already have
+                // despawned her (slot 2 >= 1).
                 if (GahzRillaEncounter >= IN_PROGRESS)
-                    pCreature->DisappearAndDie();
+                {
+                    if (!pCreature->IsDeleted())
+                        pCreature->DisappearAndDie();
+                }
                 else
                     GahzRillaEncounter = IN_PROGRESS;
                 break;
@@ -216,6 +223,9 @@ public:
                 return ZumrahEncounter;
             case EVENT_END_DOOR:
                 return EndDoorEncounter;
+            case EVENT_GAHZRILLA:
+                // The generic store's slot 2 ("Gahz'rilla summoned", 0/1): set from her first creation on.
+                return GahzRillaEncounter >= IN_PROGRESS ? 1 : 0;
         }
         return 0;
     }
