@@ -80,3 +80,6 @@ The host exe exports an explicit list (`src/mangosd/mcm_exports.def`, generated 
 
 ## Rule for module authors
 Static initialisers run before the identity check: no global object with a constructor may touch the core. A module that keeps mutable global state must not assume one map thread unless the core says so.
+
+## Keeping modules equal to the reference
+`python tools/mcm/module_drift.py` compares the normalized source of every module (comments, includes, namespaces, braces and `SpellHit` lines ignored; `mod-event-X` is `mod-wboss-X`) with the reference checkout at `fork/1181dev` and exits 1 on any difference not listed in `tools/mcm/module_drift_allow.tsv` (module, file, reason; intentional divergence only). Each finding shows the normalized diff line count and the newest reference commit touching the file. Run it at every Tortoise sync; `--module`, `--json`, `--update-allow` (prints candidate lines, never writes) and `--reference/--ref/--modules-dir` are in the script header; `python -m unittest tools/mcm/module_drift_test.py` tests it.
