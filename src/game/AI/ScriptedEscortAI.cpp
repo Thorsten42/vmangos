@@ -101,7 +101,7 @@ bool npc_escortAI::AssistPlayerInCombat(Unit* pWho)
         return false;
 
     //never attack friendly
-    if (!pWho->IsTargetableBy(m_creature) || m_creature->IsFriendlyTo(pWho))
+    if (m_creature->IsFriendlyTo(pWho))
         return false;
 
     //too far away and no free sight?
@@ -124,21 +124,42 @@ bool npc_escortAI::AssistPlayerInCombat(Unit* pWho)
 
 void npc_escortAI::MoveInLineOfSight(Unit* pWho)
 {
-    if (HasEscortState(STATE_ESCORT_ESCORTING) && AssistPlayerInCombat(pWho))
-        return;
+    if (pWho->IsTargetable(true, false) && pWho->IsInAccessablePlaceFor(m_creature))
+    {
+        if (HasEscortState(STATE_ESCORT_ESCORTING) && AssistPlayerInCombat(pWho))
+            return;
 
-    BasicAI::MoveInLineOfSight(pWho);
+        if (!m_creature->CanInitiateAttack())
+            return;
+
+        if (m_creature->IsHostileTo(pWho))
+        {
+            float fAttackRadius = m_creature->GetAttackDistance(pWho);
+            if (m_creature->IsWithinDistInMap(pWho, fAttackRadius, true, SizeFactor::None) && m_creature->IsWithinLOSInMap(pWho))
+            {
+                if (!m_creature->GetVictim())
+                    AttackStart(pWho);
+                else
+                {
+                    pWho->SetInCombatWith(m_creature);
+                    m_creature->AddThreat(pWho);
+                }
+            }
+        }
+    }
 }
 
 void npc_escortAI::JustDied(Unit* /*pKiller*/)
 {
-    if (!HasEscortState(STATE_ESCORT_ESCORTING) || !m_uiPlayerGUID || !m_pQuestForEscort)
+    if (!HasEscortState(STATE_ESCORT_ESCORTING) || !m_uiPlayerGUID)
         return;
 
     if (Player* pPlayer = GetPlayerForEscort())
     {
-        pPlayer->GroupEventFailHappens(m_pQuestForEscort->GetQuestId());
+        // the mark goes with the escort, a quest or not
         pPlayer->SetEscortingGuid(ObjectGuid());
+        if (m_pQuestForEscort)
+            pPlayer->GroupEventFailHappens(m_pQuestForEscort->GetQuestId());
     }
 }
 
@@ -177,25 +198,33 @@ void npc_escortAI::EnterEvadeMode()
     Reset();
 }
 
+// true when the player, or every online member of the group, is dead, too far or no longer on the quest
 bool npc_escortAI::IsPlayerOrGroupInRange() const
 {
     if (Player* pPlayer = GetPlayerForEscort())
     {
         if (Group* pGroup = pPlayer->GetGroup())
         {
-            for(GroupReference* pRef = pGroup->GetFirstMember(); pRef != nullptr; pRef = pRef->next())
+            // only the online members are compared
+            int numberOfDeadOrIgnored = 0;
+            int numberOnline = 0;
+            for (GroupReference* pRef = pGroup->GetFirstMember(); pRef != nullptr; pRef = pRef->next())
             {
                 Player* pMember = pRef->getSource();
+                if (!pMember)
+                    continue;
 
-                if (pMember && m_creature->IsWithinDistInMap(pMember, m_MaxPlayerDistance))
-                    return true;
-
+                numberOnline++;
+                // a member who has the quest in the log, finished or not, is not lost by it; one who no longer has it is
+                if (!pMember->IsAlive() || !m_creature->IsWithinDistInMap(pMember, m_MaxPlayerDistance) ||
+                        (m_pQuestForEscort && !pMember->IsCurrentQuest(m_pQuestForEscort->GetQuestId())))
+                    numberOfDeadOrIgnored++;
             }
+            return numberOfDeadOrIgnored >= numberOnline;
         }
         else
         {
-            if (m_creature->IsWithinDistInMap(pPlayer, m_MaxPlayerDistance))
-                return true;
+            return !pPlayer->IsAlive() || !m_creature->IsWithinDistInMap(pPlayer, m_MaxPlayerDistance);
         }
     }
     return false;
@@ -263,14 +292,15 @@ void npc_escortAI::UpdateAI(uint32 const uiDiff)
             m_uiWPWaitTimer -= uiDiff;
     }
 
-    //Check if player or any member of his group is within range
-    if (HasEscortState(STATE_ESCORT_ESCORTING) && m_uiPlayerGUID && m_MaxPlayerDistance && !m_creature->IsInCombat() && !HasEscortState(STATE_ESCORT_RETURNING))
+    //Check if player or any member of his group is within range or dead
+    if (HasEscortState(STATE_ESCORT_ESCORTING) && !HasEscortState(STATE_ESCORT_RETURNING) && !m_creature->HasFlag(UNIT_NPC_FLAGS, UNIT_NPC_FLAG_QUESTGIVER)
+        && m_MaxPlayerDistance > 0 && !m_creature->IsInCombat())
     {
         if (m_uiPlayerCheckTimer < uiDiff)
         {
-            if (!IsPlayerOrGroupInRange())
+            if (IsPlayerOrGroupInRange())
             {
-                sLog.Out(LOG_BASIC, LOG_LVL_DEBUG, "EscortAI failed because player/group was to far away or not found");
+                sLog.Out(LOG_BASIC, LOG_LVL_DEBUG, "EscortAI failed because player/group was too far away, not found, or dead");
 
                 JustDied(nullptr);
                 ResetEscort();
@@ -278,7 +308,7 @@ void npc_escortAI::UpdateAI(uint32 const uiDiff)
                 return;
             }
 
-            m_uiPlayerCheckTimer = 1000;
+            m_uiPlayerCheckTimer = 5000;
         }
         else
             m_uiPlayerCheckTimer -= uiDiff;
@@ -292,6 +322,14 @@ void npc_escortAI::ResetEscort()
     ResetCreature();
 
     m_creature->SetFlag(UNIT_NPC_FLAGS, UNIT_NPC_FLAG_QUESTGIVER);
+
+    // Extra check in case the escorting NPC is not in home position
+    float fRetX, fRetY, fRetZ, o;
+    m_creature->GetRespawnCoord(fRetX, fRetY, fRetZ, &o);
+    if (m_creature->GetPositionX() != fRetX || m_creature->GetPositionY() != fRetY ||
+        m_creature->GetPositionZ() != fRetZ)
+        m_creature->NearTeleportTo(fRetX, fRetY, fRetZ, o);
+
     m_creature->DisappearAndDie();
 
     if (m_bCanInstantRespawn)

@@ -29,6 +29,7 @@
 #include "Group.h"
 #include "Utilities/Random.h"
 #include "ServerTrace.h"
+#include "Mcm/McmHookCall.h"
 
 #include <unordered_set>
 
@@ -47,8 +48,8 @@ bool McmSpellListTurtleTiming() { return g_spellListTurtleTiming; }
 
 CreatureAI::CreatureAI(Creature* creature) :
     m_creature(creature), m_bUseAiAtControl(false),
-    m_bMeleeAttack(!creature->HasStaticFlag(CREATURE_STATIC_FLAG_NO_MELEE)),
-    m_bCombatMovement(!creature->HasStaticFlag(CREATURE_STATIC_FLAG_SESSILE)),
+    m_bMeleeAttack(true),
+    m_bCombatMovement(true),
     m_uiCastingDelay(g_spellListTurtleTiming ? CREATURE_CASTING_DELAY : 0), m_uLastAlertTime(0)
 {
     SetSpellsList(creature->GetCreatureInfo()->spell_list_id);
@@ -64,8 +65,8 @@ void CreatureAI::JustRespawned()
     SetSpellsList(m_creature->GetCreatureInfo()->spell_list_id);
 
     // Reset combat movement and melee attack.
-    m_bCombatMovement = !m_creature->HasStaticFlag(CREATURE_STATIC_FLAG_SESSILE);
-    m_bMeleeAttack = !m_creature->HasStaticFlag(CREATURE_STATIC_FLAG_NO_MELEE);
+    m_bCombatMovement = true;
+    m_bMeleeAttack = true;
 }
 
 void CreatureAI::AttackedBy(Unit* attacker)
@@ -202,10 +203,30 @@ SpellCastResult CreatureAI::DoCastSpellIfCanImpl(Unit* pTarget, uint32 uiSpell, 
             return castResult;
     }
 
+    if ((uiCastFlags & CF_IGNORE_HARDCORE_TARGETS) && pSpell->IsCharmSpell() && McmHookWanted(MCM_HOOK_CREATURE_CAN_AGGRO))
+    {
+        McmHookCreatureCanAggro mcmHook;
+        McmHookInit(mcmHook, MCM_HOOK_CREATURE_CAN_AGGRO);
+        mcmHook.creature = m_creature;
+        mcmHook.target = pTarget;
+        mcmHook.spell_info = pSpell;
+        mcmHook.stage = 4;
+        McmFireHook(mcmHook);
+        if (mcmHook.result)
+            return SPELL_FAILED_BAD_TARGETS;
+    }
+
+    // Interrupt any previous spell
+    if ((uiCastFlags & CF_INTERRUPT_PREVIOUS) && m_creature->IsNonMeleeSpellCasted(false))
+        m_creature->InterruptNonMeleeSpells(false);
+
     if ((uiCastFlags & CF_MAIN_RANGED_SPELL) && m_creature->IsMoving())
         m_creature->StopMoving();
 
-    return m_creature->TryToCast(pTarget, pSpell, uiCastFlags, 100);
+    // The cast goes straight to the spell: the flag checks of the spell-list path (fleeing, immune target, melee range,
+    // dismount, guardian count) apply to spell lists only, and the cast is reported as done.
+    m_creature->CastSpell(pTarget, pSpell, (uiCastFlags & CF_TRIGGERED) != 0);
+    return SPELL_CAST_OK;
 }
 
 void CreatureAI::SetSpellsList(uint32 entry)
@@ -474,8 +495,8 @@ void CreatureAI::OnCombatStop()
     SetSpellsList(m_creature->GetCreatureInfo()->spell_list_id);
 
     // Reset combat movement and melee attack.
-    m_bCombatMovement = !m_creature->HasStaticFlag(CREATURE_STATIC_FLAG_SESSILE);
-    m_bMeleeAttack = !m_creature->HasStaticFlag(CREATURE_STATIC_FLAG_NO_MELEE);
+    m_bCombatMovement = true;
+    m_bMeleeAttack = true;
 }
 
 void CreatureAI::EnterEvadeMode()
@@ -512,6 +533,10 @@ void CreatureAI::OnMoveInStealth(Unit* who)
 
 bool CreatureAI::CanTriggerAlert(Unit const* who)
 {
+    // only a player can be alerted about
+    if (!who || who->GetTypeId() != TYPEID_PLAYER)
+        return false;
+
     // If this unit isn't an NPC, is already distracted, is in combat, is confused, stunned or fleeing, do nothing
     if (m_creature->GetTypeId() != TYPEID_UNIT || m_creature->IsInCombat() || m_creature->HasUnitState(UNIT_STATE_NO_FREE_MOVE))
         return false;

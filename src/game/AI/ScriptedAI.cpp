@@ -5,6 +5,7 @@
 #include "WorldPacket.h"
 #include "ScriptedAI.h"
 #include "GridSearchers.h"
+#include "Map.h"
 #include "Utilities/Random.h"
 
 ScriptedAI::ScriptedAI(Creature* pCreature) : BasicAI(pCreature),
@@ -19,6 +20,56 @@ ScriptedAI::ScriptedAI(Creature* pCreature) : BasicAI(pCreature),
         if (cData->spawn_flags & SPAWN_FLAG_EVADE_OUT_HOME_AREA)
             m_bEvadeOutOfHomeArea = true;
     }
+}
+
+void ScriptedAI::MoveInLineOfSight(Unit* pWho)
+{
+    // same 3 yard height gate as the other AIs; a creature marked sight-aggro-no-height skips it
+    if (!m_creature->CanFly() && !m_creature->IsSightAggroNoHeight() && m_creature->GetDistanceZ(pWho) > CREATURE_Z_ATTACK_RANGE)
+        return;
+    if (!m_creature->IsWithinDistInMap(pWho, m_creature->GetAttackDistance(pWho), true, SizeFactor::None))
+        return;
+
+    if (m_creature->CanInitiateAttack() && pWho->IsTargetable(true, m_creature->IsCharmerOrOwnerPlayerOrPlayerItself()) && m_creature->IsHostileTo(pWho))
+    {
+        if (pWho->IsInAccessablePlaceFor(m_creature) && m_creature->IsWithinLOSInMap(pWho))
+        {
+            if (!m_creature->GetVictim())
+                AttackStart(pWho);
+            else if (m_creature->GetMap()->IsDungeon())
+            {
+                pWho->SetInCombatWith(m_creature);
+                m_creature->AddThreat(pWho);
+            }
+        }
+    }
+}
+
+void ScriptedAI::AttackStart(Unit* pWho)
+{
+    if (!pWho)
+        return;
+
+    if (m_creature->Attack(pWho, true))
+    {
+        m_creature->AddThreat(pWho);
+        m_creature->SetInCombatWith(pWho);
+        pWho->SetInCombatWith(m_creature);
+
+        if (m_bCombatMovement)
+            m_creature->GetMotionMaster()->MoveChase(pWho);
+    }
+}
+
+void ScriptedAI::UpdateAI(uint32 const uiDiff)
+{
+    // current target check; the result is not used
+    m_creature->SelectHostileTarget();
+
+    if (!m_CreatureSpells.empty() && m_creature->IsInCombat())
+        UpdateSpellsList(uiDiff);
+
+    DoMeleeAttackIfReady();
 }
 
 void ScriptedAI::EnterCombat(Unit* pEnemy)
@@ -237,6 +288,17 @@ bool ScriptedAI::EnterEvadeIfOutOfCombatArea(uint32 const uiDiff)
     float fY = m_creature->GetPositionY();
     float fZ = m_creature->GetPositionZ();
 
+    // Karazhan: leash to work around the kiting bug
+    if (m_creature->GetMapId() == 532 && m_creature->GetLevel() == 63)
+    {
+        if (m_creature->GetDistance(m_creature->GetHomePosition()) > 120.f)
+        {
+            EnterEvadeMode();
+            return true;
+        }
+        return false;
+    }
+
     switch(m_creature->GetEntry())
     {
         case NPC_BROODLORD:                                 // broodlord (not move down stairs)
@@ -272,6 +334,9 @@ void ScriptedAI::EnterEvadeIfOutOfHomeArea()
 
 void Scripted_NoMovementAI::AttackStart(Unit* pWho)
 {
+    if (!pWho)
+        return;
+
     if (m_creature->Attack(pWho, true))
     {
         m_creature->AddThreat(pWho);
