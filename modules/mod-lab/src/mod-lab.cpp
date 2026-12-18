@@ -15,6 +15,7 @@
 #include "Config/Config.h"
 #include "Log.h"
 #include "lab_trace.h"
+#include "LabSelectorHook.h"
 #include "Map.h"
 #include "InstanceData.h"
 #include "AI/ScriptedInstance.h"
@@ -186,6 +187,7 @@ struct LabCommandAccess
     static bool HandleLabCastFailCommand(ChatHandler& ch, char* args);
     static bool HandleLabWalkCommand(ChatHandler& ch, char* args);
     static bool HandleLabLootCommand(ChatHandler& ch, char* args);
+    static bool HandleLabSelectorCommand(ChatHandler& ch, char* args);
     static bool HandleLabInstanceDoneCommand(ChatHandler& ch, char* args);
 
     static bool LabRollList(ChatHandler* ch, char*)
@@ -520,6 +522,159 @@ bool LabCommandAccess::HandleLabInstanceDoneCommand(ChatHandler& ch, char* args)
     return true;
 }
 
+// ---- .lab selector: the type-36 selection (UPC_FARTHEST and the default random) on a controlled set of moving creatures ----
+namespace
+{
+    struct LabSelUnit { char tag[4]; ObjectGuid guid; };
+
+    // the walk of a spawned creature: back and forth between a and b, every backMs (set from its speed so it never stands), until it is despawned
+    void LabSelWalkBegin(Unit* u, G3D::Vector3 const& a, G3D::Vector3 const& b, uint32 backMs)
+    {
+        uint32 const gen = ++g_labWalkSeq;
+        g_labWalk[u->GetObjectGuid().GetRawValue()] = LabWalkState{ gen, u->GetMapId(), b, 0 };
+        LabWalkLaunch(u, b);
+        u->m_Events.AddLambdaEventAtOffset([u, gen]() { LabWalkTick(u, gen); }, LAB_WALK_TICK_MS);
+        u->m_Events.AddLambdaEventAtOffset([u, gen, a, b, backMs]() { LabWalkLeg(u, gen, a, b, false, backMs); }, backMs);
+    }
+
+    // a passive rabbit at `dist` yd from s on the bearing `bearing` (radians from s's facing), mover: walks 8 yd tangent to its circle round s, centred on that point
+    bool LabSelSpawn(Creature* s, char const* tag, float dist, float bearing, bool mover, std::vector<LabSelUnit>& units, bool cpp)
+    {
+        float const ang = s->GetOrientation() + bearing;
+        float x = s->GetPositionX() + dist * std::cos(ang), y = s->GetPositionY() + dist * std::sin(ang), z = s->GetPositionZ();
+        s->UpdateAllowedPositionZ(x, y, z);
+        float const tx = -std::sin(ang), ty = std::cos(ang);
+        G3D::Vector3 const a(x - 4.0f * tx, y - 4.0f * ty, z), b(x + 4.0f * tx, y + 4.0f * ty, z);
+        Creature* c = s->SummonCreature(721, mover ? a.x : x, mover ? a.y : y, z, ang + 1.5707963f, TEMPSUMMON_TIMED_DESPAWN, 90000, false, 0, nullptr, nullptr);
+        if (!c)
+            return false;
+        // the C++ selector reads the threat list: a victim that is not attackable may go to the offline hate list, so that mode keeps only PACIFIED
+        c->SetFlag(UNIT_FIELD_FLAGS, cpp ? UNIT_FLAG_PACIFIED : (UNIT_FLAG_PACIFIED | UNIT_FLAG_NOT_ATTACKABLE_1));
+        c->GetMotionMaster()->MoveIdle();
+        LabSelUnit u{};
+        std::snprintf(u.tag, sizeof(u.tag), "%s", tag);
+        u.guid = c->GetObjectGuid();
+        units.push_back(u);
+        if (mover)
+        {
+            float const speed = std::max(0.5f, c->GetSpeed(MOVE_WALK));
+            uint32 const backMs = std::max(500u, uint32(8.0f / speed * 1000.0f) - 150u);        // the next leg starts before the walker arrives
+            LabSelWalkBegin(c, a, b, backMs);
+        }
+        return true;
+    }
+
+    char const* LabSelTag(std::vector<LabSelUnit> const& units, ObjectGuid const& g)
+    {
+        for (auto const& u : units)
+            if (u.guid == g)
+                return u.tag;
+        return "other";
+    }
+
+    void LabSelLine(Creature* s, bool sum, char const* fmt, ...)
+    {
+        char buf[512];
+        va_list ap;
+        va_start(ap, fmt);
+        vsnprintf(buf, sizeof(buf), fmt, ap);
+        va_end(ap);
+        if (sum)
+            LabTrace::LabSelectorSum(s, buf);
+        else
+            LabTrace::LabSelector(s, buf);
+    }
+
+    // one round: n draws of the real GetTargetByType (type 36, radius 35, condition 10309652 = moving AND at least 5 yd), one trace line per draw, one sum line
+    // cpp: the draws are the C++ Thekal selector (the real ChargeUnitSelector via Creature::ProcessThreatList on S's threat list, registered by mod-zulgurub),
+    // the lines carry a `cpp` word after the round; the rows mode (the type-36 GetTargetByType, creatures round S) writes the lines as before
+    void LabSelRound(Creature* s, std::vector<LabSelUnit> const& units, char const* round, uint32 param2, uint32 n, bool cpp)
+    {
+        char const* const mw = cpp ? "\tcpp" : "";
+        if (cpp)
+        {
+            uint32 listed = 0;
+            for (auto const* ref : s->GetThreatManager().getThreatList())
+                for (auto const& u : units)
+                    if (ref->getUnitGuid() == u.guid)
+                        ++listed;
+            LabSelLine(s, false, "round %s%s\tthreatlist %u of %u", round, mw, listed, uint32(units.size()));
+        }
+        std::map<std::string, uint32> counts;
+        for (uint32 i = 1; i <= n; ++i)
+        {
+            Unit* pick = g_labCppSelector ? g_labCppSelector(s) : nullptr;
+            char const* tag = pick ? LabSelTag(units, pick->GetObjectGuid()) : "none";
+            ++counts[tag];
+            LabSelLine(s, false, "round %s%s\tdraw %u\tpick %s\tdist %.6f", round, mw, i, tag, pick ? s->GetDistance(pick) : -1.0f);
+        }
+        std::string tail;
+        for (auto const& u : units)
+        {
+            char one[40];
+            std::snprintf(one, sizeof(one), "\t%s %u", u.tag, counts[u.tag]);
+            tail += one;
+        }
+        char one[80];
+        std::snprintf(one, sizeof(one), "\tother %u\tnone %u", counts["other"], counts["none"]);
+        tail += one;
+        if (cpp)
+            LabSelLine(s, true, "round %s%s\tn %u%s", round, mw, n, tail.c_str());
+        else
+            LabSelLine(s, true, "round %s\tparam2 0x%X\tn %u%s", round, param2, n, tail.c_str());
+    }
+
+    void LabSelSetup(Creature* s, std::vector<LabSelUnit> const& units, char const* round, bool cpp)
+    {
+        char const* const mw = cpp ? "\tcpp" : "";
+        if (cpp)
+            for (auto const& u : units)                 // the units go on S's threat list: the C++ selector walks that list
+                if (Creature* c = s->GetMap()->GetAnyTypeCreature(u.guid))
+                    s->AddThreat(c, 100.0f);
+        for (auto const& u : units)
+        {
+            Creature* c = s->GetMap()->GetAnyTypeCreature(u.guid);
+            if (!c)
+                LabSelLine(s, false, "round %s%s\tunit %s\tgone", round, mw, u.tag);
+            else
+                LabSelLine(s, false, "round %s%s\tunit %s\tentry %u\tguid %u\tdist %.6f\tmoving %u", round, mw, u.tag, c->GetEntry(), c->GetGUIDLow(), s->GetDistance(c), c->IsMoving() ? 1u : 0u);
+        }
+    }
+
+    void LabSelCleanup(Creature* s, std::vector<LabSelUnit> const& units, bool cpp)
+    {
+        if (cpp)
+            s->DeleteThreatList();
+        for (auto const& u : units)
+        {
+            g_labWalk.erase(u.guid.GetRawValue());
+            if (Creature* c = s->GetMap()->GetAnyTypeCreature(u.guid))
+                c->ForcedDespawn();
+        }
+    }
+
+    // phase 2: the tie. X and Y 24 yd out on mirrored bearings, started in one tick, so equal distances up to float noise
+    void LabSelPhase2(Creature* s, uint32 n, bool cpp)
+    {
+        if (!s->IsInWorld())
+            return;
+        std::vector<LabSelUnit> units;
+        if (!LabSelSpawn(s, "X", 24.0f, 0.349f, true, units, cpp) || !LabSelSpawn(s, "Y", 24.0f, -0.349f, true, units, cpp))
+        {
+            LabSelCleanup(s, units, cpp);
+            LabSelLine(s, false, "round iii%s\tsetup failed", cpp ? "\tcpp" : "");
+            return;
+        }
+        s->m_Events.AddLambdaEventAtOffset([s, units, n, cpp]()
+        {
+            LabSelSetup(s, units, "iii", cpp);
+            LabSelRound(s, units, "iii", 0, n, cpp);
+            LabSelCleanup(s, units, cpp);
+            LabSelLine(s, true, "done");
+        }, 2200);
+    }
+}
+
 bool LabCommandAccess::HandleLabLootCommand(ChatHandler& ch, char* /*args*/)
 {
     Creature* c = ch.GetSelectedCreature();
@@ -534,6 +689,73 @@ bool LabCommandAccess::HandleLabLootCommand(ChatHandler& ch, char* /*args*/)
         c->GetUInt32Value(UNIT_DYNAMIC_FLAGS), c->HasLootRecipient() ? 1u : 0u);
     return true;
 }
+
+
+bool LabCommandAccess::HandleLabSelectorCommand(ChatHandler& ch, char* args)
+{
+    uint32 n = 40;
+    bool const cpp = args && ch.ExtractLiteralArg(&args, "cpp");
+    if (!cpp)
+    {
+        // the rows selection (type 36, ScriptMgr GetTargetByType with the farthest/random pick) is not part of this core
+        ch.SendSysMessage("lab selector: only `.lab selector cpp [$draws]` is available here (the rows selection is not in this core)");
+        ch.SetSentErrorMessage(true);
+        return false;
+    }
+    if (args && *args)
+    {
+        float f = 0;
+        if (!ch.ExtractFloat(&args, f) || f < 1.0f || f > 400.0f)
+            return false;
+        n = uint32(f);
+    }
+    Creature* s = ch.GetSelectedCreature();
+    if (!s || !s->IsInWorld() || !s->IsAlive())
+    {
+        ch.SendSysMessage("lab selector: select a living creature S (the source of the draws) first");
+        ch.SetSentErrorMessage(true);
+        return false;
+    }
+    if (!s->GetMap()->IsDungeon())
+    {
+        ch.SendSysMessage("lab selector: the server trace writes only dungeon and raid maps; run it inside an instance (Zul'Gurub), the lines would not be written here");
+        ch.SetSentErrorMessage(true);
+        return false;
+    }
+    if (cpp && !g_labCppSelector)
+    {
+        ch.SendSysMessage("lab selector cpp: no C++ selector registered (mod-zulgurub is not loaded: a C++ world only)");
+        ch.SetSentErrorMessage(true);
+        return false;
+    }
+    if (!ServerTrace::On())
+    {
+        ch.SendSysMessage("lab selector: the server trace is off (.trace on), the draws are only written to it");
+        ch.SetSentErrorMessage(true);
+        return false;
+    }
+    std::vector<LabSelUnit> units;
+    bool ok = LabSelSpawn(s, "A", 21.0f, 0.0f, true, units, cpp) && LabSelSpawn(s, "B", 24.0f, 0.0f, true, units, cpp)
+        && LabSelSpawn(s, "C", 40.0f, 0.0f, true, units, cpp) && LabSelSpawn(s, "D", 24.0f, 0.2f, false, units, cpp)
+        && LabSelSpawn(s, "E", 3.0f, 0.0f, true, units, cpp);
+    if (!ok)
+    {
+        LabSelCleanup(s, units, cpp);
+        ch.SendSysMessage("lab selector: a test creature could not be spawned here");
+        ch.SetSentErrorMessage(true);
+        return false;
+    }
+    s->m_Events.AddLambdaEventAtOffset([s, units, n, cpp]()
+    {
+        LabSelSetup(s, units, "i", cpp);
+        LabSelRound(s, units, "i", 0, n, cpp);
+        LabSelCleanup(s, units, cpp);
+        LabSelPhase2(s, n, cpp);
+    }, 2200);
+    ch.PSendSysMessage("lab selector%s %u draws per round started on %s: A 21 yd, B 24 yd, C 40 yd, D 24 yd standing, E 3 yd; rounds i (farthest), ii (random), iii (tie) follow in the trace as lab_selector / lab_selector_sum lines", cpp ? " cpp" : "", n, s->GetName());
+    return true;
+}
+
 
 
 namespace
@@ -611,6 +833,7 @@ namespace
                 Row("castfail", SEC_ADMINISTRATOR, true, &LabCommandAccess::Thunk<&LabCommandAccess::HandleLabCastFailCommand>, "Syntax: .lab castfail $entry $spell $word [$n]\n.lab castfail clear | list\nThe next $n (default 1, 0 = until cleared) cast attempts of the creature entry with the spell are refused with $word (out_of_range, too_close, no_los, no_power, state, in_progress, aura_present) without a Spell being built; the trace says so."),
                 Row("loot", SEC_ADMINISTRATOR, false, &LabCommandAccess::Thunk<&LabCommandAccess::HandleLabLootCommand>, "Syntax: .lab loot\nRead-only: for the selected creature prints canbelooted (its AI CanBeLooted(), 1 when it has no AI), dynflags (UNIT_DYNAMIC_FLAGS, hex) and recipient (a loot recipient is set)."),
                 Row("walk", SEC_ADMINISTRATOR, false, &LabCommandAccess::Thunk<&LabCommandAccess::HandleLabWalkCommand>, "Syntax: .lab walk $x $y $z [$back_s]\n.lab walk stop\nThe selected player (a bot, not your own character) walks a real spline to the point (it counts as moving), and when $back_s is given turns every $back_s seconds between the point and where it started, until stop, death, logout or a map change."),
+                Row("selector", SEC_ADMINISTRATOR, false, &LabCommandAccess::Thunk<&LabCommandAccess::HandleLabSelectorCommand>, "Syntax: .lab selector cpp [$draws]\nRun it inside an instance (the trace writes only dungeon and raid maps) with the server trace on and mod-zulgurub loaded. Select a living creature S first (open flat ground). S gets five passive rabbits: A 21 yd, B 24 yd, C 40 yd, E 3 yd (all walking) and D 24 yd (standing), on its threat list; the draws ($draws times, default 40, 1-400) are the C++ Thekal ChargeUnitSelector run through Creature::ProcessThreatList, in round i and, with X and Y 24 yd out on mirrored bearings, round iii (the tie). Trace lines: lab_selector and lab_selector_sum."),
                 End()
             };
             return { Row("debug", SEC_ADMINISTRATOR, true, nullptr, "", debugTable), Row("lab", SEC_ADMINISTRATOR, true, nullptr, "Lab-only test aids.", labTable), Row("trace", SEC_DEVELOPER, true, nullptr, "Syntax: .trace on|off|status|state|scene|clear|at|mark $text\nThe server trace: one TSV file per dungeon instance.", traceTable) };

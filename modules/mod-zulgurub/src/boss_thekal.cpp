@@ -23,6 +23,7 @@ EndScriptData */
 
 #include "scriptPCH.h"
 #include "zulgurub.h"
+#include "LabSelectorHook.h"
 
 namespace mod_zulgurub
 {
@@ -746,8 +747,17 @@ CreatureAI* GetAI_mob_zealot_zath(Creature* pCreature)
     return new mob_zealot_zathAI(pCreature);
 }
 
+// `.lab selector cpp`: the ChargeUnitSelector above, unchanged, run the way the AI runs it (boss_thekal AI: ProcessThreatList(selector), GetUnit()) on the creature given
+static Unit* LabChargeSelect(Creature* charger)
+{
+    ChargeUnitSelector selector(charger);
+    charger->ProcessThreatList(&selector);
+    return selector.GetUnit();
+}
+
 void AddSC_boss_thekal()
 {
+    g_labCppSelector = &LabChargeSelect;
     Script *newscript;
 
     newscript = new Script;
