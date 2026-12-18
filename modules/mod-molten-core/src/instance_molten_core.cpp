@@ -23,6 +23,8 @@ EndScriptData */
 
 #include "scriptPCH.h"
 #include "molten_core.h"
+#include "ScriptObjects.h"
+#include "Mcm/McmHooks.h"
 
 namespace mod_molten_core
 {
@@ -579,6 +581,102 @@ struct instance_molten_core : ScriptedInstance
         // The call was made before the restart and Ragnaros was not beaten: Majordomo is called again, once, as the rows do (a beaten one too).
         m_domoReload = DomoSpawn == DONE && m_auiEncounter[TYPE_RAGNAROS] != DONE;
     }
+
+    // The lab's DONE: slots 0..9 (the ten encounters) and TypeDomoSpawn (Majordomo called). The lab wrote the slot DONE through
+    // SetData first.
+    // 0..9: the boss and his own adds in 250 yd are removed (DeleteLater: no kill, no loot, no death script).
+    // 0..6 also douse the boss's rune: RuneActive DONE and its circle deleted, without a rune use, so Majordomo is NOT summoned by
+    // it. A rune whose grid is not loaded is doused later, when its grid loads (OnObjectCreate hands it to Update, which uses it
+    // as after any reload), and that use summons Majordomo once all seven runes read DONE.
+    // TypeDomoSpawn: Majordomo is called as the last rune would.
+    static bool LabOffers(uint32 type) { return type <= TYPE_RAGNAROS || type == TypeDomoSpawn; }
+
+    void LabEncounterDone(uint32 type, Player* gm)
+    {
+        if (type == TypeDomoSpawn)
+        {
+            if (gm && !instance->GetCreature(m_uiMajorDomoGUID) && m_auiEncounter[TYPE_RAGNAROS] != DONE)
+                if (Creature* Domo = gm->SummonCreature(NPC_DOMO, DOMO_SUMMON_X, DOMO_SUMMON_Y, DOMO_SUMMON_Z, DOMO_SUMMON_O, TEMPSUMMON_MANUAL_DESPAWN, 2 * HOUR * IN_MILLISECONDS))
+                    DoScriptText(-1409004, Domo);
+            return;
+        }
+        if (type > TYPE_RAGNAROS)
+            return;
+
+        // the boss and the entries that stand with him
+        uint64 const bossGuid[10] = { m_uiSulfuronGUID, m_uiGeddonGUID, m_uiShazzrahGUID, m_uiGolemaggGUID, m_uiGarrGUID, m_uiMagmadarGUID, m_uiGehennasGUID, m_uiLucifronGUID, m_uiMajorDomoGUID, m_uiRagnarosGUID };
+        std::vector<uint32> entries;
+        switch (type)
+        {
+            case TYPE_SULFURON:  entries = { NPC_SULFURON, NPC_FLAMEWAKER_PRIEST }; break;
+            case TYPE_GEDDON:    entries = { NPC_GEDDON }; break;
+            case TYPE_SHAZZRAH:  entries = { NPC_SHAZZRAH }; break;
+            case TYPE_GOLEMAGG:  entries = { NPC_GOLEMAGG, NPC_CORE_RAGER }; break;
+            case TYPE_GARR:      entries = { NPC_GARR, NPC_FIRESWORN, NPC_LAVA_SURGER }; break;
+            case TYPE_MAGMADAR:  entries = { NPC_MAGMADAR, NPC_CORE_HOUND, NPC_ANCIENT_CORE_HOUND }; break;
+            case TYPE_GEHENNAS:  entries = { NPC_GEHENNAS, NPC_FLAMEWAKER }; break;
+            case TYPE_LUCIFRON:  entries = { NPC_LUCIFRON, NPC_FLAMEWAKER_PROTECTOR }; break;
+            case TYPE_MAJORDOMO: entries = { NPC_DOMO }; break;
+            case TYPE_RAGNAROS:  entries = { NPC_RAGNAROS }; break;
+        }
+        if (Creature* pBoss = instance->GetCreature(bossGuid[type]))
+        {
+            for (uint32 entry : entries)
+            {
+                std::list<Creature*> mobs;
+                pBoss->GetCreatureListWithEntryInGrid(mobs, entry, 250.0f);
+                for (Creature* pCreature : mobs)
+                    pCreature->DeleteLater();
+            }
+            pBoss->DeleteLater();
+        }
+
+        if (type <= TYPE_GEHENNAS)
+        {
+            SetData(TypeRuneActive0 + type, DONE);
+            uint64 const runeGuid[7] = { m_uiRuneKoroGUID, m_uiRuneZethGUID, m_uiRuneMazjGUID, m_uiRuneTheriGUID, m_uiRuneBlazGUID, m_uiRuneKressGUID, m_uiRuneMohnGUID };
+            if (GameObject* pRune = instance->GetGameObject(runeGuid[type]))
+                if (GameObject* pCircle = pRune->FindNearestGameObject(178187 + type, 20.0f))
+                    pCircle->Delete();
+        }
+    }
+};
+
+// Answers the lab module's MCM_HOOK_LAB_ENCOUNTER for this module's own instance data only: phase 0 says whether the slot is
+// offered, phase 1 runs what the real fight leaves behind after the lab wrote the slot DONE. One log line when it acts.
+class MoltenCoreLabEncounterWorld : public WorldScript
+{
+public:
+    MoltenCoreLabEncounterWorld() : WorldScript("mod-molten-core_lab_encounter") {}
+
+    bool OnMcmHook(uint32 id, McmHookArgs const* args) override
+    {
+        if (id != MCM_HOOK_LAB_ENCOUNTER || !args || args->size < sizeof(McmHookLabEncounter))
+            return false;
+        McmHookLabEncounter* const hook = const_cast<McmHookLabEncounter*>(static_cast<McmHookLabEncounter const*>(args));
+        Map* const map = static_cast<Map*>(hook->map);
+        instance_molten_core* const data = map ? dynamic_cast<instance_molten_core*>(map->GetInstanceData()) : nullptr;
+        if (!data)
+            return false;
+        if (!instance_molten_core::LabOffers(hook->type))
+        {
+            if (!hook->phase)
+            {
+                sLog.outString("[mod-molten-core] lab instance done: map %u slot %u: not handled by mod-molten-core", map->GetId(), hook->type);
+                if (Player* const gm = static_cast<Player*>(hook->gm))
+                    ChatHandler(gm).PSendSysMessage("Slot %u: not handled by mod-molten-core.", hook->type);
+            }
+            return false;
+        }
+        if (!hook->phase)
+        {
+            hook->offered = 1;
+            return true;
+        }
+        data->LabEncounterDone(hook->type, static_cast<Player*>(hook->gm));
+        sLog.outString("[mod-molten-core] lab instance done: map %u slot %u marked DONE, follow-up run", map->GetId(), hook->type);
+        return true;
+    }
 };
 
 InstanceData* GetInstance_instance_molten_core(Map* pMap)
@@ -589,6 +687,7 @@ InstanceData* GetInstance_instance_molten_core(Map* pMap)
 void AddSC_instance_molten_core()
 {
     Script *newscript;
+    new MoltenCoreLabEncounterWorld();
     newscript = new Script;
     newscript->Name = "instance_molten_core";
     newscript->GetInstanceData = &GetInstance_instance_molten_core;

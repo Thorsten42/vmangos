@@ -24,6 +24,8 @@ EndScriptData */
 #include "scriptPCH.h"
 #include "Chat.h"
 #include "blackwing_lair.h"
+#include "ScriptObjects.h"
+#include "Mcm/McmHooks.h"
 
 namespace mod_blackwing_lair
 {
@@ -950,6 +952,71 @@ struct instance_blackwing_lair : public ScriptedInstance
     }
 
     blackwing_technicians_helper *GetTechnicianHelper() { return &m_hBlackwingTechnicians; }
+
+    // The lab's DONE for the eight bosses (slots 0..7; not the Vaelastrasz event or the scepter run). SetData(DONE) opens the
+    // doors and frees the next bosses, but the room's objects were spawned with the instance, before DONE, and
+    // OnObjectCreate/OnCreatureCreate only remove what spawns after it. The real kill leaves the eggs used up, the guards
+    // dead and Razorgore a corpse: remove them the same way (despawn, no kill: no loot, no death script).
+    static bool LabOffers(uint32 type) { return type <= TYPE_NEFARIAN; }
+
+    void LabEncounterDone(uint32 type)
+    {
+        if (type != TYPE_RAZORGORE)
+            return;
+        if (Creature* pRazorgore = instance->GetCreature(m_auiData[DATA_RAZORGORE_GUID]))
+        {
+            std::list<GameObject*> eggs;
+            pRazorgore->GetGameObjectListWithEntryInGrid(eggs, GO_OEUF_RAZ, 250.0f);
+            pRazorgore->GetGameObjectListWithEntryInGrid(eggs, GO_ORBE_DOMINATION, 250.0f);
+            for (GameObject* pGo : eggs)
+                pGo->DeleteLater();
+            for (uint32 entry : { uint32(MOB_GRETHOK), uint32(MOB_GARDE_AILE_NOIRE), uint32(12458), uint32(12468), uint32(MOB_RAZ_TRIGGER) })
+            {
+                std::list<Creature*> mobs;
+                pRazorgore->GetCreatureListWithEntryInGrid(mobs, entry, 250.0f);
+                for (Creature* pCreature : mobs)
+                    pCreature->DeleteLater();
+            }
+            pRazorgore->DeleteLater();
+        }
+    }
+};
+
+// Answers the lab module's MCM_HOOK_LAB_ENCOUNTER for this module's own instance data only: phase 0 says whether the slot is
+// offered, phase 1 runs what the real fight leaves behind after the lab wrote the slot DONE. One log line when it acts.
+class BlackwingLairLabEncounterWorld : public WorldScript
+{
+public:
+    BlackwingLairLabEncounterWorld() : WorldScript("mod-blackwing-lair_lab_encounter") {}
+
+    bool OnMcmHook(uint32 id, McmHookArgs const* args) override
+    {
+        if (id != MCM_HOOK_LAB_ENCOUNTER || !args || args->size < sizeof(McmHookLabEncounter))
+            return false;
+        McmHookLabEncounter* const hook = const_cast<McmHookLabEncounter*>(static_cast<McmHookLabEncounter const*>(args));
+        Map* const map = static_cast<Map*>(hook->map);
+        instance_blackwing_lair* const data = map ? dynamic_cast<instance_blackwing_lair*>(map->GetInstanceData()) : nullptr;
+        if (!data)
+            return false;
+        if (!instance_blackwing_lair::LabOffers(hook->type))
+        {
+            if (!hook->phase)
+            {
+                sLog.outString("[mod-blackwing-lair] lab instance done: map %u slot %u: not handled by mod-blackwing-lair", map->GetId(), hook->type);
+                if (Player* const gm = static_cast<Player*>(hook->gm))
+                    ChatHandler(gm).PSendSysMessage("Slot %u: not handled by mod-blackwing-lair.", hook->type);
+            }
+            return false;
+        }
+        if (!hook->phase)
+        {
+            hook->offered = 1;
+            return true;
+        }
+        data->LabEncounterDone(hook->type);
+        sLog.outString("[mod-blackwing-lair] lab instance done: map %u slot %u marked DONE, follow-up run", map->GetId(), hook->type);
+        return true;
+    }
 };
 
 InstanceData* GetInstanceData_instance_blackwing_lair(Map* pMap)
@@ -1259,6 +1326,7 @@ CreatureAI* GetAI_npc_blackwing_technician(Creature* pCreature)
 void AddSC_instance_blackwing_lair()
 {
     Script *pNewscript;
+    new BlackwingLairLabEncounterWorld();
     pNewscript = new Script;
     pNewscript->Name = "instance_blackwing_lair";
     pNewscript->GetInstanceData = &GetInstanceData_instance_blackwing_lair;
