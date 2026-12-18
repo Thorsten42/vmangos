@@ -291,3 +291,5 @@ ServerTrace::SetSink
 =?sTaxiPathNodesByPath@@3V?$vector@V?$Path@UTaxiPathNodePtr@@$$CBUTaxiPathNodeEntry@@@@V?$allocator@V?$Path@UTaxiPathNodePtr@@$$CBUTaxiPathNodeEntry@@@@@std@@@std@@A DATA
 =?sTaxiPathStore@@3V?$DBCStorage@UTaxiPathEntry@@@@A DATA
 =?zero@Vector3@G3D@@SAAEBV12@XZ
+# Lab selector hook (mod-zulgurub registers it, mod-lab calls it): `.lab selector cpp`
+g_labCppSelector
