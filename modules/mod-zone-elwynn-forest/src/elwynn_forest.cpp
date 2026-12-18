@@ -44,14 +44,22 @@ struct npc_henze_faulkAI : public ScriptedAI
 
     npc_henze_faulkAI(Creature* pCreature) : ScriptedAI(pCreature)
     {
-        Reset();
+        npc_henze_faulkAI::Reset();
     }
 
     void Reset() override
     {
         lifeTimer = 120000;
         m_creature->SetUInt32Value(UNIT_DYNAMIC_FLAGS, UNIT_DYNFLAG_DEAD);
-        m_creature->SetStandState(UNIT_STAND_STATE_DEAD);   // lay down
+        m_creature->SetStandState(UNIT_STAND_STATE_DEAD);
+        spellHit = false;
+    }
+
+    // The guard and the timer belong to one life: a Henze killed after his rescue thanks the next
+    // rescuer again and stands his full time. Reset is not called on a death or on a resurrection.
+    void JustDied(Unit* /*killer*/) override
+    {
+        lifeTimer = 120000;
         spellHit = false;
     }
 
@@ -68,18 +76,16 @@ struct npc_henze_faulkAI : public ScriptedAI
         }
     }
 
-    void SpellHit(SpellCaster* pCaster, const SpellEntry *Spellkind) override
+    void SpellHit(SpellCaster* pCaster, SpellEntry const* Spellkind) override
     {
         Unit* pUnitCaster = ToUnit(pCaster);
         if (!pUnitCaster)
             return;
 
+        // The Symbol of Life's own effect has already raised him by the time this runs: the core's
+        // resurrection stands him up and clears the dead look, so only the thanks is left to do here.
         if (Spellkind->Id == 8593 && !spellHit)
         {
-            DoCastSpellIfCan(m_creature, 32343);
-            m_creature->SetStandState(UNIT_STAND_STATE_STAND);
-            m_creature->SetUInt32Value(UNIT_DYNAMIC_FLAGS, 0);
-            //m_creature->RemoveAllAuras();
             DoScriptText(SAY_HEAL, m_creature, pUnitCaster);
             spellHit = true;
         }
