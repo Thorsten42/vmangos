@@ -27,6 +27,7 @@
 #include "SpellAuras.h"
 #include "Chat.h"
 #include "Language.h"
+#include <algorithm>
 #include "GuardMgr.h"
 #include "Conditions.h"
 #include "Map.h"
@@ -94,6 +95,8 @@ CreatureEventAI::CreatureEventAI(Creature* c) : BasicAI(c)
             // a timer while alive starts disarmed; SET_EVENT_TIMER arms it
             if (i.event_type == EVENT_T_TIMER_ALIVE)
                 m_CreatureEventAIList.back().Enabled = false;
+            if (i.event_flags & EFLAG_SPACED_OR_PRECISE)
+                m_bHasSpaced = true;
         }
     }
     else if (!c->IsPet())
@@ -113,11 +116,19 @@ CreatureEventAI::CreatureEventAI(Creature* c) : BasicAI(c)
     Reset();
 }
 
-bool CreatureEventAI::ProcessEvent(CreatureEventAIHolder& pHolder, SpellCaster* pActionInvoker)
+bool CreatureEventAI::ProcessEvent(CreatureEventAIHolder& pHolder, SpellCaster* pActionInvoker, bool fromQueue)
 {
     m_LastOutcome = OUTCOME_BLOCKED;
     if (!pHolder.Enabled || pHolder.Time)
         return false;
+
+    // a spaced event is due the moment its trigger fires and runs when its queue pops it. The timer ones are queued by UpdateSpacedEvents.
+    if ((pHolder.Event.event_flags & EFLAG_SPACED) && !fromQueue)
+    {
+        if (pHolder.Event.event_type != EVENT_T_TIMER_IN_COMBAT)
+            EnqueueSpaced(pHolder, 0, pActionInvoker);
+        return false;
+    }
 
     //Check the inverse phase mask (event doesn't trigger if current phase bit is set in mask)
     if (pHolder.Event.event_inverse_phase_mask & (1 << m_Phase))
@@ -138,6 +149,10 @@ bool CreatureEventAI::ProcessEvent(CreatureEventAIHolder& pHolder, SpellCaster* 
         {
             if (!m_creature->IsInCombat())
                 return false;
+
+            // a one-shot spaced or precise timer has no repeat time
+            if ((event.event_flags & EFLAG_SPACED_OR_PRECISE) && !(event.event_flags & EFLAG_REPEATABLE))
+                break;
 
             //Repeat Timers
             pHolder.UpdateRepeatTimer(m_creature, event.timer.repeatMin, event.timer.repeatMax);
@@ -546,6 +561,35 @@ void CreatureEventAI::JustRespawned()
             ProcessEvent(i);
 }
 
+// SCRIPT_COMMAND_SET_EVENT_SPACING. A queue with gap 0 pops every update.
+void CreatureEventAI::SetEventSpacing(uint32 queue, uint32 gap, uint32 retry, uint32 abortRetry, bool startNow, bool abortFree, uint32 abortRetryMs, uint32 abortRetryEvent)
+{
+    if (queue < 1 || queue > 2)
+        return;
+
+    SpacedQueue& q = m_SpacedQueues[queue - 1];
+    q.gap = gap;
+    q.retry = retry;
+    q.abortRetry = abortRetry;
+    q.abortFree = abortFree;
+    // At Aggro the first pop comes a gap later; otherwise the last pop counts as long ago.
+    q.sinceLastPop = startNow ? 0 : gap;
+    // the event's own abort retry (ms and event id); a call without it leaves the overrides standing (only the reset clears them)
+    if (abortRetryEvent)
+    {
+        bool found = false;
+        for (auto& holder : m_CreatureEventAIList)
+            if (holder.Event.event_id == abortRetryEvent && (holder.Event.event_flags & EFLAG_SPACED)
+                && ((holder.Event.event_flags & EFLAG_SPACED_QUEUE2) ? 2u : 1u) == queue)
+            {
+                holder.AbortRetryMs = abortRetryMs;
+                found = true;
+            }
+        if (!found)
+            sLog.Out(LOG_SCRIPTS, LOG_LVL_ERROR, "SCRIPT_COMMAND_SET_EVENT_SPACING: creature %u has no spaced event %u in queue %u for the abort retry, no effect.", m_creature->GetEntry(), abortRetryEvent, queue);
+    }
+}
+
 static bool IsSettableEventTimer(CreatureEventAI_Event const& e)
 {
     return e.event_type == EVENT_T_TIMER_IN_COMBAT || e.event_type == EVENT_T_TIMER_OOC || e.event_type == EVENT_T_TIMER_ALIVE;
@@ -572,12 +616,16 @@ bool CreatureEventAI::SetEventTimer(uint32 eventId, uint32 ms, bool onlyIfDisarm
 
 bool CreatureEventAI::DisarmEventTimer(uint32 eventId)
 {
-    for (auto& holder : m_CreatureEventAIList)
+    for (uint32 index = 0; index < m_CreatureEventAIList.size(); ++index)
     {
+        CreatureEventAIHolder& holder = m_CreatureEventAIList[index];
         if (holder.Event.event_id != eventId)
             continue;
         if (!IsSettableEventTimer(holder.Event))
             return false;
+        // a timer that fell due and waits for its slot would fire once more
+        if (holder.Due)
+            RemoveFromSpacedQueue(index);
         holder.Time = 0;
         holder.Enabled = false;
         return true;
@@ -660,6 +708,7 @@ void CreatureEventAI::Reset()
 {
     m_EventUpdateTime = EVENT_UPDATE_TIME;
     m_EventDiff = 0;
+    ClearSpacedQueues(true);
     EndHold();
     m_lootBlocked = false;
 
@@ -700,6 +749,7 @@ void CreatureEventAI::JustReachedHome()
 void CreatureEventAI::EnterEvadeMode()
 {
     BasicAI::EnterEvadeMode();
+    ClearSpacedQueues(true);
     EndHold();
 
     if (m_bEmptyList)
@@ -834,6 +884,8 @@ void CreatureEventAI::SummonedCreatureDespawn(Creature* pUnit)
 
 void CreatureEventAI::EnterCombat(Unit* enemy)
 {
+    ClearSpacedQueues(false);
+
     //Check for on combat start events
     if (!m_bEmptyList)
     {
@@ -1151,7 +1203,10 @@ void CreatureEventAI::UpdateAI(uint32 const diff)
     }
 
     if (pauseEvents)
+    {
+        m_bSpacedPopped = false;
         m_bPassEnded = false;
+    }
     else if (!m_bEmptyList)
         UpdateEventsOn_UpdateAI(diff, Combat);
 
@@ -1161,53 +1216,204 @@ void CreatureEventAI::UpdateAI(uint32 const diff)
         if (!m_CreatureSpells.empty())
             UpdateSpellsList(diff);
 
-        DoMeleeAttackIfReady();
+        // swing only when no event was popped
+        if (!m_bSpacedPopped)
+            DoMeleeAttackIfReady();
     }
 }
 
-// The EFLAG_PRECISE timers (types 0, 1, 27 and 38) count down on every update. A type 0 timer counts in combat only, type 27 is tried in
-// combat only, types 1 and 38 count and fire out of combat too.
-void CreatureEventAI::UpdatePreciseEvents(uint32 const diff, bool Combat)
+void CreatureEventAI::ClearSpacedQueues(bool resetConfig)
 {
-    for (auto& holder : m_CreatureEventAIList)
+    for (auto& q : m_SpacedQueues)
     {
-        if (!(holder.Event.event_flags & EFLAG_PRECISE))
+        q.due.clear();
+        q.sinceLastPop = 0;
+        if (resetConfig)
+        {
+            q.gap = 0;
+            q.retry = 0;
+            q.abortRetry = 0;
+            q.abortFree = false;
+        }
+    }
+    for (auto& i : m_CreatureEventAIList)
+    {
+        i.Due = false;
+        if (resetConfig)
+            i.AbortRetryMs = 0;
+        i.RetryInvoker = ObjectGuid();
+        i.RetryPending = false;
+        // a retry of a spaced event of a non-timer type (SCRIPT, AGGRO) does not outlive the fight
+        if ((i.Event.event_flags & EFLAG_SPACED) && i.Event.event_type != EVENT_T_TIMER_IN_COMBAT)
+            i.Time = 0;
+    }
+    m_SpacedClock = 0;
+}
+
+void CreatureEventAI::RemoveFromSpacedQueue(uint32 index)
+{
+    for (auto& q : m_SpacedQueues)
+        q.due.erase(std::remove_if(q.due.begin(), q.due.end(), [index](SpacedEntry const& e) { return e.index == index; }), q.due.end());
+    m_CreatureEventAIList[index].Due = false;
+}
+
+// overshoot: ms by which the event is past its due time already (a timer that ran out in the middle of an update)
+void CreatureEventAI::EnqueueSpaced(CreatureEventAIHolder& holder, uint32 overshoot, SpellCaster* invoker)
+{
+    if (holder.Due)
+        return;
+    // a trigger while a retry of 0 is pending queues the event once: the retry is spent, its invoker too
+    holder.RetryPending = false;
+    holder.RetryInvoker = ObjectGuid();
+
+    uint32 const index = uint32(&holder - m_CreatureEventAIList.data());
+    SpacedQueue& q = m_SpacedQueues[(holder.Event.event_flags & EFLAG_SPACED_QUEUE2) ? 1 : 0];
+    holder.Due = true;
+    q.due.push_back(SpacedEntry{ index, invoker ? invoker->GetObjectGuid() : ObjectGuid(), m_SpacedClock - std::min(overshoot, m_SpacedClock) });
+}
+
+// The timers of the spaced and precise events count down on every update, and one event pops per queue per gap. The queues work in combat only;
+// the precise timers of types 1 (out of combat), 27 (missing aura) and 38 count out of it too (a type 0 timer in combat only, type 27 is tried in combat only).
+void CreatureEventAI::UpdateSpacedEvents(uint32 const diff, bool Combat)
+{
+    if (!m_bHasSpaced)
+        return;
+
+    if (Combat)
+    {
+        m_SpacedClock += diff;
+        for (auto& q : m_SpacedQueues)
+            q.sinceLastPop = std::min<uint32>(q.sinceLastPop + diff, 0x7FFFFFFF);
+    }
+
+    for (uint32 index = 0; index < m_CreatureEventAIList.size(); ++index)
+    {
+        CreatureEventAIHolder& holder = m_CreatureEventAIList[index];
+        if (!(holder.Event.event_flags & EFLAG_SPACED_OR_PRECISE))
             continue;
-        if (!Combat && holder.Event.event_type == EVENT_T_TIMER_IN_COMBAT)
+        bool const precise = (holder.Event.event_flags & EFLAG_PRECISE) != 0;
+        bool const anywhere = precise && holder.Event.event_type != EVENT_T_TIMER_IN_COMBAT;
+        if (!Combat && !anywhere)
             continue;
-        if (!holder.Enabled)
+        // a spaced event of another type (SCRIPT, AGGRO) is queued by its trigger; here it only counts down the retry of a blocked or aborted pop
+        bool const retrying = !precise && holder.Event.event_type != EVENT_T_TIMER_IN_COMBAT;
+        if (retrying && !holder.RetryPending)
             continue;
-        // an event blocked by the phase mask neither counts down nor fires
+        if (!holder.Enabled || holder.Due)
+            continue;
+        // an event blocked by the phase mask neither counts down nor pops
         if (holder.Event.event_inverse_phase_mask & (1 << m_Phase))
             continue;
+
         if (holder.Time > diff)
         {
             holder.Time -= diff;
             continue;
         }
 
+        uint32 const overshoot = diff - holder.Time;
         uint32 const waitBeforeUpdate = holder.Time;
         holder.Time = 0;
-        if (holder.Event.event_type == EVENT_T_MISSING_AURA && !Combat)
+        if (precise)
+        {
+            if (holder.Event.event_type == EVENT_T_MISSING_AURA && !Combat)
+                continue;
+
+            ProcessEvent(holder);
+            // an aborted action leaves the wait as it was before this update, so the retry has to wait it out
+            if ((holder.Event.event_flags & EFLAG_RETRY_KEEP_WAIT) && m_LastOutcome == OUTCOME_ABORTED)
+                holder.Time = waitBeforeUpdate;
+            // one action per update: the rest of the pass, the spell list and the swing wait for the next update
+            if ((holder.Event.event_flags & EFLAG_ONE_ACTION_PER_UPDATE) && m_LastOutcome == OUTCOME_RAN)
+            {
+                m_bSpacedPopped = true;
+                m_bPassEnded = true;
+                return;
+            }
+        }
+        else
+        {
+            SpellCaster* retryInvoker = nullptr;
+            if (retrying && !holder.RetryInvoker.IsEmpty())
+                if (WorldObject* object = m_creature->GetMap()->GetWorldObject(holder.RetryInvoker))
+                    retryInvoker = object->ToSpellCaster();
+            holder.RetryInvoker = ObjectGuid();
+            holder.RetryPending = false;
+            EnqueueSpaced(holder, overshoot, retryInvoker);
+        }
+    }
+
+    if (!Combat)
+        return;
+
+    for (auto& q : m_SpacedQueues)
+    {
+        if (!m_creature->IsAlive())
+            return;
+        if (q.due.empty() || q.sinceLastPop < q.gap)
             continue;
 
-        ProcessEvent(holder);
-        // an aborted action leaves the wait as it was before this update, so the retry has to wait it out
-        if ((holder.Event.event_flags & EFLAG_RETRY_KEEP_WAIT) && m_LastOutcome == OUTCOME_ABORTED)
-            holder.Time = waitBeforeUpdate;
-        // one action per update: the rest of the pass, the spell list and the swing wait for the next update
-        if ((holder.Event.event_flags & EFLAG_ONE_ACTION_PER_UPDATE) && m_LastOutcome == OUTCOME_RAN)
+        // the due event that has waited longest, ties in the order they became due
+        int best = -1;
+        for (uint32 k = 0; k < q.due.size(); ++k)
         {
-            m_bPassEnded = true;
-            return;
+            if (m_CreatureEventAIList[q.due[k].index].Event.event_inverse_phase_mask & (1 << m_Phase))
+                continue;
+            if (best < 0 || q.due[k].dueAt < q.due[best].dueAt)
+                best = int(k);
+        }
+        if (best < 0)
+            continue;
+
+        SpacedEntry const entry = q.due[best];
+        q.due.erase(q.due.begin() + best);
+        CreatureEventAIHolder& holder = m_CreatureEventAIList[entry.index];
+        holder.Due = false;
+        uint32 const sinceBefore = q.sinceLastPop;
+        bool const poppedBefore = m_bSpacedPopped;          // another queue or an ONE_ACTION_PER_UPDATE event may have set it in this update
+        q.sinceLastPop = 0;                                 // whatever happens next
+        m_bSpacedPopped = true;
+
+        SpellCaster* invoker = nullptr;
+        if (!entry.invoker.IsEmpty())
+            if (WorldObject* object = m_creature->GetMap()->GetWorldObject(entry.invoker))
+                invoker = object->ToSpellCaster();
+        ProcessEvent(holder, invoker, true);
+        // A queue set to abortFree takes no gap for a pop whose action aborted under CHECK_RESULT: nothing was cast, so the gap
+        // left from the last real pop stays and the melee swing is not lost. One action per event is assumed.
+        if (q.abortFree && m_LastOutcome == OUTCOME_ABORTED)
+        {
+            q.sinceLastPop = sinceBefore;
+            m_bSpacedPopped = poppedBefore;
+        }
+        switch (m_LastOutcome)
+        {
+            case OUTCOME_BLOCKED:
+                // A blocked pop took the gap and the event comes back. A retry of 0 is due the next update, as a
+                // timer's 0 is: RetryPending, not Time, says a type 4/31 event is retrying.
+                if (holder.Enabled)
+                {
+                    holder.Time = q.retry;
+                    holder.RetryInvoker = entry.invoker;
+                    holder.RetryPending = holder.Event.event_type != EVENT_T_TIMER_IN_COMBAT;
+                }
+                break;
+            case OUTCOME_ABORTED:
+                holder.Time = holder.AbortRetryMs ? holder.AbortRetryMs : q.abortRetry;
+                holder.RetryInvoker = entry.invoker;
+                holder.RetryPending = holder.Event.event_type != EVENT_T_TIMER_IN_COMBAT;
+                break;
+            default:
+                break;
         }
     }
 }
 
 void CreatureEventAI::UpdateEventsOn_UpdateAI(uint32 const diff, bool Combat)
 {
+    m_bSpacedPopped = false;
     m_bPassEnded = false;
-    UpdatePreciseEvents(diff, Combat);
+    UpdateSpacedEvents(diff, Combat);
 
     // an EFLAG_ONE_ACTION_PER_UPDATE event ran: the tick pass waits for the next update and keeps this update's time
     if (m_bPassEnded)
@@ -1225,8 +1431,8 @@ void CreatureEventAI::UpdateEventsOn_UpdateAI(uint32 const diff, bool Combat)
         //Check for time based events
         for (auto& i : m_CreatureEventAIList)
         {
-            // counted on every update by UpdatePreciseEvents
-            if (i.Event.event_flags & EFLAG_PRECISE)
+            // counted on every update by UpdateSpacedEvents
+            if (i.Event.event_flags & EFLAG_SPACED_OR_PRECISE)
                 continue;
 
             //Decrement Timers

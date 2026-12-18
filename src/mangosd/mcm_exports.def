@@ -6484,6 +6484,7 @@ EXPORTS
     ?SetEscortPaused@npc_escortAI@@QEAAX_N@Z
     ?SetEscortable@Creature@@QEAAX_N@Z
     ?SetEscortingGuid@Player@@QEAAXAEBVObjectGuid@@@Z
+    ?SetEventSpacing@CreatureEventAI@@QEAAXIIII_N0II@Z
     ?SetEventTimer@CreatureEventAI@@QEAA_NII_N0@Z
     ?SetExecutedCurrently@Spell@@QEAAX_N@Z
     ?SetExtraAttaks@Unit@@QEAAXI@Z

@@ -29,7 +29,6 @@ template<class... A> inline Unsupported Unsup_SetNoSightAggro(A&&...) { NoteIner
 template<class... A> inline Unsupported Unsup_SetMoveArrivalScript(A&&...) { NoteInertUse("SetMoveArrivalScript"); return {}; }
 template<class... A> inline Unsupported Unsup_SetMeleeSpell(A&&...) { NoteInertUse("SetMeleeSpell"); return {}; }
 template<class... A> inline Unsupported Unsup_SetMeleePicker(A&&...) { NoteInertUse("SetMeleePicker"); return {}; }
-template<class... A> inline Unsupported Unsup_SetEventSpacing(A&&...) { NoteInertUse("SetEventSpacing"); return {}; }
 template<class... A> inline Unsupported Unsup_SetCasterChaseHysteresis(A&&...) { NoteInertUse("SetCasterChaseHysteresis"); return {}; }
 template<class... A> inline Unsupported Unsup_SetCallsForHelp(A&&...) { NoteInertUse("SetCallsForHelp"); return {}; }
 template<class... A> inline Unsupported Unsup_RecordLootLedger(A&&...) { NoteInertUse("RecordLootLedger"); return {}; }

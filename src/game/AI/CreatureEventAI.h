@@ -98,7 +98,7 @@ enum EventFlags
     EFLAG_NOT_CASTING           = 0x04,                     //Event will not occur while creature is casting a spell
     EFLAG_CHECK_RESULT          = 0x08,                     //Event will not go on cooldown if script actions fail
     EFLAG_DEBUG_ONLY            = 0x10,                     //Event only occurs in debug build
-    EFLAG_SPACED                = 0x20,                     //Event belongs to spaced queue 1 (the spaced queues are not run by this core: the bit is kept, the event runs as a plain one)
+    EFLAG_SPACED                = 0x20,                     //Event belongs to spaced queue 1: it becomes due when it fires and runs when its queue pops it (one pop per gap, SET_EVENT_SPACING). Types 0, 4 and 31
     EFLAG_SPACED_QUEUE2         = 0x40,                     //With EFLAG_SPACED: queue 2
     EFLAG_PRECISE               = 0x80,                     //Timer event that counts down on every UpdateAI call instead of the EVENT_UPDATE_TIME tick. Types 0, 1, 27 and 38 (38 needs it)
     EFLAG_KILL_ANY_VICTIM       = 0x100,                    //EVENT_T_KILL fires for any victim (a pet, a possessed or charmed creature). Type 5 only
@@ -114,6 +114,7 @@ enum EventFlags
 };
 
 #define EFLAG_ALL 0x1FFFF
+#define EFLAG_SPACED_OR_PRECISE (EFLAG_SPACED | EFLAG_PRECISE)
 
 enum UnitInLosReaction
 {
@@ -337,6 +338,10 @@ struct CreatureEventAIHolder
     // Fired by a hit since the last update: the hit that opens a fight comes before EnterCombat, which would otherwise
     // enable the rule again and zero its time.
     bool FiredByHit = false;
+    bool Due = false;                                       // waiting in a spaced queue
+    ObjectGuid RetryInvoker;                                // the invoker of a spaced event of a non-timer type while its retry runs
+    bool RetryPending = false;                              // a spaced event of a non-timer type counts down a retry in Time (0 = due next update)
+    uint32 AbortRetryMs = 0;                                // SET_EVENT_SPACING dataint3/dataint4: this event's own retry after an aborted pop, in place of the queue's abortRetry (0 = the queue's)
 
     // helper
     bool UpdateRepeatTimer(Creature* creature, uint32 repeatMin, uint32 repeatMax);
@@ -367,6 +372,10 @@ class CreatureEventAI : public BasicAI
         // All three return false when the creature has no timer event with that id.
         bool SetEventTimer(uint32 eventId, uint32 ms, bool onlyIfDisarmed = false, bool raise = false);
         bool DisarmEventTimer(uint32 eventId);
+        // SCRIPT_COMMAND_SET_EVENT_SPACING: queue 1 or 2 pops one due spaced event per gap ms. retry: ms until a blocked pop is due again; abortRetry: the same after an
+        // action that aborted under EFLAG_CHECK_RESULT; startNow: the first pop comes a gap later (else at once); abortFree: an aborted pop takes no gap and keeps the swing.
+        // abortRetryMs with abortRetryEvent set that one spaced event's own abort retry. A gap of 0 pops every update.
+        void SetEventSpacing(uint32 queue, uint32 gap, uint32 retry, uint32 abortRetry, bool startNow, bool abortFree, uint32 abortRetryMs = 0, uint32 abortRetryEvent = 0);
         bool GetEventTimer(uint32 eventId, uint32& ms, bool& live) const;
 
         void JustRespawned() override;
@@ -395,7 +404,7 @@ class CreatureEventAI : public BasicAI
 
         static int Permissible(Creature const*);
 
-        bool ProcessEvent(CreatureEventAIHolder& pHolder, SpellCaster* pActionInvoker = nullptr);
+        bool ProcessEvent(CreatureEventAIHolder& pHolder, SpellCaster* pActionInvoker = nullptr, bool fromQueue = false);
         bool ProcessAction(ScriptMap* action, uint32 EventId, SpellCaster* pActionInvoker);
 
         uint8  m_Phase;                                     // Current phase, max 32 phases
@@ -409,6 +418,26 @@ class CreatureEventAI : public BasicAI
         bool   m_bFiredByHit = false;                       // a holder's FiredByHit is set, to clear at the next update
         enum EventOutcome { OUTCOME_BLOCKED = 0, OUTCOME_RAN, OUTCOME_ABORTED, OUTCOME_CHANCE };
         EventOutcome m_LastOutcome = OUTCOME_BLOCKED;       // what the last ProcessEvent did: not run, ran, aborted under EFLAG_CHECK_RESULT, chance failed
+        // the spaced queues. A queue holds events that are due; one pops per gap.
+        struct SpacedEntry
+        {
+            uint32 index;                                   // into m_CreatureEventAIList
+            ObjectGuid invoker;                             // who the trigger named, for non-timer events
+            uint32 dueAt;                                   // m_SpacedClock when it became due (the overshoot of the update subtracted)
+        };
+        struct SpacedQueue
+        {
+            uint32 gap = 0;                                 // ms between two pops
+            uint32 retry = 0;                               // ms until a blocked pop is due again
+            uint32 abortRetry = 0;                          // ms until a pop whose action aborted (EFLAG_CHECK_RESULT) is due again
+            uint32 sinceLastPop = 0;                        // ms
+            bool abortFree = false;                         // an aborted pop takes no gap and does not stop the melee swing
+            std::vector<SpacedEntry> due;
+        };
+        SpacedQueue m_SpacedQueues[2];
+        uint32 m_SpacedClock = 0;                           // ms of UpdateAI calls in combat
+        bool   m_bSpacedPopped = false;                     // a queue popped in this update, or an EFLAG_ONE_ACTION_PER_UPDATE event ran: no melee swing
+        bool   m_bHasSpaced = false;                        // the creature has a SPACED or PRECISE event: UpdateSpacedEvents has work
         bool   m_bPassEnded = false;                        // an EFLAG_ONE_ACTION_PER_UPDATE event ran: the rest of this update's event pass, the spell list and the swing are skipped
 
         //Variables used by Events themselves
@@ -416,7 +445,10 @@ class CreatureEventAI : public BasicAI
         CreatureEventAIList m_CreatureEventAIList;          //Holder for events (stores enabled, time, and eventid)
 
         void UpdateEventsOn_UpdateAI(uint32 const diff, bool Combat);
-        void UpdatePreciseEvents(uint32 const diff, bool Combat);   // the EFLAG_PRECISE timers, counted on every update
+        void UpdateSpacedEvents(uint32 const diff, bool Combat);    // the EFLAG_PRECISE timers counted on every update, and the spaced events: timers count here, one pops per queue per gap
+        void ClearSpacedQueues(bool resetConfig);
+        void EnqueueSpaced(CreatureEventAIHolder& holder, uint32 overshoot, SpellCaster* invoker);
+        void RemoveFromSpacedQueue(uint32 index);
         void UpdateEventsOn_MoveInLineOfSight(Unit* pWho);
 
         bool   m_bLeavingCombat = false;

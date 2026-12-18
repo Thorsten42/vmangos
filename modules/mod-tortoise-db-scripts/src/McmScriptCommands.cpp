@@ -2909,7 +2909,7 @@ bool Map::ScriptCommand_SetEventSpacing(TwScriptInfo const& script, WorldObject*
         return ShouldAbortScript(script);
     }
 
-    McmTw::Unsup_SetEventSpacing(pAI, script.setEventSpacing.queue, script.setEventSpacing.gap, script.setEventSpacing.retry, script.setEventSpacing.abortRetry, script.setEventSpacing.startNow != 0, script.setEventSpacing.abortFree != 0,
+    pAI->SetEventSpacing(script.setEventSpacing.queue, script.setEventSpacing.gap, script.setEventSpacing.retry, script.setEventSpacing.abortRetry, script.setEventSpacing.startNow != 0, script.setEventSpacing.abortFree != 0,
                          uint32(script.setEventSpacing.abortRetryMs), script.setEventSpacing.abortRetryEvent);
     return false;
 }

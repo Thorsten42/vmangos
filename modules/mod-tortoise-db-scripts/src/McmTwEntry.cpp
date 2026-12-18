@@ -50,7 +50,6 @@ namespace
         "SetNoSightAggro",
         "SetMeleeSpell",
         "SetMeleePicker",
-        "SetEventSpacing",
         "SetCasterChaseHysteresis",
         "SetCallsForHelp",
         "RecordLootLedger",
