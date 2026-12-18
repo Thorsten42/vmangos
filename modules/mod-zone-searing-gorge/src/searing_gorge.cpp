@@ -17,12 +17,14 @@
 /* ScriptData
 SDName: Searing_Gorge
 SD%Complete: 80
-SDComment: Quest support: Lothos Riftwaker teleport to Molten Core.
+SDComment: Quest support: 3367 (Dorius Stonetender's escort), 3566 (Obsidion's event), the dying archaeologist.
 SDCategory: Searing Gorge
 EndScriptData */
 
 /* ContentData
-npc_zamael_lunthistle
+npc_dorius_stonetender
+npc_obsidion
+npc_dying_archaeologist
 EndContentData */
 
 #include "scriptPCH.h"
@@ -37,9 +39,6 @@ namespace mod_zone_searing_gorge
 
 enum
 {
-    SAY_DORIUS_AGGRO_1              = -1000993,
-    SAY_DORIUS_AGGRO_2              = -1000994,
-
     NPC_DARK_IRON_STEELSHIFTER      = 8337,
     MAX_STEELSHIFTERS               = 4,
 
@@ -72,11 +71,6 @@ struct npc_dorius_stonetenderAI : public npc_escortAI
         m_creature->RemoveFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_IMMUNE_TO_NPC);
     }
 
-    void Aggro(Unit* pWho) override
-    {
-        DoScriptText(urand(0, 1) ? SAY_DORIUS_AGGRO_1 : SAY_DORIUS_AGGRO_2, m_creature, pWho);
-    }
-
     void WaypointReached(uint32 uiPointId) override
     {
         switch (uiPointId)
@@ -97,7 +91,8 @@ struct npc_dorius_stonetenderAI : public npc_escortAI
                 m_creature->SetFlag(UNIT_DYNAMIC_FLAGS, UNIT_DYNFLAG_DEAD | UNIT_DYNFLAG_TAPPED);
                 m_creature->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_NOT_SELECTABLE);
                 m_creature->SetStandState(UNIT_STAND_STATE_DEAD);
-                m_creature->SummonGameObject(175704, -6386.89f, -1984.05f, 246.73f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 120000, true);
+                // The respawn time is in seconds; not attached, so the letter is spawned now and gone after 120 s.
+                m_creature->SummonGameObject(175704, -6386.89f, -1984.05f, 246.73f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 120, false);
                 break;
         }
     }
@@ -333,7 +328,7 @@ bool QuestAccept_npc_dying_archaeologist(Player* pPlayer, Creature* pCreature, Q
     return false;
 }
 
-CreatureAI* GetAI_npc_dorius(Creature* pCreature)
+CreatureAI* GetAI_npc_obsidion(Creature* pCreature)
 {
     return new npc_obsidionAI(pCreature);
 }
@@ -350,7 +345,7 @@ void AddSC_searing_gorge()
 
     newscript = new Script;
     newscript->Name = "npc_obsidion";
-    newscript->GetAI = &GetAI_npc_dorius;
+    newscript->GetAI = &GetAI_npc_obsidion;
     newscript->RegisterSelf();
 
     newscript = new Script;
