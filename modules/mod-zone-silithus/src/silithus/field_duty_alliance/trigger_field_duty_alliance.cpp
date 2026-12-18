@@ -5,28 +5,11 @@
 #include "npc_hivezora_abomination.h"
 #include "npc_janela_stouthammer.h"
 
-#include <map>
-
 namespace mod_zone_silithus
 {
 
-namespace
-{
 // How long the database Blackanvil stays away when the event starts; the reset brings him back sooner
-constexpr uint32 BLACKANVIL_AWAY_SECONDS = 3600;
-
-struct TriggerAllianceExtraState
-{
-    ObjectGuid spawnedBlackanvilGuid;
-    bool abominationKilled = false;
-};
-
-TriggerAllianceExtraState& ExtraStateFor(trigger_field_duty_alliance const* self)
-{
-    static std::map<trigger_field_duty_alliance const*, TriggerAllianceExtraState> s_extraState;
-    return s_extraState[self];
-}
-} // namespace
+static constexpr uint32 BLACKANVIL_AWAY_SECONDS = 3600;
 
 
 npc_hivezora_abomination* trigger_field_duty_alliance::FindHiveZoraAbomination()
@@ -138,7 +121,6 @@ void trigger_field_duty_alliance::SetEventStateWaitingForStart()
     m_eventStage = Waiting1Idle;
     m_eventState = Silithus::EventState::WAITING_FOR_START;
     m_eventCompleteTimer.Reset();
-    auto& extraState = ExtraStateFor(this);
     if (auto const abomination = FindHiveZoraAbomination())
     {
         abomination->m_creature->DisappearAndDie();
@@ -147,19 +129,19 @@ void trigger_field_duty_alliance::SetEventStateWaitingForStart()
     {
         captainBlackanvil->m_creature->DisappearAndDie();
     }
-    if (!extraState.spawnedBlackanvilGuid.IsEmpty())
+    if (!m_spawnedBlackanvilGuid.IsEmpty())
     {
-        if (Creature* spawned = m_creature->GetMap()->GetCreature(extraState.spawnedBlackanvilGuid))
+        if (Creature* spawned = m_creature->GetMap()->GetCreature(m_spawnedBlackanvilGuid))
         {
             if (!spawned->IsAlive())
             {
                 spawned->Respawn();
             }
         }
-        extraState.spawnedBlackanvilGuid.Clear();
+        m_spawnedBlackanvilGuid.Clear();
     }
     m_cachedBlackanvilGuid.Clear();
-    extraState.abominationKilled = false;
+    m_abominationKilled = false;
     if (auto const arcanistNozzlespring = FindArcanistNozzlespring())
     {
         if (arcanistNozzlespring->m_creature->IsAlive())
@@ -187,7 +169,7 @@ void trigger_field_duty_alliance::SetEventStateWaitingForStart()
         {
             const auto pos = footman->GetCreatureData()->position;
             footman->GetMotionMaster()->MovePoint(0, pos.x, pos.y, pos.z, MOVE_RUN_MODE, 0, pos.o);
-            SetCallsForHelp(footman, true);
+            footman->SetCallsForHelp(true);
             footman->SetNoCallAssistance(false);
         }
     }
@@ -224,7 +206,7 @@ Creature* trigger_field_duty_alliance::SpawnCaptainBlackanvil()
         else
         {
             // The database Blackanvil stays away until the event resets (its 25 s respawn would make two)
-            ExtraStateFor(this).spawnedBlackanvilGuid = blackanvil->m_creature->GetObjectGuid();
+            m_spawnedBlackanvilGuid = blackanvil->m_creature->GetObjectGuid();
             blackanvil->m_creature->ForcedDespawn(0, BLACKANVIL_AWAY_SECONDS);
         }
     }
@@ -241,7 +223,7 @@ Creature* trigger_field_duty_alliance::SpawnCaptainBlackanvil()
     m_cachedBlackanvilGuid = blackanvil->GetGUID();
     blackanvil->RemoveFlag(UNIT_NPC_FLAGS, UNIT_NPC_FLAG_GOSSIP);
     blackanvil->RemoveFlag(UNIT_NPC_FLAGS, UNIT_NPC_FLAG_QUESTGIVER);
-    SetCallsForHelp(blackanvil, false);
+    blackanvil->SetCallsForHelp(false);
     blackanvil->SetNoCallAssistance(true);
     return blackanvil;
 }
@@ -352,7 +334,7 @@ void trigger_field_duty_alliance::UpdateAI(const uint32_t delta)
                 {
                     const auto pos = footman->GetCreatureData()->position;
                     footman->GetMotionMaster()->MovePoint(0, pos.x, pos.y, pos.z, MOVE_RUN_MODE, 0, pos.o);
-                    SetCallsForHelp(footman, true);
+                    footman->SetCallsForHelp(true);
                     footman->SetNoCallAssistance(false);
                     footman->CombatStop(true);
                 }
@@ -463,7 +445,7 @@ void trigger_field_duty_alliance::UpdateAI(const uint32_t delta)
             {
                 // If we can't find an alive abomination, we killed it, or we need to let the event reset.
                 Creature* abominationUnit = m_cachedAbominationGuid.IsEmpty() ? nullptr : m_creature->GetMap()->GetCreature(m_cachedAbominationGuid);
-                ExtraStateFor(this).abominationKilled = blackanvil && !abomination && abominationUnit && abominationUnit->GetDeathState() == CORPSE;
+                m_abominationKilled = blackanvil && !abomination && abominationUnit && abominationUnit->GetDeathState() == CORPSE;
                 m_eventPulseTimer.SetCooldown(3000);
                 m_eventStage = CombatDone;
             }
@@ -476,7 +458,7 @@ void trigger_field_duty_alliance::UpdateAI(const uint32_t delta)
                 abomination->m_creature->DisappearAndDie();
             }
             m_eventForceResetTimer.Reset();
-            if (!ExtraStateFor(this).abominationKilled)
+            if (!m_abominationKilled)
             {
                 SetEventStateWaitingForStart();
                 return;
@@ -713,7 +695,7 @@ void trigger_field_duty_alliance::UpdateAI(const uint32_t delta)
                     {
                         continue;
                     }
-                    SetCallsForHelp(footman, false);
+                    footman->SetCallsForHelp(false);
                     footman->SetNoCallAssistance(true);
                     footman->EnterCombatWithTarget(abomination->m_creature);
                 }
