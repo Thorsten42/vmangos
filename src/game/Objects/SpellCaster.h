@@ -386,6 +386,8 @@ public:
     virtual void RemoveAllCooldowns(bool /*sendOnly*/ = false) { m_GCDCatMap.clear(); m_cooldownMap.clear(); m_lockoutMap.clear(); }
     bool IsSpellReady(SpellEntry const* spellEntry, ItemPrototype const* itemProto = nullptr) const;
     bool IsSpellOnPermanentCooldown(SpellEntry const* spellEntry) const;
+    bool HasSpellCooldown(uint32 spellId) const { return m_cooldownMap.FindBySpellId(spellId) != m_cooldownMap.end(); }
+    bool HasSpellCategoryCooldown(uint32 category) const { return m_cooldownMap.FindByCategory(category) != m_cooldownMap.end(); }
     virtual void LockOutSpells(SpellSchoolMask schoolMask, uint32 duration);
     void PrintCooldownList(ChatHandler& chat) const;
     bool CheckLockout(SpellSchoolMask schoolMask) const;

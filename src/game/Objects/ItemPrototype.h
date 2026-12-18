@@ -157,7 +157,6 @@ enum ItemClass
 enum ItemSubclassConsumable
 {
     ITEM_SUBCLASS_CONSUMABLE                    = 0,
-/*  [-ZERO] not used in pre-bc
     ITEM_SUBCLASS_POTION                        = 1,
     ITEM_SUBCLASS_ELIXIR                        = 2,
     ITEM_SUBCLASS_FLASK                         = 3,
@@ -166,7 +165,6 @@ enum ItemSubclassConsumable
     ITEM_SUBCLASS_ITEM_ENHANCEMENT              = 6,
     ITEM_SUBCLASS_BANDAGE                       = 7,
     ITEM_SUBCLASS_CONSUMABLE_OTHER              = 8
-*/
 };
 
 #define MAX_ITEM_SUBCLASS_CONSUMABLE              1

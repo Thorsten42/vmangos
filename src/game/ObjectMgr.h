@@ -59,7 +59,11 @@ typedef std::unordered_map<uint32, GameTele > GameTeleMap;
 struct AreaTriggerEntry
 {
     uint32    id;
-    uint32    map_id;
+    union
+    {
+        uint32 map_id;
+        uint32 mapid;      // the module-facing spelling of the same field
+    };
     std::string name;
     float     x;
     float     y;

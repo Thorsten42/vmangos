@@ -279,8 +279,16 @@ class MailDraft
  */
 struct MailItemInfo
 {
-    uint32 itemGuid;                                        // the item instance GUID
-    uint32 itemId;                                          // the item template ID
+    union
+    {
+        uint32 itemGuid;                                    // the item instance GUID
+        uint32 item_guid;                                   // the module-facing spelling of the same field
+    };
+    union
+    {
+        uint32 itemId;                                      // the item template ID
+        uint32 item_template;                               // the module-facing spelling of the same field
+    };
 };
 
 typedef std::vector<MailItemInfo> MailItemInfoVec;
