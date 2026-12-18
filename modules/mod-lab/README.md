@@ -47,6 +47,7 @@ Forced rows are kept in memory only; a restart clears them. On start-up the modu
 | `ServerTrace.Enable` | 0 | 1 = the server trace and the test mechanics that share its switch are on from the start (`.trace on` switches the trace later; the mechanics follow the key only) |
 | `ServerTrace.Dir` | `<LogsDir>/trace/` | the directory of the trace files |
 | `ServerTrace.BossEntries` | none | extra creature entries counted as bosses |
+| `ServerTrace.OutdoorMaps` | 1 | 1 = non-instance (continent) maps are traced like instances; 0 = instance maps only |
 | `mod-lab.Enable` | 1 | 0 = the module registers nothing (no commands, no hooks, the seams keep their release defaults) and logs `[mod-lab] disabled by mod-lab.Enable: no commands registered.` instead of the load line |
 
 ## Supported on this (vmangos) build

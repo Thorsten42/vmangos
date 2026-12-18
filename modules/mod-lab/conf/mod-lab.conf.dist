@@ -30,3 +30,9 @@ ServerTrace.Enable = 0
 #     creatures that lock their tappers to the raid on death.
 #     Default: none
 ServerTrace.BossEntries =
+
+# ServerTrace.OutdoorMaps
+#     Optional. 1 = the continent and other non-instance maps are traced like instances (open-world
+#     bosses and their summons); 0 = instance maps only.
+#     Default: 1
+#ServerTrace.OutdoorMaps = 1

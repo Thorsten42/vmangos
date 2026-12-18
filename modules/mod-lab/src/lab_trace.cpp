@@ -21,6 +21,7 @@
 #include "GridNotifiers.h"
 #include "GridNotifiersImpl.h"
 #include "Timer.h"
+#include <atomic>
 #include <memory>
 #include <unordered_map>
 #include "Log.h"
@@ -97,6 +98,7 @@ namespace LabTrace
 
         // The config: the dir and the boss list. Held for a copy only, never while another lock is taken.
         std::mutex g_cfgLock;
+        std::atomic<bool> g_outdoorMaps(true);                  // ServerTrace.OutdoorMaps: continent maps are traced like instances
         std::string g_dir;                                      // with a trailing '/'
         std::unordered_set<uint32> g_bossEntries;
 
@@ -181,10 +183,10 @@ namespace LabTrace
             return !o->IsControlledByPlayer();
         }
 
-        // The trace of a map, or nullptr when the map is not a dungeon (v1 traces dungeon maps only)
+        // The trace of a map, or nullptr when the map is not a dungeon and outdoor maps are not traced (ServerTrace.OutdoorMaps)
         MapTrace* Of(Map* m)
         {
-            if (!m || !m->IsDungeon())
+            if (!m || (!m->IsDungeon() && !g_outdoorMaps.load()))
                 return nullptr;
             MapTrace* t = nullptr;
             uint32 createMs = 0;
@@ -829,7 +831,7 @@ namespace LabTrace
         if (!c)
             return false;
         Map* const m = c->FindMap();
-        if (!m || !m->IsDungeon())
+        if (!m || (!m->IsDungeon() && !g_outdoorMaps.load()))
             return false;
         if (c->IsPet() || c->IsControlledByPlayer())
             return false;
@@ -1532,6 +1534,7 @@ namespace LabTrace
     void OnConfig()
     {
         bool const on = sConfig.GetBoolDefault("ServerTrace.Enable", false);
+        g_outdoorMaps.store(sConfig.GetBoolDefault("ServerTrace.OutdoorMaps", true));
         Configure(on, sConfig.GetStringDefault("ServerTrace.Dir", ""), sConfig.GetStringDefault("ServerTrace.BossEntries", ""));
         ConfigureTest(on);
     }
