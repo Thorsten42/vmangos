@@ -3182,8 +3182,9 @@ function Invoke-Install {
     Invoke-Extraction -Context $Context
     Invoke-DatabasePrep -Context $Context
     Invoke-ServerLayout -Context $Context
-    Invoke-ServerGates -Context $Context
+    # The realmlist row must exist before the boot gate: mangosd refuses to start with an unknown realm id.
     Invoke-LogonRows -Context $Context
+    Invoke-ServerGates -Context $Context
     Invoke-FirstAccount -Context $Context
     Invoke-StartServers -Context $Context
 }

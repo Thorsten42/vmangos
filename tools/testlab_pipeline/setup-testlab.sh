@@ -3394,8 +3394,9 @@ run_build
 run_extraction
 prep_database
 layout_server
-invoke_server_gates
+# The realmlist row must exist before the boot gate: mangosd refuses to start with an unknown realm id.
 apply_logon_rows
+invoke_server_gates
 create_first_account
 
 if [[ "$CFG_START" == "1" && "$NO_START" == "0" ]]; then
