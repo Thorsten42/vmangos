@@ -59,8 +59,7 @@ struct boss_baroness_anastariAI : public ScriptedAI
     bool Possessed;
     bool Position_memorized;
 
-    uint64 PlayerGuids[10];
-    float PlayerAggro[10];
+    float PossessedPlayerAggro; // the possessed player's threat alone, given back at the release
     SpawnLocations old_Position;
     float PlayerHealth;
 
@@ -74,14 +73,9 @@ struct boss_baroness_anastariAI : public ScriptedAI
         PlayerHealth = 0;
 
         PossessedPlayerGuid = 0;
+        PossessedPlayerAggro = 0;
         Possessed = false;
         Position_memorized = false;
-
-        for (int i = 0; i < 5; i++)
-        {
-            PlayerGuids[i] = 0;
-            PlayerAggro[i] = 0;
-        }
 
         m_creature->SetVisibility(VISIBILITY_ON);
         m_creature->RemoveFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_NOT_SELECTABLE);
@@ -101,9 +95,11 @@ struct boss_baroness_anastariAI : public ScriptedAI
         m_creature->SetVisibility(VISIBILITY_ON);
         m_creature->RemoveFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_NOT_SELECTABLE);
 
-        for (int i = 0; i < 5; i++)
-            if (Unit* pTarget = m_creature->GetMap()->GetUnit(PlayerGuids[i]))
-                pTarget->RestoreFaction();
+        if (Unit* pTarget = m_creature->GetMap()->GetUnit(PossessedPlayerGuid))
+        {
+            pTarget->RemoveAurasDueToSpell(SPELL_POSSESS);
+            pTarget->RestoreFaction();
+        }
     }
     void DamageTaken(Unit *done_by, uint32 &damage) override
     {
@@ -138,15 +134,9 @@ struct boss_baroness_anastariAI : public ScriptedAI
                         m_creature->RemoveFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_NOT_SELECTABLE);
                         m_creature->ApplySpellImmune(0, IMMUNITY_DAMAGE, SPELL_SCHOOL_MASK_ALL, false);
 
-                        for (int i = 0; i < 5; i++)
-                        {
-                            if (Unit* pTarg = m_creature->GetMap()->GetUnit(PlayerGuids[i]))
-                            {
-                                m_creature->GetThreatManager().addThreatDirectly(pTarg, PlayerAggro[i]);
-                                if (pTarg->IsAlive())
-                                    m_creature->SetInCombatWith(pTarg);
-                            }
-                        }
+                        m_creature->GetThreatManager().addThreatDirectly(pTarget, PossessedPlayerAggro);
+                        if (pTarget->IsAlive())
+                            m_creature->SetInCombatWith(pTarget);
                         m_creature->Attack(pTarget, false);
 
                         if (DoCastSpellIfCan(m_creature, SPELL_SILENCE) == CAST_OK)
@@ -177,29 +167,7 @@ struct boss_baroness_anastariAI : public ScriptedAI
                     if (target->IsPlayer() && target->GetHealthPercent() > 30.0f)
                     {
                         PossessedPlayerGuid = target->GetGUID();
-                        /*PossessedPlayerAggro = m_creature->GetThreatManager().getThreat(target);*/
-
-                        for (int i = 0; i < 5; i++)
-                        {
-                            PlayerGuids[i] = 0;
-                            PlayerAggro[i] = 0;
-                        }
-                        ThreatList const& tList = m_creature->GetThreatManager().getThreatList();
-                        for (const auto i : tList)
-                        {
-                            Unit* pUnit = m_creature->GetMap()->GetUnit(i->getUnitGuid());
-                            if (pUnit && pUnit->IsPlayer())
-                            {
-                                for (int i = 0; i < 5; i++)
-                                {
-                                    if (PlayerGuids[i] == 0)
-                                    {
-                                        PlayerGuids[i] = pUnit->GetGUID();
-                                        PlayerAggro[i] = m_creature->GetThreatManager().getThreat(pUnit);
-                                    }
-                                }
-                            }
-                        }
+                        PossessedPlayerAggro = m_creature->GetThreatManager().getThreat(target);
 
                         if (!Position_memorized)
                         {
@@ -208,24 +176,23 @@ struct boss_baroness_anastariAI : public ScriptedAI
                             old_Position.y = m_creature->GetPositionY();
                             old_Position.z = m_creature->GetPositionZ();
 
-                            /** Memorize current health of the possessed player */
-                            PlayerHealth = target->GetHealthPercent();
-
                             Position_memorized =  true;
                         }
 
+                        /** Memorize current health of the possessed player, at every possession */
+                        PlayerHealth = target->GetHealthPercent();
+
+                        // Possess is instant with a 30 yd range: she moves to the target first, and goes back to where
+                        // she stood when the cast fails.
+                        Position const fightSpot = m_creature->GetPosition();
                         m_creature->NearTeleportTo(target->GetPosition());
-                        if (DoCastSpellIfCan(target, SPELL_POSSESS) == CAST_OK)
+                        if (DoCastSpellIfCan(target, SPELL_POSSESS) != CAST_OK)
+                            m_creature->NearTeleportTo(fightSpot);
+                        else
                         {
                             m_creature->ApplySpellImmune(0, IMMUNITY_DAMAGE, SPELL_SCHOOL_MASK_ALL, true);
                             m_creature->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_NOT_SELECTABLE);
                             m_creature->SetVisibility(VISIBILITY_OFF);
-
-                            for (int i = 0; i < 5; i++)
-                            {
-                                if (PlayerGuids[i] != PossessedPlayerGuid)
-                                    m_creature->GetThreatManager().addThreatDirectly(m_creature->GetMap()->GetUnit(PlayerGuids[i]), PlayerAggro[i]);
-                            }
 
                             Possessed = true;
                             CheckPossess_Timer = 2000;

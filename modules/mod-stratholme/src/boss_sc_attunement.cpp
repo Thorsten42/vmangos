@@ -10,12 +10,6 @@
 namespace mod_stratholme
 {
 
-template <typename Functor>
-void DoAfterTime(Creature* pCreature, const uint32& uiTime, Functor&& function)
-{
-    pCreature->m_Events.AddEvent(new LambdaBasicEvent<Functor>(std::move(function)), pCreature->m_Events.CalculateTime(uiTime));
-}
-
 struct Location
 {
     float m_fX{}, m_fY{}, m_fZ{}, m_fO{};
@@ -37,8 +31,6 @@ static const Location vfSpawnPoints[NUMBER_OF_ADDS] =
 static constexpr uint32 SPELL_HOLY_LIGHT{ 25292 };
 static constexpr uint32 SPELL_HOLY_SHOCK{ 25902 };
 static constexpr uint32 SPELL_HOLY_STRIKE{ 17284 };
-static constexpr uint32 SPELL_DIVINE_SHIELD{ 1020 };
-static constexpr uint32 SPELL_BLADE_STORM{ 9632 };
 
 static constexpr uint32 NPC_FALLEN_SPIRIT{ 2000013 };
 
@@ -55,15 +47,14 @@ private:
     uint32 m_uiHolyShock_Timer{};
     uint32 m_uiHolyStrike_Timer{};
 
-    std::list<uint32> m_lFallenSpirits;
+    GuidList m_lFallenSpirits;
 
+    // ONE until the 75 % summon, then TWO: melee only. Phases THREE to FIVE (Divine Shield and Blade Storm when the
+    // spirits are dead, the horsemen's call, the 25 % summon) are not built: the rows build phase ONE only.
     enum class Phase : uint8
     {
         ONE,
-        TWO,
-        THREE,
-        FOUR,
-        FIVE
+        TWO
     };
 
     Phase m_Phase{};
@@ -133,11 +124,16 @@ public:
         }
     }
 
-    void DoHolyStrike(const uint32& uiDiff, const uint32& uiTimer) // TODO: Doesn't work at all
+    // Holy Strike 17284 costs 75 mana and Dathrohan has none (creature_template 2000092 mana 0).
+    // CreatureAI::CanCastSpell refuses it on power (CAST_FAIL_POWER), where Spell::CheckPower lets a creature
+    // without mana cast. A creature without mana therefore skips the AI's pre-check (CF_FORCE_CAST);
+    // Spell::CheckCast still checks range, LOS and his state. A failed cast waits the 10 s.
+    void DoHolyStrike(const uint32& uiDiff, const uint32& uiTimer)
     {
         if (m_uiHolyStrike_Timer < uiDiff)
         {
-            if (DoCastSpellIfCan(m_creature->GetVictim(), SPELL_HOLY_STRIKE) == CAST_OK)
+            const uint32 castFlags{ m_creature->GetCreateMana() ? 0u : uint32(CF_FORCE_CAST) };
+            if (DoCastSpellIfCan(m_creature->GetVictim(), SPELL_HOLY_STRIKE, castFlags) == CAST_OK)
             {
                 m_uiHolyStrike_Timer = uiTimer;
             }
@@ -148,7 +144,8 @@ public:
         }
     }
 
-    void SummonAdds() // TODO: Crashes the server
+    // A spirit is unsummoned only when it is a temporary summon: the cast below is unchecked.
+    void SummonAdds()
     {
         for (uint8 i{ 0 }; i < NUMBER_OF_ADDS; ++i)
         {
@@ -175,9 +172,9 @@ public:
                 {
                     if (Creature* pCreature{ map->GetCreature(guid) })
                     {
-                        if (TemporarySummon* tmpSumm{ static_cast<TemporarySummon*>(pCreature) })
+                        if (pCreature->IsTemporarySummon())
                         {
-                            tmpSumm->UnSummon();
+                            static_cast<TemporarySummon*>(pCreature)->UnSummon();
                         }
                     }
                 }
@@ -185,60 +182,6 @@ public:
                 m_lFallenSpirits.clear();
             }
         }
-    }
-
-    void DoBladeStorm()
-    {
-        if (DoCastSpellIfCan(m_creature, SPELL_DIVINE_SHIELD) == CAST_OK)
-        {
-            if (IsPhase() == Phase::TWO)
-            {
-                m_creature->MonsterYell("I AM THE GRAND CRUSADER.THE SCOURGE WILL FALL!");
-            }
-            else if (IsPhase() == Phase::FOUR)
-            {
-                m_creature->MonsterYell("Light, grant me one final blessing! I shall not fail!");
-            }
-
-            DoCast(m_creature, SPELL_BLADE_STORM);
-        }
-    }
-
-    bool AllSpiritsAreDead()
-    {
-        if (!m_lFallenSpirits.empty())
-        {
-            if (const auto map{ m_creature->GetMap() })
-            {
-                const std::size_t uiSizeOfSpawnedSpirits{ m_lFallenSpirits.size() };
-                std::size_t uiDeathCounter{};
-
-                for (const auto& guid : m_lFallenSpirits)
-                {
-                    if (Creature* pCreature{ map->GetCreature(guid) })
-                    {
-                        if (!pCreature->IsAlive())
-                        {
-                            ++uiDeathCounter;
-                        }
-                    }
-                }
-
-                if (uiDeathCounter >= uiSizeOfSpawnedSpirits)
-                {
-                    return true;
-                }
-            }
-        }
-
-        return false;
-    }
-
-    void CallFourHorsemen()
-    {
-        m_creature->MonsterYell("Horsemen! Trample them!");
-
-        // TODO: While the boss is bubbled and whirlwinding, 4 horsemen spirits should spawn in the corners and run in circles.
     }
 
     void UpdateAI(const uint32 uiDiff) override
@@ -257,81 +200,6 @@ public:
                 m_creature->MonsterSay(66109);
                 SummonAdds();
                 SetPhase(Phase::TWO);
-            }
-            else if (IsPhase() == Phase::TWO)
-            {
-                if (AllSpiritsAreDead())
-                {
-                    DoBladeStorm();
-                    
-                    DoAfterTime(m_creature, (3 * IN_MILLISECONDS), [creature = m_creature]()
-                    {
-                        if (boss_sc_attunementAI* boss_sc_attunement{ dynamic_cast<boss_sc_attunementAI*>(creature->AI()) })
-                        {
-                            boss_sc_attunement->CallFourHorsemen();
-                        }
-                    });
-
-                    DoAfterTime(m_creature, (18 * IN_MILLISECONDS), [creature = m_creature]()
-                    {
-                        if (boss_sc_attunementAI* boss_sc_attunement{ dynamic_cast<boss_sc_attunementAI*>(creature->AI()) })
-                        {
-                            boss_sc_attunement->SetPhase(Phase::THREE);
-                        }
-                    });
-                }
-                else
-                {
-                    CastHolyLight(uiDiff, 15000, 30000);
-                    DoHolyShock(uiDiff, 20000);
-                    DoHolyStrike(uiDiff, 10000);
-                }
-            }
-            else if (IsPhase() == Phase::THREE)
-            {
-                CastHolyLight(uiDiff, 15000, 30000);
-                DoHolyShock(uiDiff, 20000);
-                DoHolyStrike(uiDiff, 10000);
-
-                if (m_creature->HealthBelowPct(25))
-                {
-                    SummonAdds();
-                    SetPhase(Phase::FOUR);
-                }
-            }
-            else if (IsPhase() == Phase::FOUR)
-            {
-                if (AllSpiritsAreDead())
-                {
-                    DoBladeStorm();
-
-                    DoAfterTime(m_creature, (3 * IN_MILLISECONDS), [creature = m_creature]()
-                    {
-                        if (boss_sc_attunementAI* boss_sc_attunement{ dynamic_cast<boss_sc_attunementAI*>(creature->AI()) })
-                        {
-                            boss_sc_attunement->CallFourHorsemen();
-                        }
-                    });
-
-                    DoAfterTime(m_creature, (18 * IN_MILLISECONDS), [creature = m_creature]()
-                    {
-                        if (boss_sc_attunementAI* boss_sc_attunement{ dynamic_cast<boss_sc_attunementAI*>(creature->AI()) })
-                        {
-                            boss_sc_attunement->SetPhase(Phase::FIVE);
-                        }
-                    });
-                }
-                else
-                {
-                    CastHolyLight(uiDiff, 15000, 30000);
-                    DoHolyShock(uiDiff, 20000);
-                    DoHolyStrike(uiDiff, 10000);
-                }
-            }
-            else if (IsPhase() == Phase::FIVE)
-            {
-                DoHolyShock(uiDiff, 8000);
-                DoHolyStrike(uiDiff, 1000);
             }
         }
 
