@@ -47,6 +47,10 @@ void SetCreatureAttackable(Creature* pCreature, bool bAttackable)
         pCreature->ClearTarget();
     }
 }
+
+// The Bloodstone's point (5032815) as the rows' channel uses it: where the imps and Mergothid come when
+// the instance has no altar.
+float const afAltarFallback[4] = { -5479.79f, -3968.8f, 259.671f, 3.11807f };
 }
 
 struct boss_ighalforAI : public ScriptedAI
@@ -58,7 +62,7 @@ struct boss_ighalforAI : public ScriptedAI
     }
 
     ScriptedInstance* m_pInstance;
-    uint64 m_uiMergothidGUID;
+    ObjectGuid m_mergothidGuid;
     std::vector<ObjectGuid> m_vSummons;
 
     bool m_bPhaseTriggered;
@@ -78,7 +82,6 @@ struct boss_ighalforAI : public ScriptedAI
 
     void Reset() override
     {
-        m_uiMergothidGUID = 0;
         m_bPhaseTriggered = false;
         m_bChanneling = false;
         m_bImpsFiveSeconds = false;
@@ -95,7 +98,7 @@ struct boss_ighalforAI : public ScriptedAI
 
         StopChanneling();
         SetCreatureAttackable(m_creature, true);
-        DespawnSummons();
+        DespawnSummons(true);
     }
 
     void Aggro(Unit* /*pWho*/) override
@@ -105,7 +108,10 @@ struct boss_ighalforAI : public ScriptedAI
 
     void MoveInLineOfSight(Unit* pWho) override
     {
-        if (!m_bTempleLine && !m_creature->IsInCombat() && pWho && pWho->IsPlayer() && pWho->IsWithinDistInMap(m_creature, 80.0f) && pWho->IsWithinLOSInMap(m_creature))
+        // only a player he could attack, as the rows' OOC_LOS (hostiles only): the caller already
+        // tested visibility; IsTargetable turns away a GM (and a dead or unselectable player), IsHostileTo a friend.
+        if (!m_bTempleLine && !m_creature->IsInCombat() && pWho && pWho->IsPlayer() && pWho->IsWithinDistInMap(m_creature, 80.0f) && pWho->IsWithinLOSInMap(m_creature) &&
+            pWho->IsTargetable(true, m_creature->IsCharmerOrOwnerPlayerOrPlayerItself()) && m_creature->IsHostileTo(pWho))
         {
             m_bTempleLine = true;
             DoScriptText(SAY_STORMWROUGHT_IGHALFOR_TEMPLE, m_creature);
@@ -132,13 +138,15 @@ struct boss_ighalforAI : public ScriptedAI
 
     void JustDied(Unit* /*pKiller*/) override
     {
-        DespawnSummons();
+        // A Mergothid still bound (before the release) goes with him; a released one is a foe of his own and
+        // stays to be killed (his kill counts for the quest).
+        DespawnSummons(!m_bMergothidReleased);
     }
 
     void EnterEvadeMode() override
     {
         StopChanneling();
-        DespawnSummons();
+        DespawnSummons(true);
         ScriptedAI::EnterEvadeMode();
     }
 
@@ -213,9 +221,9 @@ struct boss_ighalforAI : public ScriptedAI
     void StartChannelingSpell()
     {
         if (GameObject* pAltar = GetNetherAltar())
-        {
             m_creature->SetFacingToObject(pAltar);
-        }
+        else
+            m_creature->SetFacingTo(m_creature->GetAngle(afAltarFallback[0], afAltarFallback[1]));
 
         m_creature->CastSpell(m_creature, SPELL_IGHALFOR_CHANNELING, true);
     }
@@ -231,14 +239,31 @@ struct boss_ighalforAI : public ScriptedAI
         if (!m_pInstance)
             return nullptr;
 
-        return m_pInstance->instance->GetGameObject(m_pInstance->GetData64(DATA_NETHER_ALTAR_GUID));
+        return m_pInstance->instance->GetGameObject(m_pInstance->GetGuid(DATA_NETHER_ALTAR_GUID));
+    }
+
+    // The altar's position, or the rows' fixed point when the instance has none.
+    void GetAltarPoint(float& fX, float& fY, float& fZ, float& fO)
+    {
+        if (GameObject* pAltar = GetNetherAltar())
+        {
+            fX = pAltar->GetPositionX();
+            fY = pAltar->GetPositionY();
+            fZ = pAltar->GetPositionZ();
+            fO = pAltar->GetOrientation();
+            return;
+        }
+
+        fX = afAltarFallback[0];
+        fY = afAltarFallback[1];
+        fZ = afAltarFallback[2];
+        fO = afAltarFallback[3];
     }
 
     void SpawnImpWave()
     {
-        GameObject* pAltar = GetNetherAltar();
-        if (!pAltar)
-            return;
+        float fX, fY, fZ, fO;
+        GetAltarPoint(fX, fY, fZ, fO);
 
         static const float afOffset[3][2] =
         {
@@ -249,7 +274,7 @@ struct boss_ighalforAI : public ScriptedAI
 
         for (uint8 i = 0; i < 3; ++i)
         {
-            if (Creature* pImp = m_creature->SummonCreature(NPC_NETHER_IMP, pAltar->GetPositionX() + afOffset[i][0], pAltar->GetPositionY() + afOffset[i][1], pAltar->GetPositionZ(), pAltar->GetOrientation(), TEMPSUMMON_TIMED_OR_CORPSE_DESPAWN, 2 * MINUTE * IN_MILLISECONDS))
+            if (Creature* pImp = m_creature->SummonCreature(NPC_NETHER_IMP, fX + afOffset[i][0], fY + afOffset[i][1], fZ, fO, TEMPSUMMON_TIMED_OR_CORPSE_DESPAWN, 2 * MINUTE * IN_MILLISECONDS))
             {
                 CopyThreatTo(pImp);
                 m_vSummons.push_back(pImp->GetObjectGuid());
@@ -259,15 +284,14 @@ struct boss_ighalforAI : public ScriptedAI
 
     void SpawnMergothid()
     {
-        GameObject* pAltar = GetNetherAltar();
-        if (!pAltar)
-            return;
+        float fX, fY, fZ, fO;
+        GetAltarPoint(fX, fY, fZ, fO);
 
-        if (Creature* pMergothid = m_creature->GetMap()->SummonCreature(NPC_MERGOTHID, pAltar->GetPositionX(), pAltar->GetPositionY(), pAltar->GetPositionZ(), pAltar->GetOrientation(), TEMPSUMMON_DEAD_DESPAWN))
+        if (Creature* pMergothid = m_creature->GetMap()->SummonCreature(NPC_MERGOTHID, fX, fY, fZ, fO, TEMPSUMMON_DEAD_DESPAWN))
         {
             pMergothid->SetWorldMask(m_creature->GetWorldMask());
             SetCreatureAttackable(pMergothid, false);
-            m_uiMergothidGUID = pMergothid->GetGUID();
+            m_mergothidGuid = pMergothid->GetObjectGuid();
         }
     }
 
@@ -281,7 +305,7 @@ struct boss_ighalforAI : public ScriptedAI
         if (Unit* pTopThreat = m_creature->SelectAttackingTarget(ATTACKING_TARGET_TOPAGGRO, 0))
             m_creature->AI()->AttackStart(pTopThreat);
 
-        if (Creature* pMergothid = m_creature->GetMap()->GetCreature(ObjectGuid(m_uiMergothidGUID)))
+        if (Creature* pMergothid = m_creature->GetMap()->GetCreature(m_mergothidGuid))
         {
             DoScriptText(SAY_STORMWROUGHT_MERGOTHID_RELEASE, pMergothid);
             SetCreatureAttackable(pMergothid, true);
@@ -301,18 +325,41 @@ struct boss_ighalforAI : public ScriptedAI
             pTarget->AI()->AttackStart(pTopThreat);
     }
 
-    void DespawnSummons()
+    void UnSummonByGuid(ObjectGuid const& guid)
+    {
+        if (Creature* pCreature = m_creature->GetMap()->GetCreature(guid))
+        {
+            if (TemporarySummon* pSummon = dynamic_cast<TemporarySummon*>(pCreature))
+                pSummon->UnSummon();
+        }
+    }
+
+    // The imps always; Mergothid too when bMergothid (his evade and reset always, his death only before the release).
+    void DespawnSummons(bool bMergothid)
     {
         for (ObjectGuid const& guid : m_vSummons)
-        {
-            if (Creature* pCreature = m_creature->GetMap()->GetCreature(guid))
-            {
-                if (TemporarySummon* pSummon = dynamic_cast<TemporarySummon*>(pCreature))
-                    pSummon->UnSummon();
-            }
-        }
+            UnSummonByGuid(guid);
 
         m_vSummons.clear();
+
+        if (bMergothid && !m_mergothidGuid.IsEmpty())
+        {
+            UnSummonByGuid(m_mergothidGuid);
+            m_mergothidGuid.Clear();
+        }
+    }
+
+    // A live unit on his threat list (online references only: a dead, gone or GM player is not on it).
+    bool HasLiveThreatTarget() const
+    {
+        for (HostileReference* pRef : m_creature->GetThreatManager().getThreatList())
+        {
+            if (Unit* pTarget = pRef->getTarget())
+                if (pTarget->IsAlive() && pTarget->IsInMap(m_creature))
+                    return true;
+        }
+
+        return false;
     }
 
     void UpdateChannel(uint32 uiDiff)
@@ -357,6 +404,14 @@ struct boss_ighalforAI : public ScriptedAI
     {
         if (m_bChanneling && !m_bMergothidReleased)
         {
+            // The channel runs while a live unit is on his threat list; with none left (a wipe) he evades, which
+            // ends the channel and takes the imps and Mergothid with it -- the rows' core evade on an empty list.
+            if (!HasLiveThreatTarget())
+            {
+                EnterEvadeMode();
+                return;
+            }
+
             UpdateChannel(uiDiff);
             return;
         }
@@ -406,14 +461,15 @@ struct boss_mergothidAI : public ScriptedAI
 
     void UpdateAI(uint32 /*uiDiff*/) override
     {
+        if (!m_creature->SelectHostileTarget() || !m_creature->GetVictim())
+            return;
+
+        // In combat only, as the rows' HP event: damaged out of combat he does not yell.
         if (!m_bMoreSouls && m_creature->HealthBelowPct(50))
         {
             m_bMoreSouls = true;
             DoScriptText(SAY_STORMWROUGHT_MERGOTHID_HALF, m_creature);
         }
-
-        if (!m_creature->SelectHostileTarget() || !m_creature->GetVictim())
-            return;
 
         DoMeleeAttackIfReady();
     }
