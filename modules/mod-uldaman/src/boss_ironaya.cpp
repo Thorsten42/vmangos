@@ -51,6 +51,7 @@ struct boss_ironayaAI : public ScriptedAI
 
     void Reset() override
     {
+        Arcing_Timer = 3000;
         hasCastedKnockaway = false;
         hasCastedWstomp = false;
     }
