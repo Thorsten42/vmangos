@@ -288,6 +288,17 @@ bool ScriptedAI::EnterEvadeIfOutOfCombatArea(uint32 const uiDiff)
     float fY = m_creature->GetPositionY();
     float fZ = m_creature->GetPositionZ();
 
+    // Karazhan: leash to work around the kiting bug
+    if (m_creature->GetMapId() == 532 && m_creature->GetLevel() == 63)
+    {
+        if (m_creature->GetDistance(m_creature->GetHomePosition()) > 120.f)
+        {
+            EnterEvadeMode();
+            return true;
+        }
+        return false;
+    }
+
     switch(m_creature->GetEntry())
     {
         case NPC_BROODLORD:                                 // broodlord (not move down stairs)
