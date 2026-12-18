@@ -43,12 +43,12 @@ enum EventAI_Type
     EVENT_T_MANA                    = 3,                    // ManaMax%,ManaMin% RepeatMin, RepeatMax
     EVENT_T_AGGRO                   = 4,                    // NONE
     EVENT_T_KILL                    = 5,                    // RepeatMin, RepeatMax, PlayerOnly
-    EVENT_T_DEATH                   = 6,                    // NONE
+    EVENT_T_DEATH                   = 6,                    // NONE. Enabled again by a pull and by a respawn
     EVENT_T_EVADE                   = 7,                    // NONE
     EVENT_T_HIT_BY_SPELL            = 8,                    // SpellID, School, RepeatMin, RepeatMax
     EVENT_T_RANGE                   = 9,                    // MinDist, MaxDist, RepeatMin, RepeatMax
     EVENT_T_OOC_LOS                 = 10,                   // Reaction, MaxRnage, RepeatMin, RepeatMax
-    EVENT_T_SPAWNED                 = 11,                   // NONE
+    EVENT_T_SPAWNED                 = 11,                   // Mode (0 = at creation and at a respawn, 1 = at creation only, 2 = at a respawn only)
     EVENT_T_TARGET_HP               = 12,                   // HPMax%, HPMin%, RepeatMin, RepeatMax
     EVENT_T_TARGET_CASTING          = 13,                   // RepeatMin, RepeatMax
     EVENT_T_FRIENDLY_HP             = 14,                   // HPDeficit, Radius, RepeatMin, RepeatMax
@@ -73,11 +73,21 @@ enum EventAI_Type
     EVENT_T_VICTIM_ROOTED           = 33,                   // RepeatMin, RepeatMax
     EVENT_T_HIT_BY_AURA             = 34,                   // AuraType, Unused, RepeatMin, RepeatMax
     EVENT_T_STEALTH_ALERT           = 35,                   // RepeatMin, RepeatMax
-    EVENT_T_SPELL_HIT_TARGET        = 36,                   // SpellID, School, RepeatMin, RepeatMax
-    EVENT_T_DAMAGE_TAKEN            = 37,                   // HealthPct (0 the killing blow, 100 every hit), eDamageTakenMode, RepeatMin, RepeatMax
+    EVENT_T_SPELL_HIT_TARGET        = 36,                   // SpellID (0 any), eSpellHitTargetFilter, RepeatMin, RepeatMax
+    EVENT_T_DAMAGE_TAKEN            = 37,                   // HealthPct (0 the killing blow, 100 every hit), eDamageTakenMode | options | (minimum hit << 16), RepeatMin, RepeatMax. The high 16 bits of param2 are a minimum hit: a smaller hit does not match the rule (0 = no minimum); DAMAGE_TAKEN_RECORD also refuses a hit smaller than the largest one this rule has fired on
     EVENT_T_TIMER_ALIVE             = 38,                   // 0, 0, RepeatMin, RepeatMax. Created disarmed, armed by SET_EVENT_TIMER; counts while alive, in combat or out, evading too (checked every EVENT_UPDATE_TIME)
 
     EVENT_T_END,
+};
+
+// Which unit an EVENT_T_SPELL_HIT_TARGET answers: the unit its own spell hit.
+enum eSpellHitTargetFilter
+{
+    SPELL_HIT_TARGET_ANY              = 0,
+    SPELL_HIT_TARGET_PLAYER           = 1,                  // a player
+    SPELL_HIT_TARGET_PLAYER_OR_THEIRS = 2,                  // a player, or a unit a player owns or charms
+    SPELL_HIT_TARGET_NOT_SELF         = 3,                  // any unit but the caster itself
+    SPELL_HIT_TARGET_FILTER_MAX
 };
 
 // What an EVENT_T_DAMAGE_TAKEN does to the hit once its rule has fired. It fires when a hit would leave the creature
@@ -88,7 +98,13 @@ enum eDamageTakenMode
     DAMAGE_TAKEN_CLAMP      = 1,                            // the hit stops at the percent (0: at 1 health)
     DAMAGE_TAKEN_ABSORB     = 2,                            // the hit is absorbed whole
     DAMAGE_TAKEN_MODE_MAX,
+    DAMAGE_TAKEN_MODE_BITS  = 0xFF,                         // the low byte of param2 is the mode above; the options are 0x100-0x800, the minimum hit is the high 16 bits
     DAMAGE_TAKEN_COUNT_SELF = 0x100,                        // the creature's own damage counts too
+    DAMAGE_TAKEN_CUT_ON_ABORT = 0x200,                      // with EFLAG_CHECK_RESULT and mode CLAMP or ABSORB: when the action aborts, the hit is still cut as the mode says
+                                                            // (the event is armed again by the abort, so the next hit is cut again until the action runs)
+    DAMAGE_TAKEN_STRICT     = 0x400,                        // percent > 0 only: the event fires when the health left is strictly below percent, not at or below it
+    DAMAGE_TAKEN_RECORD     = 0x800,                        // the rule also does not match a hit smaller than the largest hit it has fired on so far (CreatureEventAIHolder::BiggestHit; a hit equal to it matches). The record moves only when the rule fires, and goes back to 0 in CreatureEventAI::Reset
+    DAMAGE_TAKEN_OPTION_MASK = DAMAGE_TAKEN_COUNT_SELF | DAMAGE_TAKEN_CUT_ON_ABORT | DAMAGE_TAKEN_STRICT | DAMAGE_TAKEN_RECORD,
 };
 
 enum EventFlags
@@ -178,7 +194,6 @@ struct CreatureEventAI_Event
             uint32 playerOnly;
         } kill;
         // EVENT_T_HIT_BY_SPELL                             = 8
-        // EVENT_T_SPELL_HIT_TARGET                         = 36
         struct
         {
             uint32 spellId;
@@ -186,14 +201,30 @@ struct CreatureEventAI_Event
             uint32 repeatMin;
             uint32 repeatMax;
         } hit_by_spell;
+        // EVENT_T_SPELL_HIT_TARGET                         = 36
+        struct
+        {
+            uint32 spellId;
+            uint32 filter;                                  // eSpellHitTargetFilter
+            uint32 repeatMin;
+            uint32 repeatMax;
+        } spell_hit_target;
         // EVENT_T_DAMAGE_TAKEN                             = 37
         struct
         {
             uint32 percent;
-            uint32 mode;                                    // eDamageTakenMode, | DAMAGE_TAKEN_COUNT_SELF
+            uint32 mode;                                    // eDamageTakenMode in the low byte, the options (DAMAGE_TAKEN_COUNT_SELF ...) above it, the minimum hit in the high 16 bits (0 none)
             uint32 repeatMin;
             uint32 repeatMax;
         } damage_taken;
+        // EVENT_T_DAMAGE_DEALT                             = 41 (not run by this core, the layout only)
+        struct
+        {
+            uint32 filter;                                  // eSpellHitTargetFilter in the low byte, 0x100 above it: the rule also fires on a hit of 0
+            uint32 minDamage;                               // the damage must be at least this (0 = any hit above 0)
+            uint32 repeatMin;
+            uint32 repeatMax;
+        } damage_dealt;
         // EVENT_T_RANGE                                    = 9
         struct
         {
@@ -284,7 +315,7 @@ struct CreatureEventAI_Event
         {
             uint32 eventId;
             uint32 data;
-        } script_event;
+        } map_event;
         // EVENT_T_GROUP_MEMBER_DIED                        = 32
         struct
         {
@@ -335,12 +366,15 @@ struct CreatureEventAIHolder
     CreatureEventAI_Event Event;
     uint32 Time;
     bool Enabled;
+    uint32 BiggestHit = 0;                                  // EVENT_T_DAMAGE_TAKEN with DAMAGE_TAKEN_RECORD: the largest hit this rule has fired on; Reset clears it
     // Fired by a hit since the last update: the hit that opens a fight comes before EnterCombat, which would otherwise
     // enable the rule again and zero its time.
     bool FiredByHit = false;
+    bool Armed = true;                                      // false: a chained timer that waits for the event it follows to run its action
     bool Due = false;                                       // waiting in a spaced queue
     ObjectGuid RetryInvoker;                                // the invoker of a spaced event of a non-timer type while its retry runs
     bool RetryPending = false;                              // a spaced event of a non-timer type counts down a retry in Time (0 = due next update)
+    bool TraceHeld = false;                                 // the held / released line of an EFLAG_TIMER_COUNT_COND timer is written on the change only (not used by this core)
     uint32 AbortRetryMs = 0;                                // SET_EVENT_SPACING dataint3/dataint4: this event's own retry after an aborted pop, in place of the queue's abortRetry (0 = the queue's)
 
     // helper
@@ -363,6 +397,8 @@ class CreatureEventAI : public BasicAI
         void SetHoldFlags(uint32 flags);
         // OnCombatStop's EVENT_T_LEAVE_COMBAT rows are running (the creature still reads as in combat there)
         bool IsLeavingCombat() const { return m_bLeavingCombat; }
+        // The event that holds this timer's chain id (event_param3) ran its action
+        static bool IsChainTimer(CreatureEventAI_Event const& event);
         void AttackStart(Unit* pVictim) override;
         bool AssistEscortPlayer(Unit* pWho);
 
@@ -379,6 +415,9 @@ class CreatureEventAI : public BasicAI
         bool GetEventTimer(uint32 eventId, uint32& ms, bool& live) const;
 
         void JustRespawned() override;
+        // Called by Creature::AddToWorld (no virtual: the vtable of every AI stays as it is). A summon's SPAWNED rules wait for it.
+        void OnAddToWorld();
+        bool IsCreationSpawnedEvent(CreatureEventAIHolder const& holder) const; // a SPAWNED rule that runs at creation
         void Reset();
         bool CanBeLooted() const override { return !m_lootBlocked; }
         void SetLootBlocked(bool blocked) { m_lootBlocked = blocked; }   // SCRIPT_COMMAND_SET_LOOT_BLOCK (a module's row command), cleared by Reset
@@ -415,9 +454,42 @@ class CreatureEventAI : public BasicAI
         uint32 m_EventDiff;                                 //Time between the last event call
         bool   m_bEmptyList;
         bool   m_bInDamageTaken = false;                    // a rule's own damage does not start the rules again
+        bool   m_bInDamageDeal = false;                     // a rule's own damage does not start the rules again (EVENT_T_DAMAGE_DEALT, not run by this core)
         bool   m_bFiredByHit = false;                       // a holder's FiredByHit is set, to clear at the next update
-        enum EventOutcome { OUTCOME_BLOCKED = 0, OUTCOME_RAN, OUTCOME_ABORTED, OUTCOME_CHANCE };
-        EventOutcome m_LastOutcome = OUTCOME_BLOCKED;       // what the last ProcessEvent did: not run, ran, aborted under EFLAG_CHECK_RESULT, chance failed
+        bool   m_bLeavingCombat = false;
+        bool   m_holdPausesTimers = false;
+        bool   m_holdKeepsTargetGuid = false;
+        bool   m_holdNoSelfEvade = false;
+        bool   m_holdPicks = false;
+        bool   m_holdQuietMelee = false;
+        bool   m_holdFixate = false;
+        bool   m_lootBlocked = false;
+        // The members below to m_pickerReachOnly are the state of the melee spell, swing cast, threat pool and melee picker commands; they are
+        // kept and initialised here, no command sets them in this core yet.
+        uint32 m_meleeSpell = 0;                            // the spell cast in place of the swing (0 = the white hit)
+        uint32 m_meleeSpellFlags = 0;                       // its CF_* cast flags
+        uint32 m_swingSpell = 0;                            // the spell cast around a swing (0 = off)
+        uint32 m_swingCastFlags = 0;                        // its CF_* cast flags
+        uint32 m_swingChance = 0;                           // N, one roll urand(0, N - 1) == 0 per swing
+        uint32 m_swingFlags = 0;                            // eSwingCastFlags
+        uint32 m_swingCondition = 0;                        // a condition id (0 none)
+        uint32 m_threatPool = 0;                            // the pool id the creature is a member of (0 none)
+        bool m_meleePicker = false;
+        uint32 m_pickerPercent = 0;
+        uint32 m_pickerClassMask = 0;
+        uint32 m_pickerFlags = 0;
+        bool m_pickerReachOnly = false;
+        bool   m_bSpawnedPending = false;                   // a summon's SPAWNED rules wait for OnAddToWorld
+
+        //Variables used by Events themselves
+        typedef std::vector<CreatureEventAIHolder> CreatureEventAIList;
+        CreatureEventAIList m_CreatureEventAIList;          //Holder for events (stores enabled, time, and eventid)
+        float  m_AttackDistance = 0.0f;                     // Distance to attack from (not used by this core)
+        float  m_AttackAngle = 0.0f;                        // Angle of attack (not used by this core)
+        bool m_bKeepOocHold = false;                        // EFLAG_TIMER_OOC_HOLD (bit kept, not run by this core)
+        bool m_bFightSinceSpawn = false;                    // EFLAG_TIMER_COMBAT_KEEP (bit kept, not run by this core)
+        bool m_bEvadeIdle = false;                          // EFLAG_EVADE_IDLE (bit kept, not run by this core)
+
         // the spaced queues. A queue holds events that are due; one pops per gap.
         struct SpacedEntry
         {
@@ -434,31 +506,28 @@ class CreatureEventAI : public BasicAI
             bool abortFree = false;                         // an aborted pop takes no gap and does not stop the melee swing
             std::vector<SpacedEntry> due;
         };
+        enum EventOutcome : uint8
+        {
+            OUTCOME_BLOCKED = 0,                            // not run: phase, NOT_CASTING, condition, a trigger check
+            OUTCOME_RAN,                                    // the actions ran
+            OUTCOME_ABORTED,                                // an abort-on-failure step failed under EFLAG_CHECK_RESULT
+            OUTCOME_CHANCE,                                 // the chance roll failed
+        };
         SpacedQueue m_SpacedQueues[2];
         uint32 m_SpacedClock = 0;                           // ms of UpdateAI calls in combat
         bool   m_bSpacedPopped = false;                     // a queue popped in this update, or an EFLAG_ONE_ACTION_PER_UPDATE event ran: no melee swing
-        bool   m_bHasSpaced = false;                        // the creature has a SPACED or PRECISE event: UpdateSpacedEvents has work
         bool   m_bPassEnded = false;                        // an EFLAG_ONE_ACTION_PER_UPDATE event ran: the rest of this update's event pass, the spell list and the swing are skipped
-
-        //Variables used by Events themselves
-        typedef std::vector<CreatureEventAIHolder> CreatureEventAIList;
-        CreatureEventAIList m_CreatureEventAIList;          //Holder for events (stores enabled, time, and eventid)
+        bool   m_bHasSpaced = false;                        // the creature has a SPACED or PRECISE event: UpdateSpacedEvents has work
+        bool   m_bHasChain = false;                         // the creature has a chained timer: StartChainedTimers has work
+        EventOutcome m_LastOutcome = OUTCOME_BLOCKED;       // what the last ProcessEvent did: not run, ran, aborted under EFLAG_CHECK_RESULT, chance failed
 
         void UpdateEventsOn_UpdateAI(uint32 const diff, bool Combat);
         void UpdateSpacedEvents(uint32 const diff, bool Combat);    // the EFLAG_PRECISE timers counted on every update, and the spaced events: timers count here, one pops per queue per gap
         void ClearSpacedQueues(bool resetConfig);
         void EnqueueSpaced(CreatureEventAIHolder& holder, uint32 overshoot, SpellCaster* invoker);
         void RemoveFromSpacedQueue(uint32 index);
+        void StartChainedTimers(uint32 eventId);
         void UpdateEventsOn_MoveInLineOfSight(Unit* pWho);
-
-        bool   m_bLeavingCombat = false;
-        bool   m_lootBlocked = false;
-        bool   m_holdPausesTimers = false;
-        bool   m_holdKeepsTargetGuid = false;
-        bool   m_holdNoSelfEvade = false;
-        bool   m_holdPicks = false;
-        bool   m_holdQuietMelee = false;
-        bool   m_holdFixate = false;
         void EndHold();
         bool IsHoldBlindInCombat() const;
 };

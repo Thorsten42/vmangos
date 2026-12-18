@@ -168,6 +168,8 @@ class Creature : public Unit
         bool HasScriptEscort() const { return !m_scriptEscortGuid.IsEmpty(); }
         CreatureHold GetHold() const { return m_hold; }
         void SetHold(CreatureHold hold) { m_hold = hold; }
+        bool AreCreationEventsDone() const { return m_creationEventsDone; }
+        void SetCreationEventsDone() { m_creationEventsDone = true; }
         // the unit state bits a script row set (SCRIPT_COMMAND_UNIT_STATE, a module's row command): they do not outlive the creature's life
         void AddScriptUnitState(uint32 mask) { m_scriptUnitStates |= mask; AddUnitState(mask); }
         void ClearScriptUnitState(uint32 mask) { m_scriptUnitStates &= ~mask; ClearUnitState(mask); }
@@ -668,6 +670,7 @@ class Creature : public Unit
         // Timers
         uint32 m_corpseDecayTimer;                          // (msecs)timer for death or corpse disappearance
         CreatureHold m_hold = HOLD_NONE;
+        bool m_creationEventsDone = false;                  // the SPAWNED rules with param1 1 (creation only) have run once for this object
         uint32 m_scriptUnitStates = 0;
         ObjectGuid m_scriptEscortGuid;
         bool m_scriptEscortNoPull = false;
