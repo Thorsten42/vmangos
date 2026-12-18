@@ -84,3 +84,9 @@ The host exe exports an explicit list (`src/mangosd/mcm_exports.def`, generated 
 
 ## Rule for module authors
 Static initialisers run before the identity check: no global object with a constructor may touch the core. A module that keeps mutable global state must not assume one map thread unless the core says so.
+
+## Deliberate deviations from the reference core
+Places where this core accepts more than the reference (Tortoise) core at load time. Each widens validation only; what a loaded condition evaluates to is unchanged.
+* `CONDITION_AND` / `CONDITION_OR`: an operand may have any id, not only a lower one. IsValid checks that each operand exists; `ObjectMgr::LoadConditions` then erases an entry whose operand is gone and an entry on a cycle (itself included).
+* `CONDITION_NOT`: the reference requires `value1 < entry`; this core does not. Reason: the importer renumbers condition ids, so the operand of a NOT can end up higher than the owning entry. A NOT whose operand does not exist is still rejected by IsValid, and the post-load pass still erases dangling operands and cycles (a NOT on itself or on a chain back to itself).
+* Check: `python tools/mcm/condition_load_test.py` (a mirror of the load algorithm over a scratch DB, not the C++) and `condition_orphans.py` in the DB repo for the data.
