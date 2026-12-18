@@ -26,6 +26,7 @@ EndScriptData */
 
 #include "scriptPCH.h"
 #include "temple_of_ahnqiraj.h"
+#include "ahnqiraj_test_scale.h"
 #include "ScriptObjects.h"
 #include "Mcm/McmHooks.h"
 
@@ -150,8 +151,9 @@ instance_temple_of_ahnqiraj::instance_temple_of_ahnqiraj(Map* pMap) :
     ScriptedInstance(pMap),
     m_uiBugTrioDeathCount(0),
     m_twinsDeadDialogue(twinsDeathDialogue),
-    m_uiCthunWhisperTimer(CTHUN_FIRST_WHISPER),
-    m_uiCthunPrevWhisperTimer(CTHUN_FIRST_WHISPER)
+    // lab knob mod-temple-of-ahnqiraj.CThun.TimerScale, read at instance creation (the instance has no pull)
+    m_uiCthunWhisperTimer(AqTestScaled(CTHUN_FIRST_WHISPER, AqTestScale("mod-temple-of-ahnqiraj.CThun.TimerScale"))),
+    m_uiCthunPrevWhisperTimer(AqTestScaled(CTHUN_FIRST_WHISPER, AqTestScale("mod-temple-of-ahnqiraj.CThun.TimerScale")))
 {
     Initialize();
 };
@@ -461,13 +463,16 @@ void instance_temple_of_ahnqiraj::UpdateCThunWhisper(uint32 diff)
         m_uiCthunWhisperTimer -= diff;
         return;
     }
-    m_uiCthunWhisperTimer = urand(CTHUN_WHISPER_FREQ_MIN, CTHUN_WHISPER_FREQ_MAX);
+    // lab knob, read again at every re-arm; the one urand draw is scaled, never drawn twice
+    float const timerScale = AqTestScale("mod-temple-of-ahnqiraj.CThun.TimerScale");
+    m_uiCthunWhisperTimer = AqTestScaled(urand(CTHUN_WHISPER_FREQ_MIN, CTHUN_WHISPER_FREQ_MAX), timerScale);
     
     // Updating muted players
     for (auto it = cthunWhisperMutes.begin(); it != cthunWhisperMutes.end(); ) {
         it->second -= std::min(m_uiCthunPrevWhisperTimer, it->second);
         
-        if (it->second < CTHUN_WHISPER_FREQ_MAX)
+        // the mute ends one longest whisper interval early (retail 540 s of 600 s); that interval scales with the knob
+        if (it->second < AqTestScaled(CTHUN_WHISPER_FREQ_MAX, timerScale))
             it = cthunWhisperMutes.erase(it);
         else
             ++it;
@@ -511,7 +516,7 @@ void instance_temple_of_ahnqiraj::UpdateCThunWhisper(uint32 diff)
     // ToDo: also cast the C'thun Whispering charm spell - requires additional research
     DoScriptText(irand(SAY_CTHUN_WHISPER_8, SAY_CTHUN_WHISPER_1), pCthun, targetPlayer);
 
-    cthunWhisperMutes.push_back(std::make_pair(targetPlayer->GetGUID(), CTHUN_WHISPER_MUTE_DURATION));
+    cthunWhisperMutes.push_back(std::make_pair(targetPlayer->GetGUID(), AqTestScaled(CTHUN_WHISPER_MUTE_DURATION, timerScale)));
 }
 
 void instance_temple_of_ahnqiraj::Update(uint32 uiDiff)

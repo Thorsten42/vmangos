@@ -27,6 +27,7 @@ EndScriptData */
 
 #include "scriptPCH.h"
 #include "temple_of_ahnqiraj.h"
+#include "ahnqiraj_test_scale.h"
 
 namespace mod_temple_of_ahnqiraj
 {
@@ -187,6 +188,13 @@ struct boss_twinemperorsAI : public ScriptedAI
 {
     instance_temple_of_ahnqiraj* m_pInstance;
     uint32 EnrageTimer;
+    // the lab knob (ahnqiraj_test_scale.h): Berserk after the scaled hour and again after the scaled five minutes; 1.0 is the retail clock
+    float m_berserkScale = 1.0f;
+    uint32 BerserkRepeatMs() const { return AqTestScaled(60000 * 5, m_berserkScale); }
+    void GetAIInformation(ChatHandler& reader) override
+    {
+        reader.PSendSysMessage("Twins berserk scale %.2f, timer %u ms", m_berserkScale, EnrageTimer);
+    }
     
     uint32 justTeleportedTimer;
     bool justTeleported;    
@@ -308,6 +316,10 @@ struct boss_twinemperorsAI : public ScriptedAI
 
     void Aggro(Unit* pWho) override
     {
+        // read at the pull of either Twin, so a value set after the instance exists is the one used; at 1.0 nothing changes
+        m_berserkScale = AqTestScale("mod-temple-of-ahnqiraj.Twins.BerserkScale");
+        if (m_berserkScale != 1.0f)
+            EnrageTimer = AqTestScaled(ENRAGE_TIMER, m_berserkScale);
         if (m_pInstance) 
         {
             if (m_pInstance->GetData(TYPE_TWINS) == IN_PROGRESS)
@@ -504,7 +516,7 @@ struct boss_twinemperorsAI : public ScriptedAI
 
             // just force-apply berserk if it's time. No dilly-dally. 
             m_creature->CastSpell(m_creature, SPELL_BERSERK, true);
-            EnrageTimer = 60000 * 5; // resetting to duration of enrage
+            EnrageTimer = BerserkRepeatMs(); // resetting to duration of enrage (scaled by the lab knob)
         }
         else 
         {

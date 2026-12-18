@@ -27,6 +27,7 @@
 
 #include "scriptPCH.h"
 #include "temple_of_ahnqiraj.h"
+#include "ahnqiraj_test_scale.h"
 #include <algorithm>
 
 namespace mod_temple_of_ahnqiraj
@@ -247,6 +248,24 @@ static Player* SelectRandomAliveNotStomach(instance_temple_of_ahnqiraj* instance
 
     if (temp.empty())
     {
+        // lab only: why the pick found nobody, once per 2 s (per player: dead, game master, in combat, in the stomach)
+        static uint32 lastLogMs = 0;
+        uint32 nowMs = WorldTimer::getMSTime();
+        if (nowMs - lastLogMs >= 2000)
+        {
+            lastLogMs = nowMs;
+            uint32 seen = 0;
+            for (const auto& itr : PlayerList)
+            {
+                if (Player* player = itr.getSource())
+                {
+                    ++seen;
+                    sLog.outBasic("CThun pick: %s dead=%d gm=%d combat=%d stomach=%d", player->GetName(), int(player->IsDead()),
+                        int(player->IsGameMaster()), int(player->IsInCombat()), int(instance->PlayerInStomach(player)));
+                }
+            }
+            sLog.outBasic("CThun pick: nobody (%u players on the map)", seen);
+        }
         return nullptr;
     }
 
@@ -1019,6 +1038,14 @@ struct eye_of_cthunAI : public ScriptedAI
     uint32 darkGlareTimer;
     uint32 darkGlareCoolingTimer;
 
+    // the lab timer knob (ahnqiraj_test_scale.h), read at the pull; 1.0 outside a fight
+    float m_timerScale;
+
+    void GetAIInformation(ChatHandler& reader) override
+    {
+        reader.PSendSysMessage("CThun timer scale %.2f", AqTestScale("mod-temple-of-ahnqiraj.CThun.TimerScale"));
+    }
+
     eye_of_cthunAI(Creature* pCreature) :
         ScriptedAI(pCreature)
     {
@@ -1034,6 +1061,10 @@ struct eye_of_cthunAI : public ScriptedAI
     void Pull(Unit* puller) {
 
         m_creature->SetFactionTemporary(14);
+
+        // lab knob: Reset armed the literal green phase, the pull scales it (no random draw involved)
+        m_timerScale = AqTestScale("mod-temple-of-ahnqiraj.CThun.TimerScale");
+        greenBeamPhaseTimer = AqTestScaled(GREEN_BEAM_PHASE_DURATION, m_timerScale);
 
         initialPullerGuid = puller->GetObjectGuid();
         CastGreenBeam(puller);
@@ -1054,6 +1085,7 @@ struct eye_of_cthunAI : public ScriptedAI
 
     void Reset() override
     {
+        m_timerScale = 1.0f;
         currentPhase = GREEN_BEAM;
         initialPullerGuid = 0;
         eyeBeamCastCount = 0;
@@ -1103,7 +1135,7 @@ struct eye_of_cthunAI : public ScriptedAI
         case DARK_GLARE_CAST:
             if (darkGlareCastTimer < diff) {
                 currentPhase = DARK_GLARE;
-                darkGlareTimer = DARK_GLARE_PHASE_DURATION;
+                darkGlareTimer = AqTestScaled(DARK_GLARE_PHASE_DURATION, m_timerScale);
             }
             else {
                 darkGlareCastTimer -= diff;
@@ -1122,7 +1154,7 @@ struct eye_of_cthunAI : public ScriptedAI
         case DARK_GLARE_COOLING:
             if (darkGlareCoolingTimer < diff) {
                 currentPhase = GREEN_BEAM;
-                greenBeamPhaseTimer = GREEN_BEAM_PHASE_DURATION;
+                greenBeamPhaseTimer = AqTestScaled(GREEN_BEAM_PHASE_DURATION, m_timerScale);
                 eyeBeamCooldown = 0;
             }
             else {
@@ -1231,6 +1263,9 @@ struct cthunAI : public ScriptedAI
     bool inProgress;
     CThunPhase currentPhase;
 
+    // the lab timer knob (ahnqiraj_test_scale.h), read at the pull; 1.0 outside a fight
+    float m_timerScale;
+
     // P1 timers
     uint32 eyeTentacleTimer_p1;
     uint32 clawTentacleTimer_p1;
@@ -1274,9 +1309,18 @@ struct cthunAI : public ScriptedAI
         Reset();
     }
 
+    void GetAIInformation(ChatHandler& reader) override
+    {
+        reader.PSendSysMessage("CThun timer scale %.2f", AqTestScale("mod-temple-of-ahnqiraj.CThun.TimerScale"));
+    }
+
     void AttackStart(Unit* who) override
     {
         if (!m_creature->IsInCombat()) {
+            // lab knob: read once at the pull; Reset armed the literal P1 eye-tentacle wave, the pull scales it
+            m_timerScale = AqTestScale("mod-temple-of-ahnqiraj.CThun.TimerScale");
+            eyeTentacleTimer_p1 = AqTestScaled(P1_EYE_TENTACLE_RESPAWN_TIMER, m_timerScale);
+
             Creature* pEye = m_pInstance->GetCreature(eyeGuid);
             if (!pEye) {
                 sLog.outError("cthunAI::AggroRadius could not find pEye");
@@ -1329,6 +1373,7 @@ struct cthunAI : public ScriptedAI
         isInCombatWithZone = false;
 #endif
         inProgress = false;
+        m_timerScale = 1.0f;
         currentPhase = PHASE_EYE_NORMAL;
         if (!m_pInstance)
             return;
@@ -1532,8 +1577,8 @@ struct cthunAI : public ScriptedAI
 
     void ResetartUnvulnerablePhase(bool spawnFleshTentacles = true) {
         giantClawTentacleTimer = P2_FIRST_GIANT_CLAW_SPAWN;
-        eyeTentacleTimer = P2_FIRST_EYE_TENTACLE_SPAWN;
-        giantEyeTentacleTimer = P2_FIRST_GIANT_EYE_SPAWN;
+        eyeTentacleTimer = AqTestScaled(P2_FIRST_EYE_TENTACLE_SPAWN, m_timerScale);
+        giantEyeTentacleTimer = AqTestScaled(P2_FIRST_GIANT_EYE_SPAWN, m_timerScale);
 
         StomachEnterTargetGUID = 0;
         stomachEnterPortTimer = 0;
@@ -1602,7 +1647,7 @@ struct cthunAI : public ScriptedAI
 
         if (eyeTentacleTimer_p1 < diff) {
             SpawnEyeTentacles();
-            eyeTentacleTimer_p1 = P1_EYE_TENTACLE_RESPAWN_TIMER;
+            eyeTentacleTimer_p1 = AqTestScaled(P1_EYE_TENTACLE_RESPAWN_TIMER, m_timerScale);
         }
         else {
             eyeTentacleTimer_p1 -= diff;
@@ -1629,7 +1674,7 @@ struct cthunAI : public ScriptedAI
     {
         // Weaken if both Flesh Tentacles are killed
         if (fleshTentacles.empty()) {
-            weaknessTimer = WEAKNESS_DURATION;
+            weaknessTimer = AqTestScaled(WEAKNESS_DURATION, m_timerScale);
 
             DoScriptText(EMOTE_WEAKENED, m_creature);
             // If there is a grabbed player, release him. 
@@ -1724,12 +1769,12 @@ struct cthunAI : public ScriptedAI
 
     void UpdateTentaclesP2(uint32 diff)
     {
-        SpawnTentacleIfReady(diff, giantClawTentacleTimer, GIANT_CLAW_RESPAWN_TIMER, MOB_GIANT_CLAW_TENTACLE);
-        SpawnTentacleIfReady(diff, giantEyeTentacleTimer, GIANT_EYE_RESPAWN_TIMER, MOB_GIANT_EYE_TENTACLE);
+        SpawnTentacleIfReady(diff, giantClawTentacleTimer, AqTestScaled(GIANT_CLAW_RESPAWN_TIMER, m_timerScale), MOB_GIANT_CLAW_TENTACLE);
+        SpawnTentacleIfReady(diff, giantEyeTentacleTimer, AqTestScaled(GIANT_EYE_RESPAWN_TIMER, m_timerScale), MOB_GIANT_EYE_TENTACLE);
         
         if (eyeTentacleTimer < diff) {
             SpawnEyeTentacles();
-            eyeTentacleTimer = P2_EYE_TENTACLE_RESPAWN_TIMER;
+            eyeTentacleTimer = AqTestScaled(P2_EYE_TENTACLE_RESPAWN_TIMER, m_timerScale);
         }
         else {
             eyeTentacleTimer -= diff;
