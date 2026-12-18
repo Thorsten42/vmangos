@@ -9,3 +9,24 @@
 #     module registers nothing. A lab world loads this module; a release world does not carry it.
 #     Default: 1
 mod-lab.Enable = 1
+
+# ServerTrace.Enable
+#     Write a TSV trace of the script steps, CreatureEventAI, NPC spells and auras, combat state and
+#     boss threat of every dungeon and raid instance, one file per instance. `.trace on` / `.trace off`
+#     switch it while the server runs. `.reload config` can switch it on but never switches it off: a
+#     trace started with `.trace on` survives a reload whatever this key says. The key also opens the
+#     test mechanics that share the trace's switch (`.trace state|scene|clear|at`, the instance tags).
+#     Default: 0 - off
+#             1 - on
+ServerTrace.Enable = 0
+
+# ServerTrace.Dir
+#     Optional. The directory of the trace files.
+#     Default: <LogsDir>/trace/
+#ServerTrace.Dir =
+
+# ServerTrace.BossEntries
+#     Optional. Comma separated creature entries that count as bosses besides the world bosses and the
+#     creatures that lock their tappers to the raid on death.
+#     Default: none
+ServerTrace.BossEntries =

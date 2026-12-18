@@ -16,10 +16,18 @@ Chat commands for a test world: a decision clock, a timer scale, forced random d
 | `.lab roll list` | administrator | yes | the forced rolls and picks with the uses left |
 | `.lab roll clear [entry]` | administrator | yes | drops the rows of `entry`, or every row of both tables |
 | `.lab pick force <entry> <player> [uses]` | administrator | yes | the next `uses` random attack-target picks of creature `entry` return the suitable player with that name (case-insensitive). Each fired force logs `LABROLL fired pick <entry> 0-<n> -> <name>` |
-| `.trace mark <text>` | developer | no | writes `TRACE MARK map <id>: <text>` into the console log |
-| `.trace status` | developer | yes | answers `trace is off (mod-lab writes marks to the console only)` |
+| `.trace on` / `.trace off` | administrator | yes | switches the server trace (one TSV file per dungeon or raid instance) on or off; answers the status text. `.reload config` never switches a running trace off |
+| `.trace status` | developer | yes | the status text: on or off, the directory, the maps traced |
+| `.trace mark <text>` | developer | no | a `mark` line in the trace of the map the GM stands in; answers `trace mark <text> \| map <id> instance <id> file <name>` (`\|` in the text shows as `/`), `trace is off`, or `trace mark: map <id> is not traced` |
+| `.trace state [<entry>\|g<guid>] ...` | developer | no | one JSON (build, d6 row, modules, map, kills, the named creatures) in numbered chat pieces |
+| `.trace scene <entry>\|g<guid> [clear=trash\|none] [fresh=1] [r=<yd>] [dist=<yd>] [party=0]` | administrator | no | brings the GM (and his group) to the target's dungeon spot, optionally in a new instance, and despawns the trash around it |
+| `.trace clear [r=<yd>] [<x> <y> [<z>]]` | administrator | no | despawns the hostile trash around a point; bosses, their groups and links stay |
+| `.trace at creature\|creature_entry\|gameobject\|gameobject_entry <n> [dist=<yd>]` | developer | no | teleports the GM next to the live object, else to its DB spawn |
+| `.lab castfail <entry> <spell> <word> [n]`, `clear`, `list` | administrator | yes | the next `n` cast attempts of that creature with that spell are refused with `word` without a Spell being built |
+| `.lab loot` | administrator | no | prints canbelooted, dynflags and recipient of the selected creature |
+| `.lab walk <x> <y> <z> [back_s]`, `stop` | administrator | no | the selected player (a bot) walks a real spline, optionally to and fro |
 
-Forced rows are kept in memory only; a restart clears them. On start-up the module installs its two hooks into the core and logs `[mod-lab] module loaded: .lab, .debug clock|timescale.` (the line does not name `.trace`, which is registered as well).
+Forced rows are kept in memory only; a restart clears them. On start-up the module installs its two hooks into the core and logs `[mod-lab] module loaded: .lab, .trace, .debug clock|timescale.` .
 
 ## What each seam reaches on this core
 
@@ -36,6 +44,9 @@ Forced rows are kept in memory only; a restart clears them. On start-up the modu
 
 | key | default | meaning |
 |---|---|---|
+| `ServerTrace.Enable` | 0 | 1 = the server trace and the test mechanics that share its switch are on from the start (`.trace on` switches the trace later; the mechanics follow the key only) |
+| `ServerTrace.Dir` | `<LogsDir>/trace/` | the directory of the trace files |
+| `ServerTrace.BossEntries` | none | extra creature entries counted as bosses |
 | `mod-lab.Enable` | 1 | 0 = the module registers nothing (no commands, no hooks, the seams keep their release defaults) and logs `[mod-lab] disabled by mod-lab.Enable: no commands registered.` instead of the load line |
 
 ## Supported on this (vmangos) build
@@ -48,14 +59,13 @@ The lab module of the TWoW core has more commands. This table is what the vmango
 | `.debug timescale set`, `clear`, `show` | yes | |
 | `.lab roll force`, `list`, `clear` | yes | |
 | `.lab pick force` | yes | |
-| `.trace mark` | yes, console line only | no server trace on this core |
-| `.trace status` | yes, always "off" | |
-| `.trace on`, `off`, `state`, `scene`, `clear`, `at` | no | |
-| `.lab instance done`, `.lab victor kills`, `.lab castfail`, `.lab selector`, `.lab loot`, `.lab walk` | no | |
+| `.trace on`, `off`, `status`, `mark`, `state`, `scene`, `clear`, `at` | yes | the server trace; needs the core's trace seam (`ServerTrace.h`) |
+| `.lab castfail`, `.lab loot`, `.lab walk` | yes | |
+| `.lab instance done`, `.lab victor kills`, `.lab selector` | no | the core has no seam for them |
 
 ## Layout
 
-- `src/mod-lab.cpp`: the command tables and the start-up script; `src/lab_roll.*`: the force tables and the two hooks.
+- `src/mod-lab.cpp`: the command tables and the start-up script; `src/lab_roll.*`: the force tables and the two hooks; `src/lab_trace.*`: the server trace sink (the core's `ITraceSink`); `src/lab_trace_test.cpp`: `.trace state|scene|clear|at` and the other test mechanics.
 - `conf/mod-lab.conf.dist`: module config defaults.
 - `data/sql/{auth,character,world}`: empty.
 - `mod-lab.cmake`: optional CMake hooks (none used).
