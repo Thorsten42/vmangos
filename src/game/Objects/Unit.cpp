@@ -6447,6 +6447,45 @@ bool Unit::IsTargetableBy(WorldObject const* pCaster, bool forAoE, bool checkAli
     return IsInWorld();
 }
 
+bool Unit::IsTargetable(bool forAttack, bool isAttackerPlayer, bool forAoE, bool checkAlive) const
+{
+    if (HasFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_NOT_SELECTABLE))
+        return false;
+
+    if (checkAlive && !IsAlive())
+        return false;
+
+    if (Player const* pPlayer = ToPlayer())
+    {
+        if (pPlayer->IsGameMaster() || pPlayer->GetCurrentCinematicEntry() != 0)
+            return false;
+    }
+
+    if (forAttack)
+    {
+        if (!forAoE && !CanBeDetected())
+            return false;
+
+        if (!isAttackerPlayer && !forAoE && HasUnitState(UNIT_STATE_FEIGN_DEATH))
+            return false;
+
+        // check flags
+        if (HasFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_SPAWNING | UNIT_FLAG_TAXI_FLIGHT | UNIT_FLAG_NOT_ATTACKABLE_1 | UNIT_FLAG_NON_ATTACKABLE_2))
+            return false;
+
+        if (isAttackerPlayer && HasFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_IMMUNE_TO_PLAYER))
+            return false;
+
+        if (!isAttackerPlayer && HasFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_IMMUNE_TO_NPC))
+            return false;
+
+        if (IsTaxiFlying())
+            return false;
+    }
+
+    return IsInWorld();
+}
+
 int32 Unit::ModifyHealth(int32 dVal)
 {
     if (dVal == 0)
