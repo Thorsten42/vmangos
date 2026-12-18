@@ -809,7 +809,8 @@ EXPORTS
     ?AttackedBy@PetAI@@UEAAXPEAVUnit@@@Z
     ?AttackedBy@ScriptedPetAI@@UEAAXPEAVUnit@@@Z
     ?AttackedBy@Unit@@QEAAXPEAV1@@Z
-    ?AttackerStateUpdate@Unit@@QEAAXPEAV1@W4WeaponAttackType@@_N2@Z
+    ?AttackerStateUpdate@Unit@@QEAAXPEAV1@W4WeaponAttackType@@_N@Z
+    ?AttackerStateUpdateEx@Unit@@QEAAXPEAV1@W4WeaponAttackType@@_N2@Z
     ?AutoReSummonPet@Player@@QEAAXXZ
     ?AutoStoreLoot@Player@@QEAAXAEAULoot@@_NEE@Z
     ?AutoUnequipItemFromSlot@Player@@QEAAXI@Z
