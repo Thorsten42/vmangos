@@ -29,6 +29,7 @@
 #include "Group.h"
 #include "Utilities/Random.h"
 #include "ServerTrace.h"
+#include "Mcm/McmHookCall.h"
 
 #include <unordered_set>
 
@@ -202,10 +203,30 @@ SpellCastResult CreatureAI::DoCastSpellIfCanImpl(Unit* pTarget, uint32 uiSpell, 
             return castResult;
     }
 
+    if ((uiCastFlags & CF_IGNORE_HARDCORE_TARGETS) && pSpell->IsCharmSpell() && McmHookWanted(MCM_HOOK_CREATURE_CAN_AGGRO))
+    {
+        McmHookCreatureCanAggro mcmHook;
+        McmHookInit(mcmHook, MCM_HOOK_CREATURE_CAN_AGGRO);
+        mcmHook.creature = m_creature;
+        mcmHook.target = pTarget;
+        mcmHook.spell_info = pSpell;
+        mcmHook.stage = 4;
+        McmFireHook(mcmHook);
+        if (mcmHook.result)
+            return SPELL_FAILED_BAD_TARGETS;
+    }
+
+    // Interrupt any previous spell
+    if ((uiCastFlags & CF_INTERRUPT_PREVIOUS) && m_creature->IsNonMeleeSpellCasted(false))
+        m_creature->InterruptNonMeleeSpells(false);
+
     if ((uiCastFlags & CF_MAIN_RANGED_SPELL) && m_creature->IsMoving())
         m_creature->StopMoving();
 
-    return m_creature->TryToCast(pTarget, pSpell, uiCastFlags, 100);
+    // The cast goes straight to the spell: the flag checks of the spell-list path (fleeing, immune target, melee range,
+    // dismount, guardian count) apply to spell lists only, and the cast is reported as done.
+    m_creature->CastSpell(pTarget, pSpell, (uiCastFlags & CF_TRIGGERED) != 0);
+    return SPELL_CAST_OK;
 }
 
 void CreatureAI::SetSpellsList(uint32 entry)
