@@ -123,9 +123,6 @@ constexpr uint32 PLAYER_EXTRA_GM_DISABLE_SOCIAL = 0x00002000;
 #define opponent                McmTbOpponent()
 #define PlayerTeam              playerTeam
 #define Buff_Entries            g_buffEntries
-// custom spell flags of the mount-speed rows: this core's spell rows do not carry them, so they never match
-constexpr uint32 SPELL_CUSTOM_MOUNT_SPEED_100 = 0;
-constexpr uint32 SPELL_CUSTOM_IGNORE_RIDING_SKILL_MOUNT_SPEED = 0;
 // this core has no instance-bind flag on the creature template; the flag never matches
 constexpr CreatureFlagsExtra McmTbNoCreatureFlag = static_cast<CreatureFlagsExtra>(0);
 #undef CREATURE_FLAG_EXTRA_INSTANCE_BIND
