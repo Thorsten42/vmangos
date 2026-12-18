@@ -331,6 +331,10 @@ class ConditionEntry
         int32 McmType() const { return int32(m_condition); }                 // MCM extension: the registries in Mcm/McmExtensions.h read the row through these
         int64 McmValue(int index) const { return index == 1 ? m_value1 : index == 2 ? m_value2 : index == 3 ? m_value3 : m_value4; }
         static bool CanBeUsedWithoutPlayer(uint32 entry);
+        // True when a Unit can be the condition's target (the other side, the source, is whatever the caller has) without a part of the condition refusing it as
+        // the wrong kind: needing a player, a creature or a game object of it. A refusal is logged "used with bad parameters" at every check.
+        // reason (optional) gets a short cause of the first refusal.
+        static bool CanBeUsedWithUnitCandidate(uint32 entry, char const** reason = nullptr);
 
         // Checks if the condition is met
         bool Meets(WorldObject const* target, Map const* map, WorldObject const* source, ConditionSource conditionSourceType) const;
@@ -340,6 +344,7 @@ class ConditionEntry
             return m_condition == CONDITION_TEAM ? Team(m_value1) : TEAM_CROSSFACTION;
         }
     private:
+        static bool CanBeUsedWithUnitCandidate(uint32 entry, bool candidateIsTarget, uint32 depth, bool candidateIsPlayer, char const** reason);
         void DisableCondition() { m_condition = CONDITION_NONE; m_flags ^= CONDITION_FLAG_REVERSE_RESULT; }
         bool CheckParamRequirements(WorldObject const* target, Map const* map, WorldObject const* source) const;
         bool inline Evaluate(WorldObject const* target, Map const* map, WorldObject const* source, ConditionSource conditionSourceType) const;

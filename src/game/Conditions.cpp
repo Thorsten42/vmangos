@@ -1372,6 +1372,110 @@ bool ConditionEntry::CanBeUsedWithoutPlayer(uint32 entry)
     return false;
 }
 
+bool ConditionEntry::CanBeUsedWithUnitCandidate(uint32 entry, char const** reason /*= nullptr*/)
+{
+    return CanBeUsedWithUnitCandidate(entry, true, 0, false, reason);
+}
+
+// Meets() swaps the two sides when the condition has the swap flag, then checks the requirement of the type on the swapped
+// pair, and hands that pair to the conditions it contains: so the side the candidate is on follows the same flags.
+// candidateIsPlayer: the candidate is known to be a Player here, because an AND / OR above only reaches this condition for a
+// player (Evaluate stops at the first child that decides, so the second child of `AND(IS_PLAYER, x)` is never asked for a
+// creature); a requirement of a player on the candidate's side is then met. reason (optional) gets the first refusal's cause.
+bool ConditionEntry::CanBeUsedWithUnitCandidate(uint32 entry, bool candidateIsTarget, uint32 depth, bool candidateIsPlayer, char const** reason)
+{
+    auto refuse = [reason](char const* why)
+    {
+        if (reason && !*reason)
+            *reason = why;
+        return false;
+    };
+
+    ConditionEntry const* condition = sConditionStorage.LookupEntry<ConditionEntry>(entry);
+    if (!condition)
+        return refuse("names a condition that is not in `conditions`");
+    if (depth > 8)
+        return refuse("is nested deeper than 8 conditions (a cycle?)");
+
+    if (condition->m_flags & CONDITION_FLAG_SWAP_TARGETS)
+        candidateIsTarget = !candidateIsTarget;
+
+    // A candidate on the source side is replaced by its owner with this flag (before the requirement and before the
+    // children see it): not known here, so not refused. For a leaf and for AND / OR / NOT alike.
+    if (!candidateIsTarget && (condition->m_flags & CONDITION_FLAG_SOURCE_OWNER))
+        return true;
+
+    // A plain CONDITION_IS_PLAYER (value1 = 0: a Player itself, not a pet) that asks about the candidate: it decides for every
+    // creature, so what Evaluate asks after it is asked of players only.
+    auto const isPlayerGuard = [&](uint32 childEntry, bool reversed) -> bool
+    {
+        ConditionEntry const* child = sConditionStorage.LookupEntry<ConditionEntry>(childEntry);
+        if (!child || child->m_condition != CONDITION_IS_PLAYER || child->m_value1 != 0)
+            return false;
+        if (bool(child->m_flags & CONDITION_FLAG_REVERSE_RESULT) != reversed)
+            return false;
+        // IS_PLAYER asks about its target, after the child's own swap
+        return ((child->m_flags & CONDITION_FLAG_SWAP_TARGETS) ? !candidateIsTarget : candidateIsTarget);
+    };
+
+    auto const check = [&](uint32 childEntry, bool asPlayer) -> bool
+    {
+        return CanBeUsedWithUnitCandidate(childEntry, candidateIsTarget, depth + 1, asPlayer, reason);
+    };
+
+    switch (condition->m_condition)
+    {
+        case CONDITION_NOT:
+            return check(condition->m_value1, candidateIsPlayer) &&
+                   (!condition->m_value3 || check(condition->m_value3, candidateIsPlayer)) &&
+                   (!condition->m_value4 || check(condition->m_value4, candidateIsPlayer));
+        case CONDITION_AND:
+            // Evaluate: value3, value4, then value1 && value2: value2 only if value1 held
+            return check(condition->m_value1, candidateIsPlayer) &&
+                   check(condition->m_value2, candidateIsPlayer || isPlayerGuard(condition->m_value1, false)) &&
+                   (!condition->m_value3 || check(condition->m_value3, candidateIsPlayer)) &&
+                   (!condition->m_value4 || check(condition->m_value4, candidateIsPlayer));
+        case CONDITION_OR:
+            // Evaluate: value3, value4, then value1 || value2: value2 only if value1 failed, so after a reversed IS_PLAYER
+            // (true for a creature) only for a player
+            return check(condition->m_value1, candidateIsPlayer) &&
+                   check(condition->m_value2, candidateIsPlayer || isPlayerGuard(condition->m_value1, true)) &&
+                   (!condition->m_value3 || check(condition->m_value3, candidateIsPlayer)) &&
+                   (!condition->m_value4 || check(condition->m_value4, candidateIsPlayer));
+        default:
+            switch (condition->m_condition >= MCM_CONDITION_BASE ? McmConditionTargetRequirement(condition->m_condition) : ConditionTargets[condition->m_condition])
+            {
+                case CONDITION_REQ_TARGET_GAMEOBJECT:
+                case CONDITION_REQ_TARGET_CREATURE:
+                    if (!candidateIsTarget)
+                        return true;
+                    break;
+                case CONDITION_REQ_TARGET_PLAYER:
+                    if (!candidateIsTarget || candidateIsPlayer)
+                        return true;
+                    break;
+                case CONDITION_REQ_SOURCE_GAMEOBJECT:
+                case CONDITION_REQ_SOURCE_CREATURE:
+                    if (candidateIsTarget)
+                        return true;
+                    break;
+                case CONDITION_REQ_SOURCE_PLAYER:
+                    if (candidateIsTarget || candidateIsPlayer)
+                        return true;
+                    break;
+                case CONDITION_REQ_BOTH_PLAYERS:
+                    if (candidateIsPlayer)
+                        return true;
+                    break;
+                case CONDITION_REQ_BOTH_GAMEOBJECTS:
+                    break;
+                default:
+                    return true;
+            }
+            return refuse("needs a player, a creature or a game object of its candidate, not any unit");
+    }
+}
+
 bool IsConditionSatisfied(uint32 conditionId, WorldObject const* target, Map const* map, WorldObject const* source, ConditionSource conditionSourceType)
 {
     if (ConditionEntry const* condition = sConditionStorage.LookupEntry<ConditionEntry>(conditionId))

@@ -520,7 +520,13 @@ void CreatureEventAIMgr::LoadCreatureEventAI_Events()
                         sLog.Out(LOG_DBERROR, LOG_LVL_MINIMAL, "CreatureEventAI: Creature %u has EVENT_T_ATTACK_FILTER (40) without a condition_id (or with one that is not in `conditions`) in event %u, skipped.", temp.creature_id, i);
                         continue;
                     }
-                    // (the reference also refuses param1 0 with a condition that does not fit every unit, ConditionEntry::CanBeUsedWithUnitCandidate; this core has no such test)
+                    // any unit (param1 0) is the condition's target: a condition that needs a player, a creature or a game object logs 'used with bad parameters' for every unit of the wrong kind
+                    char const* why = nullptr;
+                    if (temp.raw.param1 == 0 && !ConditionEntry::CanBeUsedWithUnitCandidate(temp.condition_id, &why))
+                    {
+                        sLog.Out(LOG_DBERROR, LOG_LVL_MINIMAL, "CreatureEventAI: Creature %u has EVENT_T_ATTACK_FILTER (40) with param1 0 (any unit) in event %u, but its condition %u %s -- use param1 1 (players only) for a condition that needs a player, skipped.", temp.creature_id, i, temp.condition_id, why ? why : "refuses some units");
+                        continue;
+                    }
                     if (temp.event_chance != 100 || fields[11].GetUInt32() || fields[12].GetUInt32() || fields[13].GetUInt32())
                     {
                         sLog.Out(LOG_DBERROR, LOG_LVL_MINIMAL, "CreatureEventAI: Creature %u has EVENT_T_ATTACK_FILTER (40) with a chance other than 100 or with an action script in event %u -- the row only filters, skipped.", temp.creature_id, i);
