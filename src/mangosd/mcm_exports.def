@@ -381,6 +381,8 @@ EXPORTS
     ??0ByteBuffer@@QEAA@AEBV0@@Z
     ??0ByteBuffer@@QEAA@XZ
     ??0ByteBuffer@@QEAA@_K@Z
+    ??0Channel@@QEAA@AEBV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@Z
+    ??0ChannelMgr@@QEAA@XZ
     ??0CharmInfo@@QEAA@PEAVUnit@@@Z
     ??0ChatHandler@@IEAA@XZ
     ??0ChatHandler@@QEAA@PEAVPlayer@@@Z
@@ -408,10 +410,12 @@ EXPORTS
     ??0GuardAI@@QEAA@PEAVCreature@@@Z
     ??0Guild@@QEAA@XZ
     ??0GuildMgr@@QEAA@XZ
+    ??0HeadlessSessionMgr@@QEAA@XZ
     ??0HonorMgr@@QEAA@PEAVPlayer@@@Z
     ??0HostileReference@@QEAA@PEAVUnit@@PEAVThreatManager@@M@Z
     ??0InstanceData@@QEAA@PEAVMap@@@Z
     ??0Item@@QEAA@XZ
+    ??0ItemPrototype@@QEAA@XZ
     ??0LFGMgr@@QEAA@XZ
     ??0Log@@AEAA@XZ
     ??0MailDraft@@QEAA@G_NW4LocaleConstant@@@Z
@@ -442,6 +446,7 @@ EXPORTS
     ??0Pet@@QEAA@W4PetType@@@Z
     ??0PetAI@@QEAA@PEAVCreature@@@Z
     ??0Player@@QEAA@PEAVWorldSession@@@Z
+    ??0PlayerCacheData@@QEAA@XZ
     ??0PlayerMenu@@QEAA@PEAVWorldSession@@@Z
     ??0PlayerSocial@@QEAA@XZ
     ??0ProcSystemArguments@@QEAA@PEAVUnit@@IIIIIW4WeaponAttackType@@PEBVSpellEntry@@PEBVSpell@@@Z
@@ -480,6 +485,8 @@ EXPORTS
     ??1BattleGroundMgr@@QEAA@XZ
     ??1BattleGroundQueue@@QEAA@XZ
     ??1ByteBuffer@@QEAA@XZ
+    ??1Channel@@QEAA@XZ
+    ??1ChannelMgr@@QEAA@XZ
     ??1ChatHandler@@UEAA@XZ
     ??1Config@@QEAA@XZ
     ??1Creature@@UEAA@XZ
@@ -497,6 +504,7 @@ EXPORTS
     ??1Group@@QEAA@XZ
     ??1Guild@@QEAA@XZ
     ??1GuildMgr@@QEAA@XZ
+    ??1HeadlessSessionMgr@@QEAA@XZ
     ??1HonorMgr@@QEAA@XZ
     ??1HostileReference@@UEAA@XZ
     ??1InstanceData@@UEAA@XZ
@@ -516,6 +524,7 @@ EXPORTS
     ??1PathInfo@@QEAA@XZ
     ??1Pet@@UEAA@XZ
     ??1Player@@UEAA@XZ
+    ??1PlayerCacheData@@QEAA@XZ
     ??1PlayerMenu@@QEAA@XZ
     ??1PlayerSocial@@QEAA@XZ
     ??1ReputationMgr@@QEAA@XZ
@@ -660,6 +669,7 @@ EXPORTS
     ?AddMenuItem@GossipMenu@@QEAAXEHIIH_N@Z
     ?AddMenuItem@GossipMenu@@QEAAXEPEBDII0_N@Z
     ?AddMenuItem@GossipMenu@@QEAAXEPEBD_N@Z
+    ?AddMovementFlag@MovementInfo@@QEAAXH@Z
     ?AddObject@BattleGround@@QEAA_NIIMMMMMMMM@Z
     ?AddObject@ObjectAccessor@@QEAAXPEAVCorpse@@@Z
     ?AddObject@ObjectAccessor@@QEAAXPEAVMasterPlayer@@@Z
@@ -683,6 +693,7 @@ EXPORTS
     ?AddSkippedUpdateTime@Player@@QEAAXI@Z
     ?AddSpell@Pet@@QEAA_NIW4ActiveStates@@W4PetSpellState@@W4PetSpellType@@@Z
     ?AddSpell@Player@@AEAA_NI_N000@Z
+    ?AddSpellAndCategoryCooldowns@Player@@QEAAXPEBVSpellEntry@@I@Z
     ?AddSpellAuraHolder@Unit@@QEAA_NPEAVSpellAuraHolder@@@Z
     ?AddSpellMod@Player@@QEAAXPEAUSpellModifier@@_N@Z
     ?AddSpellToActionBar@CharmInfo@@QEAA_NIW4ActiveStates@@@Z
@@ -730,6 +741,8 @@ EXPORTS
     ?AllLootRemovedFromCorpse@Creature@@QEAAXXZ
     ?AllowPacket@WorldSession@@QEAA_NG@Z
     ?Ambush@ScriptedAI@@QEAAXPEAVUnit@@I@Z
+    ?Announce@Channel@@QEAAXVObjectGuid@@@Z
+    ?AnnounceBothFactionsChannel@ChannelMgr@@SAXAEBV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@VObjectGuid@@PEBD@Z
     ?ApplyAttackTimePercentMod@Unit@@QEAAXW4WeaponAttackType@@M_N1@Z
     ?ApplyAuraModifiers@SpellAuraHolder@@QEAAX_N0@Z
     ?ApplyCastTimePercentMod@Unit@@QEAAXM_N@Z
@@ -787,6 +800,7 @@ EXPORTS
     ?AutoUnequipOffhandIfNeed@Player@@QEAAXXZ
     ?AutoUnequipWeaponsIfNeed@Player@@QEAAXXZ
     ?AwardKillBonus@ZoneScript@@UEAAXPEAVPlayer@@@Z
+    ?Ban@Channel@@QEAAXVObjectGuid@@PEBD@Z
     ?BanAccount@World@@QEAA?AW4BanReturn@@W4BanMode@@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@I11@Z
     ?BanAccount@World@@QEAAXIIV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AEBV23@@Z
     ?BankItem@Player@@QEAAPEAVItem@@AEBV?$vector@UItemPosCount@@V?$allocator@UItemPosCount@@@std@@@std@@PEAV2@_N@Z
@@ -899,6 +913,7 @@ EXPORTS
     ?CanBeUnload@MapPersistentState@@MEBA_NXZ
     ?CanBeginBattle@BattleGround@@UEAA_NXZ
     ?CanBlock@Player@@QEBA_NXZ
+    ?CanChangeEquipStateInCombat@ItemPrototype@@QEBA_NXZ
     ?CanCompleteQuest@Player@@QEBA_NI@Z
     ?CanCompleteRepeatableQuest@Player@@QEBA_NPEBVQuest@@@Z
     ?CanDelaySpellDueToBatching@Spell@@IEBA_NXZ
@@ -1006,7 +1021,9 @@ EXPORTS
     ?ChangeLeader@Group@@QEAAXVObjectGuid@@@Z
     ?ChangeMembersGroup@Group@@QEAAXPEAVPlayer@@E@Z
     ?ChangeMembersGroup@Group@@QEAAXVObjectGuid@@E@Z
+    ?ChangeOrientation@MovementInfo@@QEAAXM@Z
     ?ChangePlayerNameInCache@ObjectMgr@@QEAAXIAEBV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@0@Z
+    ?ChangePosition@MovementInfo@@QEAAXMMMM@Z
     ?ChangeQuestsForRace@Player@@QEAA_NEE@Z
     ?ChangeRace@Player@@QEAA_NE@Z
     ?ChangeRace@Player@@QEAA_NEEII@Z
@@ -1109,6 +1126,7 @@ EXPORTS
     ?ClearTargetIcon@Group@@QEAAXVObjectGuid@@@Z
     ?ClearTemporaryFaction@Creature@@QEAAXXZ
     ?ClearTemporaryWarWithFactions@Player@@QEAAXXZ
+    ?ClearTransportData@MovementInfo@@QEAAXXZ
     ?ClearType@MotionMaster@@QEAAXW4MovementGeneratorType@@@Z
     ?ClearUnitState@Unit@@QEAAXI@Z
     ?ClearUpdateMask@Object@@QEAAX_N@Z
@@ -1136,6 +1154,7 @@ EXPORTS
     ?ConvertToRaid@Group@@QEAAXXZ
     ?CorpseRemoved@CreatureAI@@UEAAXAEAI@Z
     ?CorrectCreatureDisplayIds@ObjectMgr@@QEAAXIAEAI@Z
+    ?CorrectData@MovementInfo@@QEAAXXZ
     ?CorrectItemDisplayIds@ObjectMgr@@QEAAXIAEAI@Z
     ?CorrectItemEffects@ObjectMgr@@QEAAXIAEAU_ItemSpell@@@Z
     ?CountDamageTaken@Creature@@QEAAXI_N@Z
@@ -1162,6 +1181,7 @@ EXPORTS
     ?CreateBgMap@MapManager@@QEAAPEAVMap@@IPEAVBattleGround@@@Z
     ?CreateClientVisibleInstanceId@BattleGroundMgr@@QEAAIW4BattleGroundTypeId@@W4BattleGroundBracketId@@@Z
     ?CreateCorpse@Player@@QEAAPEAVCorpse@@XZ
+    ?CreateDefaultChannels@ChannelMgr@@QEAAXXZ
     ?CreateDefaultGuildRanks@Guild@@QEAAXH@Z
     ?CreateDungeonMap@MapManager@@AEAAPEAVDungeonMap@@IIPEAVDungeonPersistentState@@@Z
     ?CreateFromProto@Creature@@IEAA_NIPEBUCreatureInfo@@IPEBUGameEventCreatureData@@@Z
@@ -1189,6 +1209,7 @@ EXPORTS
     ?DamageTaken@CreatureAI@@UEAAXPEAVUnit@@AEAI@Z
     ?DamageTaken@CritterAI@@UEAAXPEAVUnit@@AEAI@Z
     ?DeMorph@Unit@@QEAAXXZ
+    ?DeVoice@Channel@@QEAAXVObjectGuid@@0@Z
     ?DealDamage@SpellCaster@@UEAAIPEAVUnit@@IPEBUCleanDamage@@W4DamageEffectType@@W4SpellSchoolMask@@PEBVSpellEntry@@_NPEAVSpell@@5@Z
     ?DealDamage@Unit@@UEAAIPEAV1@IPEBUCleanDamage@@W4DamageEffectType@@W4SpellSchoolMask@@PEBVSpellEntry@@_NPEAVSpell@@5@Z
     ?DealDamageMods@SpellCaster@@QEAAXPEAVUnit@@AEAIPEAI@Z
@@ -1521,6 +1542,7 @@ EXPORTS
     ?FallGround@Creature@@QEAA_NXZ
     ?FallGround@Player@@QEAA_NE@Z
     ?FillAreaTargets@Spell@@QEAAXAEAV?$list@PEAVUnit@@V?$allocator@PEAVUnit@@@std@@@std@@MW4SpellNotifyPushType@@W4SpellTargets@@PEAVSpellCaster@@@Z
+    ?FillFrom@MovementInfo@@QEAAXAEBV1@@Z
     ?FillFullCommandsName@ChatHandler@@KAXPEAVChatCommand@@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@Z
     ?FillGuidsListFromThreatList@Creature@@QEAAXAEAV?$vector@VObjectGuid@@V?$allocator@VObjectGuid@@@std@@@std@@I@Z
     ?FillInitialWorldStates@BattleGround@@UEAAXAEAV?$vector@U?$pair@IH@std@@V?$allocator@U?$pair@IH@std@@@2@@std@@@Z
@@ -1639,6 +1661,7 @@ EXPORTS
     ?GetAllSessions@World@@QEAA?AV?$unordered_map@IPEAVWorldSession@@U?$hash@I@std@@U?$equal_to@I@3@V?$allocator@U?$pair@$$CBIPEAVWorldSession@@@std@@@3@@std@@XZ
     ?GetAllianceLoseSpell@BattleGround@@QEBAIXZ
     ?GetAllianceWinSpell@BattleGround@@QEBAIXZ
+    ?GetAllowedEquipSlots@ItemPrototype@@QEBAXQEAEE_N@Z
     ?GetAmmoDPS@Player@@QEBAMXZ
     ?GetAngle@WorldObject@@QEBAMMM@Z
     ?GetAngle@WorldObject@@QEBAMPEBV1@@Z
@@ -1760,6 +1783,8 @@ EXPORTS
     ?GetCellObjectGuids@MapPersistentState@@QEBAPEBUMapCellObjectGuids@@I@Z
     ?GetCellObjectGuids@ObjectMgr@@QEBAPEBUCellObjectGuids@@GI@Z
     ?GetCellObjectGuidsMutex@MapPersistentState@@QEAAAEAVshared_mutex@std@@XZ
+    ?GetChannel@ChannelMgr@@QEAAPEAVChannel@@AEBV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@V?$shared_ptr@VAbstractPlayer@@@4@_N@Z
+    ?GetChannelId@Channel@@QEBAIXZ
     ?GetChannelObjectGuid@Unit@@QEBAAEBVObjectGuid@@XZ
     ?GetChannelTarget@Spell@@QEBAPEAVWorldObject@@XZ
     ?GetCharm@Unit@@QEBAPEAV1@XZ
@@ -1980,6 +2005,7 @@ EXPORTS
     ?GetFactionTemplateId@DynamicObject@@UEBAIXZ
     ?GetFactionTemplateId@GameObject@@UEBAIXZ
     ?GetFactionTemplateId@Unit@@UEBAIXZ
+    ?GetFallTime@MovementInfo@@QEBAIXZ
     ?GetFarSightGuid@Player@@QEBAAEBVObjectGuid@@XZ
     ?GetFarthestVictimInRange@Creature@@QEAAPEAVUnit@@MM_N@Z
     ?GetFileLevel@Log@@QEBAIXZ
@@ -1992,6 +2018,7 @@ EXPORTS
     ?GetFirstTemporaryCreatureLowGuid@ObjectMgr@@QEBAIXZ
     ?GetFirstTemporaryGameObjectLowGuid@ObjectMgr@@QEBAIXZ
     ?GetFishingBaseSkillLevel@ObjectMgr@@QEBAHI@Z
+    ?GetFlags@Channel@@QEBAEXZ
     ?GetFleeingSpeed@Creature@@QEBAMXZ
     ?GetFloatDefault@Config@@QEBAMPEBDM@Z
     ?GetFloatValue@Object@@QEBAAEBMG@Z
@@ -2152,7 +2179,9 @@ EXPORTS
     ?GetItemSuffixFactor@Item@@QEBAIXZ
     ?GetItemText@ObjectMgr@@QEAA?AV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@I@Z
     ?GetItemUpdateQueue@Player@@QEAAAEAV?$vector@PEAVItem@@V?$allocator@PEAVItem@@@std@@@std@@XZ
+    ?GetJoinChannel@ChannelMgr@@QEAAPEAVChannel@@AEBV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@_N@Z
     ?GetJumpInitialSpeed@Unit@@QEBAMXZ
+    ?GetKeys@Config@@QEBAXPEBDAEAV?$vector@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@V?$allocator@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@2@@std@@@Z
     ?GetLFGAreaId@Group@@QEAAIXZ
     ?GetLFGQueue@World@@QEAAAEAVLFGQueue@@XZ
     ?GetLastCounterForMovementChangeType@Unit@@QEAAIW4MovementChangeType@@@Z
@@ -2242,6 +2271,7 @@ EXPORTS
     ?GetMaxSkillLineAbilityId@ObjectMgr@@QEBAIXZ
     ?GetMaxSpellId@SpellMgr@@QEBAIXZ
     ?GetMaxStackCount@Item@@QEBAIXZ
+    ?GetMaxStackSize@ItemPrototype@@QEBAIXZ
     ?GetMaxTaxiNodeId@ObjectMgr@@QEBAIXZ
     ?GetMaxVisibleDistanceInBG@World@@SAMXZ
     ?GetMaxVisibleDistanceInFlight@World@@SAMXZ
@@ -2293,11 +2323,13 @@ EXPORTS
     ?GetMountItemEntry@ObjectMgr@@QEBAIW4Races@@E@Z
     ?GetMovementCounter@Unit@@QEBAIXZ
     ?GetMovementCounterAndInc@Unit@@QEAAIXZ
+    ?GetMovementFlags@MovementInfo@@QEBA?AW4MovementFlags@@XZ
     ?GetMovementGeneratorTypeName@MotionMaster@@SAPEBDW4MovementGeneratorType@@@Z
     ?GetMover@Player@@QEBAPEAVUnit@@XZ
     ?GetMoverFromGuid@WorldSession@@QEBAPEAVUnit@@AEBVObjectGuid@@@Z
     ?GetNPCIfCanInteractWith@Player@@QEBAPEAVCreature@@VObjectGuid@@I@Z
     ?GetName@BattleGround@@QEBAPEBDXZ
+    ?GetName@Channel@@QEBAAEBV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@XZ
     ?GetName@Creature@@UEBAPEBDXZ
     ?GetName@DynamicObject@@UEBAPEBDXZ
     ?GetName@GameObject@@UEBAPEBDXZ
@@ -2390,6 +2422,8 @@ EXPORTS
     ?GetPetitionByOwnerGuid@GuildMgr@@QEAAPEAVPetition@@AEBVObjectGuid@@@Z
     ?GetPingIntervalMs@Database@@QEAAIXZ
     ?GetPlatform@WorldSession@@QEBA?AW4ClientPlatformType@@XZ
+    ?GetPlayer@Channel@@AEAA?AV?$shared_ptr@VAbstractPlayer@@@std@@PEBD@Z
+    ?GetPlayer@Channel@@AEAA?AV?$shared_ptr@VAbstractPlayer@@@std@@VObjectGuid@@@Z
     ?GetPlayer@MailReceiver@@QEBAPEAVPlayer@@XZ
     ?GetPlayer@Map@@QEAAPEAVPlayer@@VObjectGuid@@@Z
     ?GetPlayer@ObjectMgr@@SAPEAVPlayer@@PEBD@Z
@@ -2407,6 +2441,7 @@ EXPORTS
     ?GetPlayerDataByName@ObjectMgr@@QEBAPEBUPlayerCacheData@@AEBV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@Z
     ?GetPlayerDataForAccount@ObjectMgr@@QEBAXIAEAV?$vector@PEBUPlayerCacheData@@V?$allocator@PEBUPlayerCacheData@@@std@@@std@@@Z
     ?GetPlayerDodgePerAgility@ObjectMgr@@QEBAMII@Z
+    ?GetPlayerFlags@Channel@@AEBAEVObjectGuid@@@Z
     ?GetPlayerForEscort@npc_escortAI@@IEBAPEAVPlayer@@XZ
     ?GetPlayerGroupInfoData@BattleGroundQueue@@QEAA_NVObjectGuid@@PEAUGroupQueueInfo@@@Z
     ?GetPlayerGuid@MailReceiver@@QEBAAEBVObjectGuid@@XZ
@@ -2440,6 +2475,7 @@ EXPORTS
     ?GetPointOfInterest@ObjectMgr@@QEBAPEBUPointOfInterest@@I@Z
     ?GetPointOfInterestLocale@ObjectMgr@@QEBAPEBUPointOfInterestLocale@@I@Z
     ?GetPos@Item@@QEBAGXZ
+    ?GetPos@MovementInfo@@QEBAAEBUPosition@@XZ
     ?GetPosStat@Player@@QEBAMW4Stats@@@Z
     ?GetPosition@WorldObject@@QEBAAEBUPosition@@XZ
     ?GetPosition@WorldObject@@QEBAXAEAM00PEBVGenericTransport@@@Z
@@ -2457,6 +2493,8 @@ EXPORTS
     ?GetPrevSpellInChain@SpellMgr@@QEBAII@Z
     ?GetPreviousPlayedTime@WorldSession@@QEBA_JXZ
     ?GetPriority@LFGMgr@@SA?AW4LfgRolePriority@@W4Classes@@W4LfgRoles@@@Z
+    ?GetProficiencySkill@ItemPrototype@@QEBAIXZ
+    ?GetProficiencySpell@ItemPrototype@@QEBAIXZ
     ?GetProto@Item@@QEBAPEBUItemPrototype@@XZ
     ?GetQueryTimeoutSecs@Database@@QEBAIXZ
     ?GetQuestForAreaTrigger@ObjectMgr@@QEBAII@Z
@@ -2474,6 +2512,8 @@ EXPORTS
     ?GetQuestTemplate@ObjectMgr@@QEBAPEBVQuest@@I@Z
     ?GetQuestTemplates@ObjectMgr@@QEBAAEBV?$unordered_map@IV?$unique_ptr@VQuest@@U?$default_delete@VQuest@@@std@@@std@@U?$hash@I@2@U?$equal_to@I@2@V?$allocator@U?$pair@$$CBIV?$unique_ptr@VQuest@@U?$default_delete@VQuest@@@std@@@std@@@std@@@2@@std@@XZ
     ?GetQueuePos@Item@@QEBAGXZ
+    ?GetQueuedParticipants@BattleGroundMgr@@QEBA?AV?$vector@UQueuedParticipantInfo@BattleGroundQueue@@V?$allocator@UQueuedParticipantInfo@BattleGroundQueue@@@std@@@std@@W4BattleGroundQueueTypeId@@W4BattleGroundBracketId@@@Z
+    ?GetQueuedParticipants@BattleGroundQueue@@QEBA?AV?$vector@UQueuedParticipantInfo@BattleGroundQueue@@V?$allocator@UQueuedParticipantInfo@BattleGroundQueue@@@std@@@std@@W4BattleGroundBracketId@@@Z
     ?GetQueuedSessionCount@World@@QEBAIXZ
     ?GetQueuedSessionPos@World@@QEAAIPEAVWorldSession@@@Z
     ?GetRace@Unit@@QEBAEXZ
@@ -2561,6 +2601,7 @@ EXPORTS
     ?GetScriptedMapEvent@Map@@QEAAPEAUScriptedEvent@@I@Z
     ?GetScriptedMapEvent@Map@@QEBAPEBUScriptedEvent@@I@Z
     ?GetSecurity@WorldSession@@QEBA?AW4AccountTypes@@XZ
+    ?GetSecurityLevel@Channel@@QEBAEXZ
     ?GetSelectedCreature@ChatHandler@@IEBAPEAVCreature@@XZ
     ?GetSelectedCreature@Player@@QEBAPEAVCreature@@XZ
     ?GetSelectedGobj@Player@@QEBAAEBVObjectGuid@@XZ
@@ -2683,6 +2724,7 @@ EXPORTS
     ?GetStartTime@BattleGround@@QEBAIXZ
     ?GetStat@Unit@@QEBAMW4Stats@@@Z
     ?GetStatByAuraGroup@Unit@@QEBA?AW4Stats@@W4UnitMods@@@Z
+    ?GetState@HeadlessSessionMgr@@QEBA?AW4HeadlessSessionState@@VObjectGuid@@@Z
     ?GetState@Item@@QEBA?AW4ItemUpdateState@@XZ
     ?GetState@ReputationMgr@@QEBAPEBUFactionState@@I@Z
     ?GetState@ReputationMgr@@QEBAPEBUFactionState@@PEBUFactionEntry@@@Z
@@ -2773,6 +2815,9 @@ EXPORTS
     ?GetTransport@PathInfo@@QEBAPEAVGenericTransport@@XZ
     ?GetTransport@WorldObject@@QEBAPEAVGenericTransport@@XZ
     ?GetTransportDisplayIds@ObjectMgr@@QEBA?AV?$set@IU?$less@I@std@@V?$allocator@I@2@@std@@XZ
+    ?GetTransportGuid@MovementInfo@@QEBAAEBVObjectGuid@@XZ
+    ?GetTransportPos@MovementInfo@@QEAAAEAUPosition@@XZ
+    ?GetTransportPos@MovementInfo@@QEBAAEBUPosition@@XZ
     ?GetTriggerTarget@Aura@@UEBAPEAVUnit@@XZ
     ?GetTutorialInt@WorldSession@@QEBAII@Z
     ?GetTypeID@BattleGround@@QEBA?AW4BattleGroundTypeId@@XZ
@@ -4138,7 +4183,9 @@ EXPORTS
     ?HasEntry@ObjectGuid@@CA_NW4HighGuid@@@Z
     ?HasEscortState@npc_escortAI@@QEBA_NI@Z
     ?HasExtraFlag@Creature@@QEBA_NW4CreatureFlagsExtra@@@Z
+    ?HasExtraFlag@ItemPrototype@@QEBA_NI@Z
     ?HasFactionTemplateFlag@WorldObject@@QEBA_NI@Z
+    ?HasFlag@Channel@@QEAA_NE@Z
     ?HasFlag@Object@@QEBA_NGI@Z
     ?HasFollowState@FollowerAI@@QEBA_NI@Z
     ?HasFreeBattleGroundQueueId@Player@@QEBA_NXZ
@@ -4161,6 +4208,7 @@ EXPORTS
     ?HasInvolvedQuest@Object@@UEBA_NI@Z
     ?HasItemCount@Player@@QEBA_NII_N@Z
     ?HasItemFitToSpellReqirements@Player@@QEBA_NPEBVSpellEntry@@PEBVItem@@@Z
+    ?HasItemFlag@ItemPrototype@@QEBA_NI@Z
     ?HasItemWithIdEquipped@Player@@QEBA_NIIE@Z
     ?HasJustBoarded@Player@@AEBA_NXZ
     ?HasLogFilter@Log@@QEBA_NI@Z
@@ -4173,6 +4221,7 @@ EXPORTS
     ?HasMechanicMask@SpellAuraHolder@@QEBA_NI@Z
     ?HasModifierApplied@Spell@@QEAA_NPEAUSpellModifier@@@Z
     ?HasMorePowerfulSpellActive@Unit@@QEBA_NPEBVSpellEntry@@@Z
+    ?HasMovementFlag@MovementInfo@@QEBA_NH@Z
     ?HasMovementFlag@Player@@QEBA_NW4MovementFlags@@@Z
     ?HasPendingMovementChange@Unit@@QEBA_NW4MovementChangeType@@@Z
     ?HasPendingMovementChange@Unit@@QEBA_NXZ
@@ -4197,6 +4246,7 @@ EXPORTS
     ?HasScriptEscortNoPull@Creature@@QEBA_NXZ
     ?HasSearchedAssistance@Creature@@QEBA_NXZ
     ?HasSentErrorMessage@ChatHandler@@QEAA_NXZ
+    ?HasSignature@ItemPrototype@@QEBA_NXZ
     ?HasSkill@Player@@QEBA_NG@Z
     ?HasSpell@Creature@@UEBA_NI@Z
     ?HasSpell@Pet@@UEBA_NI@Z
@@ -4320,6 +4370,7 @@ EXPORTS
     ?InterruptSpellsWithChannelFlags@SpellCaster@@QEAAXII@Z
     ?InterruptSpellsWithInterruptFlags@SpellCaster@@QEAAXII@Z
     ?InvalidatePlayerDataToAllClient@World@@QEAAXVObjectGuid@@@Z
+    ?Invite@Channel@@QEAAXVObjectGuid@@PEBD@Z
     ?InviteGroupToBG@BattleGroundQueue@@AEAA_NPEAUGroupQueueInfo@@PEAVBattleGround@@W4Team@@@Z
     ?IsAFK@Player@@QEBA_NXZ
     ?IsAINotifyScheduled@Unit@@QEBA_NXZ
@@ -4356,6 +4407,7 @@ EXPORTS
     ?IsBagPos@Player@@SA_NG@Z
     ?IsBankPos@Player@@SA_NEE@Z
     ?IsBankPos@Player@@SA_NG@Z
+    ?IsBanned@Channel@@AEBA_NVObjectGuid@@@Z
     ?IsBattleGround@Map@@QEBA_NXZ
     ?IsBattleMaster@Unit@@QEBA_NXZ
     ?IsBehindTarget@Unit@@QEBA_NPEBV1@_N@Z
@@ -4388,7 +4440,9 @@ EXPORTS
     ?IsCommandFollow@CharmInfo@@QEAA_NXZ
     ?IsConditionSatisfied@@YA_NIPEBVWorldObject@@PEBVMap@@0W4ConditionSource@@@Z
     ?IsConjuredConsumable@Item@@QEBA_NXZ
+    ?IsConjuredConsumable@ItemPrototype@@QEBA_NXZ
     ?IsConnected@WorldSession@@QEBA_NXZ
+    ?IsConstant@Channel@@QEBA_NXZ
     ?IsContestedGuard@Unit@@QEBA_NXZ
     ?IsContinent@Map@@QEBA_NXZ
     ?IsContinentUpdateFinished@MapManager@@QEBA_NXZ
@@ -4527,10 +4581,12 @@ EXPORTS
     ?IsInvitedForBattleGroundQueueType@Player@@QEBA_NW4BattleGroundQueueTypeId@@@Z
     ?IsItem@ObjectGuid@@QEBA_NXZ
     ?IsJustDiscoveredNode@GossipMenu@@QEBA_NXZ
+    ?IsLFG@Channel@@QEBA_NXZ
     ?IsLanguageAllowedForChatType@WorldSession@@SA_NII@Z
     ?IsLastAuraOnHolder@Aura@@QEAA_NXZ
     ?IsLaunched@Player@@QEBA_NXZ
     ?IsLeader@Group@@QEBA_NVObjectGuid@@@Z
+    ?IsLevelRestricted@Channel@@QEBA_NXZ
     ?IsLikePlayer@WorldObject@@QEBA_NXZ
     ?IsLimitedToAnotherMapOrZone@Item@@QEBA_NII@Z
     ?IsLinkedEventTrigger@CreatureLinkingMgr@@QEBA_NPEAVCreature@@@Z
@@ -4565,6 +4621,7 @@ EXPORTS
     ?IsNoWeaponShapeShift@Unit@@QEBA_NXZ
     ?IsNonMeleeSpellCasted@SpellCaster@@QEBA_N_N00@Z
     ?IsNonRaidDungeon@Map@@QEBA_NXZ
+    ?IsOn@Channel@@AEBA_NVObjectGuid@@@Z
     ?IsOutOfThreatArea@Creature@@QEBA_NPEBVUnit@@@Z
     ?IsOutdoorOnTransport@Player@@QEBA_NXZ
     ?IsOutdoorPvPActive@Player@@QEBA_NXZ
@@ -4601,6 +4658,7 @@ EXPORTS
     ?IsQuestGiver@Unit@@QEBA_NXZ
     ?IsRacialLeader@Creature@@QEBA_NXZ
     ?IsRaid@Map@@QEBA_NXZ
+    ?IsRangedWeapon@ItemPrototype@@QEBA_NXZ
     ?IsRankSpellDueToSpell@SpellMgr@@QEBA_NPEBVSpellEntry@@I@Z
     ?IsReady@AbilityTimer@@QEBA_NXZ
     ?IsReflected@SpellAuraHolder@@QEBA_NXZ
@@ -4711,6 +4769,7 @@ EXPORTS
     ?IsVisibleInGridForPlayer@Player@@UEBA_NPEBV1@@Z
     ?IsWalking@WorldObject@@QEBA_NXZ
     ?IsWalkingBackward@WorldObject@@QEBA_NXZ
+    ?IsWeapon@ItemPrototype@@QEBA_NXZ
     ?IsWeaponBuffCoexistableWith@SpellAuraHolder@@QEBA_NPEBV1@@Z
     ?IsWithinCombatDistInMap@WorldObject@@QEBA_NPEBV1@AEBM@Z
     ?IsWithinDist2d@WorldObject@@QEBA_NMMMW4SizeFactor@@@Z
@@ -4726,7 +4785,9 @@ EXPORTS
     ?IsWorldObject@Object@@QEBA_NXZ
     ?ItemAddedQuestCheck@Player@@QEAAXII_N@Z
     ?ItemRemovedQuestCheck@Player@@QEAAXII@Z
+    ?Join@Channel@@QEAAXVObjectGuid@@PEBD@Z
     ?JoinCreatureGroup@Creature@@QEAAXPEAV1@MMI@Z
+    ?JoinNotify@Channel@@QEAAXVObjectGuid@@@Z
     ?JoinedChannel@Player@@QEAAXPEAVChannel@@@Z
     ?JustDespawnedWaitingRespawn@GameObject@@QEAAXXZ
     ?JustDidDialogueStep@DialogueHelper@@MEAAXH@Z
@@ -4743,9 +4804,11 @@ EXPORTS
     ?JustStartedEscort@npc_escortAI@@MEAAXXZ
     ?JustSummoned@CreatureAI@@UEAAXPEAVCreature@@@Z
     ?JustSummoned@CreatureAI@@UEAAXPEAVGameObject@@@Z
+    ?Kick@Channel@@QEAAXVObjectGuid@@PEBD@Z
     ?KickAll@World@@QEAAXXZ
     ?KickAllLess@World@@QEAAXW4AccountTypes@@@Z
     ?KickDisconnectedFromWorld@WorldSession@@QEAAXXZ
+    ?KickOrBan@Channel@@QEAAXVObjectGuid@@PEBD_N@Z
     ?KickPlayer@ObjectAccessor@@SAXVObjectGuid@@@Z
     ?KickPlayer@WorldSession@@QEAAXXZ
     ?Kill@Unit@@QEAAXPEAV1@PEBVSpellEntry@@_N@Z
@@ -4770,17 +4833,21 @@ EXPORTS
     ?LearnSpell@Player@@QEAAXI_N0@Z
     ?LearnSpellHighRank@Player@@QEAAXI@Z
     ?LearnTalent@Player@@QEAA_NII@Z
+    ?Leave@Channel@@QEAAXVObjectGuid@@_N@Z
     ?LeaveBattleground@Player@@QEAAX_N@Z
     ?LeaveCombatWithFarAwayCreatures@Player@@QEAAXXZ
     ?LeaveCreatureGroup@Creature@@QEAAXXZ
     ?LeaveLFGChannel@Player@@QEAAXXZ
+    ?LeaveNotify@Channel@@QEAAXVObjectGuid@@@Z
     ?LeaveVanish@ScriptedAI@@QEAAXXZ
+    ?LeftChannel@ChannelMgr@@QEAAXAEBV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@Z
     ?LeftChannel@Player@@QEAAXPEAVChannel@@@Z
     ?Length@PathInfo@@QEBAMXZ
     ?LevelStartLoyalty@Pet@@2QBIB DATA
     ?LevelUpLoyalty@Pet@@2QBIB DATA
     ?LineFromMessage@ChatHandler@@SAPEADAEAPEAD@Z
     ?LinkMember@Group@@QEAAXPEAVGroupReference@@@Z
+    ?List@Channel@@QEAAXV?$shared_ptr@VAbstractPlayer@@@std@@@Z
     ?ListLessPowerfulSpells@SpellMgr@@QEBA_NIAEAV?$vector@IV?$allocator@I@std@@@std@@@Z
     ?ListMorePowerfulSpells@SpellMgr@@QEBA_NIAEAV?$vector@IV?$allocator@I@std@@@std@@@Z
     ?Load@HonorMgr@@QEAAXV?$unique_ptr@VQueryResult@@U?$default_delete@VQueryResult@@@std@@@std@@@Z
@@ -5000,11 +5067,26 @@ EXPORTS
     ?LootMoney@Player@@QEAAXHPEAULoot@@@Z
     ?MagicSpellHitChance@SpellCaster@@QEAAHPEBVUnit@@PEBVSpellEntry@@PEAVSpell@@@Z
     ?MagicSpellHitResult@SpellCaster@@QEAA?AW4SpellMissInfo@@PEBVUnit@@PEBVSpellEntry@@PEAVSpell@@@Z
+    ?MakeAnnouncementsOff@Channel@@AEAAXPEAVWorldPacket@@VObjectGuid@@@Z
+    ?MakeAnnouncementsOn@Channel@@AEAAXPEAVWorldPacket@@VObjectGuid@@@Z
+    ?MakeBanned@Channel@@AEAAXPEAVWorldPacket@@@Z
+    ?MakeChannelOwner@Channel@@AEAAXPEAVWorldPacket@@@Z
+    ?MakeInvalidName@Channel@@AEAAXPEAVWorldPacket@@@Z
+    ?MakeInvite@Channel@@AEAAXPEAVWorldPacket@@VObjectGuid@@@Z
+    ?MakeInviteWrongFaction@Channel@@AEAAXPEAVWorldPacket@@@Z
+    ?MakeJoined@Channel@@AEAAXPEAVWorldPacket@@VObjectGuid@@@Z
+    ?MakeLeft@Channel@@AEAAXPEAVWorldPacket@@VObjectGuid@@@Z
+    ?MakeModeChange@Channel@@AEAAXPEAVWorldPacket@@VObjectGuid@@E@Z
+    ?MakeModerationOff@Channel@@AEAAXPEAVWorldPacket@@VObjectGuid@@@Z
+    ?MakeModerationOn@Channel@@AEAAXPEAVWorldPacket@@VObjectGuid@@@Z
+    ?MakeMuted@Channel@@AEAAXPEAVWorldPacket@@@Z
     ?MakeNewAuctionHouseObject@AuctionHouseMgr@@AEAAPEAVAuctionHouseObject@@XZ
     ?Maps@MapManager@@QEBAAEBV?$map@UMapID@@PEAVMap@@U?$less@UMapID@@@std@@V?$allocator@U?$pair@$$CBUMapID@@PEAVMap@@@std@@@4@@std@@XZ
     ?MarkCellsAroundObject@Map@@QEAAXPEBVWorldObject@@@Z
     ?MarkContinentUpdateFinished@MapManager@@QEAAXXZ
     ?MarkForClientUpdate@Object@@QEAAXXZ
+    ?MarkHeadless@WorldSession@@QEAAXXZ
+    ?MarkHeadlessStopped@WorldSession@@QEAAXXZ
     ?MarkNotUpdated@Map@@QEAAXXZ
     ?MarkUpdateFieldsWithFlagForUpdate@Object@@QEBAXAEAVUpdateMask@@G_N@Z
     ?MasterLoot@Group@@QEAAXPEAVCreature@@PEAULoot@@PEAVPlayer@@@Z
@@ -5105,6 +5187,7 @@ EXPORTS
     ?ModPossess@Unit@@QEAAXPEAV1@_NW4AuraRemoveMode@@PEBVSpellEntry@@@Z
     ?ModPossessPet@Player@@QEAAXPEAVPet@@_NW4AuraRemoveMode@@@Z
     ?ModStackAmount@SpellAuraHolder@@QEAA_NH@Z
+    ?Moderate@Channel@@QEAAXVObjectGuid@@@Z
     ?ModifyAuraState@Unit@@QEAAXW4AuraState@@_N@Z
     ?ModifyHealth@Unit@@QEAAHH@Z
     ?ModifyLoyalty@Pet@@QEAAXH@Z
@@ -5280,6 +5363,7 @@ EXPORTS
     ?ParseCommands@ChatHandler@@QEAA?AW4ParseCommandResult@@PEBD@Z
     ?PartyBotAddRequirementCheck@ChatHandler@@IEAA_NPEBVPlayer@@0@Z
     ?PassLeadership@Guild@@QEAA_NXZ
+    ?Password@Channel@@QEAAXVObjectGuid@@PEBD@Z
     ?PauseFightingScriptSteps@Map@@AEAAX_K@Z
     ?PauseOutOfCombatMovement@Creature@@QEAAXI@Z
     ?PeriodicDummyTick@Aura@@IEAAXXZ
@@ -5350,6 +5434,7 @@ EXPORTS
     ?QuickEquipItem@Player@@AEAAXGPEAVItem@@@Z
     ?ReInitializePatrolMovement@MotionMaster@@QEAAXXZ
     ?ReSetTimer@Spell@@QEAAXXZ
+    ?Read@MovementInfo@@QEAAXAEAVByteBuffer@@@Z
     ?ReadAsPackedClientBuildAware@ObjectGuid@@QEAA?AUPackedGuidReader@@XZ
     ?ReadFile@Config@@AEAA_NAEBV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@Z
     ?ReadModulesConfigs@Config@@AEAA_NXZ
@@ -5483,6 +5568,7 @@ EXPORTS
     ?RemoveMember@CreatureGroup@@QEAAXVObjectGuid@@@Z
     ?RemoveMember@Group@@QEAAIVObjectGuid@@E@Z
     ?RemoveMiniPet@Player@@QEAAXXZ
+    ?RemoveMovementFlag@MovementInfo@@QEAAXH@Z
     ?RemoveNoStackAurasDueToAuraHolder@Unit@@QEAA_NPEAVSpellAuraHolder@@@Z
     ?RemoveNonPassiveSpellsCausingAura@Unit@@QEAAXW4AuraType@@@Z
     ?RemoveNotOwnSingleTargetAuras@Unit@@QEAAXXZ
@@ -5516,6 +5602,7 @@ EXPORTS
     ?RemoveSpellAuraHolder@Unit@@QEAAXPEAVSpellAuraHolder@@W4AuraRemoveMode@@@Z
     ?RemoveSpellCategoryCooldown@Player@@UEAAXI_N@Z
     ?RemoveSpellCategoryCooldown@SpellCaster@@UEAAXI_N@Z
+    ?RemoveSpellCooldown@Player@@QEAAXI_N@Z
     ?RemoveSpellCooldown@Player@@UEAAXPEBVSpellEntry@@_N@Z
     ?RemoveSpellCooldown@SpellCaster@@UEAAXPEBVSpellEntry@@_N@Z
     ?RemoveSpellFromActionBar@CharmInfo@@QEAA_NI@Z
@@ -5679,6 +5766,7 @@ EXPORTS
     ?SaveToDb@CreatureGroup@@QEAAXXZ
     ?SaveTutorialsData@WorldSession@@QEAAXXZ
     ?SaveVariables@ObjectMgr@@QEAAXXZ
+    ?Say@Channel@@QEAAXVObjectGuid@@PEBDI_N@Z
     ?Say@Player@@QEBAXPEBDI@Z
     ?ScheduleAINotify@Unit@@QEAAXI@Z
     ?ScheduleCameraUpdate@Player@@QEAAXVObjectGuid@@@Z
@@ -6045,7 +6133,9 @@ EXPORTS
     ?SendTaxiMenu@WorldSession@@QEAAXPEAVCreature@@@Z
     ?SendTaxiStatus@WorldSession@@QEAAXVObjectGuid@@@Z
     ?SendTimeUpdate@Item@@QEBAXPEBVPlayer@@@Z
+    ?SendToAll@Channel@@AEAAXPEAVWorldPacket@@VObjectGuid@@@Z
     ?SendToBattleGround@BattleGroundMgr@@QEAAXPEAVPlayer@@IW4BattleGroundTypeId@@@Z
+    ?SendToOne@Channel@@AEAAXPEAVWorldPacket@@VObjectGuid@@@Z
     ?SendToPlayers@Map@@QEBAXPEBVWorldPacket@@W4Team@@@Z
     ?SendToPlayers@Map@@QEBAXV?$unique_ptr@$$CBVServerPacket@@U?$default_delete@$$CBVServerPacket@@@std@@@std@@W4Team@@@Z
     ?SendToPlayersInZone@Map@@QEBA_NPEBVWorldPacket@@I@Z
@@ -6061,6 +6151,7 @@ EXPORTS
     ?SendUpdateWorldState@Player@@QEBAXII@Z
     ?SendUpdateWorldState@ZoneScript@@QEAAXII@Z
     ?SendVisible@ReputationMgr@@AEBAXPEBUFactionState@@@Z
+    ?SendWhoOwner@Channel@@QEAAXVObjectGuid@@@Z
     ?SendWorldText@World@@QEAAXHZZ
     ?SendWorldTextToBGAndQueue@World@@QEAAXHIIZZ
     ?SendWrongFactionNotice@WorldSession@@QEAAXXZ
@@ -6086,7 +6177,9 @@ EXPORTS
     ?SetAllianceLoseSpell@BattleGround@@QEAAXI@Z
     ?SetAllianceWinSpell@BattleGround@@QEAAXI@Z
     ?SetAmmo@Player@@QEAAXI@Z
+    ?SetAnnounce@Channel@@QEAAX_N@Z
     ?SetArmor@Unit@@QEAAXH@Z
+    ?SetAsServerSide@MovementInfo@@QEAAXXZ
     ?SetAssistant@Group@@QEAAXVObjectGuid@@_N@Z
     ?SetAtWar@ReputationMgr@@AEAA_NPEAUFactionState@@_N@Z
     ?SetAtWar@ReputationMgr@@QEAA_NI_N@Z
@@ -6362,12 +6455,18 @@ EXPORTS
     ?SetMenuId@GossipMenu@@QEAAXI@Z
     ?SetMinPlayers@BattleGround@@QEAAXI@Z
     ?SetMinPlayersPerTeam@BattleGround@@QEAAXI@Z
+    ?SetMode@Channel@@QEAAXVObjectGuid@@PEBD_N2@Z
+    ?SetModerator@Channel@@AEAAXVObjectGuid@@_N@Z
+    ?SetModerator@Channel@@QEAAXVObjectGuid@@PEBD@Z
     ?SetModifier@Aura@@QEAAXW4AuraType@@MIH@Z
     ?SetModifierValue@Unit@@QEAAXW4UnitMods@@W4UnitModifierType@@M@Z
     ?SetMoney@MailDraft@@QEAAAEAV1@I@Z
     ?SetMoney@Player@@QEAAXI@Z
     ?SetMotd@World@@QEAAXAEBV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@Z
+    ?SetMovementFlags@MovementInfo@@QEAAXW4MovementFlags@@@Z
     ?SetMover@Player@@QEAAXPEAVUnit@@@Z
+    ?SetMute@Channel@@AEAAXVObjectGuid@@_N@Z
+    ?SetMute@Channel@@QEAAXVObjectGuid@@PEBD@Z
     ?SetName@BattleGround@@QEAAXPEBD@Z
     ?SetName@Pet@@QEAAXAEBV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@Z
     ?SetNativeDisplayId@Unit@@QEAAXI@Z
@@ -6386,6 +6485,8 @@ EXPORTS
     ?SetOriginalGroup@Player@@QEAAXPEAVGroup@@C@Z
     ?SetOutOfCombatWithAggressor@Unit@@QEAAXPEAV1@@Z
     ?SetOutOfCombatWithVictim@Unit@@QEAAXPEAV1@@Z
+    ?SetOwner@Channel@@QEAAXVObjectGuid@@PEBD@Z
+    ?SetOwner@Channel@@QEAAXVObjectGuid@@_N@Z
     ?SetOwnerGroupId@GameObject@@QEAAXI@Z
     ?SetOwnerGuid@GameObject@@QEAAXVObjectGuid@@@Z
     ?SetOwnerGuid@Item@@QEAAXVObjectGuid@@@Z
@@ -6458,6 +6559,7 @@ EXPORTS
     ?SetSavedVariable@ObjectMgr@@QEAAXII_N@Z
     ?SetScriptEscort@Creature@@QEAAXAEBVObjectGuid@@@Z
     ?SetSecurity@WorldSession@@QEAAXW4AccountTypes@@@Z
+    ?SetSecurityLevel@Channel@@QEAAXE@Z
     ?SetSelectedGobj@Player@@QEAAXVObjectGuid@@@Z
     ?SetSelectionGuid@Player@@QEAAXVObjectGuid@@@Z
     ?SetSemaphoreTeleportFar@Player@@QEAAX_N@Z
@@ -6520,6 +6622,7 @@ EXPORTS
     ?SetTransport@PathInfo@@QEAAXPEAVGenericTransport@@@Z
     ?SetTransport@Player@@UEAAXPEAVGenericTransport@@@Z
     ?SetTransport@WorldObject@@UEAAXPEAVGenericTransport@@@Z
+    ?SetTransportData@MovementInfo@@QEAAXVObjectGuid@@MMMM@Z
     ?SetTriggered@SpellAuraHolder@@QEAAX_N@Z
     ?SetTutorialInt@WorldSession@@QEAAXII@Z
     ?SetTypeID@BattleGround@@QEAAXW4BattleGroundTypeId@@@Z
@@ -6600,6 +6703,7 @@ EXPORTS
     ?SpellHitTarget@CreatureAI@@UEAAXPEAVUnit@@PEBVSpellEntry@@@Z
     ?SpellID@AbilityTimer@@QEBAIXZ
     ?SplitItem@Player@@QEAAXGGI@Z
+    ?Start@HeadlessSessionMgr@@QEAA?AW4HeadlessSessionStartResult@@IVObjectGuid@@W4LocaleConstant@@AEBV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@Z
     ?Start@npc_escortAI@@QEAAX_N_KPEBVQuest@@00@Z
     ?StartAreaTriggerScript@Map@@QEAAXPEBUAreaTriggerEntry@@PEAVPlayer@@@Z
     ?StartBattleGround@BattleGround@@QEAAXXZ
@@ -6615,6 +6719,7 @@ EXPORTS
     ?StartingEventCloseDoors@BattleGround@@UEAAXXZ
     ?StartingEventDespawnDoors@BattleGround@@UEAAXXZ
     ?StartingEventOpenDoors@BattleGround@@UEAAXXZ
+    ?Stop@HeadlessSessionMgr@@QEAA_NVObjectGuid@@_N@Z
     ?Stop@npc_escortAI@@QEAAXXZ
     ?StopAttackFaction@Unit@@QEAAXI@Z
     ?StopBattleGround@BattleGround@@QEAAXXZ
@@ -6688,6 +6793,7 @@ EXPORTS
     ?ToPlayer@Object@@QEAAPEAVPlayer@@XZ
     ?ToPlayer@Object@@QEBAPEBVPlayer@@XZ
     ?ToSpellCaster@Object@@QEAAPEAVSpellCaster@@XZ
+    ?ToSpellCaster@Object@@QEBAPEBVSpellCaster@@XZ
     ?ToTotem@Creature@@QEAAPEAVTotem@@XZ
     ?ToTotem@Creature@@QEBAPEBVTotem@@XZ
     ?ToTransport@GameObject@@QEAAPEAVGenericTransport@@XZ
@@ -6714,6 +6820,7 @@ EXPORTS
     ?TryToCast@Creature@@QEAA?AW4SpellCastResult@@PEAVUnit@@PEBVSpellEntry@@IE@Z
     ?TryToCastImpl@Creature@@QEAA?AW4SpellCastResult@@PEAVUnit@@PEBVSpellEntry@@IE@Z
     ?UnApplyEvent@GameEventMgr@@AEAAXG@Z
+    ?UnBan@Channel@@QEAAXVObjectGuid@@PEBD@Z
     ?UnSummon@TemporarySummon@@QEAAXI@Z
     ?UnbindInstance@Group@@QEAAXI_N@Z
     ?UnbindInstance@Player@@QEAAXAEAV?$_List_iterator@V?$_List_val@U?$_List_simple_types@U?$pair@$$CBIUInstancePlayerBind@@@std@@@std@@@std@@@std@@_N@Z
@@ -6732,6 +6839,8 @@ EXPORTS
     ?Unmount@Player@@UEAA?AW4UnitDismountResult@@_N@Z
     ?Unmount@Unit@@UEAA?AW4UnitDismountResult@@_N@Z
     ?UnregisterSingleCastHolder@SpellAuraHolder@@QEAAXXZ
+    ?UnsetModerator@Channel@@QEAAXVObjectGuid@@PEBD@Z
+    ?UnsetMute@Channel@@QEAAXVObjectGuid@@PEBD@Z
     ?Unsummon@Pet@@QEAAXW4PetSaveMode@@PEAVUnit@@@Z
     ?UnsummonAllTotems@Unit@@QEAAXXZ
     ?UnsummonOldPetBeforeNewSummon@Unit@@QEAA_NI_N@Z
@@ -6749,6 +6858,7 @@ EXPORTS
     ?Update@EventProcessor@@QEAAXI@Z
     ?Update@GameEventMgr@@QEAAIPEBV?$set@GU?$less@G@std@@V?$allocator@G@2@@std@@@Z
     ?Update@GameObject@@UEAAXII@Z
+    ?Update@HeadlessSessionMgr@@QEAAXXZ
     ?Update@HonorMgr@@QEAAXXZ
     ?Update@InstanceData@@UEAAXI@Z
     ?Update@Map@@UEAAXI@Z
@@ -6921,6 +7031,7 @@ EXPORTS
     ?UpdateStats@Player@@UEAA_NW4Stats@@@Z
     ?UpdateSync@Map@@QEAAXI@Z
     ?UpdateTerainEnvironmentFlags@Player@@AEAAXXZ
+    ?UpdateTime@MovementInfo@@QEAAXI@Z
     ?UpdateVendorItemCurrentCount@Creature@@QEAAIPEBUVendorItem@@I@Z
     ?UpdateVictim@CreatureAI@@QEAA_NXZ
     ?UpdateVisibilityAndView@Unit@@UEAAXXZ
@@ -6941,11 +7052,14 @@ EXPORTS
     ?ViewTicket@ChatHandler@@IEAA_NPEAVGmTicket@@@Z
     ?ViewTicketByIdOrName@ChatHandler@@IEAA_NPEAD0@Z
     ?VisualizeItem@Player@@AEAAXEPEAVItem@@@Z
+    ?Voice@Channel@@QEAAXVObjectGuid@@0@Z
     ?WaitBeforeContinueIfNeed@Log@@SAXXZ
     ?WarnAccount@World@@QEAAXIV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@0PEBD@Z
+    ?WasSentBySession@MovementInfo@@QEBA_NI@Z
     ?WaypointStart@npc_escortAI@@UEAAXI@Z
     ?WeekendHolidayIdToBgType@BattleGroundMgr@@SA?AW4BattleGroundTypeId@@W4HolidayIds@@@Z
     ?WorldDatabase@@3VDatabaseMysql@@A DATA
+    ?Write@MovementInfo@@QEBAXAEAVByteBuffer@@@Z
     ?WriteAmmoToPacket@Spell@@QEAAXAEAI0@Z
     ?WriteAsPacked@ObjectGuid@@QEBA?AVPackedGuid@@XZ
     ?WriteAsPackedClientBuildAware@ObjectGuid@@QEBA?AVPackedGuid@@XZ

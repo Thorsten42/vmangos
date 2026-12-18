@@ -84,3 +84,10 @@ TerrainManager
 PathInfo
 FindCreatureData
 FindGOData
+# TortoiseBots module
+MovementInfo
+Channel
+ChannelMgr
+ItemPrototype
+PlayerCacheData
+HeadlessSessionMgr
