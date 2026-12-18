@@ -85,6 +85,7 @@ struct AreaTriggerTeleport
 {
     std::string message;
     uint8  requiredLevel = 0;
+    uint8  requiredPhase = 0;                                // content phase the entry opens in; 0 = always open
     uint32 requiredCondition = 0;
     WorldLocation destination;
 };

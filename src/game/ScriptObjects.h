@@ -171,6 +171,9 @@ class PlayerScript : public ScriptObject
         // A module may take an addon message as a command of its own. Return true
         // when the text was consumed; the core then does not relay it.
         virtual bool OnAddonMessage(Player* /*from*/, std::string const& /*msg*/) { return false; }
+        // A module that runs headless bots says which characters are its bots, and the roles a bot fills (a LFG_ROLE mask, 0 = none).
+        virtual bool IsManagedBot(Player* /*who*/) { return false; }
+        virtual uint8 GetBotRoles(Player* /*who*/) { return 0; }
 };
 
 class CreatureScript : public ScriptObject, public UpdatableScript<Creature>

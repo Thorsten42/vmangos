@@ -1581,6 +1581,45 @@ void BattleGroundMgr::ToggleTesting()
         sWorld.SendWorldText(LANG_DEBUG_BG_OFF);
 }
 
+std::vector<BattleGroundQueue::QueuedParticipantInfo> BattleGroundQueue::GetQueuedParticipants(BattleGroundBracketId bracketId) const
+{
+    std::vector<QueuedParticipantInfo> out;
+    for (uint32 bracket = 0; bracket < MAX_BATTLEGROUND_BRACKETS; ++bracket)
+    {
+        if (bracketId != BG_BRACKET_ID_NONE && bracket != uint32(bracketId))
+            continue;
+        for (uint32 groupType = 0; groupType < BG_QUEUE_GROUP_TYPES_COUNT; ++groupType)
+        {
+            for (GroupQueueInfo const* group : m_queuedGroups[bracket][groupType])
+            {
+                if (!group)
+                    continue;
+                for (auto const& entry : group->players)
+                {
+                    QueuedParticipantInfo info;
+                    info.guid = entry.first;
+                    info.team = group->groupTeam;
+                    info.bgTypeId = group->bgTypeId;
+                    info.bracketId = BattleGroundBracketId(bracket);
+                    info.joinTime = group->joinTime;
+                    info.invitedInstanceId = group->isInvitedToBgInstanceGuid;
+                    info.isInvited = group->isInvitedToBgInstanceGuid != 0;
+                    info.online = entry.second ? entry.second->online : false;
+                    out.push_back(info);
+                }
+            }
+        }
+    }
+    return out;
+}
+
+std::vector<BattleGroundQueue::QueuedParticipantInfo> BattleGroundMgr::GetQueuedParticipants(BattleGroundQueueTypeId queueTypeId, BattleGroundBracketId bracketId) const
+{
+    if (queueTypeId <= BATTLEGROUND_QUEUE_NONE || queueTypeId >= MAX_BATTLEGROUND_QUEUE_TYPES)
+        return {};
+    return m_battleGroundQueues[queueTypeId].GetQueuedParticipants(bracketId);
+}
+
 void BattleGroundMgr::ScheduleQueueUpdate(BattleGroundQueueTypeId bgQueueTypeId, BattleGroundTypeId bgTypeId, BattleGroundBracketId bracketId)
 {
     //ACE_Guard<ACE_Thread_Mutex> guard(schedulerLock);
