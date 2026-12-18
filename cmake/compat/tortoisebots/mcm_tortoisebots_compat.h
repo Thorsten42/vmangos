@@ -82,4 +82,7 @@ constexpr uint32   UNIT_NPC_FLAG_OUTDOORPVP                = 0x20000000;
 constexpr AuraType SPELL_AURA_MOD_ATTACK_AND_SPELL_RANGE   = static_cast<AuraType>(207);
 
 // ---- typed packet handlers and queueing from plain packets ----
+#ifndef countof
+#define countof(a) (sizeof(a) / sizeof((a)[0]))
+#endif
 #include "mcm_tortoisebots_packet_facade.h"

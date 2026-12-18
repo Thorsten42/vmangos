@@ -172,6 +172,7 @@ class Log : public MaNGOS::Singleton<Log, MaNGOS::ClassLevelLockable<Log, std::m
         // for general server messages
         void Out(LogType logType, LogLevel logLevel, char const* format, ...) ATTR_PRINTF(4,5);
         // Turtle-style per-level helpers, so code written against them builds unchanged (no behaviour of its own)
+        void outString() { Out(LOG_BASIC, LOG_LVL_BASIC, "%s", ""); }
         void outString(char const* text) { Out(LOG_BASIC, LOG_LVL_BASIC, "%s", text); }
         template <typename... Args> void outString(char const* format, Args... args) { Out(LOG_BASIC, LOG_LVL_BASIC, format, args...); }
         void outBasic(char const* text) { Out(LOG_BASIC, LOG_LVL_BASIC, "%s", text); }
