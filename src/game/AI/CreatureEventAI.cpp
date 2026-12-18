@@ -464,6 +464,15 @@ bool CreatureEventAI::ProcessEvent(CreatureEventAIHolder& pHolder, SpellCaster* 
             pHolder.UpdateRepeatTimer(m_creature, event.stealth_alert.repeatMin, event.stealth_alert.repeatMax);
             break;
         }
+        case EVENT_T_DAMAGE_DEALT:
+        {
+            // The hit and the victim are checked in CreatureEventAI::DamageDeal.
+            pHolder.UpdateRepeatTimer(m_creature, event.damage_dealt.repeatMin, event.damage_dealt.repeatMax);
+            break;
+        }
+        case EVENT_T_ATTACK_REQUEST:
+        case EVENT_T_ATTACK_FILTER:
+            break;
         default:
         {
             sLog.Out(LOG_SCRIPTS, LOG_LVL_MINIMAL, "CreatureEventAI: Creature %u using Event %u has invalid Event Type(%u), missing from ProcessEvent() Switch.", m_creature->GetEntry(), pHolder.Event.event_id, pHolder.Event.event_type);
@@ -770,6 +779,30 @@ void CreatureEventAI::SetHoldFlags(uint32 flags)
     m_holdFixate = (flags & 0x40) != 0;
 }
 
+// EVENT_T_ATTACK_FILTER: true when a row of the creature refuses the unit. A refused unit that is on the threat list (damage, a spell, an assist put it there)
+// is taken off it, so SelectHostileTarget does not pick it again at every update. A unit that keeps hitting the creature is put back by each hit.
+// A row with param2 1 refuses only the attack: the threat stays (the creature keeps the unit as a threat it does not fight)
+bool CreatureEventAI::RefusesByAttackFilter(Unit* who)
+{
+    if (m_bEmptyList)
+        return false;
+
+    for (auto const& i : m_CreatureEventAIList)
+    {
+        if (i.Event.event_type != EVENT_T_ATTACK_FILTER || (i.Event.event_inverse_phase_mask & (1 << m_Phase)))
+            continue;
+        if (i.Event.raw.param1 == 1 && !who->IsPlayer())
+            continue;
+        if (!IsConditionSatisfied(i.Event.condition_id, who, m_creature->GetMap(), m_creature, CONDITION_FROM_EVENTAI))
+        {
+            if (!i.Event.raw.param2 && m_creature->GetThreatManager().isOnThreatList(who))
+                m_creature->GetThreatManager().modifyThreatPercent(who, -101);
+            return true;
+        }
+    }
+    return false;
+}
+
 // a stopped hold keeps the creature out of the fight, a soft one keeps its victim (unless COMBAT_HOLD 0x10 lets it pick, 0x40 fixates);
 // this one check covers AttackedBy, MoveInLineOfSight and SCRIPT_COMMAND_ATTACK_START. 0x20 under the soft hold: a new victim gets no melee.
 void CreatureEventAI::AttackStart(Unit* pVictim)
@@ -794,6 +827,42 @@ void CreatureEventAI::AttackStart(Unit* pVictim)
     CreatureHold const hold = m_creature->GetHold();
     if (hold == HOLD_STOPPED || (hold == HOLD_SOFT && !m_holdPicks && !m_holdFixate))
         return;
+
+    // EVENT_T_ATTACK_FILTER: a row whose condition fails for the unit refuses it, for any react state
+    if (RefusesByAttackFilter(pVictim))
+        return;
+
+    // EVENT_T_ATTACK_REQUEST: a passive creature with such a row takes only threat from a unit beyond its attack distance; within it the rows run, then the attack goes on
+    if (!m_bEmptyList && m_creature->HasReactState(REACT_PASSIVE))
+    {
+        bool hasAttackRequest = false;
+        for (auto const& i : m_CreatureEventAIList)
+            if (i.Event.event_type == EVENT_T_ATTACK_REQUEST)
+            {
+                hasAttackRequest = true;
+                break;
+            }
+
+        if (hasAttackRequest)
+        {
+            if (!m_creature->IsWithinDistInMap(pVictim, m_creature->GetAttackDistance(pVictim)))
+            {
+                m_creature->AddThreat(pVictim);
+                return;
+            }
+
+            // the rows can remove, kill or move the unit, or end the creature's fight: the unit is found again before it is attacked.
+            // A row counts as the opt-in whether it is enabled or not (a spent one-shot row must not turn the distance rule off)
+            ObjectGuid const victimGuid = pVictim->GetObjectGuid();
+            for (auto& i : m_CreatureEventAIList)
+                if (i.Event.event_type == EVENT_T_ATTACK_REQUEST)
+                    ProcessEvent(i, pVictim);
+
+            pVictim = m_creature->GetMap()->GetUnit(victimGuid);
+            if (!pVictim || !pVictim->IsInWorld() || !m_creature->IsAlive())
+                return;
+        }
+    }
 
     if (hold == HOLD_SOFT && m_holdQuietMelee && m_bMeleeAttack)
     {
@@ -1260,6 +1329,58 @@ void CreatureEventAI::DamageTaken(Unit* pDoneBy, uint32& uiDamage)
             break;
     }
     m_bInDamageTaken = false;
+}
+
+// EVENT_T_DAMAGE_DEALT: damage the creature itself deals, called from SpellCaster::DealDamageMods with the damage after armor, resists and absorbs (the damage the
+// victim is about to take, before the victim's own DamageTaken rules; a fully absorbed or resisted hit, a miss, a dodge or a parry is 0 and fires only a rule with
+// DAMAGE_DEALT_ON_ZERO, param1 0x100) -- melee, spells, periodic ticks, reflected and split damage; not DEAL_DAMAGE steps. The victim is the invoker. The damage is never changed.
+// The classes derived from this one (PetEventAI, GuardEventAI) do not override it: a pet's or a guard's rule fires the same way.
+void CreatureEventAI::DamageDeal(Unit* pVictim, uint32& uiDamage)
+{
+    if (m_bEmptyList || m_bInDamageDeal || !pVictim)
+        return;
+
+    m_bInDamageDeal = true;
+    for (auto& i : m_CreatureEventAIList)
+    {
+        if (i.Event.event_type != EVENT_T_DAMAGE_DEALT)
+            continue;
+
+        bool wanted = true;
+        // a hit of 0 (a miss, a dodge, a parry, a full absorb) fires only a rule that asks for it with DAMAGE_DEALT_ON_ZERO, and that rule skips the minimum damage
+        bool const onZero = (i.Event.damage_dealt.filter & DAMAGE_DEALT_ON_ZERO) != 0;
+        if (!uiDamage && !onZero)
+            continue;
+
+        switch (i.Event.damage_dealt.filter & DAMAGE_DEALT_FILTER_MASK)
+        {
+            case SPELL_HIT_TARGET_PLAYER:
+                wanted = pVictim->IsPlayer();
+                break;
+            case SPELL_HIT_TARGET_PLAYER_OR_THEIRS:
+                wanted = pVictim->IsCharmerOrOwnerPlayerOrPlayerItself();
+                break;
+            case SPELL_HIT_TARGET_NOT_SELF:
+                wanted = pVictim != m_creature;
+                break;
+            default:
+                break;
+        }
+        if (!wanted || (uiDamage && uiDamage < std::max<uint32>(1, i.Event.damage_dealt.minDamage)))
+            continue;
+
+        if (ProcessEvent(i, pVictim))
+        {
+            // the hit that opens a fight comes before EnterCombat, which would enable the rule again and zero its time
+            i.FiredByHit = true;
+            m_bFiredByHit = true;
+        }
+
+        // a rule's action may have killed or removed the creature: no further rule runs
+        if (!m_creature->IsAlive() || !m_creature->IsInWorld())
+            break;
+    }
+    m_bInDamageDeal = false;
 }
 
 void CreatureEventAI::SpellHitTarget(Unit* pTarget, SpellEntry const* pSpellEntry)

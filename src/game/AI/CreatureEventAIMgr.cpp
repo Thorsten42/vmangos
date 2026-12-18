@@ -486,6 +486,45 @@ void CreatureEventAIMgr::LoadCreatureEventAI_Events()
                         sLog.Out(LOG_DBERROR, LOG_LVL_MINIMAL, "CreatureEventAI:  Creature %u is using repeatable event(%u) with param2 < param1 (RepeatMax < RepeatMin). Event will never repeat.", temp.creature_id, i);
                     break;
                 }
+                case EVENT_T_DAMAGE_DEALT:
+                    if ((temp.damage_dealt.filter & ~uint32(DAMAGE_DEALT_OPTION_MASK | DAMAGE_DEALT_FILTER_MASK)) ||
+                        (temp.damage_dealt.filter & DAMAGE_DEALT_FILTER_MASK) >= SPELL_HIT_TARGET_FILTER_MAX)
+                    {
+                        sLog.Out(LOG_DBERROR, LOG_LVL_MINIMAL, "CreatureEventAI:  Creature %u has unknown filter or option (param1 = %u) of the victim in event %u.", temp.creature_id, temp.damage_dealt.filter, i);
+                        continue;
+                    }
+                    if (temp.damage_dealt.repeatMax < temp.damage_dealt.repeatMin)
+                        sLog.Out(LOG_DBERROR, LOG_LVL_MINIMAL, "CreatureEventAI:  Creature %u is using repeatable event(%u) with param4 < param3 (RepeatMax < RepeatMin). Event will never repeat.", temp.creature_id, i);
+                    break;
+                case EVENT_T_ATTACK_REQUEST:
+                {
+                    if (temp.raw.param1 || temp.raw.param2 || temp.raw.param3 || temp.raw.param4)
+                    {
+                        sLog.Out(LOG_DBERROR, LOG_LVL_MINIMAL, "CreatureEventAI: Creature %u has EVENT_T_ATTACK_REQUEST (39) with parameters (%u, %u, %u, %u) in event %u -- it takes none, skipped.", temp.creature_id, temp.raw.param1, temp.raw.param2, temp.raw.param3, temp.raw.param4, i);
+                        continue;
+                    }
+                    break;
+                }
+                case EVENT_T_ATTACK_FILTER:
+                {
+                    if (temp.raw.param1 > 1 || temp.raw.param2 > 1 || temp.raw.param3 || temp.raw.param4)
+                    {
+                        sLog.Out(LOG_DBERROR, LOG_LVL_MINIMAL, "CreatureEventAI: Creature %u has EVENT_T_ATTACK_FILTER (40) with parameters (%u, %u, %u, %u) in event %u -- param1 is 0 (any unit) or 1 (players only), param2 is 0 (a refused unit comes off the threat list) or 1 (it stays on it), params 3 and 4 are 0, skipped.", temp.creature_id, temp.raw.param1, temp.raw.param2, temp.raw.param3, temp.raw.param4, i);
+                        continue;
+                    }
+                    if (!temp.condition_id)
+                    {
+                        sLog.Out(LOG_DBERROR, LOG_LVL_MINIMAL, "CreatureEventAI: Creature %u has EVENT_T_ATTACK_FILTER (40) without a condition_id (or with one that is not in `conditions`) in event %u, skipped.", temp.creature_id, i);
+                        continue;
+                    }
+                    // (the reference also refuses param1 0 with a condition that does not fit every unit, ConditionEntry::CanBeUsedWithUnitCandidate; this core has no such test)
+                    if (temp.event_chance != 100 || fields[11].GetUInt32() || fields[12].GetUInt32() || fields[13].GetUInt32())
+                    {
+                        sLog.Out(LOG_DBERROR, LOG_LVL_MINIMAL, "CreatureEventAI: Creature %u has EVENT_T_ATTACK_FILTER (40) with a chance other than 100 or with an action script in event %u -- the row only filters, skipped.", temp.creature_id, i);
+                        continue;
+                    }
+                    break;
+                }
                 default:
                     sLog.Out(LOG_DBERROR, LOG_LVL_MINIMAL, "CreatureEventAI: Creature %u using not checked at load event (%u) in event %u. Need check code update?", temp.creature_id, temp.event_id, i);
                     break;

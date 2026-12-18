@@ -75,6 +75,13 @@ void PetEventAI::MoveInLineOfSight(Unit* pWho)
 
 void PetEventAI::AttackStart(Unit* pWho)
 {
+    if (!pWho)
+        return;
+
+    // EVENT_T_ATTACK_FILTER rows
+    if (RefusesByAttackFilter(pWho))
+        return;
+
     if (m_creature->GetCharmInfo() && !m_creature->GetCharmInfo()->IsEnabled())
         return;
 

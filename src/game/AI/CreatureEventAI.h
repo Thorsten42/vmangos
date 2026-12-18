@@ -75,7 +75,10 @@ enum EventAI_Type
     EVENT_T_STEALTH_ALERT           = 35,                   // RepeatMin, RepeatMax
     EVENT_T_SPELL_HIT_TARGET        = 36,                   // SpellID (0 any), eSpellHitTargetFilter, RepeatMin, RepeatMax
     EVENT_T_DAMAGE_TAKEN            = 37,                   // HealthPct (0 the killing blow, 100 every hit), eDamageTakenMode | options | (minimum hit << 16), RepeatMin, RepeatMax. The high 16 bits of param2 are a minimum hit: a smaller hit does not match the rule (0 = no minimum); DAMAGE_TAKEN_RECORD also refuses a hit smaller than the largest one this rule has fired on
-    EVENT_T_TIMER_ALIVE             = 38,                   // 0, 0, RepeatMin, RepeatMax. Created disarmed, armed by SET_EVENT_TIMER; counts while alive, in combat or out, evading too (checked every EVENT_UPDATE_TIME)
+    EVENT_T_TIMER_ALIVE             = 38,                   // 0, 0, RepeatMin, RepeatMax. Created disarmed, armed by SET_EVENT_TIMER; counts while alive, in combat or out, evading too (EFLAG_PRECISE required, so on every update)
+    EVENT_T_ATTACK_REQUEST          = 39,                   // 0, 0, 0, 0. A REACT_PASSIVE creature with such a row that is asked to attack (AttackStart): a unit beyond GetAttackDistance(who) only gives threat; a unit within it fires the row (the unit is the invoker), then the attack goes on
+    EVENT_T_ATTACK_FILTER           = 40,                   // Param1 = 0 any unit, 1 players only; param2 = 0 a refused unit comes off the threat list, 1 it stays on it. condition_id required (the creature is its source, the unit its target), no script, chance 100. Never fires: AttackStart (CreatureEventAI and PetEventAI) and the dungeon branch of MoveInLineOfSight refuse a unit the condition fails for
+    EVENT_T_DAMAGE_DEALT            = 41,                   // eSpellHitTargetFilter | eDamageDealtFlags (the victim), minimum damage (0 = any hit above 0), RepeatMin, RepeatMax. Any damage the creature itself deals, after armor, resists and absorbs; the victim is the invoker. The damage is never changed
 
     EVENT_T_END,
 };
@@ -88,6 +91,14 @@ enum eSpellHitTargetFilter
     SPELL_HIT_TARGET_PLAYER_OR_THEIRS = 2,                  // a player, or a unit a player owns or charms
     SPELL_HIT_TARGET_NOT_SELF         = 3,                  // any unit but the caster itself
     SPELL_HIT_TARGET_FILTER_MAX
+};
+
+// EVENT_T_DAMAGE_DEALT param1: the victim filter (eSpellHitTargetFilter) in the low byte, the option above it.
+enum eDamageDealtFlags
+{
+    DAMAGE_DEALT_FILTER_MASK    = 0xFF,
+    DAMAGE_DEALT_ON_ZERO        = 0x100,                    // the rule also fires on a hit of 0 (a miss, a dodge, a parry, a full absorb or resist); the minimum damage is not tested then
+    DAMAGE_DEALT_OPTION_MASK    = DAMAGE_DEALT_ON_ZERO
 };
 
 // What an EVENT_T_DAMAGE_TAKEN does to the hit once its rule has fired. It fires when a hit would leave the creature
@@ -217,10 +228,10 @@ struct CreatureEventAI_Event
             uint32 repeatMin;
             uint32 repeatMax;
         } damage_taken;
-        // EVENT_T_DAMAGE_DEALT                             = 41 (not run by this core, the layout only)
+        // EVENT_T_DAMAGE_DEALT                             = 41
         struct
         {
-            uint32 filter;                                  // eSpellHitTargetFilter in the low byte, 0x100 above it: the rule also fires on a hit of 0
+            uint32 filter;                                  // eSpellHitTargetFilter in the low byte (the unit the damage lands on), DAMAGE_DEALT_ON_ZERO 0x100 above it
             uint32 minDamage;                               // the damage must be at least this (0 = any hit above 0)
             uint32 repeatMin;
             uint32 repeatMax;
@@ -405,6 +416,7 @@ class CreatureEventAI : public BasicAI
         static bool IsChainTimer(CreatureEventAI_Event const& event);
         void AttackStart(Unit* pVictim) override;
         bool AssistEscortPlayer(Unit* pWho);
+        bool RefusesByAttackFilter(Unit* who);              // EVENT_T_ATTACK_FILTER: a row refuses the unit (with param2 0 it also comes off the threat list); PetEventAI::AttackStart reads it too
 
         // The timer events (types 0 and 1: in combat, out of combat) of the creature by their event id, for a module's script rows.
         // SetEventTimer: the event's wait becomes ms and it is enabled again; onlyIfDisarmed leaves a running one alone, raise only
@@ -436,6 +448,7 @@ class CreatureEventAI : public BasicAI
         void SpellHit(SpellCaster* pCaster, SpellEntry const* pSpellEntry) override;
         void SpellHitTarget(Unit* pTarget, SpellEntry const* pSpellEntry) override;
         void DamageTaken(Unit* pDoneBy, uint32& uiDamage) override;
+        void DamageDeal(Unit* pVictim, uint32& uiDamage) override;
         void MovementInform(uint32 type, uint32 id) override;
         void UpdateAI(uint32 const diff) override;
         void ReceiveEmote(Player* pPlayer, uint32 text_emote) override;
@@ -458,7 +471,7 @@ class CreatureEventAI : public BasicAI
         uint32 m_EventDiff;                                 //Time between the last event call
         bool   m_bEmptyList;
         bool   m_bInDamageTaken = false;                    // a rule's own damage does not start the rules again
-        bool   m_bInDamageDeal = false;                     // a rule's own damage does not start the rules again (EVENT_T_DAMAGE_DEALT, not run by this core)
+        bool   m_bInDamageDeal = false;                     // a rule's own damage does not start the rules again (EVENT_T_DAMAGE_DEALT)
         bool   m_bFiredByHit = false;                       // a holder's FiredByHit is set, to clear at the next update
         bool   m_bLeavingCombat = false;
         bool   m_holdPausesTimers = false;
