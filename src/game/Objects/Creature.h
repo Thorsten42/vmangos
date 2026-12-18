@@ -343,6 +343,8 @@ class Creature : public Unit
         Group* GetGroupLootRecipient() const;
         bool HasLootRecipient() const { return m_lootGroupRecipientId || m_lootRecipientGuid; }
         bool IsGroupLootRecipient() const { return m_lootGroupRecipientId; }
+        // true when the player was on the raid map when this creature died (kept in the creature's keyed store "core.players-at-death", not in a member)
+        bool WasPlayerPresentAtDeath(Player const* player) const;
         void SetLootRecipient(Unit* unit);
         void AllLootRemovedFromCorpse();
         Player* GetOriginalLootRecipient() const;           // ignore group changes/etc, not for looting

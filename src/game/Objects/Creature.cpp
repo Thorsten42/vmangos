@@ -56,6 +56,7 @@
 #include "GuardMgr.h"
 #include "Utilities/Random.h"
 #include "Mcm/McmLab.h"
+#include "Mcm/McmStore.h"
 #include "Mcm/McmExtensions.h"
 #include "Mcm/McmHookCall.h"
 #include "ServerTrace.h"
@@ -2388,6 +2389,23 @@ float Creature::GetAttackDistance(Unit const* pTarget) const
     return (finalDistance * aggroRate);
 }
 
+namespace
+{
+    char const* const PLAYERS_AT_DEATH_KEY = "core.players-at-death";
+
+    struct PlayersAtDeath
+    {
+        std::set<ObjectGuid> guids;
+    };
+}
+
+// checked for trading of soulbound items within a raid
+bool Creature::WasPlayerPresentAtDeath(Player const* player) const
+{
+    PlayersAtDeath const* present = static_cast<PlayersAtDeath const*>(McmObjectDataFind(this, PLAYERS_AT_DEATH_KEY));
+    return present && player && present->guids.find(player->GetObjectGuid()) != present->guids.end();
+}
+
 void Creature::SetDeathState(DeathState s)
 {
     if (s == JUST_DIED && ServerTrace::On())
@@ -2438,6 +2456,15 @@ void Creature::SetDeathState(DeathState s)
 
     if (s == JUST_DIED)
     {
+        // the players on a raid map at the moment of death
+        if (IsInWorld() && FindMap() && FindMap()->IsRaid())
+        {
+            PlayersAtDeath& present = McmObjectData<PlayersAtDeath>(this, PLAYERS_AT_DEATH_KEY);
+            Map::PlayerList const& players = FindMap()->GetPlayers();
+            for (auto const& itr : players)
+                present.guids.insert(itr.getSource()->GetObjectGuid());
+        }
+
         SetTargetGuid(ObjectGuid());                        // remove target selection in any cases (can be set at aura remove in Unit::SetDeathState)
         SetFollowTargetGuid(ObjectGuid());
         SetUInt32Value(UNIT_NPC_FLAGS, UNIT_NPC_FLAG_NONE);
@@ -2468,6 +2495,9 @@ void Creature::SetDeathState(DeathState s)
 
     if (s == JUST_ALIVED)
     {
+        if (PlayersAtDeath* present = static_cast<PlayersAtDeath*>(McmObjectDataFind(this, PLAYERS_AT_DEATH_KEY)))
+            present->guids.clear();
+
         ClearUnitState(UNIT_STATE_ALL_DYN_STATES);
 
         CreatureInfo const* cinfo = GetCreatureInfo();
