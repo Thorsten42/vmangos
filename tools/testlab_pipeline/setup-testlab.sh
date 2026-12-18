@@ -352,6 +352,7 @@ values = {
     "CFG_GATE_AT": 1 if boolean(gates, "areatrigger_scripts_bound", True) else 0,
     "CFG_GATE_GSAI": 1 if boolean(gates, "generic_spell_ai", True) else 0,
     "CFG_GATE_FER": 1 if boolean(gates, "flags_extra_remap", True) else 0,
+    "CFG_GATE_ANB": 1 if boolean(gates, "ai_name_blank", True) else 0,
     "CFG_GATE_LIVE": 1 if boolean(gates, "live_overlay", True) else 0,
     "CFG_GATE_BOOT_MAX_ERRORS": integer(gates, "boot_max_errors", -1),
     "CFG_GATE_BOOT_WAIT": integer(gates, "boot_wait", 300),
@@ -1020,6 +1021,7 @@ print_install_plan() {
         [[ "$CFG_GATE_GSAI" == "1" ]] && gate_names+=("generic_spell_ai")
         [[ "$CFG_GATE_CARRY" == "1" ]] && gate_names+=("carry_src")
         [[ "$CFG_GATE_FER" == "1" ]] && gate_names+=("flags_extra_remap")
+        [[ "$CFG_GATE_ANB" == "1" ]] && gate_names+=("ai_name_blank")
         [[ "$CFG_GATE_LIVE" == "1" ]] && gate_names+=("live_overlay")
         gate_names+=("bots_rows_excluded")
         [[ "$CFG_GATE_BG" == "1" ]] && gate_names+=("bg_safe_locs")
@@ -1314,10 +1316,10 @@ test_db_tools_present() {
     local tools_dir="$CFG_DB_DIR/tools/db"
     local needed=() missing=() name path
     if [[ "$CFG_WORLD_SOURCE" == "pipeline" ]]; then
-        needed+=(live_overlay.py convert_c0.py widen_to_source.py convert_run.py carry_src.py generic_spell_ai.py flags_extra_remap.py)
+        needed+=(live_overlay.py convert_c0.py widen_to_source.py convert_run.py carry_src.py generic_spell_ai.py flags_extra_remap.py ai_name_blank.py)
     fi
     if [[ "$GATES_ON" == "1" ]]; then
-        for name in bg_safe_locs.py areatrigger_scripts_bound.py boot_gate.py carry_src.py generic_spell_ai.py flags_extra_remap.py; do
+        for name in bg_safe_locs.py areatrigger_scripts_bound.py boot_gate.py carry_src.py generic_spell_ai.py flags_extra_remap.py ai_name_blank.py; do
             if (( ${#needed[@]} == 0 )) || ! in_list "$name" "${needed[@]}"; then
                 needed+=("$name")
             fi
@@ -2057,6 +2059,8 @@ invoke_world_pipeline() {
     invoke_db_tool carry_src.py carry-apply.log 0 apply --source-db "$WORK_VM" --db "$WORK_TARGET"
     # creature_template.flags_extra in this core's numbering: the converter already remaps what it imports, so this changes nothing on a fresh conversion
     invoke_db_tool flags_extra_remap.py flags-extra-apply.log 0 apply --db "$WORK_TARGET" --src "$WORK_VM"
+    # creature_template.ai_name: entries the reference leaves without an AI name; a last-write fix, so it runs after every step that sets ai_name
+    invoke_db_tool ai_name_blank.py ai-name-blank-apply.log 0 apply --db "$WORK_TARGET"
     if [[ "$GATES_ON" == "1" ]]; then
         local gsai_source="$CFG_PIPE_LIVE_DB"
         if [[ -z "$gsai_source" ]]; then
@@ -2071,6 +2075,9 @@ invoke_world_pipeline() {
         fi
         if [[ "$CFG_GATE_FER" == "1" ]]; then
             invoke_gate_tool "flags_extra_remap" flags_extra_remap.py gate-flags-extra-remap.log check --db "$WORK_TARGET" --src "$WORK_VM"
+        fi
+        if [[ "$CFG_GATE_ANB" == "1" ]]; then
+            invoke_gate_tool "ai_name_blank" ai_name_blank.py gate-ai-name-blank.log check --db "$WORK_TARGET" --src "$WORK_VM"
         fi
         if [[ "$CFG_GATE_LIVE" == "1" ]]; then
             if [[ -n "$CFG_PIPE_LIVE_DB" ]]; then
@@ -2141,6 +2148,8 @@ invoke_world_dump() {
         # a dump made before the flags_extra remap holds the reference numbering: remap the rows still equal to the source's
         invoke_db_tool flags_extra_remap.py flags-extra-apply.log 0 apply --db "$world" --src "$CFG_GATE_FER_SOURCE_DB"
     fi
+    # a dump made before the ai_name blanking still names EventAI on entries the reference leaves empty (idempotent on a dump that has it)
+    invoke_db_tool ai_name_blank.py ai-name-blank-apply.log 0 apply --db "$world"
     if [[ "$GATES_ON" == "1" ]]; then
         if [[ "$CFG_GATE_GSAI" == "1" ]]; then
             invoke_gate_tool "generic_spell_ai" generic_spell_ai.py gate-generic-spell-ai.log check --db "$world"
@@ -2151,6 +2160,13 @@ invoke_world_dump() {
             else
                 # without the source only a bit this core does not define can be proven wrong
                 invoke_gate_tool "flags_extra_remap" flags_extra_remap.py gate-flags-extra-remap.log check --db "$world"
+            fi
+        fi
+        if [[ "$CFG_GATE_ANB" == "1" ]]; then
+            if [[ -n "$CFG_GATE_FER_SOURCE_DB" ]]; then
+                invoke_gate_tool "ai_name_blank" ai_name_blank.py gate-ai-name-blank.log check --db "$world" --src "$CFG_GATE_FER_SOURCE_DB"
+            else
+                invoke_gate_tool "ai_name_blank" ai_name_blank.py gate-ai-name-blank.log check --db "$world"
             fi
         fi
         if [[ "$CFG_GATE_CARRY" == "1" ]]; then

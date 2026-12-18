@@ -998,6 +998,7 @@ function Show-InstallPlan {
         if ($Context.GateGsai) { [void]$gateNames.Add("generic_spell_ai") }
         if ($Context.GateCarry) { [void]$gateNames.Add("carry_src") }
         if ($Context.GateFer) { [void]$gateNames.Add("flags_extra_remap") }
+        if ($Context.GateAnb) { [void]$gateNames.Add("ai_name_blank") }
         if ($Context.GateLive) { [void]$gateNames.Add("live_overlay") }
         [void]$gateNames.Add("bots_rows_excluded")
         if ($Context.GateBg) { [void]$gateNames.Add("bg_safe_locs") }
@@ -1221,6 +1222,7 @@ function Invoke-Preflight {
     $gateFer = ConvertTo-ConfigBool -Value (Get-JsonValue $gatesCfg "flags_extra_remap" $null) -Default $true -Name "gates.flags_extra_remap"
     $gateFerSourceDb = [string](Get-JsonValue $gatesCfg "flags_extra_source_db" "")
     if ($gateFerSourceDb -eq "") { $gateFerSourceDb = $gateCarrySourceDb }
+    $gateAnb = ConvertTo-ConfigBool -Value (Get-JsonValue $gatesCfg "ai_name_blank" $null) -Default $true -Name "gates.ai_name_blank"
 
     $backupSection = Get-JsonValue $config "backup" $null
     $backupEnabled = ConvertTo-ConfigBool -Value (Get-JsonValue $backupSection "enabled" $null) -Default $true -Name "backup.enabled"
@@ -1343,6 +1345,7 @@ function Invoke-Preflight {
         GateCarrySourceDb     = $gateCarrySourceDb
         GateFer               = $gateFer
         GateFerSourceDb       = $gateFerSourceDb
+        GateAnb               = $gateAnb
         GateResults           = (New-Object System.Collections.ArrayList)
         DbToolsDir            = (Join-Path $dbRepoDir "tools\db")
         NoGates               = [bool]$NoGates
@@ -1866,12 +1869,12 @@ function Test-DbToolsPresent {
     }
     $needed = New-Object System.Collections.ArrayList
     if ($Context.WorldSource -ceq "pipeline") {
-        foreach ($name in @("live_overlay.py", "convert_c0.py", "widen_to_source.py", "convert_run.py", "carry_src.py", "generic_spell_ai.py", "flags_extra_remap.py")) {
+        foreach ($name in @("live_overlay.py", "convert_c0.py", "widen_to_source.py", "convert_run.py", "carry_src.py", "generic_spell_ai.py", "flags_extra_remap.py", "ai_name_blank.py")) {
             [void]$needed.Add($name)
         }
     }
     if ($Context.GatesEnabled) {
-        foreach ($name in @("bg_safe_locs.py", "areatrigger_scripts_bound.py", "boot_gate.py", "carry_src.py", "generic_spell_ai.py", "flags_extra_remap.py")) {
+        foreach ($name in @("bg_safe_locs.py", "areatrigger_scripts_bound.py", "boot_gate.py", "carry_src.py", "generic_spell_ai.py", "flags_extra_remap.py", "ai_name_blank.py")) {
             if (-not $needed.Contains($name)) { [void]$needed.Add($name) }
         }
     }
@@ -2172,6 +2175,8 @@ function Invoke-WorldPipeline {
     Invoke-DbTool -Context $Context -Tool "carry_src.py" -ToolArgs @("apply", "--source-db", $work.Vm, "--db", $work.Target) -LogName "carry-apply.log" | Out-Null
     # creature_template.flags_extra in this core's numbering: the converter already remaps what it imports, so this changes nothing on a fresh conversion
     Invoke-DbTool -Context $Context -Tool "flags_extra_remap.py" -ToolArgs @("apply", "--db", $work.Target, "--src", $work.Vm) -LogName "flags-extra-apply.log" | Out-Null
+    # creature_template.ai_name: entries the reference leaves without an AI name; a last-write fix, so it runs after every step that sets ai_name
+    Invoke-DbTool -Context $Context -Tool "ai_name_blank.py" -ToolArgs @("apply", "--db", $work.Target) -LogName "ai-name-blank-apply.log" | Out-Null
     if ($Context.GatesEnabled) {
         $gsaiSource = $Context.PipeLiveDb
         if ($gsaiSource -eq "") { $gsaiSource = $Context.PipeSourceDb }
@@ -2184,6 +2189,9 @@ function Invoke-WorldPipeline {
         }
         if ($Context.GateFer) {
             Invoke-GateTool -Context $Context -Name "flags_extra_remap" -Tool "flags_extra_remap.py" -ToolArgs @("check", "--db", $work.Target, "--src", $work.Vm) -LogName "gate-flags-extra-remap.log"
+        }
+        if ($Context.GateAnb) {
+            Invoke-GateTool -Context $Context -Name "ai_name_blank" -Tool "ai_name_blank.py" -ToolArgs @("check", "--db", $work.Target, "--src", $work.Vm) -LogName "gate-ai-name-blank.log"
         }
         if ($Context.GateLive) {
             if ($Context.PipeLiveDb -ne "") {
@@ -2261,6 +2269,8 @@ function Invoke-WorldDump {
         # a dump made before the flags_extra remap holds the reference numbering: remap the rows still equal to the source's
         Invoke-DbTool -Context $Context -Tool "flags_extra_remap.py" -ToolArgs @("apply", "--db", $world, "--src", $Context.GateFerSourceDb) -LogName "flags-extra-apply.log" | Out-Null
     }
+    # a dump made before the ai_name blanking still names EventAI on entries the reference leaves empty (idempotent on a dump that has it)
+    Invoke-DbTool -Context $Context -Tool "ai_name_blank.py" -ToolArgs @("apply", "--db", $world) -LogName "ai-name-blank-apply.log" | Out-Null
     if ($Context.GatesEnabled) {
         if ($Context.GateGsai) {
             Invoke-GateTool -Context $Context -Name "generic_spell_ai" -Tool "generic_spell_ai.py" -ToolArgs @("check", "--db", $world) -LogName "gate-generic-spell-ai.log"
@@ -2271,6 +2281,13 @@ function Invoke-WorldDump {
             } else {
                 # without the source only a bit this core does not define can be proven wrong
                 Invoke-GateTool -Context $Context -Name "flags_extra_remap" -Tool "flags_extra_remap.py" -ToolArgs @("check", "--db", $world) -LogName "gate-flags-extra-remap.log"
+            }
+        }
+        if ($Context.GateAnb) {
+            if ($Context.GateFerSourceDb -ne "") {
+                Invoke-GateTool -Context $Context -Name "ai_name_blank" -Tool "ai_name_blank.py" -ToolArgs @("check", "--db", $world, "--src", $Context.GateFerSourceDb) -LogName "gate-ai-name-blank.log"
+            } else {
+                Invoke-GateTool -Context $Context -Name "ai_name_blank" -Tool "ai_name_blank.py" -ToolArgs @("check", "--db", $world) -LogName "gate-ai-name-blank.log"
             }
         }
         if ($Context.GateCarry) {
