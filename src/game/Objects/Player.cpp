@@ -23010,6 +23010,17 @@ void Player::AddCooldown(SpellEntry const* spellEntry, ItemPrototype const* item
     }
 }
 
+void Player::RemoveSpellCooldown(uint32 spellId, bool updateClient /*= true*/)
+{
+    if (SpellEntry const* spellEntry = sSpellMgr.GetSpellEntry(spellId))
+        RemoveSpellCooldown(spellEntry, updateClient);
+}
+
+void Player::AddSpellAndCategoryCooldowns(SpellEntry const* spellEntry, uint32 itemId)
+{
+    AddCooldown(spellEntry, itemId ? sObjectMgr.GetItemPrototype(itemId) : nullptr);
+}
+
 void Player::RemoveSpellCooldown(SpellEntry const* spellEntry, bool updateClient /*= true*/)
 {
     m_cooldownMap.RemoveBySpellId(spellEntry->Id);

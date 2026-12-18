@@ -949,6 +949,11 @@ class Player final: public Unit
             uint32 count = pItem->GetCount();
             return _CanStoreItem(bag, slot, dest, pItem->GetEntry(), count, bagSlot, pItem, swap, nullptr);
         }
+        InventoryResult CanStoreItem(uint8 bag, uint8 slot, ItemPosCountVec& dest, Item* pItem, bool swap) const
+        {
+            uint8 bagSlot = 0;
+            return CanStoreItem(bag, slot, dest, pItem, bagSlot, swap);
+        }
         InventoryResult CanStoreItems(Item** pItem,int count) const;
         InventoryResult CanEquipNewItem(uint8 slot, uint16& dest, uint32 item, bool swap) const;
         InventoryResult CanEquipItem(uint8 slot, uint16& dest, Item const* pItem, bool swap, bool not_loading = true) const;
@@ -1837,6 +1842,10 @@ class Player final: public Unit
         bool  m_undermapPosValid;
 
         uint32 GetHomeBindMap() const { return m_homebind.mapId; }
+        WorldLocation const& GetHomeBindLocation() const { return m_homebind; }
+        uint32 GetBonusTalentCount() const { return 0; }   // no bonus talent points in this core
+        void RemoveSpellCooldown(uint32 spellId, bool updateClient = true);
+        void AddSpellAndCategoryCooldowns(SpellEntry const* spellEntry, uint32 itemId);
         uint16 GetHomeBindAreaId() const { return m_homebindAreaId; }
 
         void SendSummonRequest(ObjectGuid summonerGuid, uint32 mapId, uint32 zoneId, float x, float y, float z);
@@ -2183,6 +2192,9 @@ class Player final: public Unit
         void Say(char const* text, uint32 const language) const;
         void Yell(char const* text, uint32 const language) const;
         void TextEmote(char const* text) const;
+        void Say(std::string const& text, uint32 const language) const { Say(text.c_str(), language); }
+        void Yell(std::string const& text, uint32 const language) const { Yell(text.c_str(), language); }
+        void TextEmote(std::string const& text) const { TextEmote(text.c_str()); }
         void SendSysMessage(int32 entry) const;
         void SendSysMessage(char const* str) const;
         void PSendSysMessage(int32 entry, ...) const;

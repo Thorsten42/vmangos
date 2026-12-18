@@ -9,6 +9,13 @@
 
 class WorldSession;
 
+// How a session reaches its player: a network socket, or a module driving it.
+enum class SessionTransport : uint8
+{
+    Network,
+    Headless,
+};
+
 enum class HeadlessSessionState : uint8
 {
     NotFound,

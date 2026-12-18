@@ -301,6 +301,7 @@ class BattleGroundMgr
 
         static BattleGroundQueueTypeId BgQueueTypeId(BattleGroundTypeId bgTypeId);
         static BattleGroundTypeId BgTemplateId(BattleGroundQueueTypeId bgQueueTypeId);
+        static BattleGroundTypeId BGTemplateId(BattleGroundQueueTypeId bgQueueTypeId) { return BgTemplateId(bgQueueTypeId); }
 
         // A module adds a battleground type: its id (MAX_BUILTIN_BATTLEGROUND_TYPE_ID .. MAX_BATTLEGROUND_TYPE_ID - 1),
         // map, queue (MAX_BUILTIN_BATTLEGROUND_QUEUE_TYPES .. MAX_BATTLEGROUND_QUEUE_TYPES - 1) and weekend holiday.
