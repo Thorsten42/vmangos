@@ -847,14 +847,20 @@ bool Map::ScriptCommand_ThreatStore(TwScriptInfo const& script, WorldObject* sou
 
 namespace McmTw
 {
-// the TW unit state bits in this core's numbering: 0x400-0x40000 (roaming .. ignore pathfinding) and 0x800000-0x1000000 (running, incomplete path) sit one bit higher here,
-// 0x100000 and 0x200000 (pending root / stun) are the same, 0x80000 (pending visibility update) and 0x400000 (fly allowed) have no counterpart
+// The TW unit state bits in this core's numbering. Same value: 0x1-0x200 and 0x100000-0x200000 (pending root / stun).
+// Shifted up by one bit: 0x400-0x40000 (roaming .. ignore pathfinding), 0x800000 (running), 0x1000000 (allow incomplete path),
+// 0x4000000-0x10000000 (no search / no broadcast / AI uses move in LOS).
+// 0x2000000 (allow melee attacks without LoS) lands on UNIT_STATE_ALLOW_LOS_ATTACK (0x40000000).
+// No counterpart here: 0x80000 (pending visibility update), 0x400000 (fly allowed), 0x20000000 (cant rotate): dropped.
 uint32 TwUnitState(uint32 mask)
 {
     uint32 out = mask & 0x3FFu;
     out |= (mask & 0x7FC00u) << 1;               // 0x400..0x40000
     out |= mask & 0x300000u;
-    out |= (mask & 0x1800000u) << 1;
+    out |= (mask & 0x1800000u) << 1;             // running, allow incomplete path
+    if (mask & 0x2000000u)
+        out |= UNIT_STATE_ALLOW_LOS_ATTACK;
+    out |= (mask & 0x1C000000u) << 1;            // no search, no broadcast, AI uses move in LOS
     return out;
 }
 }
