@@ -83,6 +83,17 @@ enum CreatureHold : uint8
     HOLD_SOFT       = 3
 };
 
+// SCRIPT_COMMAND_HEALTH_LINK (124) datalong2
+enum eHealthLinkFlags
+{
+    HEALTH_LINK_SHARE_DAMAGE   = 0x01,                      // a hit of d on one side takes uint32(d / maxA * maxB) from the other, through SetHealth
+    HEALTH_LINK_SHARE_HEAL     = 0x02,                      // a heal of h on one side gives uint32(h / maxA * maxB) to the other, up to its max health
+    HEALTH_LINK_FLOOR_ONE      = 0x04,                      // the shared loss stops at 1 health (else at 0), and CountDamageTaken gets the clamped loss (else the full share)
+    HEALTH_LINK_LETHAL_TO_ONE  = 0x08,                      // a lethal hit on one side sets the other to 1 health, instead of sharing
+    HEALTH_LINK_DEATH_KILLS    = 0x10,                      // when one side dies, its killer kills the other, once (the link is dropped at the first death)
+    HEALTH_LINK_ALL            = 0x1F,
+};
+
 class Creature : public Unit
 {
     CreatureAI *m_AI;
@@ -647,6 +658,23 @@ class Creature : public Unit
                 m_mcmReserved[2] = 0;
         }
         void ClearRememberedUnits() { m_mcmReserved[1] = 0; m_mcmReserved[2] = 0; m_mcmReserved[0] &= ~std::uint64_t(0x18); }
+
+        // Health link (SCRIPT_COMMAND_HEALTH_LINK): the guid of the other side is the fourth spare word of the reserved block, the flags (eHealthLinkFlags)
+        // bits 5..9 of the first, so the class layout is as it was. The link is symmetric (each side keeps the other). HealthLinkOnDamage is called from
+        // SpellCaster::DealDamageMods after the AI's DamageTaken and from .damage, HealthLinkOnHeal from SpellCaster::DealHeal after HealedBy,
+        // HealthLinkOnDeath from Unit::Kill after JustDied. The link is dropped at evade, at despawn, at a respawn and at death.
+        void SetHealthLink(ObjectGuid const& other, uint32 flags)
+        {
+            m_mcmReserved[3] = other.GetRawValue();
+            m_mcmReserved[0] = (m_mcmReserved[0] & ~std::uint64_t(0x3E0)) | (std::uint64_t(flags & HEALTH_LINK_ALL) << 5);
+        }
+        void ClearHealthLink();
+        bool HasHealthLink() const { return m_mcmReserved[3] != 0; }
+        uint32 GetHealthLinkFlags() const { return uint32((m_mcmReserved[0] >> 5) & HEALTH_LINK_ALL); }
+        Creature* GetHealthLinked() const;
+        void HealthLinkOnDamage(uint32 damage);
+        void HealthLinkOnHeal(uint32 amount);
+        void HealthLinkOnDeath(Unit* killer);
 
         // (msecs)timer used for group loot
         uint32 GetGroupLootTimer() const { return m_groupLootTimer; }

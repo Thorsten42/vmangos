@@ -3543,7 +3543,7 @@ bool Map::ScriptCommand_HealthLink(TwScriptInfo const& script, WorldObject* sour
 
     if (!script.healthLink.link)
     {
-        McmTw::Unsup_ClearHealthLink(pSource);
+        pSource->ClearHealthLink();
         return false;
     }
 
@@ -3555,10 +3555,10 @@ bool Map::ScriptCommand_HealthLink(TwScriptInfo const& script, WorldObject* sour
         return ShouldAbortScript(script);
     }
 
-    McmTw::Unsup_ClearHealthLink(pSource);
-    McmTw::Unsup_ClearHealthLink(pTarget);
-    McmTw::Unsup_SetHealthLink(pSource, pTarget->GetObjectGuid(), script.healthLink.flags);
-    McmTw::Unsup_SetHealthLink(pTarget, pSource->GetObjectGuid(), script.healthLink.flags);
+    pSource->ClearHealthLink();
+    pTarget->ClearHealthLink();
+    pSource->SetHealthLink(pTarget->GetObjectGuid(), script.healthLink.flags);
+    pTarget->SetHealthLink(pSource->GetObjectGuid(), script.healthLink.flags);
     return false;
 }
 

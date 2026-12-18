@@ -2456,6 +2456,11 @@ bool ChatHandler::HandleDamageCommand(char* args)
     // flat melee damage without resistence/etc reduction
     if (!*args)
     {
+        // this path skips DealDamageMods, so its health-link share is done here (the school paths below get it there)
+        if (Creature* targetCreature = target->ToCreature())
+            if (targetCreature->HasHealthLink())
+                targetCreature->HealthLinkOnDamage(damage);
+
         player->DealDamage(target, damage, nullptr, DIRECT_DAMAGE, SPELL_SCHOOL_MASK_NORMAL, nullptr, false);
         if (target != player)
             player->SendAttackStateUpdate(HITINFO_AFFECTS_VICTIM, target, SPELL_SCHOOL_MASK_NORMAL, damage, 0, 0, VICTIMSTATE_NORMAL, 0);

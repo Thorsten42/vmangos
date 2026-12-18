@@ -14,9 +14,7 @@ void forgetStoredThreat(ThreatManager& manager, ObjectGuid const& key, uint32 sl
 void NoteInertUse(char const* feature);   // logs the first use of each inert feature (McmTwGap.cpp)
 struct Unsupported { template<class T> operator T() const { return T(); } template<class T> bool operator==(T const&) const { return false; } template<class T> bool operator!=(T const&) const { return false; } bool IsEmpty() const { return true; } };
 template<class... A> inline Unsupported Unsup_SetHoldFlags(A&&...) { NoteInertUse("SetHoldFlags"); return {}; }
-template<class... A> inline Unsupported Unsup_ClearHealthLink(A&&...) { NoteInertUse("ClearHealthLink"); return {}; }
 template<class... A> inline Unsupported Unsup_SetRememberedUnit(A&&...) { NoteInertUse("SetRememberedUnit"); return {}; }
-template<class... A> inline Unsupported Unsup_SetHealthLink(A&&...) { NoteInertUse("SetHealthLink"); return {}; }
 template<class... A> inline Unsupported Unsup_GetItemScriptItem(A&&...) { NoteInertUse("GetItemScriptItem"); return {}; }
 template<class... A> inline Unsupported Unsup_SwitchTarget(A&&...) { NoteInertUse("SwitchTarget"); return {}; }
 template<class... A> inline Unsupported Unsup_SetXYSpeed(A&&...) { NoteInertUse("SetXYSpeed"); return {}; }

@@ -1342,6 +1342,8 @@ void Unit::Kill(Unit* pVictim, SpellEntry const* spellProto, bool durabilityLoss
         if (pCreatureVictim->AI())
             pCreatureVictim->AI()->JustDied(this);
 
+        pCreatureVictim->HealthLinkOnDeath(this);           // drops the link; DEATH_KILLS kills the other side
+
         if (CreatureGroup* group = pCreatureVictim->GetCreatureGroup())
             group->OnMemberDied(pCreatureVictim);
 

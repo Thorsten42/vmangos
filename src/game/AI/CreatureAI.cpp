@@ -487,6 +487,10 @@ void CreatureAI::EnterEvadeMode()
         return;
     }
 
+    // the leash and the other evade paths come here without OnLeaveCombat; drop the link too
+    if (m_creature->HasHealthLink())
+        m_creature->ClearHealthLink();
+
     if (!m_creature->IsCharmed())
     {
         m_creature->RemoveAurasAtReset();
