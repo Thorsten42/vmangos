@@ -105,6 +105,7 @@ class ChaseMovementGenerator : public TargetedMovementGeneratorMedium<T, ChaseMo
     private:
         ShortTimeTracker m_spreadTimer{ 0 };
         ShortTimeTracker m_leashExtensionTimer{ 5000 };
+        ShortTimeTracker m_losRepathTimer{ 1000 };
         bool m_bIsSpreading = false;
         bool m_bCanSpread = true;
         uint8 m_uiSpreadAttempts = 0;

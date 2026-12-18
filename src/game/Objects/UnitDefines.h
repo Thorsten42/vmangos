@@ -471,6 +471,8 @@ static char const* UnitStateToString(uint32 state)
             return "No Broadcast to Others";
         case UNIT_STATE_AI_USES_MOVE_IN_LOS:
             return "AI Uses Move in LoS";
+        case UNIT_STATE_ALLOW_LOS_ATTACK:
+            return "Allow LoS Attack";
     }
     return "UNKNOWN";
 }
