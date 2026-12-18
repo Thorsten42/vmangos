@@ -416,7 +416,7 @@ struct boss_nefarianAI : ScriptedAI
         {
             b_Phase3 = true;
 
-            // trt A28: the bones rise by rows -- his yell, each drakonid's bones a construct -- where the
+            // the bones rise by rows -- his yell, each drakonid's bones a construct -- where the
             // world has their generic script; the C++ below raises them where it does not.
             static constexpr uint32 GENERIC_NEFARIAN_RAISES_BONES = 4690100;
             if (sGenericScripts.find(GENERIC_NEFARIAN_RAISES_BONES) != sGenericScripts.end())
@@ -707,9 +707,9 @@ struct spell_nefarian_corrupted_totems : public SpellScript
     }
 };
 
-// Tortoise boss_nefarian.cpp:725. Shadow Flame (22539 and the 22972-22985 effects of the dragonkin breath): on every
-// script effect, not just the last one, so that a player cannot dodge the last triggered spell. Onyxia Scale Cloak
-// (22683) protects; anyone else is hit by the 22682 burn.
+// Shadow Flame (22539 and the 22972-22985 effects of the dragonkin breath): on every script effect, not just the last
+// one, so that a player cannot dodge the last triggered spell. Onyxia Scale Cloak (22683) protects; anyone else is hit
+// by the 22682 burn.
 struct spell_shadow_flame_script : public SpellScript
 {
     bool OnEffectExecute(Spell* spell, SpellEffectIndex effIdx) const override
@@ -724,8 +724,8 @@ struct spell_shadow_flame_script : public SpellScript
     }
 };
 
-// Tortoise boss_nefarian.cpp:741. 23397 Nefarian's Warrior Class Call: a berserker stance that holds the target in it.
-// No other shapeshift can be cast while it lasts; when it ends the target goes back to the regular Berserker Stance (2458).
+// 23397 Nefarian's Warrior Class Call: a berserker stance that holds the target in it. No other shapeshift can be
+// cast while it lasts; when it ends the target goes back to the regular Berserker Stance (2458).
 struct spell_nefarian_warrior_call : public AuraScript
 {
     bool BlocksShapeshift(Aura* /*aura*/) override { return true; }
@@ -736,13 +736,13 @@ struct spell_nefarian_warrior_call : public AuraScript
     }
 };
 
-// Tortoise boss_nefarian.cpp:753. 23410 Wild Magic (the mage call's Nefarian-side aura): a periodic aura with no
-// triggered spell; the script owns it so the core does not log "not handled custom case" on every tick.
+// 23410 Wild Magic (the mage call's Nefarian-side aura): a periodic aura with no triggered spell; it has no effect of its own,
+// the script owns it so the core does not log "not handled custom case" on every tick.
 struct spell_nefarian_wild_magic : public AuraScript
 {
 };
 
-// Tortoise boss_nefarian.cpp:758. 23603 Nefarian's Mage Class Call: a polymorph into one of three random forms.
+// 23603 Nefarian's Mage Class Call: a polymorph into one of three random forms.
 struct spell_nefarian_mage_call : public AuraScript
 {
     bool OnTransformDisplay(Aura* /*aura*/, uint32& displayId, float& /*scale*/) override

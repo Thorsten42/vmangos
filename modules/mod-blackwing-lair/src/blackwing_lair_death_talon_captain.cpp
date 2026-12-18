@@ -1,5 +1,4 @@
-// The Death Talon Captain and Seethers, taken out of boss_vaelastrasz.cpp: they go to mod-blackwing-lair and
-// their rows, while Vaelastrasz (his quest binds the instance) stays in the core (trt A28 second pass, AM1).
+// The Death Talon Captain and Seethers.
 #include "scriptPCH.h"
 #include "blackwing_lair.h"
 

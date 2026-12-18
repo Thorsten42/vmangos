@@ -24,6 +24,8 @@ EndScriptData */
 #include "scriptPCH.h"
 #include "blackwing_lair.h"
 
+#include <algorithm>
+
 namespace mod_blackwing_lair
 {
 
@@ -338,7 +340,9 @@ struct boss_chromaggusAI : public ScriptedAI
                     // Cast affliction
                     if (DoCastSpellIfCan(afflictionTarget, m_uiSpellAfflict, CF_TRIGGERED) == CAST_OK)
                     {
-                        if (m_uiSpellAfflict == SPELL_BROODAF_RED && afflictionTarget->GetTypeId() == TYPEID_PLAYER)
+                        // One entry per player: the 11-15 random picks hit one player more than once, and every entry is one Chroma Heal at that player's death (rows: one red mark per player)
+                        if (m_uiSpellAfflict == SPELL_BROODAF_RED && afflictionTarget->GetTypeId() == TYPEID_PLAYER
+                                && std::find(m_lRedAfflictionPlayerGUID.begin(), m_lRedAfflictionPlayerGUID.end(), afflictionTarget->GetObjectGuid()) == m_lRedAfflictionPlayerGUID.end())
                             m_lRedAfflictionPlayerGUID.push_back(afflictionTarget->GetObjectGuid());
                     }
                     // Chromatic mutation if target is effected by all afflictions
