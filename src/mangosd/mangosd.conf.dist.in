@@ -2531,6 +2531,28 @@ GM.WhisperingTo = 2
 GM.InGMList.Level = 3
 GM.InWhoList.Level = 3
 GM.LogTrade = 1
+
+# ServerTrace.Enable. Read only when the module mod-lab is loaded; without it the key is ignored.
+#                      Write a TSV trace of the script steps, CreatureEventAI, NPC spells and auras,
+#                      combat state and boss threat of every dungeon and raid instance, one file per instance.
+#                      Off by default; `.trace on` / `.trace off` switch it while the server runs.
+#                      `.reload config` can switch it on but never switches it off: a trace started with
+#                      `.trace on` survives a reload whatever this key says.
+#                      Default: 0 - off
+#                      1 - on
+
+ServerTrace.Enable = 0
+
+# ServerTrace.Dir. Optional. The directory of the trace files.
+#                      Default: <LogsDir>/trace/
+
+# ServerTrace.Dir =
+
+# ServerTrace.BossEntries. Optional. Comma separated creature entries that count as bosses besides the world bosses and
+#                      the creatures with the instance bind extra flag.
+#                      Default: none
+
+ServerTrace.BossEntries =
 GM.StartLevel = 1
 GM.LowerSecurity = 0
 GM.CreditOnDie = 1

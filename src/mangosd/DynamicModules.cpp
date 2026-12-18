@@ -2,6 +2,7 @@
 
 #include "Log.h"
 #include "ModulesScriptLoader.h"
+#include "ServerTraceTest.h"
 #include "McmModuleInfo.h"
 #include "McmGate.h"
 #include "abi_layout.h"
@@ -24,6 +25,9 @@
 #include <string>
 #include <vector>
 
+#ifndef MCM_ENABLED_MODULES
+#define MCM_ENABLED_MODULES ""
+#endif
 #ifndef MCM_DYNAMIC_MODULES
 #define MCM_DYNAMIC_MODULES ""
 #endif
@@ -475,12 +479,18 @@ void AddConfiguredModulesScripts()
     if (std::strstr(McmToolchainTag(), "-mt") && !GetDynamicModuleNames().empty())
     {
         sLog.Out(LOG_BASIC, LOG_LVL_ERROR, "MCM: this core is built with the static CRT (%s): dynamic modules are not loaded.", McmToolchainTag());
+        ServerTrace::NoteModules(MCM_ENABLED_MODULES, MCM_DYNAMIC_MODULES, {});
         return;
     }
 
     std::vector<std::string> const moduleNames = GetDynamicModuleNames();
+    std::vector<std::string> loaded;
     for (std::string const& moduleName : moduleNames)
-        LoadDynamicModule(moduleName, true);
+        if (LoadDynamicModule(moduleName, true))
+            loaded.push_back(moduleName);
+
+    // what .trace state reports as the modules (stored whatever the test gate says; prints nothing)
+    ServerTrace::NoteModules(MCM_ENABLED_MODULES, MCM_DYNAMIC_MODULES, loaded);
 }
 
 // MCM: called by the world before the tables the extensions translate are read. Opens the dynamic modules and runs their optional

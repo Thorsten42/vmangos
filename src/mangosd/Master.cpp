@@ -525,6 +525,7 @@ void Master::clearOnlineAccounts()
 
 #include "ObjectAccessor.h"
 #include "Language.h"
+#include "ServerTrace.h"
 void CreateCrashDump()
 {
 #ifndef WIN32
@@ -567,6 +568,7 @@ void Master::_OnSignal(int s)
 
             // Log crash stack
             sLog.Out(LOG_BASIC, LOG_LVL_MINIMAL, "Received SIGSEGV");
+            ServerTrace::EmergencyFlush();
             MaNGOS::Errors::PrintStacktrace();
 
             if (anticrashOptions & ANTICRASH_GENERATE_COREDUMP)

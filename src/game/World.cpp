@@ -90,6 +90,8 @@
 #include <chrono>
 #include "ScriptObjects.h"
 #include "Mcm/McmExtensions.h"
+#include "ServerTrace.h"
+#include "ServerTraceTest.h"
 
 INSTANTIATE_SINGLETON_1(World);
 
@@ -1264,6 +1266,9 @@ void World::LoadConfigSettings(bool reload)
     sLog.InitSmartlogEntries(sConfig.GetStringDefault("Smartlog.ExtraEntries", ""));
     sLog.InitSmartlogGuids(sConfig.GetStringDefault("Smartlog.ExtraGuids", ""));
 
+    // the lab module's trace dir, boss list and test gate from the conf (nothing without the module)
+    ServerTrace::OnConfig();
+
     ScriptRegistry<WorldScript>::ForEachEnabledHook(WORLDHOOK_ON_AFTER_CONFIG_LOAD, [&](WorldScript* script)
     {
         script->OnAfterConfigLoad(reload);
@@ -2081,6 +2086,7 @@ void World::Update(uint32 diff)
         // <li> Handle session updates
         uint32 updateSessionsTime = WorldTimer::getMSTime();
         UpdateSessions(diff);
+        if (ServerTrace::TestOn()) ServerTrace::TestTick(diff); // the scenes of .trace scene, between the sessions and the maps
         updateSessionsTime = WorldTimer::getMSTimeDiffToNow(updateSessionsTime);
         if (getConfig(CONFIG_UINT32_PERFLOG_SLOW_SESSIONS_UPDATE) && updateSessionsTime > getConfig(CONFIG_UINT32_PERFLOG_SLOW_SESSIONS_UPDATE))
             sLog.Out(LOG_PERFORMANCE, LOG_LVL_MINIMAL, "Update sessions: %ums", updateSessionsTime);
@@ -2908,7 +2914,12 @@ void World::UpdateSessions(uint32 diff)
         WorldSession* pSession = itr->second;
         WorldSessionFilter updater(pSession);
 
-        if (!pSession->Update(updater))
+        bool sessionAlive;
+        {
+            ServerTrace::MapTag const mapTag(pSession->GetPlayer());    // GM commands and the worldport ack run here
+            sessionAlive = pSession->Update(updater);
+        }
+        if (!sessionAlive)
         {
             if (pSession->PlayerLoading())
                 sLog.Out(LOG_BASIC, LOG_LVL_MINIMAL, "[CRASH] World::UpdateSession attempt to delete session %u loading a player.", pSession->GetAccountId());
