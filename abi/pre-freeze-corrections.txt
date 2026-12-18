@@ -1,0 +1,6 @@
+# Pre-freeze layout corrections: <class> <minor> <reason>
+# A MAJOR layout finding for <class> is reported as a minor 'pre-freeze correction' when <minor> is the new MCM_API_MINOR.
+# abi_diff refuses this file once tag mcm-api-1.0 or abi/FROZEN exists; delete the entries at the tag.
+CreatureEventAI 70 EventAI flags width and spaced queue, equal to the reference core
+CreatureEventAIHolder 70 EventAI flags width and spaced queue, equal to the reference core
+CreatureEventAI_Event 70 EventAI flags width and spaced queue, equal to the reference core
