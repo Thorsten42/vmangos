@@ -174,6 +174,7 @@ enum CreatureFlagsExtra
     CREATURE_FLAG_EXTRA_NO_TARGET                    = 0x00020000, // 131072   Creature is passive and does not acquire targets
     CREATURE_FLAG_EXTRA_ONLY_VISIBLE_TO_FRIENDLY     = 0x00040000, // 262144   Creature can only be seen by friendly units
     CREATURE_FLAG_EXTRA_CAN_ASSIST                   = 0x00080000, // 524288   CREATURE_TYPEFLAGS_CAN_ASSIST from TBC
+    CREATURE_FLAG_EXTRA_EVENTAI_AT_CONTROL           = 0x80000000, // 2147483648 An EventAI creature keeps its AI under possess/charm, pauses its events and only melees while held (the reference core numbers this bit 0x100, which is GIGANTIC_AOI here; the import moves it)
 };
 
 enum CreatureImmunityFlags
