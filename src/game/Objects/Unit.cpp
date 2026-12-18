@@ -11513,7 +11513,7 @@ float Unit::GetMaxChaseDistance(Unit const* victim) const
 {
     if (m_casterChaseDistance > 1.0f)
         return m_casterChaseDistance + GetCombatReach() + victim->GetCombatReach();
-    return GetCombatReachToTarget(victim, false, 0.0f, true);
+    return GetMeleeReach() + BASE_MELEERANGE_OFFSET;
 }
 
 void Unit::RestoreMovement()
