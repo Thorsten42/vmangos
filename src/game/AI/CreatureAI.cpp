@@ -225,7 +225,7 @@ SpellCastResult CreatureAI::DoCastSpellIfCanImpl(Unit* pTarget, uint32 uiSpell, 
 
     // The cast goes straight to the spell: the flag checks of the spell-list path (fleeing, immune target, melee range,
     // dismount, guardian count) apply to spell lists only, and the cast is reported as done.
-    m_creature->CastSpell(pTarget, pSpell, (uiCastFlags & CF_TRIGGERED) != 0);
+    m_creature->CastSpell(pTarget, pSpell, (uiCastFlags & CF_TRIGGERED) != 0, nullptr, nullptr, ObjectGuid(), nullptr, nullptr, (uiCastFlags & CF_IGNORE_LOS) != 0);
     return SPELL_CAST_OK;
 }
 

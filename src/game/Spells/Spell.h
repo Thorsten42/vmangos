@@ -605,6 +605,10 @@ class Spell
         std::vector<SpellEntry const*> m_preCastSpells;     // cast by the caster on each target at spell hit before the effects apply
         bool m_forceConsumeItem = false;                    // set by a script: TakeCastItem destroys the cast item
         bool m_bIsBeingCancelled = false;                   // cancel() is finishing the spell (the server trace names the end "cancel")
+        bool m_IsIgnoreLOS = false;                         // CF_IGNORE_LOS: CheckCast skips the line of sight test of the unit target
+    public:
+        void SetIgnoreLOS(bool ignore) { m_IsIgnoreLOS = ignore; }
+        bool IsIgnoreLOS() const { return m_IsIgnoreLOS; }
 };
 
 enum ReplenishType

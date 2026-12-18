@@ -2243,6 +2243,11 @@ SpellCastResult SpellCaster::CastSpell(SpellCaster* pTarget, uint32 spellId, boo
 
 SpellCastResult SpellCaster::CastSpell(SpellCaster* pTarget, SpellEntry const* spellInfo, bool triggered, Item* castItem, Aura* triggeredByAura, ObjectGuid originalCaster, SpellEntry const* triggeredBy, SpellEntry const* triggeredByParent)
 {
+    return CastSpell(pTarget, spellInfo, triggered, castItem, triggeredByAura, originalCaster, triggeredBy, triggeredByParent, false);
+}
+
+SpellCastResult SpellCaster::CastSpell(SpellCaster* pTarget, SpellEntry const* spellInfo, bool triggered, Item* castItem, Aura* triggeredByAura, ObjectGuid originalCaster, SpellEntry const* triggeredBy, SpellEntry const* triggeredByParent, bool bCanIgnoreLOS)
+{
     if (!spellInfo)
     {
         if (triggeredByAura)
@@ -2293,6 +2298,7 @@ SpellCastResult SpellCaster::CastSpell(SpellCaster* pTarget, SpellEntry const* s
             targets.setSource(caster->GetPositionX(), caster->GetPositionY(), caster->GetPositionZ());
 
     spell->SetCastItem(castItem);
+    spell->SetIgnoreLOS(bCanIgnoreLOS);
     return spell->prepare(std::move(targets), triggeredByAura);
 }
 
