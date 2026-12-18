@@ -30,9 +30,7 @@ namespace mod_blackrock_spire
 enum
 {
     SPELL_SHOOT          = 16496,
-    SPELL_STUNBOMB       = 16497,
-    SPELL_HEALING_POTION = 15504,
-    SPELL_HOOKEDNET      = 15609
+    SPELL_STUNBOMB       = 16497
 };
 
 struct boss_quatermasterzigrisAI : public ScriptedAI
@@ -44,13 +42,11 @@ struct boss_quatermasterzigrisAI : public ScriptedAI
 
     uint32 m_uiShootTimer;
     uint32 m_uiStunBombTimer;
-    bool m_bPulledByPet;
 
     void Reset() override
     {
         m_uiShootTimer = 1000;
         m_uiStunBombTimer = 16000;
-        m_bPulledByPet = false;
     }
 
     void UpdateAI(const uint32 uiDiff) override
@@ -59,7 +55,7 @@ struct boss_quatermasterzigrisAI : public ScriptedAI
         if (!m_creature->SelectHostileTarget() || !m_creature->GetVictim())
             return;
 
-        if (m_bPulledByPet || (m_creature->GetPositionZ() < 50.0f)/* || (m_creature->GetPositionZ > 100.0f)*/) // Anti-Exploit: His position is approx at 87.0f be default, make a large leeway
+        if ((m_creature->GetPositionZ() < 50.0f)/* || (m_creature->GetPositionZ > 100.0f)*/) // Anti-Exploit: His position is approx at 87.0f be default, make a large leeway
         {
             EnterEvadeMode();
             return;

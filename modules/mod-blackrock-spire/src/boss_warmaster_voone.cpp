@@ -48,7 +48,7 @@ struct boss_warmastervooneAI : public ScriptedAI
     uint32 m_mortalStrikeTimer;
     uint32 m_pummelTimer;
     uint32 m_throwAxeTimer;
-    uint32 m_axesThrownCount;
+    uint32 m_axesThrownCount = 0;              // read by the first Reset() in the constructor
 
     void Reset() override
     {
@@ -58,6 +58,9 @@ struct boss_warmastervooneAI : public ScriptedAI
         m_mortalStrikeTimer = 12000;
         m_pummelTimer = 32000;
         m_throwAxeTimer = urand(10000, 30000);
+        // An evade after a throw: his axes back (his template's equipment), as the rows' 923714.
+        if (m_axesThrownCount)
+            m_creature->LoadEquipment(m_creature->GetCreatureInfo()->equipment_id, true);
         m_axesThrownCount = 0;
     }
 
@@ -91,43 +94,45 @@ struct boss_warmastervooneAI : public ScriptedAI
         if (!m_creature->SelectHostileTarget() || !m_creature->GetVictim())
             return;
 
+        // The five timers below re-arm only when the cast started: behind a Throw Axe cast in the same update a cast fails with
+        // CAST_FAIL_IS_CASTING and is tried again on the next update.
         //m_snapKickTimer
         if (m_snapKickTimer < diff)
         {
-            DoCastSpellIfCan(m_creature->GetVictim(), SPELL_SNAPKICK);
-            m_snapKickTimer = 6000;
+            if (DoCastSpellIfCan(m_creature->GetVictim(), SPELL_SNAPKICK) == CAST_OK)
+                m_snapKickTimer = 6000;
         }
         else m_snapKickTimer -= diff;
 
         //m_cleaveTimer
         if (m_cleaveTimer < diff)
         {
-            DoCastSpellIfCan(m_creature->GetVictim(), SPELL_CLEAVE);
-            m_cleaveTimer = 12000;
+            if (DoCastSpellIfCan(m_creature->GetVictim(), SPELL_CLEAVE) == CAST_OK)
+                m_cleaveTimer = 12000;
         }
         else m_cleaveTimer -= diff;
 
         //m_uppercutTimer
         if (m_uppercutTimer < diff)
         {
-            DoCastSpellIfCan(m_creature->GetVictim(), SPELL_UPPERCUT);
-            m_uppercutTimer = 14000;
+            if (DoCastSpellIfCan(m_creature->GetVictim(), SPELL_UPPERCUT) == CAST_OK)
+                m_uppercutTimer = 14000;
         }
         else m_uppercutTimer -= diff;
 
         //m_mortalStrikeTimer
         if (m_mortalStrikeTimer < diff)
         {
-            DoCastSpellIfCan(m_creature->GetVictim(), SPELL_MORTALSTRIKE);
-            m_mortalStrikeTimer = 10000;
+            if (DoCastSpellIfCan(m_creature->GetVictim(), SPELL_MORTALSTRIKE) == CAST_OK)
+                m_mortalStrikeTimer = 10000;
         }
         else m_mortalStrikeTimer -= diff;
 
         //m_pummelTimer
         if (m_pummelTimer < diff)
         {
-            DoCastSpellIfCan(m_creature->GetVictim(), SPELL_PUMMEL);
-            m_pummelTimer = 16000;
+            if (DoCastSpellIfCan(m_creature->GetVictim(), SPELL_PUMMEL) == CAST_OK)
+                m_pummelTimer = 16000;
         }
         else m_pummelTimer -= diff;
 

@@ -65,7 +65,7 @@ struct boss_pyroguard_emberseerAI : public ScriptedAI
     uint32 m_uiFlameBuffetTimer;
     uint32 m_uiPyroBlastTimer;
 
-    std::set<Player*> m_summoners;
+    std::set<ObjectGuid> m_summoners;     // guids, not Player*: a player who logs out or leaves after a wipe must not stay as a pointer
 
     // NOSTALRIUS
     bool m_initialized;
@@ -120,27 +120,33 @@ struct boss_pyroguard_emberseerAI : public ScriptedAI
     {
         if (!m_pInstance)
             return;
-        std::set<Player*>::iterator it;
+        std::set<ObjectGuid>::iterator it;
         GameObject* pGo = m_creature->GetMap()->GetGameObject(m_pInstance->GetData64(GO_BLACKROCK_ALTAR));
+        if (!pGo)                                   // the altar not (yet) in the map: no user to read
+            return;
         Map::PlayerList const &pl = m_creature->GetMap()->GetPlayers();
         for (const auto& it2 : pl)
         {
             Player* currPlayer = it2.getSource();
             if (currPlayer)
             {
-                it = m_summoners.find(currPlayer);
+                it = m_summoners.find(currPlayer->GetObjectGuid());
                 bool isUsing = pGo->HasUniqueUser(currPlayer);
                 if (isUsing && it == m_summoners.end())
-                    m_summoners.insert(currPlayer);
+                    m_summoners.insert(currPlayer->GetObjectGuid());
                 else if (!isUsing && it != m_summoners.end())
-                    m_summoners.erase(currPlayer);
+                    m_summoners.erase(it);
             }
         }
     }
 
     void StartWarlocksCombat()
     {
-        std::set<Player*>::const_iterator itSummoners;
+        std::set<ObjectGuid>::const_iterator itSummoners;
+
+        // No instance, or no incarcerator found yet: an empty list would free him at once (AreAllWarlockDead).
+        if (!m_pInstance || canaliseurs.empty())
+            return;
 
         // The fight with the adds begins.
         m_pInstance->SetData(TYPE_EMBERSEER, SPECIAL);
@@ -156,7 +162,9 @@ struct boss_pyroguard_emberseerAI : public ScriptedAI
                 itSummoners = m_summoners.begin();
                 if (itSummoners != m_summoners.end())
                     std::advance(itSummoners, urand(0, m_summoners.size() - 1));
-                currCanaliseur->AI()->AttackStart(*itSummoners);
+                if (itSummoners != m_summoners.end())      // an empty set is end(): never dereference it
+                    if (Player* pSummoner = m_creature->GetMap()->GetPlayer(*itSummoners))
+                        currCanaliseur->AI()->AttackStart(pSummoner);
             }
         }
         m_encaged = false;
@@ -243,25 +251,36 @@ struct boss_pyroguard_emberseerAI : public ScriptedAI
             m_pInstance->SetData(TYPE_EMBERSEER, DONE);
     }
 
-    void JustReachedHome() override
+    // The encounter failed: the incarcerators back, the cage again, the altar usable again.
+    void EncageAgain()
     {
-        if (m_pInstance)
-            m_pInstance->SetData(TYPE_EMBERSEER, FAIL);
+        m_summoners.clear();
+        // An incarcerator still fighting (the add phase failed as the first one came home) goes home too:
+        // its UpdateAI picks no targets outside SPECIAL, so it would stay in combat, made immune below.
+        for (const auto& guid : canaliseurs)
+            if (Creature* pCanaliser = m_creature->GetMap()->GetCreature(guid))
+                if (pCanaliser->IsAlive() && pCanaliser->IsInCombat() && pCanaliser->AI())
+                    pCanaliser->AI()->EnterEvadeMode();
         RespawnAddWarlocks();
         m_encaged = true;
         if (!m_creature->HasAura(SPELL_SELF_CAGE))
             m_creature->CastSpell(m_creature, SPELL_SELF_CAGE, false);
     }
 
+    void JustReachedHome() override
+    {
+        if (m_pInstance)
+            m_pInstance->SetData(TYPE_EMBERSEER, FAIL);
+        EncageAgain();
+    }
+
     void UpdateAI(const uint32 uiDiff) override
     {
         if (!m_pInstance)
             return;
+        // Until the incarcerators are found (their grid may load after him), look again each update.
         if (!m_initialized)
-        {
-            Initialize();
-            m_initialized = true;
-        }
+            m_initialized = Initialize();
         // Return since we have no target
         if (m_encaged)
         {
@@ -270,6 +289,12 @@ struct boss_pyroguard_emberseerAI : public ScriptedAI
         }
         if (m_bossLocked)
         {
+            // A wipe in the add phase: an incarcerator home failed the encounter (npc_geolier_main_noireAI).
+            if (m_pInstance->GetData(TYPE_EMBERSEER) == FAIL)
+            {
+                EncageAgain();
+                return;
+            }
             if (AreAllWarlockDead())
             {
                 m_bossLocked = false;
@@ -282,11 +307,13 @@ struct boss_pyroguard_emberseerAI : public ScriptedAI
         if (!m_creature->SelectHostileTarget() || !m_creature->GetVictim())
             return;
 
+        // The three timers below re-arm only when the cast started (the spells are instant, so
+        // IS_CASTING cannot block them today).
         // FireNova Timer
         if (m_uiFireNovaTimer < uiDiff)
         {
-            DoCastSpellIfCan(m_creature, SPELL_FIRENOVA);
-            m_uiFireNovaTimer = 6000;
+            if (DoCastSpellIfCan(m_creature, SPELL_FIRENOVA) == CAST_OK)
+                m_uiFireNovaTimer = 6000;
         }
         else
             m_uiFireNovaTimer -= uiDiff;
@@ -294,8 +321,8 @@ struct boss_pyroguard_emberseerAI : public ScriptedAI
         // FlameBuffet Timer
         if (m_uiFlameBuffetTimer < uiDiff)
         {
-            DoCastSpellIfCan(m_creature, SPELL_FLAMEBUFFET);
-            m_uiFlameBuffetTimer = 14000;
+            if (DoCastSpellIfCan(m_creature, SPELL_FLAMEBUFFET) == CAST_OK)
+                m_uiFlameBuffetTimer = 14000;
         }
         else
             m_uiFlameBuffetTimer -= uiDiff;
@@ -304,8 +331,10 @@ struct boss_pyroguard_emberseerAI : public ScriptedAI
         if (m_uiPyroBlastTimer < uiDiff)
         {
             if (Unit* pTarget = m_creature->SelectAttackingTarget(ATTACKING_TARGET_RANDOM, 0))
-                DoCastSpellIfCan(pTarget, SPELL_PYROBLAST);
-            m_uiPyroBlastTimer += 15000;
+            {
+                if (DoCastSpellIfCan(pTarget, SPELL_PYROBLAST) == CAST_OK)
+                    m_uiPyroBlastTimer += 15000;
+            }
         }
         else
             m_uiPyroBlastTimer -= uiDiff;
@@ -355,6 +384,14 @@ struct npc_geolier_main_noireAI : public ScriptedAI
         m_uiEncageTimer = urand(5000, 40000);
         m_uiStrikeTimer = urand(2000, 12100);
         m_fled = false;
+    }
+
+    void JustReachedHome() override
+    {
+        // A wipe in the add phase: the first incarcerator home fails the encounter, Emberseer cages himself
+        // again (his UpdateAI) and the altar can be used again. Without it the encounter would stay SPECIAL.
+        if (m_pInstance && m_pInstance->GetData(TYPE_EMBERSEER) == SPECIAL)
+            m_pInstance->SetData(TYPE_EMBERSEER, FAIL);
     }
 
     void AttackStart(Unit *target) override

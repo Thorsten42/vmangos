@@ -159,6 +159,7 @@ instance_blackrock_spire::instance_blackrock_spire(Map* pMap) : ScriptedInstance
     m_uiGythGUID(0),
     m_uiInfiltratorGUID(0),
     m_uiDrakkisathGUID(0),
+    m_uiBeastGUID(0),
 
     m_uiEmberseerInDoorGUID(0),
     m_uiEmberseerCombatDoorGUID(0),
@@ -402,13 +403,13 @@ void instance_blackrock_spire::SetData(uint32 uiType, uint32 uiData)
             {
                 DoUseDoorOrButton(m_uiEmberseerCombatDoorGUID);
                 DoUseDoorOrButton(m_uiEmberseerOutDoorGUID);
-                DoUseDoorOrButton(m_uiEmberseerRune01GUID);
-                DoUseDoorOrButton(m_uiEmberseerRune02GUID);
-                DoUseDoorOrButton(m_uiEmberseerRune03GUID);
-                DoUseDoorOrButton(m_uiEmberseerRune04GUID);
-                DoUseDoorOrButton(m_uiEmberseerRune05GUID);
-                DoUseDoorOrButton(m_uiEmberseerRune06GUID);
-                DoUseDoorOrButton(m_uiEmberseerRune07GUID);
+                // His runes out: set, not toggled (the liberation lights them by SetGoState, emb's
+                // EventBossLiberation).
+                uint64 const aEmberseerRunes[] = { m_uiEmberseerRune01GUID, m_uiEmberseerRune02GUID, m_uiEmberseerRune03GUID,
+                    m_uiEmberseerRune04GUID, m_uiEmberseerRune05GUID, m_uiEmberseerRune06GUID, m_uiEmberseerRune07GUID };
+                for (uint64 runeGuid : aEmberseerRunes)
+                    if (GameObject* pRune = instance->GetGameObject(runeGuid))
+                        pRune->SetGoState(GO_STATE_READY);
             }
             m_auiEncounter[TYPE_EMBERSEER] = uiData;
             break;
@@ -419,6 +420,7 @@ void instance_blackrock_spire::SetData(uint32 uiType, uint32 uiData)
             // Don't set the same data twice
             if (m_auiEncounter[uiType] == uiData)
                 break;
+            m_auiEncounter[uiType] = uiData;            // before the restart's first line: GetSpeakerByEntry / JustDidDialogueStep read it
             // Combat door
             DoUseDoorOrButton(m_uiGythEntryDoorGUID);
             // Start event
@@ -515,12 +517,17 @@ void instance_blackrock_spire::OnCreatureDeath(Creature* pCreature)
                     DoScriptText(textId, pRend);
                 }
             }
+            if (!m_uiStadiumMobsAlive)                  // a death the count does not hold: the uint8 must not wrap
+                break;
             --m_uiStadiumMobsAlive;
             if (!m_uiStadiumMobsAlive && (m_uiStadiumWaves == MAX_STADIUM_WAVES))
                 DoSendNextStadiumWave();
             break;
         case NPC_GYTH:
         case NPC_REND_BLACKHAND:
+            // only the stadium's own (summoned) Gyth and Rend count, as the waves; and the count never wraps
+            if (!pCreature->IsTemporarySummon() || !m_uiStadiumMobsAlive)
+                break;
             --m_uiStadiumMobsAlive;
             if (m_uiStadiumMobsAlive == 0)
                 StartNextDialogueText(SAY_NEFARIUS_VICTORY);
@@ -548,6 +555,10 @@ void instance_blackrock_spire::OnCreatureEvade(Creature* pCreature)
 
 Creature* instance_blackrock_spire::GetSpeakerByEntry(uint32 uiEntry)
 {
+    // A failed stadium: a line queued before the FAIL is not said (DialogueHelper has no stop; see JustDidDialogueStep).
+    if (m_auiEncounter[TYPE_STADIUM] == FAIL)
+        return nullptr;
+
     switch (uiEntry)
     {
         case NPC_LORD_VICTOR_NEFARIUS:
@@ -561,6 +572,11 @@ Creature* instance_blackrock_spire::GetSpeakerByEntry(uint32 uiEntry)
 
 void instance_blackrock_spire::JustDidDialogueStep(int32 iEntry)
 {
+    // A failed stadium: a step queued before the FAIL does nothing (no wave timer, no spectators, no Gyth),
+    // so the dialogue runs out silently at its next untimed entry. A new start (IN_PROGRESS) restarts it.
+    if (m_auiEncounter[TYPE_STADIUM] == FAIL)
+        return;
+
     switch (iEntry)
     {
         case NPC_BLACKHAND_HANDLER:
@@ -974,7 +990,8 @@ GameObjectAI* GetAIgo_father_flame(GameObject *pGo)
 
 bool AreaTrigger_at_ubrs_the_beast(Player* pPlayer, AreaTriggerEntry const* pAt)
 {
-    if (pPlayer->IsDead())
+    // a GM walking in does not pull the Beast (as at_blackrock_spire)
+    if (pPlayer->IsDead() || pPlayer->IsGameMaster())
         return false;
 
     if (instance_blackrock_spire* pInstance = (instance_blackrock_spire*)pPlayer->GetInstanceData())
