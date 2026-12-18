@@ -82,6 +82,7 @@ struct boss_dark_reaverAI : public ScriptedAI
 
         Event_State = 0;
         LastHealthPercentage = 100;
+        Biggest_Hit = 0;
     }
 
     void Aggro(Unit *who) override
