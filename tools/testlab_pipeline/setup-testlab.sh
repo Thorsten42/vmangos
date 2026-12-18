@@ -351,6 +351,7 @@ values = {
     "CFG_GATE_BG": 1 if boolean(gates, "bg_safe_locs", True) else 0,
     "CFG_GATE_AT": 1 if boolean(gates, "areatrigger_scripts_bound", True) else 0,
     "CFG_GATE_CONF": 1 if boolean(gates, "conf_lab_keys", True) else 0,
+    "CFG_GATE_HEALTH": 1 if boolean(gates, "health_exact", True) else 0,
     "CFG_GATE_GSAI": 1 if boolean(gates, "generic_spell_ai", True) else 0,
     "CFG_GATE_LIVE": 1 if boolean(gates, "live_overlay", True) else 0,
     "CFG_GATE_BOOT_MAX_ERRORS": integer(gates, "boot_max_errors", -1),
@@ -1023,6 +1024,7 @@ print_install_plan() {
         [[ "$CFG_GATE_BG" == "1" ]] && gate_names+=("bg_safe_locs")
         [[ "$CFG_GATE_AT" == "1" ]] && gate_names+=("areatrigger_scripts_bound")
         [[ "$CFG_GATE_CONF" == "1" ]] && gate_names+=("conf_lab_keys")
+        [[ "$CFG_GATE_HEALTH" == "1" ]] && gate_names+=("health_exact")
         [[ "$CFG_GATE_BOOT" == "1" ]] && gate_names+=("boot_gate")
         lines+=("self-check gates: $(join_by ', ' "${gate_names[@]}") (any FAIL stops before the start)")
     fi
@@ -1310,7 +1312,7 @@ test_db_tools_present() {
     local tools_dir="$CFG_DB_DIR/tools/db"
     local needed=() missing=() name path
     if [[ "$CFG_WORLD_SOURCE" == "pipeline" ]]; then
-        needed+=(live_overlay.py convert_c0.py widen_to_source.py convert_run.py carry_src.py generic_spell_ai.py)
+        needed+=(live_overlay.py convert_c0.py widen_to_source.py convert_run.py carry_src.py generic_spell_ai.py health_multiplier.py)
     fi
     if [[ "$GATES_ON" == "1" ]]; then
         for name in bg_safe_locs.py areatrigger_scripts_bound.py boot_gate.py carry_src.py generic_spell_ai.py; do
@@ -1740,26 +1742,31 @@ sync_core_migrations() {
     if [[ ! -d "$dir" ]]; then
         return 0
     fi
-    local applied_ids f base ts
-    if ! applied_ids="$(mysql_run "$DB_WORLD" -N -B -e "SELECT id FROM \`migrations\`" 2>/dev/null)"; then
-        die "Failed checking core migrations in $DB_WORLD"
-    fi
-    for f in "$dir"/*_world.sql; do
-        [[ -f "$f" ]] || continue
-        base="$(basename "$f")"
-        ts="${base%%_*}"
-        [[ "$ts" =~ ^[0-9]{14}$ ]] || continue
-        if printf '%s\n' "$applied_ids" | grep -qx "$ts"; then
-            continue
+    # world -> $DB_WORLD, characters -> $DB_CHARACTERS: same id order, same recorded-id check.
+    local pair suffix db applied_ids f base ts
+    for pair in "world:$DB_WORLD" "characters:$DB_CHARACTERS"; do
+        suffix="${pair%%:*}"
+        db="${pair#*:}"
+        if ! applied_ids="$(mysql_run "$db" -N -B -e "SELECT id FROM \`migrations\`" 2>/dev/null)"; then
+            die "Failed checking core migrations in $db"
         fi
-        note "Applying core migration $base..."
-        if ! mysql_run "$DB_WORLD" < "$f"; then
-            die "Failed applying core migration $base to $DB_WORLD"
-        fi
-        if [[ "$(mysql_value "$DB_WORLD" "SELECT COUNT(*) FROM \`migrations\` WHERE id='$ts'")" == "0" ]]; then
-            die "Core migration $base did not record id $ts in the migrations table."
-        fi
-        applied_ids="$applied_ids"$'\n'"$ts"
+        for f in "$dir"/*_"$suffix".sql; do
+            [[ -f "$f" ]] || continue
+            base="$(basename "$f")"
+            ts="${base%%_*}"
+            [[ "$ts" =~ ^[0-9]{14}$ ]] || continue
+            if printf '%s\n' "$applied_ids" | grep -qx "$ts"; then
+                continue
+            fi
+            note "Applying core migration $base to $db..."
+            if ! mysql_run "$db" < "$f"; then
+                die "Failed applying core migration $base to $db"
+            fi
+            if [[ "$(mysql_value "$db" "SELECT COUNT(*) FROM \`migrations\` WHERE id='$ts'")" == "0" ]]; then
+                die "Core migration $base did not record id $ts in the migrations table of $db."
+            fi
+            applied_ids="$applied_ids"$'\n'"$ts"
+        done
     done
 }
 
@@ -2021,7 +2028,7 @@ invoke_world_pipeline() {
     local package_files=() name
     mapfile -t package_files < <(rows_package_files)
     local pre_names=(00_schema.sql 10_conditions.sql 20_generic_scripts.sql 30_hook_tables.sql)
-    local overlay_names=(40_references.sql 45_condition_content.sql 46_script_tables.sql 47_legacy_shadow_rows.sql 48_vmangos_parity_flags.sql 53_raid_script_name_shadow.sql 90_state.sql)
+    local overlay_names=(40_references.sql 45_condition_content.sql 46_script_tables.sql 47_legacy_shadow_rows.sql 48_vmangos_parity_flags.sql 53_raid_script_name_shadow.sql 55_deal_damage_kill_datalong.sql 56_creature_ai_missing_conditions.sql 60_stock_conditions_repointed.sql 90_state.sql)
     note "4/8 rows package schema layers (00-30)"
     for name in "${pre_names[@]}"; do
         mysql_file "$WORK_TARGET" "$import_dir/$name"
@@ -2044,6 +2051,9 @@ invoke_world_pipeline() {
         mysql_file "$WORK_TARGET" "$import_dir/$name"
         note "  package follow-up $name"
     done
+    # creature_template.health_multiplier: DOUBLE column + the float32 whose core product is exactly Tortoise's maximum health
+    # (a FLOAT column dumps with 6 digits). After the last creature_template writer, before carry_src; the reference is the staged source.
+    invoke_db_tool health_multiplier.py health-multiplier.log 0 apply --db "$WORK_TARGET" --ref-db "$WORK_SRCLIVE"
     note "7/8 carry_src apply (last write of the conversion) and the conversion gates"
     invoke_db_tool carry_src.py carry-apply.log 0 apply --source-db "$WORK_VM" --db "$WORK_TARGET"
     if [[ "$GATES_ON" == "1" ]]; then
@@ -2306,6 +2316,22 @@ invoke_server_gates() {
             add_gate_result "areatrigger_scripts_bound" "SKIP" "no C++ source folder under $CFG_SOURCE_DIR"
         else
             invoke_gate_tool "areatrigger_scripts_bound" areatrigger_scripts_bound.py gate-areatrigger-scripts-bound.log --db "$world" --source-roots "${at_roots[@]}"
+        fi
+    fi
+
+    if [[ "$CFG_GATE_HEALTH" == "1" ]]; then
+        # FAIL = a creature's maximum health (core formula over creature_classlevelstats and health_multiplier) differs from
+        # Tortoise's for a rank 3 / >= 100000 health row of health_exact_expected.tsv (health_exact.py; 50516 is excepted).
+        if [[ "$CFG_WORLD_SOURCE" == "stock" ]]; then
+            add_gate_result "health_exact" "SKIP" "stock world (no Tortoise creature data)"
+        else
+            ensure_run_dir
+            local hp_out hp_rc=0 hp_status="PASS"
+            hp_out="$(MYSQL_PWD="$CFG_DB_PASSWORD" "$PYTHON_BIN" "$SCRIPT_DIR/health_exact.py" --db "$world" --mysql "$MYSQL_BIN" \
+                --host "$CFG_DB_HOST" --port "$CFG_DB_PORT" --user "$CFG_DB_USER" 2>&1)" || hp_rc=$?
+            printf '%s\n' "$hp_out" > "$RUN_DIR/gate-health-exact.log"
+            (( hp_rc != 0 )) && hp_status="FAIL"
+            add_gate_result "health_exact" "$hp_status" "$(last_line "$hp_out")" "$RUN_DIR/gate-health-exact.log"
         fi
     fi
 
@@ -2916,10 +2942,16 @@ layout_server() {
 
     note "Note: Windows runtime DLLs (libeay32.dll, libmySQL.dll) are not staged on Linux."
 
-    local mangosd_template="$CFG_BUILD_DIR/src/mangosd/mangosd.conf.dist"
+    local mangosd_template="" t
+    for t in "$CFG_BUILD_DIR/src/mangosd/mangosd.conf.dist" \
+             "$CFG_BUILD_DIR/bin/Release/mangosd.conf.dist" \
+             "$CFG_SOURCE_DIR/bin/Release/mangosd.conf.dist" \
+             "$CFG_SOURCE_DIR/src/mangosd/mangosd.conf.dist"; do
+        if [[ -f "$t" ]]; then mangosd_template="$t"; break; fi
+    done
     local realmd_template="$CFG_SOURCE_DIR/src/realmd/realmd.conf.dist.in"
     if [[ ! -f "$mangosd_template" ]]; then
-        die "mangosd config template not found in build tree: $mangosd_template (run CMake configure without --no-build)."
+        die "mangosd config template not found (run CMake configure without --no-build). Tried: $CFG_BUILD_DIR/src/mangosd/mangosd.conf.dist; $CFG_BUILD_DIR/bin/Release/mangosd.conf.dist; $CFG_SOURCE_DIR/bin/Release/mangosd.conf.dist; $CFG_SOURCE_DIR/src/mangosd/mangosd.conf.dist"
     fi
     if [[ ! -f "$realmd_template" ]]; then
         die "realmd config template not found: $realmd_template"
@@ -3362,8 +3394,9 @@ run_build
 run_extraction
 prep_database
 layout_server
-invoke_server_gates
+# The realmlist row must exist before the boot gate: mangosd refuses to start with an unknown realm id.
 apply_logon_rows
+invoke_server_gates
 create_first_account
 
 if [[ "$CFG_START" == "1" && "$NO_START" == "0" ]]; then

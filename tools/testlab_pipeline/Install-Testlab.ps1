@@ -633,30 +633,37 @@ function Invoke-CoreMigrationSync {
     if (-not (Test-Path -LiteralPath $migrationsDir -PathType Container)) {
         return
     }
-    $worldDb = $Context.DbNames[0]
-    $existingResult = Invoke-MySql -Context $Context -Database $worldDb -Sql "SELECT id FROM migrations;"
-    $existing = @{}
-    foreach ($line in @($existingResult.StdOut -split "`r?`n")) {
-        $id = $line.Trim()
-        if ($id -ne "") {
-            $existing[$id] = $true
+    # world -> <prefix>, characters -> <prefix>_characters (DbNames order: world, characters, logon, logs).
+    # Files are <14-digit id>_<suffix>.sql; each is applied in id order when its id is not in that database's migrations
+    # table, and must record its id there. A characters database without a migrations table is an error, not a skip.
+    foreach ($target in @(@{ Suffix = "world"; Db = $Context.DbNames[0] }, @{ Suffix = "characters"; Db = $Context.DbNames[1] })) {
+        $db = $target.Db
+        $files = @(Get-ChildItem -LiteralPath $migrationsDir -Filter ("*_" + $target.Suffix + ".sql") -File | Sort-Object Name)
+        if ($files.Count -eq 0) { continue }
+        $existingResult = Invoke-MySql -Context $Context -Database $db -Sql "SELECT id FROM migrations;"
+        $existing = @{}
+        foreach ($line in @($existingResult.StdOut -split "`r?`n")) {
+            $id = $line.Trim()
+            if ($id -ne "") {
+                $existing[$id] = $true
+            }
         }
-    }
-    foreach ($file in @(Get-ChildItem -LiteralPath $migrationsDir -Filter "*_world.sql" -File | Sort-Object Name)) {
-        if ($file.Name -notmatch '^([0-9]{14})_world\.sql$') {
-            continue
+        foreach ($file in $files) {
+            if ($file.Name -notmatch ('^([0-9]{14})_' + $target.Suffix + '\.sql$')) {
+                continue
+            }
+            $ts = $Matches[1]
+            if ($existing.ContainsKey($ts)) {
+                continue
+            }
+            Write-Host ("Applying core migration {0} to {1}..." -f $file.Name, $db)
+            Invoke-MySql -Context $Context -Database $db -InputFile $file.FullName | Out-Null
+            $verify = Invoke-MySql -Context $Context -Database $db -Sql ("SELECT COUNT(*) FROM migrations WHERE id='" + (ConvertTo-SqlString $ts) + "';")
+            if ([int]($verify.StdOut.Trim()) -eq 0) {
+                throw ("Core migration {0} did not record id {1} in the migrations table of {2}." -f $file.Name, $ts, $db)
+            }
+            $existing[$ts] = $true
         }
-        $ts = $Matches[1]
-        if ($existing.ContainsKey($ts)) {
-            continue
-        }
-        Write-Host ("Applying core migration {0}..." -f $file.Name)
-        Invoke-MySql -Context $Context -Database $worldDb -InputFile $file.FullName | Out-Null
-        $verify = Invoke-MySql -Context $Context -Database $worldDb -Sql ("SELECT COUNT(*) FROM migrations WHERE id='" + (ConvertTo-SqlString $ts) + "';")
-        if ([int]($verify.StdOut.Trim()) -eq 0) {
-            throw ("Core migration {0} did not record id {1} in the migrations table." -f $file.Name, $ts)
-        }
-        $existing[$ts] = $true
     }
 }
 
@@ -995,6 +1002,7 @@ function Show-InstallPlan {
         if ($Context.GateBg) { [void]$gateNames.Add("bg_safe_locs") }
         if ($Context.GateAt) { [void]$gateNames.Add("areatrigger_scripts_bound") }
         if ($Context.GateConf) { [void]$gateNames.Add("conf_lab_keys") }
+        if ($Context.GateHealth) { [void]$gateNames.Add("health_exact") }
         if ($Context.GateBoot) { [void]$gateNames.Add("boot_gate") }
         [void]$lines.Add("self-check gates: " + (@($gateNames) -join ", ") + " (any FAIL stops before the start)")
     }
@@ -1202,6 +1210,7 @@ function Invoke-Preflight {
     $gateCarry = ConvertTo-ConfigBool -Value (Get-JsonValue $gatesCfg "carry_src" $null) -Default $true -Name "gates.carry_src"
     $gateBg = ConvertTo-ConfigBool -Value (Get-JsonValue $gatesCfg "bg_safe_locs" $null) -Default $true -Name "gates.bg_safe_locs"
     $gateAt = ConvertTo-ConfigBool -Value (Get-JsonValue $gatesCfg "areatrigger_scripts_bound" $null) -Default $true -Name "gates.areatrigger_scripts_bound"
+    $gateHealth = ConvertTo-ConfigBool -Value (Get-JsonValue $gatesCfg "health_exact" $null) -Default $true -Name "gates.health_exact"
     $gateConf = ConvertTo-ConfigBool -Value (Get-JsonValue $gatesCfg "conf_lab_keys" $null) -Default $true -Name "gates.conf_lab_keys"
     $gateGsai = ConvertTo-ConfigBool -Value (Get-JsonValue $gatesCfg "generic_spell_ai" $null) -Default $true -Name "gates.generic_spell_ai"
     $gateLive = ConvertTo-ConfigBool -Value (Get-JsonValue $gatesCfg "live_overlay" $null) -Default $true -Name "gates.live_overlay"
@@ -1328,6 +1337,7 @@ function Invoke-Preflight {
         GateBg                = $gateBg
         GateAt                = $gateAt
         GateConf              = $gateConf
+        GateHealth            = $gateHealth
         GateGsai              = $gateGsai
         GateLive              = $gateLive
         GateBootMaxErrors     = $gateBootMaxErrors
@@ -1853,7 +1863,7 @@ function Test-DbToolsPresent {
     }
     $needed = New-Object System.Collections.ArrayList
     if ($Context.WorldSource -ceq "pipeline") {
-        foreach ($name in @("live_overlay.py", "convert_c0.py", "widen_to_source.py", "convert_run.py", "carry_src.py", "generic_spell_ai.py")) {
+        foreach ($name in @("live_overlay.py", "convert_c0.py", "widen_to_source.py", "convert_run.py", "carry_src.py", "generic_spell_ai.py", "health_multiplier.py")) {
             [void]$needed.Add($name)
         }
     }
@@ -2131,7 +2141,7 @@ function Invoke-WorldPipeline {
 
     $packageFiles = @(Get-RowsPackageFiles -Context $Context)
     $preNames = @("00_schema.sql", "10_conditions.sql", "20_generic_scripts.sql", "30_hook_tables.sql")
-    $overlayNames = @("40_references.sql", "45_condition_content.sql", "46_script_tables.sql", "47_legacy_shadow_rows.sql", "48_vmangos_parity_flags.sql", "53_raid_script_name_shadow.sql", "90_state.sql")
+    $overlayNames = @("40_references.sql", "45_condition_content.sql", "46_script_tables.sql", "47_legacy_shadow_rows.sql", "48_vmangos_parity_flags.sql", "53_raid_script_name_shadow.sql", "55_deal_damage_kill_datalong.sql", "56_creature_ai_missing_conditions.sql", "60_stock_conditions_repointed.sql", "90_state.sql")
     Write-Host "4/8 rows package schema layers (00-30)"
     foreach ($name in $preNames) {
         Invoke-MySql -Context $Context -Database $work.Target -InputFile (Join-Path $importDir $name) | Out-Null
@@ -2155,6 +2165,9 @@ function Invoke-WorldPipeline {
         Invoke-MySql -Context $Context -Database $work.Target -InputFile $file.FullName | Out-Null
         Write-Host ("  package follow-up {0}" -f $file.Name)
     }
+    # creature_template.health_multiplier: DOUBLE column + the float32 whose core product is exactly Tortoise's maximum health
+    # (a FLOAT column dumps with 6 digits). After the last creature_template writer, before carry_src; the reference is the staged source.
+    Invoke-DbTool -Context $Context -Tool "health_multiplier.py" -ToolArgs @("apply", "--db", $work.Target, "--ref-db", $work.SrcLive) -LogName "health-multiplier.log" | Out-Null
     Write-Host "7/8 carry_src apply (last write of the conversion) and the conversion gates"
     Invoke-DbTool -Context $Context -Tool "carry_src.py" -ToolArgs @("apply", "--source-db", $work.Vm, "--db", $work.Target) -LogName "carry-apply.log" | Out-Null
     if ($Context.GatesEnabled) {
@@ -2390,6 +2403,22 @@ function Invoke-ServerGates {
             Add-GateResult -Context $Context -Name "areatrigger_scripts_bound" -Status "SKIP" -Detail ("no C++ source folder under " + $Context.SourceDir)
         } else {
             Invoke-GateTool -Context $Context -Name "areatrigger_scripts_bound" -Tool "areatrigger_scripts_bound.py" -ToolArgs (@("--db", $world, "--source-roots") + $atRoots) -LogName "gate-areatrigger-scripts-bound.log"
+        }
+    }
+
+    if ($Context.GateHealth) {
+        # FAIL = a creature's maximum health (core formula over creature_classlevelstats and health_multiplier) differs from
+        # Tortoise's for a rank 3 / >= 100000 health row of health_exact_expected.tsv (health_exact.py; 50516 is excepted).
+        if ($Context.WorldSource -ceq "stock") {
+            Add-GateResult -Context $Context -Name "health_exact" -Status "SKIP" -Detail "stock world (no Tortoise creature data)"
+        } else {
+            $hpGate = Join-Path $script:ScriptDir "health_exact.py"
+            $hpLog = "gate-health-exact.log"
+            $hpRes = Invoke-External -FilePath $Context.PythonExe -ArgumentItems @($hpGate, "--db", $world, "--mysql", $Context.MysqlExe, "--host", $Context.DbHost, "--port", [string]$Context.DbPort, "--user", $Context.DbUser) -Environment (Get-MySqlEnvironment -Context $Context) -AllowFailure
+            Write-Utf8Text -Path (Join-Path $runDir $hpLog) -Text $hpRes.Output
+            $hpStatus = "PASS"
+            if ($hpRes.ExitCode -ne 0) { $hpStatus = "FAIL" }
+            Add-GateResult -Context $Context -Name "health_exact" -Status $hpStatus -Detail (Get-LastLine -Text $hpRes.Output) -Log (Join-Path $runDir $hpLog)
         }
     }
 
@@ -2685,9 +2714,15 @@ function Invoke-ServerLayout {
     $sourceModulesRelease = Join-Path $Context.SourceDir "bin\modules\Release"
 
     foreach ($exeName in @("mangosd.exe", "realmd.exe")) {
-        $sourceExe = Join-Path $sourceRelease $exeName
-        if (-not (Test-Path -LiteralPath $sourceExe -PathType Leaf)) {
-            throw ("Core executable not found (build first, or omit -NoBuild): {0}" -f $sourceExe)
+        $tried = @(
+            (Join-Path $sourceRelease $exeName),
+            (Join-Path (Join-Path $Context.BuildDir "bin\Release") $exeName),
+            (Join-Path (Join-Path $Context.BuildDir "bin") $exeName),
+            (Join-Path (Join-Path $Context.BuildDir ("src\" + [IO.Path]::GetFileNameWithoutExtension($exeName) + "\Release")) $exeName)
+        )
+        $sourceExe = $tried | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -First 1
+        if (-not $sourceExe) {
+            throw ("Core executable {0} not found (build first, or omit -NoBuild). Tried: {1}" -f $exeName, ($tried -join "; "))
         }
         Copy-Item -LiteralPath $sourceExe -Destination $serverBin -Force
     }
@@ -2732,9 +2767,15 @@ function Invoke-ServerLayout {
 
     Copy-ModuleConfigs -Context $Context
 
-    $mangosdTemplate = Join-Path $Context.BuildDir "src\mangosd\mangosd.conf.dist"
-    if (-not (Test-Path -LiteralPath $mangosdTemplate -PathType Leaf)) {
-        throw ("mangosd config template not found in build tree: {0} (run CMake configure without -NoBuild)." -f $mangosdTemplate)
+    $templateTried = @(
+        (Join-Path $Context.BuildDir "src\mangosd\mangosd.conf.dist"),
+        (Join-Path $Context.BuildDir "bin\Release\mangosd.conf.dist"),
+        (Join-Path $Context.SourceDir "bin\Release\mangosd.conf.dist"),
+        (Join-Path $Context.SourceDir "src\mangosd\mangosd.conf.dist")
+    )
+    $mangosdTemplate = $templateTried | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -First 1
+    if (-not $mangosdTemplate) {
+        throw ("mangosd config template not found (run CMake configure without -NoBuild). Tried: {0}" -f ($templateTried -join "; "))
     }
     $realmdTemplate = Join-Path $Context.SourceDir "src\realmd\realmd.conf.dist.in"
     if (-not (Test-Path -LiteralPath $realmdTemplate -PathType Leaf)) {
@@ -3141,8 +3182,9 @@ function Invoke-Install {
     Invoke-Extraction -Context $Context
     Invoke-DatabasePrep -Context $Context
     Invoke-ServerLayout -Context $Context
-    Invoke-ServerGates -Context $Context
+    # The realmlist row must exist before the boot gate: mangosd refuses to start with an unknown realm id.
     Invoke-LogonRows -Context $Context
+    Invoke-ServerGates -Context $Context
     Invoke-FirstAccount -Context $Context
     Invoke-StartServers -Context $Context
 }
