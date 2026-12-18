@@ -35,6 +35,7 @@
 #include "ThreadPool.h"
 #include "ScriptObjects.h"
 #include "IO/Multithreading/CreateThread.h"
+#include "ServerTraceTest.h"
 
 typedef MaNGOS::ClassLevelLockable<MapManager, std::recursive_mutex> MapManagerLock;
 INSTANTIATE_SINGLETON_2(MapManager, MapManagerLock);
@@ -285,10 +286,18 @@ void MapManager::CreateNewInstancesForPlayers()
             MANGOS_ASSERT(pMapEntry->IsDungeon());
 
             DungeonMap* pMap = static_cast<DungeonMap*>(CreateInstance(dest.mapId, player));
-            if (pMap->CanEnter(player))
+            bool canEnter;
             {
-                pMap->ForceLoadGridsAroundPosition(dest.x, dest.y);
-                pMap->BindPlayerOrGroupOnEnter(player);
+                ServerTrace::MapTag const mapTag(pMap);     // the first bind of a new instance never passes DungeonMap::Add
+                canEnter = pMap->CanEnter(player);
+                if (canEnter)
+                {
+                    pMap->ForceLoadGridsAroundPosition(dest.x, dest.y);
+                    pMap->BindPlayerOrGroupOnEnter(player);
+                }
+            }
+            if (canEnter)
+            {
                 player->SendNewWorld();
             } 
             else
@@ -549,6 +558,8 @@ Map* MapManager::CreateInstance(uint32 id, Player* player)
         NewInstanceId = GenerateInstanceId();
         newlyGeneratedInstanceId = true;
         pNewMap = CreateDungeonMap(id, NewInstanceId);
+        if (ServerTrace::TestOn())
+            ServerTrace::NoteNewInstance(id, NewInstanceId);    // only a new id is "fresh"
     }
 
     //add a new map object into the registry

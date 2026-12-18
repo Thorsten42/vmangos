@@ -194,6 +194,7 @@ class CreatureAI
 
         // Attempts to cast a spell and returns the result.
         SpellCastResult DoCastSpellIfCan(Unit* pTarget, uint32 uiSpell, uint32 uiCastFlags = 0);
+        SpellCastResult DoCastSpellIfCanImpl(Unit* pTarget, uint32 uiSpell, uint32 uiCastFlags);
 
         // TrinityCore
         void DoCast(Unit* victim, uint32 spellId, bool triggered = false);

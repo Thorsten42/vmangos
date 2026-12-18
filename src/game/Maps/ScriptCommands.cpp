@@ -28,12 +28,16 @@
 #include "Group.h"
 #include "CreatureGroups.h"
 #include "Utilities/Random.h"
+#include "ServerTrace.h"
 
 // Script commands should return false by default.
 // If they return true the rest of the script is aborted.
 
 inline bool ShouldAbortScript(ScriptInfo const& script)
 {
+    // the step failed, whether or not it aborts the script (Map::ScriptsProcess reads this after the command)
+    if (ServerTrace::On())
+        ServerTrace::t_stepFailed = true;
     return (script.raw.data[4] & SF_GENERAL_ABORT_ON_FAILURE) != 0;
 }
 
@@ -1127,7 +1131,11 @@ bool Map::ScriptCommand_Evade(ScriptInfo const& script, WorldObject* source, Wor
     }
 
     if (pSource->AI() && pSource->IsAlive())
+    {
+        if (ServerTrace::On())
+            ServerTrace::Evade(pSource, "cmd33");
         pSource->AI()->EnterEvadeMode();
+    }
     else
         return ShouldAbortScript(script);
 
@@ -1443,7 +1451,7 @@ bool Map::ScriptCommand_SetPhase(ScriptInfo const& script, WorldObject* source, 
         return ShouldAbortScript(script);
     }
 
-    pAI->m_Phase = uiPhase;
+    pAI->SetPhase(uiPhase, "cmd44");
 
     return false;
 }
@@ -1470,11 +1478,11 @@ bool Map::ScriptCommand_SetPhaseRandom(ScriptInfo const& script, WorldObject* so
     uint32 phase4 = script.setPhaseRandom.phase[3];
 
     if (phase4)
-        pAI->m_Phase = RAND(phase1, phase2, phase3, phase4);
+        pAI->SetPhase(RAND(phase1, phase2, phase3, phase4), "cmd45");
     else if (phase3)
-        pAI->m_Phase = RAND(phase1, phase2, phase3);
+        pAI->SetPhase(RAND(phase1, phase2, phase3), "cmd45");
     else
-        pAI->m_Phase = RAND(phase1, phase2);
+        pAI->SetPhase(RAND(phase1, phase2), "cmd45");
 
     return false;
 }
@@ -1495,7 +1503,7 @@ bool Map::ScriptCommand_SetPhaseRange(ScriptInfo const& script, WorldObject* sou
     if (!pAI)
         return ShouldAbortScript(script);
 
-    pAI->m_Phase = urand(script.setPhaseRange.phaseMin, script.setPhaseRange.phaseMax);
+    pAI->SetPhase(urand(script.setPhaseRange.phaseMin, script.setPhaseRange.phaseMax), "cmd46");
 
     return false;
 }

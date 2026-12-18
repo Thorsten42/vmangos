@@ -27,6 +27,7 @@
 #include "ScriptMgr.h"
 #include "Group.h"
 #include "Utilities/Random.h"
+#include "ServerTrace.h"
 
 #include <unordered_set>
 
@@ -89,6 +90,16 @@ void CreatureAI::AttackStart(Unit* pVictim)
 }
 
 SpellCastResult CreatureAI::DoCastSpellIfCan(Unit* pTarget, uint32 uiSpell, uint32 uiCastFlags)
+{
+    uint32 forced = 0;
+    SpellCastResult const result = ServerTrace::CastFailTake(m_creature, uiSpell, true, forced) ? SpellCastResult(forced)
+                                   : DoCastSpellIfCanImpl(pTarget, uiSpell, uiCastFlags);
+    if (ServerTrace::On())
+        ServerTrace::CastTry(m_creature, pTarget, uiSpell, "ai", result);
+    return result;
+}
+
+SpellCastResult CreatureAI::DoCastSpellIfCanImpl(Unit* pTarget, uint32 uiSpell, uint32 uiCastFlags)
 {
     return m_creature->TryToCast(pTarget, uiSpell, uiCastFlags, 100);
 }
@@ -276,6 +287,8 @@ bool CreatureAI::UpdateVictim()
 
     if (m_creature->GetThreatManager().isThreatListEmpty())
     {
+        if (ServerTrace::On())
+            ServerTrace::Evade(m_creature, "threat_empty");
         EnterEvadeMode();
         return false;
     }

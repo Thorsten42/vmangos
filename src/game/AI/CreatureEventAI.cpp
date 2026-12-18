@@ -32,6 +32,7 @@
 #include "Map.h"
 #include "Utilities/Random.h"
 #include "Mcm/McmLab.h"
+#include "ServerTrace.h"
 
 bool CreatureEventAIHolder::UpdateRepeatTimer(Creature* creature, uint32 repeatMin, uint32 repeatMax)
 {
@@ -423,9 +424,15 @@ bool CreatureEventAI::ProcessEvent(CreatureEventAIHolder& pHolder, SpellCaster* 
 
     //Return if chance for event is not met
     if (pHolder.Event.event_chance <= rnd % 100)
+    {
+        if (ServerTrace::On())
+            ServerTrace::EventAI(m_creature, pActionInvoker, pHolder, "chance", -1, m_Phase);
         return false;
+    }
 
     bool scriptFailed = false;
+    int traceChosen = -1;                                   // the index of the random action
+    uint8 const tracePhase = m_Phase;                       // before the actions run (a SET_PHASE action changes m_Phase)
 
     //Process actions, normal case
     if (!(pHolder.Event.event_flags & EFLAG_RANDOM_ACTION))
@@ -460,6 +467,7 @@ bool CreatureEventAI::ProcessEvent(CreatureEventAIHolder& pHolder, SpellCaster* 
                 }
             }
 
+            traceChosen = int(j);
             scriptFailed = ProcessAction(pHolder.Event.action[j], pHolder.Event.event_id, pActionInvoker);
         }
     }
@@ -468,10 +476,23 @@ bool CreatureEventAI::ProcessEvent(CreatureEventAIHolder& pHolder, SpellCaster* 
     {
         pHolder.Enabled = true;
         pHolder.UpdateRepeatTimer(m_creature, 0, 0);
+        if (ServerTrace::On())
+            ServerTrace::EventAI(m_creature, pActionInvoker, pHolder, "aborted", traceChosen, tracePhase);
         return false;
     }
 
+    if (ServerTrace::On())
+        ServerTrace::EventAI(m_creature, pActionInvoker, pHolder, "fire", traceChosen, tracePhase);
+
     return true;
+}
+
+// the one place after the constructor that writes m_Phase; the trace names the change and its cause
+void CreatureEventAI::SetPhase(uint8 phase, char const* cause)
+{
+    if (phase != m_Phase && ServerTrace::On())
+        ServerTrace::Phase(m_creature, m_Phase, phase, cause);
+    m_Phase = phase;
 }
 
 bool CreatureEventAI::ProcessAction(ScriptMap* action, uint32 EventId, SpellCaster* pActionInvoker)
@@ -739,7 +760,7 @@ void CreatureEventAI::JustDied(Unit* killer)
     }
 
     // reset phase after any death state events
-    m_Phase = 0;
+    SetPhase(0, "death");
 }
 
 void CreatureEventAI::KilledUnit(Unit* victim)

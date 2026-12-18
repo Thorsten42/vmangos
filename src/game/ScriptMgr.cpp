@@ -34,6 +34,7 @@
 #include "GameEventMgr.h"
 #include "CreatureGroups.h"
 #include "InstanceData.h"
+#include "ServerTrace.h"
 
 typedef std::vector<Script*> ScriptVector;
 int num_sc_scripts;
@@ -1303,6 +1304,8 @@ void ScriptMgr::LoadScripts(ScriptMapMap& scripts, char const* tablename)
             ScriptMap emptyMap;
             scripts[tmp.id] = emptyMap;
         }
+        tmp.trace_table = ServerTrace::TableOf(tablename);
+        tmp.trace_step = static_cast<uint16>(scripts[tmp.id].size());
         scripts[tmp.id].insert(ScriptMap::value_type(tmp.delay, tmp));
 
         ++count;

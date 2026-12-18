@@ -61,11 +61,15 @@
 #include "Mcm/McmExtensions.h"
 #include "Mcm/McmLab.h"
 #include "Mcm/McmHookCall.h"
+#include "ServerTraceTest.h"
 
 Map::~Map()
 {
     McmStoreRelease(m_mcmExt);
     UnloadAll(true);
+
+    // the last lines of the trace are written by the units that UnloadAll removed; the file closes here, the sink forgets the map
+    ServerTrace::OnMapDestroyed(this);
 
     if (!m_scriptSchedule.empty() || !m_scriptScheduleMs.empty())
         sScriptMgr.DecreaseScheduledScriptCount(m_scriptSchedule.size() + m_scriptScheduleMs.size());
@@ -139,6 +143,7 @@ Map::Map(uint32 id, time_t expiry, uint32 InstanceId)
       m_objUpdatesThreads(0), m_unitRelocationThreads(0), m_lastPlayerLeftTime(0),
       m_lastMvtSpellsUpdate(0), m_bonesCleanupTimer(0), m_uiScriptedEventsTimer(1000)
 {
+    ServerTrace::OnMapCreated(this);
     m_CreatureGuids.SetMaxUsedGuid(sObjectMgr.GetFirstTemporaryCreatureLowGuid(), "Creature");
     m_GameObjectGuids.SetMaxUsedGuid(sObjectMgr.GetFirstTemporaryGameObjectLowGuid(), "GameObject");
 
@@ -421,6 +426,8 @@ void Map::LoadGrid(Cell const& cell, bool no_unload)
 
 bool Map::Add(Player* player)
 {
+    ServerTrace::MapTag const mapTag(this);                 // the bind errors of the map being entered
+
     player->GetMapRef().link(this, player);
     player->SetMap(this);
 
@@ -711,6 +718,8 @@ bool Map::loaded(GridPair const& p) const
 
 void Map::UpdateSync(uint32 const diff)
 {
+    ServerTrace::MapTag const mapTag(this);
+
     // Needs to be updated here.
     // Can lead to map <-> map teleports
     for (m_transportsUpdateIter = m_transports.begin(); m_transportsUpdateIter != m_transports.end();)
@@ -956,6 +965,8 @@ void Map::UpdatePlayers()
 
 void Map::DoUpdate(uint32 maxDiff)
 {
+    ServerTrace::MapTag const mapTag(this);                 // Update(diff) and everything under it
+
     uint32 now = WorldTimer::getMSTime();
     uint32 diff = WorldTimer::getMSTimeDiff(m_lastMapUpdate, now);
     if (diff > maxDiff)
@@ -1114,6 +1125,9 @@ void Map::Update(uint32 t_diff)
         }
     }
     m_periodStartMs.store(0, std::memory_order_relaxed);
+    // the buffer of this map goes to the file once per update
+    if (ServerTrace::On())
+        ServerTrace::FlushMap(this);
     m_updateFinished = true;
 }
 
@@ -1626,7 +1640,11 @@ bool Map::CreatureRespawnRelocation(Creature* c, bool forGridUnload)
 
     // in some AI EnterEvadeMode() calls a relocation
     if (forGridUnload)
+    {
+        if (ServerTrace::On())
+            ServerTrace::Evade(c, "grid_unload");
         c->AI()->EnterEvadeMode();
+    }
     c->GetMotionMaster()->Clear();
 
     DEBUG_FILTER_LOG(LOG_FILTER_CREATURE_MOVES, "Creature (GUID: %u Entry: %u) will moved from grid[%u,%u]cell[%u,%u] to respawn grid[%u,%u]cell[%u,%u].", c->GetGUIDLow(), c->GetEntry(), c->GetCurrentCell().GridX(), c->GetCurrentCell().GridY(), c->GetCurrentCell().CellX(), c->GetCurrentCell().CellY(), resp_cell.GridX(), resp_cell.GridY(), resp_cell.CellX(), resp_cell.CellY());
@@ -2271,6 +2289,8 @@ bool DungeonMap::CanEnter(Player* player)
 */
 bool DungeonMap::Add(Player* player)
 {
+    ServerTrace::MapTag const mapTag(this);                 // CanEnter and BindPlayerOrGroupOnEnter
+
     // TODO: Not sure about checking player level: already done in HandleAreaTriggerOpcode
     // GMs still can teleport player in instance.
     // Is it needed?
@@ -2727,19 +2747,60 @@ bool Map::ScriptCommandStartDirect(ScriptInfo const& script, WorldObject* source
         ScriptCommandStart(script, 0, source ? source->GetObjectGuid() : ObjectGuid(), target ? target->GetObjectGuid() : ObjectGuid());
         return false;
     }
-    if ((script.command != SCRIPT_COMMAND_DISABLED) &&
-        FindScriptFinalTargets(source, target, script) &&
-        (!script.condition || IsConditionSatisfied(script.condition, target, this, source, CONDITION_FROM_DBSCRIPTS)))
+    // the `&&` chain `command != DISABLED && FindScriptFinalTargets(...) && (!condition || IsConditionSatisfied(...))`
+    // as staged ifs, so the trace can say which stage refused the step. Same order, same short circuit, same side effects.
+    bool const traceOn = ServerTrace::On();
+    [[maybe_unused]] char const* traceRes = nullptr;
+    bool scriptResultOk = script.command != SCRIPT_COMMAND_DISABLED;
+    if (!scriptResultOk)
+        traceRes = "skip_disabled";
+    if (scriptResultOk)
     {
+        scriptResultOk = FindScriptFinalTargets(source, target, script);
+        if (!scriptResultOk)
+            traceRes = "skip_no_buddy";
+    }
+    if (scriptResultOk)
+    {
+        scriptResultOk = !script.condition || IsConditionSatisfied(script.condition, target, this, source, CONDITION_FROM_DBSCRIPTS);
+        if (!scriptResultOk)
+            traceRes = "skip_condition";
+    }
+
+    if (scriptResultOk)
+    {
+        // the command may remove its source or target, so the trace names them first
+        ServerTrace::Ref traceWho, traceWhom;
+        bool savedFailed = false;
+        if (traceOn)
+        {
+            traceWho = ServerTrace::MakeRef(source);
+            traceWhom = ServerTrace::MakeRef(target);
+            savedFailed = ServerTrace::t_stepFailed;        // a nested direct script may run inside a command
+            ServerTrace::t_stepFailed = false;
+        }
+        bool abortScript;
         if (script.command < SCRIPT_COMMAND_MAX)
         {
             // MCM: a module's own version of a core command (McmOverrideScriptCommand) runs instead of the core's
             if (McmScriptCommandFn const over = McmScriptCommandOverride(script.command))
-                return over(this, script, source, target);
-            return (this->*(m_ScriptCommands[script.command]))(script, source, target);
+                abortScript = over(this, script, source, target);
+            else
+                abortScript = (this->*(m_ScriptCommands[script.command]))(script, source, target);
         }
-        return McmRunScriptCommand(this, script, source, target);
+        else
+            abortScript = McmRunScriptCommand(this, script, source, target);
+        if (traceOn)
+        {
+            bool const failed = ServerTrace::t_stepFailed;
+            ServerTrace::t_stepFailed = savedFailed;
+            ServerTrace::Step(this, traceWho, traceWhom, script, abortScript ? (failed ? "failed_abort" : "abort") : (failed ? "failed" : "ran"), false);
+        }
+        return abortScript;
     }
+
+    if (traceOn)
+        ServerTrace::Step(this, ServerTrace::MakeRef(source), ServerTrace::MakeRef(target), script, traceRes, false);
 
     return (script.raw.data[4] & SF_GENERAL_ABORT_ON_FAILURE) != 0;
 }
@@ -2837,7 +2898,12 @@ int Map::RunScriptStep(ScriptAction const& step, bool& playerGone)
     WorldObject* target = nullptr;
     playerGone = false;
 
+    // the `&&` chains of the checks as staged ifs, so the trace can say which stage refused the step. Same order, same short circuit, same side effects.
+    bool const traceOn = ServerTrace::On();
+    [[maybe_unused]] char const* traceRes = nullptr;
     bool scriptResultOk = (step.script->command != SCRIPT_COMMAND_DISABLED);
+    if (!scriptResultOk)
+        traceRes = "skip_disabled";
     // SF_GENERAL_HOLD_WHILE_PLAYER_GONE: the player the script was started for is not in the world here; no target is resolved
     if (scriptResultOk && (step.script->raw.data[4] & SF_GENERAL_HOLD_WHILE_PLAYER_GONE) && step.targetGuid.IsPlayer())
     {
@@ -2845,21 +2911,53 @@ int Map::RunScriptStep(ScriptAction const& step, bool& playerGone)
         if (!eventPlayer || !eventPlayer->IsInWorld())
         {
             playerGone = true;
+            if (traceOn)
+                ServerTrace::Step(this, ServerTrace::MakeRef(source), ServerTrace::MakeRef(target), *step.script, "hold", true);
             return 2;
         }
     }
-    scriptResultOk = scriptResultOk && FindScriptInitialTargets(source, target, step) && FindScriptFinalTargets(source, target, *step.script);
+    if (scriptResultOk)
+    {
+        scriptResultOk = FindScriptInitialTargets(source, target, step);
+        if (!scriptResultOk)
+            traceRes = "skip_missing";
+    }
+    if (scriptResultOk)
+    {
+        scriptResultOk = FindScriptFinalTargets(source, target, *step.script);
+        if (!scriptResultOk)
+            traceRes = "skip_no_buddy";
+    }
 
     // SF_GENERAL_HOLD_WHILE_VICTIM: nothing of the step runs while its source creature has a victim
     if (scriptResultOk && (step.script->raw.data[4] & SF_GENERAL_HOLD_WHILE_VICTIM) && source && source->IsCreature() &&
         static_cast<Creature*>(source)->GetVictim())
+    {
+        if (traceOn)
+            ServerTrace::Step(this, ServerTrace::MakeRef(source), ServerTrace::MakeRef(target), *step.script, "hold", true);
         return 2;
+    }
 
-    scriptResultOk = scriptResultOk && (!step.script->condition || IsConditionSatisfied(step.script->condition, target, this, source, CONDITION_FROM_DBSCRIPTS));
+    if (scriptResultOk)
+    {
+        scriptResultOk = !step.script->condition || IsConditionSatisfied(step.script->condition, target, this, source, CONDITION_FROM_DBSCRIPTS);
+        if (!scriptResultOk)
+            traceRes = "skip_condition";
+    }
 
     if (scriptResultOk)
     {
         McmLabRollScope labScope(source && source->IsCreature() ? static_cast<Creature*>(source)->GetEntry() : 0);
+        // the command may remove its source or target, so the trace names them first
+        ServerTrace::Ref traceWho, traceWhom;
+        bool savedFailed = false;
+        if (traceOn)
+        {
+            traceWho = ServerTrace::MakeRef(source);
+            traceWhom = ServerTrace::MakeRef(target);
+            savedFailed = ServerTrace::t_stepFailed;        // a nested direct script may run inside a command
+            ServerTrace::t_stepFailed = false;
+        }
         if (step.script->command < SCRIPT_COMMAND_MAX)
         {
             // MCM: a module's own version of a core command (McmOverrideScriptCommand) runs instead of the core's
@@ -2869,9 +2967,19 @@ int Map::RunScriptStep(ScriptAction const& step, bool& playerGone)
         }
         else
             scriptResultOk = McmRunScriptCommand(this, *step.script, source, target);
+        if (traceOn)
+        {
+            bool const failed = ServerTrace::t_stepFailed;
+            ServerTrace::t_stepFailed = savedFailed;
+            ServerTrace::Step(this, traceWho, traceWhom, *step.script, scriptResultOk ? (failed ? "failed_abort" : "abort") : (failed ? "failed" : "ran"), true);
+        }
     }
     else
+    {
+        if (traceOn)
+            ServerTrace::Step(this, ServerTrace::MakeRef(source), ServerTrace::MakeRef(target), *step.script, traceRes, true);
         scriptResultOk = (step.script->raw.data[4] & SF_GENERAL_ABORT_ON_FAILURE) != 0;
+    }
     return scriptResultOk ? 1 : 0;
 }
 

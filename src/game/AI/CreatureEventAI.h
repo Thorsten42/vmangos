@@ -386,6 +386,7 @@ class CreatureEventAI : public BasicAI
         bool ProcessAction(ScriptMap* action, uint32 EventId, SpellCaster* pActionInvoker);
 
         uint8  m_Phase;                                     // Current phase, max 32 phases
+        void SetPhase(uint8 phase, char const* cause);      // writes m_Phase; the server trace names the change and its cause
 
     protected:
         uint32 m_EventUpdateTime;                           //Time between event updates

@@ -1105,13 +1105,15 @@ struct ScriptInfo
     uint32 target_param1;
     uint32 target_param2;
     uint8 target_type;
+    uint8 trace_table;                                      // the table the row was loaded from (ServerTrace::TableOf), 0 = built in C++
+    uint16 trace_step;                                      // the row's position in its script, from 0
 
     float x;
     float y;
     float z;
     float o;
 
-    ScriptInfo() : id(0), delay(0), command(0), condition(0), target_param1(0), target_param2(0), target_type(0), x(0), y(0), z(0), o(0)
+    ScriptInfo() : id(0), delay(0), command(0), condition(0), target_param1(0), target_param2(0), target_type(0), trace_table(0), trace_step(0), x(0), y(0), z(0), o(0)
     {
         memset(raw.data, 0, sizeof(raw.data));
     }
