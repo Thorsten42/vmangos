@@ -1607,6 +1607,10 @@ void Player::SetDeathState(DeathState s)
 
         if (m_zoneScript)
             m_zoneScript->OnPlayerDeath(this);
+
+        // a dead player leaves the threat pools of the map
+        if (Map* pMap = FindMap())
+            pMap->ThreatPoolRemoveVictim(GetObjectGuid());
     }
 
     Unit::SetDeathState(s);

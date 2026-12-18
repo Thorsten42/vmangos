@@ -61,6 +61,7 @@
 #include "Mcm/McmExtensions.h"
 #include "Mcm/McmLab.h"
 #include "Mcm/McmHookCall.h"
+#include "Mcm/McmStore.h"
 #include "ServerTraceTest.h"
 
 Map::~Map()
@@ -1709,10 +1710,76 @@ bool Map::UnloadGrid(uint32 const& x, uint32 const& y, bool pForce)
     return true;
 }
 
+// Threat pools, one per pool id: the pool id is the rows' way to say which pool a creature joins (the Blackwing Lair technicians keep one per instance).
+// The pools live in the map's keyed store, so the map's layout is as it was; they are destroyed with the map (and emptied by UnloadAll).
+namespace
+{
+    char const* const THREAT_POOLS_KEY = "core.threat-pools";
+
+    struct ThreatPoolMember
+    {
+        ObjectGuid guid;
+        uint32 syncMs;                                      // the member's own countdown to its next recalculation
+    };
+
+    struct ThreatPool
+    {
+        std::vector<ThreatPoolMember> members;
+        std::map<ObjectGuid, float> table;                  // the pooled threat by unit guid, in guid order (ties go to the last entry)
+        uint32 skip = 0;                                    // the skip counter: a call decrements it while it is above 0, else recalculates and sets it to the member count
+    };
+
+    struct ThreatPools
+    {
+        MapMutexType lock;
+        std::map<uint32, ThreatPool> pools;
+    };
+
+    // RecalculateThreat: every alive member's threat list is added to the table (every unit the map finds: GetUnit, so players and pets too) and zeroed on the member.
+    // A member the map no longer has (despawned with no leave step) is dropped, so a pool cannot be kept alive by a creature that is gone. The caller holds the lock.
+    void RecalculateThreatPool(Map* map, ThreatPool& pool)
+    {
+        for (auto memberIt = pool.members.begin(); memberIt != pool.members.end();)
+        {
+            Creature* pCreature = map->GetCreature(memberIt->guid);
+            if (!pCreature)
+            {
+                memberIt = pool.members.erase(memberIt);
+                continue;
+            }
+            ++memberIt;
+
+            if (!pCreature->IsAlive())
+                continue;
+
+            // Copy the list, since it may get invalidated at the 'modifyThreatPercent' call
+            ThreatList const threatList = pCreature->GetThreatManager().getThreatList();
+            for (HostileReference* ref : threatList)
+            {
+                if (Unit* pUnit = map->GetUnit(ref->getUnitGuid()))
+                {
+                    pool.table[pUnit->GetObjectGuid()] += ref->getThreat();
+                    pCreature->GetThreatManager().modifyThreatPercent(pUnit, -100);
+                }
+            }
+        }
+
+        if (pool.members.empty())
+            pool.table.clear();
+    }
+}
+
 void Map::UnloadAll(bool pForce)
 {
     m_unloading = true;
     RemoveCorpses(true);
+
+    // the threat pools die with the map
+    if (ThreatPools* store = static_cast<ThreatPools*>(McmMapDataFind(this, THREAT_POOLS_KEY)))
+    {
+        std::unique_lock<MapMutexType> poolLock(store->lock);
+        store->pools.clear();
+    }
 
     for (GridRefManager<NGridType>::iterator i = GridRefManager<NGridType>::begin(); i != GridRefManager<NGridType>::end();)
     {
@@ -2737,6 +2804,119 @@ void Map::ScriptCommandStart(ScriptInfo const& script, uint32 delay, ObjectGuid 
     }
     m_scriptSchedule.insert(ScriptScheduleMap::value_type(time_t(sWorld.GetGameTime() + delay), sa));
     sScriptMgr.IncreaseScheduledScriptsCount();
+}
+
+// Join: the member enters, then every creature (GetCreature: not a player, not a pet) on its threat list has its threat added to the table and zeroed on the member.
+void Map::ThreatPoolJoin(uint32 poolId, Creature* member)
+{
+    if (!member)
+        return;
+
+    ThreatPools& store = McmMapData<ThreatPools>(this, THREAT_POOLS_KEY);
+    std::unique_lock<MapMutexType> lock(store.lock);
+    ThreatPool& pool = store.pools[poolId];
+    pool.members.push_back(ThreatPoolMember{ member->GetObjectGuid(), 5000u });     // the countdown starts at 5000, 2500 after each call
+
+    // Copy the list, since the percent change may invalidate it
+    ThreatList const threatList = member->GetThreatManager().getThreatList();
+    for (HostileReference* ref : threatList)
+    {
+        if (Unit* pUnit = GetCreature(ref->getUnitGuid()))
+        {
+            pool.table[pUnit->GetObjectGuid()] += ref->getThreat();
+            member->GetThreatManager().modifyThreatPercent(pUnit, -100);
+        }
+    }
+}
+
+// Leave: the last member leaving clears the table. The skip counter stays.
+void Map::ThreatPoolLeave(uint32 poolId, ObjectGuid memberGuid)
+{
+    ThreatPools* store = static_cast<ThreatPools*>(McmMapDataFind(this, THREAT_POOLS_KEY));
+    if (!store)
+        return;
+
+    std::unique_lock<MapMutexType> lock(store->lock);
+    auto poolIt = store->pools.find(poolId);
+    if (poolIt == store->pools.end())
+        return;
+
+    ThreatPool& pool = poolIt->second;
+    for (auto it = pool.members.begin(); it != pool.members.end(); ++it)
+    {
+        if (it->guid == memberGuid)
+        {
+            pool.members.erase(it);
+            if (pool.members.empty())
+                pool.table.clear();
+            return;
+        }
+    }
+}
+
+// The member's update: its own countdown calls the recalculation, which decrements the pool's skip counter while it is above 0 and otherwise recalculates and sets
+// the counter to the member count; the victim is then the top of the table: the last entry whose threat is >= the maximum so far, from 0.0f, in guid order.
+ObjectGuid Map::ThreatPoolTick(uint32 poolId, ObjectGuid memberGuid, uint32 diff)
+{
+    ThreatPools* store = static_cast<ThreatPools*>(McmMapDataFind(this, THREAT_POOLS_KEY));
+    if (!store)
+        return ObjectGuid();
+
+    std::unique_lock<MapMutexType> lock(store->lock);
+    auto poolIt = store->pools.find(poolId);
+    if (poolIt == store->pools.end())
+        return ObjectGuid();
+
+    ThreatPool& pool = poolIt->second;
+    ThreatPoolMember* pMember = nullptr;
+    for (ThreatPoolMember& member : pool.members)
+    {
+        if (member.guid == memberGuid)
+        {
+            pMember = &member;
+            break;
+        }
+    }
+    if (!pMember)
+        return ObjectGuid();
+
+    if (pMember->syncMs <= diff)
+    {
+        pMember->syncMs = 2500;
+        if (pool.skip)
+            --pool.skip;
+        else
+        {
+            pool.skip = uint32(pool.members.size());
+            RecalculateThreatPool(this, pool);              // may drop members, pMember is not used again
+        }
+    }
+    else
+        pMember->syncMs -= diff;
+
+    float maxThreat = 0.0f;
+    ObjectGuid victimGuid;
+    for (auto const& entry : pool.table)
+    {
+        if (maxThreat <= entry.second)
+        {
+            maxThreat = entry.second;
+            victimGuid = entry.first;
+        }
+    }
+    return victimGuid;
+}
+
+// A dead player must leave the table or the members get stuck on it
+void Map::ThreatPoolRemoveVictim(ObjectGuid victimGuid)
+{
+    ThreatPools* store = static_cast<ThreatPools*>(McmMapDataFind(this, THREAT_POOLS_KEY));
+    if (!store)
+        return;
+
+    std::unique_lock<MapMutexType> lock(store->lock);
+    for (auto& poolEntry : store->pools)
+        poolEntry.second.table.erase(victimGuid);
 }
 
 bool Map::ScriptCommandStartDirect(ScriptInfo const& script, WorldObject* source, WorldObject* target)

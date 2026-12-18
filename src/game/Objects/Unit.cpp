@@ -1293,8 +1293,18 @@ void Unit::Kill(Unit* pVictim, SpellEntry const* spellProto, bool durabilityLoss
         if (pThisCreature->AI())
             pThisCreature->AI()->KilledUnit(pVictim);
 
-    // Call AI OwnerKilledUnit (for any current summoned minipet/guardian/protector)
-    PetOwnerKilledUnit(pVictim);
+    // The tap player's live controlled pet hears of the kill (its EventAI kill rows), and with it the owner-killed call
+    // for any current summoned minipet/guardian/protector. Without a tap player or such a pet neither is called.
+    if (pPlayerTap)
+    {
+        Pet* pet = pPlayerTap->GetPet();
+        if (pet && pet->IsAlive() && pet->IsControlled())
+        {
+            if (pet->AI())
+                pet->AI()->KilledUnit(pVictim);
+            PetOwnerKilledUnit(pVictim);
+        }
+    }
 
     // 10% durability loss on death
     // clean InHateListOf
