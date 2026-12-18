@@ -23,6 +23,7 @@ EndScriptData */
 
 #include "scriptPCH.h"
 #include "blackwing_lair.h"
+#include "blackwing_lair_test_scale.h"
 
 namespace mod_blackwing_lair
 {
@@ -130,9 +131,13 @@ struct boss_victor_nefariusAI : ScriptedAI
         boss_victor_nefariusAI::Reset();
     }
 
-    const uint32 MAX_SCEPTER_RUN_TIME = 5 * HOUR * IN_MILLISECONDS;
-    const uint32 SCEPTER_TAUNT_INTERVAL = MAX_SCEPTER_RUN_TIME / MAX_SCEPTER_TAUNTS;
-    const uint32 SCEPTER_TAUNT_OFFSET = SCEPTER_TAUNT_INTERVAL / 2;
+    // Not const: the lab knob Victor.ScepterScale (blackwing_lair_test_scale.h) shortens the run clock; unset it is 1.0
+    // and the three are the literal 5 h, 50 min and 25 min.
+    uint32 MAX_SCEPTER_RUN_TIME = 5 * HOUR * IN_MILLISECONDS;
+    uint32 SCEPTER_TAUNT_INTERVAL = MAX_SCEPTER_RUN_TIME / MAX_SCEPTER_TAUNTS;
+    uint32 SCEPTER_TAUNT_OFFSET = SCEPTER_TAUNT_INTERVAL / 2;
+    // The drakonid count of the hand-off: 42 (Nefarian at count - 2); the lab knob Victor.KillCount sets it.
+    uint32 m_uiMaxDrakeKilled = MAX_DRAKE_KILLED;
 
     ScriptedInstance* m_pInstance;
 
@@ -165,8 +170,19 @@ struct boss_victor_nefariusAI : ScriptedAI
     ObjectGuid m_uiMindControledPlayerGuid;
     float m_uiMindControledPlayerAggro;
 
+    void OnScriptEventHappened(uint32 uiEvent, uint32 uiData, WorldObject* /*pInvoker*/) override
+    {
+        if (uiEvent == 0x4C4B0001)
+            m_uiKilledAdds = uiData;
+    }
+
     void Reset() override
     {
+        // the lab knobs, read when the fight is set up (a missing knob is the retail value)
+        m_uiMaxDrakeKilled = BwlTestKillCount("mod-blackwing-lair.Victor.KillCount", MAX_DRAKE_KILLED);
+        MAX_SCEPTER_RUN_TIME = BwlTestScaled(5 * HOUR * IN_MILLISECONDS, BwlTestScale("mod-blackwing-lair.Victor.ScepterScale"));
+        SCEPTER_TAUNT_INTERVAL = MAX_SCEPTER_RUN_TIME / MAX_SCEPTER_TAUNTS;
+        SCEPTER_TAUNT_OFFSET = SCEPTER_TAUNT_INTERVAL / 2;
         m_uiKilledAdds            = 0;
         m_uiAddSpawnTimer         = 6000;
         m_uiAddChromaSpawnTimer   = urand(7000, 9000);
@@ -382,7 +398,7 @@ struct boss_victor_nefariusAI : ScriptedAI
         if (phase2bis)
             return;
 
-        if (m_uiKilledAdds >= MAX_DRAKE_KILLED) // 42 drakes killed
+        if (m_uiKilledAdds >= m_uiMaxDrakeKilled) // 42 drakes killed
         {
             phase2bis = true;
             if (phase2)
@@ -429,7 +445,7 @@ struct boss_victor_nefariusAI : ScriptedAI
             return;
 
         //Begin phase 2 by spawning Nefarian
-        if (m_uiKilledAdds >= (MAX_DRAKE_KILLED - 2)) // 40 drakes killed
+        if (m_uiKilledAdds >= (m_uiMaxDrakeKilled - 2)) // 40 drakes killed
         {
             //Inturrupt any spell casting
             m_creature->InterruptNonMeleeSpells(false);

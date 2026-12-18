@@ -1,5 +1,6 @@
 #include "scriptPCH.h"
 #include "blackwing_lair.h"
+#include "blackwing_lair_test_scale.h"
 
 namespace mod_blackwing_lair
 {
@@ -68,6 +69,8 @@ struct boss_nefarianAI : ScriptedAI
     uint32 ui_ClassCallTimer;
     uint32 ui_TransitionTimer;
     uint32 ui_MageTriggerTimer;
+    // the lab timer knob (blackwing_lair_test_scale.h), read when the fight starts; 1.0 outside a fight
+    float m_timerScale;
     uint8 ui_TransitionStage;
     bool b_Phase3;
     bool b_TransitionDone;
@@ -78,8 +81,14 @@ struct boss_nefarianAI : ScriptedAI
 
     ScriptedInstance* p_Instance;
 
+    void GetAIInformation(ChatHandler& reader) override
+    {
+        reader.PSendSysMessage("Nefarian timer scale %.2f", BwlTestScale("mod-blackwing-lair.Nefarian.TimerScale"));
+    }
+
     void Reset() override
     {
+        m_timerScale = 1.0f;
         ui_ShadowFlameTimer = urand(18000, 25000);
         ui_BellowingRoarTimer = urand(25000, 30000);
         ui_VeilOfShadowTimer = 15000;
@@ -260,6 +269,9 @@ struct boss_nefarianAI : ScriptedAI
                 {
                     case 0:
                     {
+                        // lab knob: read once when the fight starts; Reset armed the literal first class call, this scales it (no extra random draw)
+                        m_timerScale = BwlTestScale("mod-blackwing-lair.Nefarian.TimerScale");
+                        ui_ClassCallTimer = BwlTestScaled(ui_ClassCallTimer, m_timerScale);
                         SetCombatMovement(false);
                         m_creature->SetInCombatWithZone();
                         m_creature->SetFly(true);
@@ -358,7 +370,7 @@ struct boss_nefarianAI : ScriptedAI
                 if (HandleClassCall(v_PossibleCalls[ui_RandClass].m_uiClass))
                 {
                     DoScriptText(v_PossibleCalls[ui_RandClass].m_uiYell, m_creature);
-                    ui_ClassCallTimer = urand(25000, 35000);
+                    ui_ClassCallTimer = BwlTestScaled(urand(25000, 35000), m_timerScale);
                 }
                 else
                     v_PossibleCalls.erase(v_PossibleCalls.begin() + ui_RandClass);
