@@ -1278,14 +1278,15 @@ void CreatureEventAI::MoveInLineOfSight(Unit* pWho)
     if (m_creature->IsNeutralToAll())
         return;
 
-    // (the reference returns here for a creature with no sight aggro, SCRIPT_COMMAND_SET_DETECTION datalong3 1; this core has no such state)
+    // no aggro by sight, out of combat or in (a script's detection step): the OOC_LOS events above still ran
+    if (m_creature->HasNoSightAggro())
+        return;
 
     // Check this now to prevent calling expensive functions (IsInAccessablePlaceFor / IsWithinLOSInMap)
     if (m_creature->GetVictim() && !m_creature->GetMap()->IsDungeon())
         return;
 
-    // (the reference skips the height test for a creature set to sight aggro without height; this core has no such state)
-    if (!m_creature->CanFly() && m_creature->GetDistanceZ(pWho) > CREATURE_Z_ATTACK_RANGE)
+    if (!m_creature->CanFly() && !m_creature->IsSightAggroNoHeight() && m_creature->GetDistanceZ(pWho) > CREATURE_Z_ATTACK_RANGE)
         return;
 
     if (m_creature->CanInitiateAttack() && pWho->IsTargetableBy(m_creature))

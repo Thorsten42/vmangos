@@ -1025,7 +1025,7 @@ void Creature::Update(uint32 update_diff, uint32 diff)
 
                         float x, y, z;
                         GetRespawnCoord(x, y, z, nullptr, nullptr);
-                        if (GetDistance(x, y, z) > 10.0f)
+                        if (CallsForHelp() && GetDistance(x, y, z) > 10.0f)
                             CallForHelp(m_callForHelpDist);
                     }
                     else

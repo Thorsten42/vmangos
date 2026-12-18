@@ -3274,11 +3274,11 @@ bool Map::ScriptCommand_SetDetection(TwScriptInfo const& script, WorldObject* so
         pSource->SetNoCallAssistance(script.setDetection.noCallAssistance != 0);
     if (script.setDetection.sightAggro != SET_DETECTION_SIGHT_AGGRO_KEEP)
     {
-        McmTw::Unsup_SetNoSightAggro(pSource, script.setDetection.sightAggro == SET_DETECTION_SIGHT_AGGRO_OFF);
-        McmTw::Unsup_SetSightAggroNoHeight(pSource, script.setDetection.sightAggro == SET_DETECTION_SIGHT_AGGRO_NO_HEIGHT);
+        pSource->SetNoSightAggro(script.setDetection.sightAggro == SET_DETECTION_SIGHT_AGGRO_OFF);
+        pSource->SetSightAggroNoHeight(script.setDetection.sightAggro == SET_DETECTION_SIGHT_AGGRO_NO_HEIGHT);
     }
     if (script.setDetection.callsForHelp != SET_DETECTION_CALLS_KEEP)
-        McmTw::Unsup_SetCallsForHelp(pSource, script.setDetection.callsForHelp == SET_DETECTION_CALLS_ON);
+        pSource->SetCallsForHelp(script.setDetection.callsForHelp == SET_DETECTION_CALLS_ON);
     return false;
 }
 

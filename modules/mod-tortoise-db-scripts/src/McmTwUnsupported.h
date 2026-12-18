@@ -20,13 +20,10 @@ template<class... A> inline Unsupported Unsup_SetHealthLink(A&&...) { NoteInertU
 template<class... A> inline Unsupported Unsup_GetItemScriptItem(A&&...) { NoteInertUse("GetItemScriptItem"); return {}; }
 template<class... A> inline Unsupported Unsup_SwitchTarget(A&&...) { NoteInertUse("SwitchTarget"); return {}; }
 template<class... A> inline Unsupported Unsup_SetXYSpeed(A&&...) { NoteInertUse("SetXYSpeed"); return {}; }
-template<class... A> inline Unsupported Unsup_SetSightAggroNoHeight(A&&...) { NoteInertUse("SetSightAggroNoHeight"); return {}; }
 template<class... A> inline Unsupported Unsup_SetScriptRegenState(A&&...) { NoteInertUse("SetScriptRegenState"); return {}; }
 template<class... A> inline Unsupported Unsup_SetSavedVariableMemoryOnly(A&&...) { NoteInertUse("SetSavedVariableMemoryOnly"); return {}; }
-template<class... A> inline Unsupported Unsup_SetNoSightAggro(A&&...) { NoteInertUse("SetNoSightAggro"); return {}; }
 template<class... A> inline Unsupported Unsup_SetMoveArrivalScript(A&&...) { NoteInertUse("SetMoveArrivalScript"); return {}; }
 template<class... A> inline Unsupported Unsup_SetCasterChaseHysteresis(A&&...) { NoteInertUse("SetCasterChaseHysteresis"); return {}; }
-template<class... A> inline Unsupported Unsup_SetCallsForHelp(A&&...) { NoteInertUse("SetCallsForHelp"); return {}; }
 template<class... A> inline Unsupported Unsup_RecordLootLedger(A&&...) { NoteInertUse("RecordLootLedger"); return {}; }
 template<class... A> inline Unsupported Unsup_IsPlayerInQueue(A&&...) { NoteInertUse("IsPlayerInQueue"); return {}; }
 template<class... A> inline Unsupported Unsup_IsLeavingCombat(A&&...) { NoteInertUse("IsLeavingCombat"); return {}; }

@@ -620,6 +620,17 @@ class Creature : public Unit
             m_detectionDistance = dist;
         }
 
+        // Sight aggro switches of a script's detection step: the two flags are bits of the first spare word of the reserved block, so the class layout is as it was.
+        // No sight aggro: CreatureEventAI::MoveInLineOfSight picks no one up by sight (the detection distance stays for the rest).
+        // No height: the 3 yard height gate of the sight aggro is left out. Both are kept through an evade and a respawn (the Creature is the same object).
+        void SetNoSightAggro(bool on) { SetMcmSightBit(0x1, on); }
+        bool HasNoSightAggro() const { return (m_mcmReserved[0] & 0x1) != 0; }
+        void SetSightAggroNoHeight(bool on) { SetMcmSightBit(0x2, on); }
+        bool IsSightAggroNoHeight() const { return (m_mcmReserved[0] & 0x2) != 0; }
+        // Calls for help (on by default): the periodic call for help of a creature in combat away from its spawn point. The bit holds the refusal.
+        bool CallsForHelp() const { return (m_mcmReserved[0] & 0x4) == 0; }
+        void SetCallsForHelp(bool callsForHelp) { SetMcmSightBit(0x4, !callsForHelp); }
+
         // (msecs)timer used for group loot
         uint32 GetGroupLootTimer() const { return m_groupLootTimer; }
 
@@ -729,6 +740,7 @@ class Creature : public Unit
         CreatureInfo const* m_creatureInfo;
         CreatureData const* m_creatureData;
         CreatureDataAddon const* m_creatureDataAddon;
+        void SetMcmSightBit(std::uint64_t bit, bool on) { if (on) m_mcmReserved[0] |= bit; else m_mcmReserved[0] &= ~bit; }
         // MCM: one-time layout reserve, the last member (Mcm/McmReserved.h)
         MCM_RESERVED_BLOCK;
 };
