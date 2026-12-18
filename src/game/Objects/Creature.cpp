@@ -3316,6 +3316,11 @@ Unit* Creature::SelectAttackingTarget(AttackingTarget target, uint32 position, u
 
 Unit* Creature::SelectAttackingTarget(AttackingTarget target, uint32 position, SpellEntry const* pSpellInfo /*= nullptr*/, uint32 selectFlags/*= SELECT_FLAG_NO_TOTEM*/) const
 {
+    return SelectAttackingTarget(target, position, pSpellInfo, selectFlags, 0.0f);
+}
+
+Unit* Creature::SelectAttackingTarget(AttackingTarget target, uint32 position, SpellEntry const* pSpellInfo, uint32 selectFlags, float maxRange) const
+{
     if (!CanHaveThreatList())
         return nullptr;
 
@@ -3405,6 +3410,13 @@ Unit* Creature::SelectAttackingTarget(AttackingTarget target, uint32 position, S
                 pTarget = (*itr)->getTarget();
                 if (pTarget && MeetsSelectAttackingRequirement(pTarget, pSpellInfo, selectFlags))
                 {
+                    if (maxRange > 0.0f)
+                    {
+                        // the unit is strictly farther than 0 and strictly nearer than maxRange
+                        float const rangeDistance = GetDistance(pTarget);
+                        if (!(rangeDistance > 0.0f) || rangeDistance >= maxRange)
+                            continue;
+                    }
                     combatDistance = (selectFlags & SELECT_FLAG_PLAIN_DISTANCE) ? GetDistance(pTarget) : GetCombatDistance(pTarget);
                     if (combatDistance > distance)
                     {

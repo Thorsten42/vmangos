@@ -1345,14 +1345,14 @@ bool ScriptMgr::CheckScriptTargets(uint32 targetType, uint32 targetParam1, uint3
         case TARGET_T_HOSTILE_RANDOM:
         case TARGET_T_HOSTILE_RANDOM_NOT_TOP:
         case TARGET_T_HOSTILE_NEAREST:
-        case TARGET_T_HOSTILE_FARTHEST:
+        case TARGET_T_HOSTILE_FARTHEST:                     // FARTHEST: param1 the select flags and 0x4000 (plain distance), param2 the maximum range in yards (0 = none)
         {
             if (targetParam1 & ~(MAX_SELECT_FLAG_MASK | (targetType == TARGET_T_HOSTILE_FARTHEST ? SELECT_FLAG_PLAIN_DISTANCE : 0)))
             {
                 sLog.Out(LOG_DBERROR, LOG_LVL_MINIMAL, "Table `%s` has unknown select flag target_param1 = %u with target_type = %u for id %u.", tableName, targetParam1, targetType, tableEntry);
                 return false;
             }
-            if (targetParam2)
+            if (targetParam2 && targetType != TARGET_T_HOSTILE_FARTHEST)
                 sLog.Out(LOG_DBERROR, LOG_LVL_MINIMAL, "Table `%s` has target_param2 = %u with target_type = %u for id %u, but this parameter is unused.", tableName, targetParam2, targetType, tableEntry);
             break;
         }
@@ -3139,7 +3139,7 @@ WorldObject* GetTargetByType(WorldObject* pSource, WorldObject* pTarget, Map* pM
             break;
         case TARGET_T_HOSTILE_FARTHEST:
             if (Creature* pCreatureSource = ToCreature(pSource))
-                return pCreatureSource->SelectAttackingTarget(ATTACKING_TARGET_FARTHEST, 0, pSpellEntry, param1 ? param1 : SELECT_FLAG_NO_TOTEM);
+                return pCreatureSource->SelectAttackingTarget(ATTACKING_TARGET_FARTHEST, 0, pSpellEntry, param1 ? param1 : SELECT_FLAG_NO_TOTEM, float(param2));
             break;
         case TARGET_T_OWNER_OR_SELF:
             if (Unit* pUnitSource = ToUnit(pSource))
