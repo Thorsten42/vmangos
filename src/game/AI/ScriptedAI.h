@@ -24,6 +24,16 @@ struct ScriptedAI : BasicAI
     //CreatureAI Functions
     //*************
 
+    // Sight aggro: starts the attack through the virtual AttackStart
+    void MoveInLineOfSight(Unit*) override;
+
+    // Attacks regardless of the react state
+    void AttackStart(Unit*) override;
+
+    void UpdateAI(uint32 const) override;
+
+    void SummonedCreatureDespawn(Creature*) override {}
+
     // Called for reaction at enter to combat if not in combat yet (enemy can be nullptr)
     void EnterCombat(Unit*) override;
 
