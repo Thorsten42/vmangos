@@ -1735,6 +1735,18 @@ namespace
         std::map<uint32, ThreatPool> pools;
     };
 
+    // Cell updates run on several threads, and the map's keyed store is not locked: finding or creating the pools' entry goes through one lock.
+    // The entry is only added, never removed, until the map dies, so the pointer stays valid after the lock is released.
+    ThreatPools* ThreatPoolsStore(Map* map, bool create)
+    {
+        static std::mutex storeLock;
+        std::lock_guard<std::mutex> guard(storeLock);
+        void* found = McmMapDataFind(map, THREAT_POOLS_KEY);
+        if (!found && create)
+            return &McmMapData<ThreatPools>(map, THREAT_POOLS_KEY);
+        return static_cast<ThreatPools*>(found);
+    }
+
     // RecalculateThreat: every alive member's threat list is added to the table (every unit the map finds: GetUnit, so players and pets too) and zeroed on the member.
     // A member the map no longer has (despawned with no leave step) is dropped, so a pool cannot be kept alive by a creature that is gone. The caller holds the lock.
     void RecalculateThreatPool(Map* map, ThreatPool& pool)
@@ -1775,7 +1787,7 @@ void Map::UnloadAll(bool pForce)
     RemoveCorpses(true);
 
     // the threat pools die with the map
-    if (ThreatPools* store = static_cast<ThreatPools*>(McmMapDataFind(this, THREAT_POOLS_KEY)))
+    if (ThreatPools* store = ThreatPoolsStore(this, false))
     {
         std::unique_lock<MapMutexType> poolLock(store->lock);
         store->pools.clear();
@@ -2812,7 +2824,7 @@ void Map::ThreatPoolJoin(uint32 poolId, Creature* member)
     if (!member)
         return;
 
-    ThreatPools& store = McmMapData<ThreatPools>(this, THREAT_POOLS_KEY);
+    ThreatPools& store = *ThreatPoolsStore(this, true);
     std::unique_lock<MapMutexType> lock(store.lock);
     ThreatPool& pool = store.pools[poolId];
     pool.members.push_back(ThreatPoolMember{ member->GetObjectGuid(), 5000u });     // the countdown starts at 5000, 2500 after each call
@@ -2832,7 +2844,7 @@ void Map::ThreatPoolJoin(uint32 poolId, Creature* member)
 // Leave: the last member leaving clears the table. The skip counter stays.
 void Map::ThreatPoolLeave(uint32 poolId, ObjectGuid memberGuid)
 {
-    ThreatPools* store = static_cast<ThreatPools*>(McmMapDataFind(this, THREAT_POOLS_KEY));
+    ThreatPools* store = ThreatPoolsStore(this, false);
     if (!store)
         return;
 
@@ -2858,7 +2870,7 @@ void Map::ThreatPoolLeave(uint32 poolId, ObjectGuid memberGuid)
 // the counter to the member count; the victim is then the top of the table: the last entry whose threat is >= the maximum so far, from 0.0f, in guid order.
 ObjectGuid Map::ThreatPoolTick(uint32 poolId, ObjectGuid memberGuid, uint32 diff)
 {
-    ThreatPools* store = static_cast<ThreatPools*>(McmMapDataFind(this, THREAT_POOLS_KEY));
+    ThreatPools* store = ThreatPoolsStore(this, false);
     if (!store)
         return ObjectGuid();
 
@@ -2910,7 +2922,7 @@ ObjectGuid Map::ThreatPoolTick(uint32 poolId, ObjectGuid memberGuid, uint32 diff
 // A dead player must leave the table or the members get stuck on it
 void Map::ThreatPoolRemoveVictim(ObjectGuid victimGuid)
 {
-    ThreatPools* store = static_cast<ThreatPools*>(McmMapDataFind(this, THREAT_POOLS_KEY));
+    ThreatPools* store = ThreatPoolsStore(this, false);
     if (!store)
         return;
 
