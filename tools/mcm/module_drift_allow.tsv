@@ -1,0 +1,54 @@
+# module<TAB>file<TAB>reason. Intentional divergence from the reference only (see module_drift.py).
+# file "*" allows a whole module. mod-event-X vs mod-wboss-X is handled by the tool, not listed here.
+mod-arena	*	module has no counterpart in the reference: our own platform module
+mod-bg-queue	*	module has no counterpart in the reference: our own platform module
+mod-cartographer	*	module has no counterpart in the reference: our own platform module
+mod-challenge-modes	*	module has no counterpart in the reference: our own platform module
+mod-chat-channels	*	module has no counterpart in the reference: our own platform module
+mod-collection-mount	*	module has no counterpart in the reference: our own platform module
+mod-collection-pet	*	module has no counterpart in the reference: our own platform module
+mod-collection-toy	*	module has no counterpart in the reference: our own platform module
+mod-custom-character-skins	*	module has no counterpart in the reference: our own platform module
+mod-custom-merchant	*	module has no counterpart in the reference: our own platform module
+mod-daily-quest-timer	*	module has no counterpart in the reference: our own platform module
+mod-dynamic-visibility	*	module has no counterpart in the reference: our own platform module
+mod-easter-egg-loot	*	module has no counterpart in the reference: our own platform module
+mod-generic-spell-ai	*	module has no counterpart in the reference: our own platform module
+mod-gm-ticket-template	*	module has no counterpart in the reference: our own platform module
+mod-hardcore	*	module has no counterpart in the reference: our own platform module
+mod-honor-rules	*	module has no counterpart in the reference: our own platform module
+mod-instance-data-slot	*	module has no counterpart in the reference: our own platform module
+mod-object-scaling	*	module has no counterpart in the reference: our own platform module
+mod-phase-quest	*	module has no counterpart in the reference: our own platform module
+mod-player-state	*	module has no counterpart in the reference: our own platform module
+mod-probe	*	module has no counterpart in the reference: our own platform module
+mod-quest-cast-objective	*	module has no counterpart in the reference: our own platform module
+mod-real	*	module has no counterpart in the reference: our own platform module
+mod-shell-coin	*	module has no counterpart in the reference: our own platform module
+mod-shop	*	module has no counterpart in the reference: our own platform module
+mod-skill-race-class-mod	*	module has no counterpart in the reference: our own platform module
+mod-spell-tw-tables	*	module has no counterpart in the reference: our own platform module
+mod-spells-druid	*	module has no counterpart in the reference: our own platform module
+mod-spells-hunter	*	module has no counterpart in the reference: our own platform module
+mod-spells-item	*	module has no counterpart in the reference: our own platform module
+mod-spells-mage	*	module has no counterpart in the reference: our own platform module
+mod-spells-paladin	*	module has no counterpart in the reference: our own platform module
+mod-spells-priest	*	module has no counterpart in the reference: our own platform module
+mod-spells-rogue	*	module has no counterpart in the reference: our own platform module
+mod-spells-shaman	*	module has no counterpart in the reference: our own platform module
+mod-spells-special	*	module has no counterpart in the reference: our own platform module
+mod-spells-warlock	*	module has no counterpart in the reference: our own platform module
+mod-spells-warrior	*	module has no counterpart in the reference: our own platform module
+mod-sunnyglade	*	module has no counterpart in the reference: our own platform module
+mod-tortoise-db-scripts	*	module has no counterpart in the reference: our own platform module
+mod-transmog	*	module has no counterpart in the reference: our own platform module
+mod-trttemplate	*	module has no counterpart in the reference: our own platform module
+mod-waypoint-straight-path	*	module has no counterpart in the reference: our own platform module
+mod-world-safe-locs	*	module has no counterpart in the reference: our own platform module
+mod-xp-rules	*	module has no counterpart in the reference: our own platform module
+mod-naxxramas	LabScale.h	lab-only scaling helper, not in the reference
+mod-lab	mod-lab.cpp	our lab module entry point; the reference names it lab_commands.cpp
+mod-lab	lab_commands.cpp	reference-side name of mod-lab.cpp (same content split differently), lab-only
+mod-miscellaneous	mcm_compat.h	module-layer compatibility shim of this core
+mod-blackwing-lair	blackwing_lair_test_scale.h	lab-only scaled-constant header left out (GAP)
+mod-temple-of-ahnqiraj	ahnqiraj_test_scale.h	lab-only scaled-constant header left out (GAP)

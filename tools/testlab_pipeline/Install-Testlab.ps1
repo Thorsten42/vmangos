@@ -1003,6 +1003,8 @@ function Show-InstallPlan {
         [void]$gateNames.Add("bots_rows_excluded")
         if ($Context.GateBg) { [void]$gateNames.Add("bg_safe_locs") }
         if ($Context.GateAt) { [void]$gateNames.Add("areatrigger_scripts_bound") }
+        if ($Context.GateConf) { [void]$gateNames.Add("conf_lab_keys") }
+        if ($Context.GateHealth) { [void]$gateNames.Add("health_exact") }
         if ($Context.GateBoot) { [void]$gateNames.Add("boot_gate") }
         [void]$lines.Add("self-check gates: " + (@($gateNames) -join ", ") + " (any FAIL stops before the start)")
     }
@@ -1210,6 +1212,8 @@ function Invoke-Preflight {
     $gateCarry = ConvertTo-ConfigBool -Value (Get-JsonValue $gatesCfg "carry_src" $null) -Default $true -Name "gates.carry_src"
     $gateBg = ConvertTo-ConfigBool -Value (Get-JsonValue $gatesCfg "bg_safe_locs" $null) -Default $true -Name "gates.bg_safe_locs"
     $gateAt = ConvertTo-ConfigBool -Value (Get-JsonValue $gatesCfg "areatrigger_scripts_bound" $null) -Default $true -Name "gates.areatrigger_scripts_bound"
+    $gateHealth = ConvertTo-ConfigBool -Value (Get-JsonValue $gatesCfg "health_exact" $null) -Default $true -Name "gates.health_exact"
+    $gateConf = ConvertTo-ConfigBool -Value (Get-JsonValue $gatesCfg "conf_lab_keys" $null) -Default $true -Name "gates.conf_lab_keys"
     $gateGsai = ConvertTo-ConfigBool -Value (Get-JsonValue $gatesCfg "generic_spell_ai" $null) -Default $true -Name "gates.generic_spell_ai"
     $gateLive = ConvertTo-ConfigBool -Value (Get-JsonValue $gatesCfg "live_overlay" $null) -Default $true -Name "gates.live_overlay"
     $gateBootMaxErrors = -1
@@ -1338,6 +1342,8 @@ function Invoke-Preflight {
         GateCarry             = $gateCarry
         GateBg                = $gateBg
         GateAt                = $gateAt
+        GateConf              = $gateConf
+        GateHealth            = $gateHealth
         GateGsai              = $gateGsai
         GateLive              = $gateLive
         GateBootMaxErrors     = $gateBootMaxErrors
@@ -1869,7 +1875,7 @@ function Test-DbToolsPresent {
     }
     $needed = New-Object System.Collections.ArrayList
     if ($Context.WorldSource -ceq "pipeline") {
-        foreach ($name in @("live_overlay.py", "convert_c0.py", "widen_to_source.py", "convert_run.py", "carry_src.py", "generic_spell_ai.py", "flags_extra_remap.py", "ai_name_blank.py")) {
+        foreach ($name in @("live_overlay.py", "convert_c0.py", "widen_to_source.py", "convert_run.py", "carry_src.py", "generic_spell_ai.py", "flags_extra_remap.py", "ai_name_blank.py", "health_multiplier.py")) {
             [void]$needed.Add($name)
         }
     }
@@ -2147,7 +2153,7 @@ function Invoke-WorldPipeline {
 
     $packageFiles = @(Get-RowsPackageFiles -Context $Context)
     $preNames = @("00_schema.sql", "10_conditions.sql", "20_generic_scripts.sql", "30_hook_tables.sql")
-    $overlayNames = @("40_references.sql", "45_condition_content.sql", "46_script_tables.sql", "47_legacy_shadow_rows.sql", "48_vmangos_parity_flags.sql", "53_raid_script_name_shadow.sql", "90_state.sql")
+    $overlayNames = @("40_references.sql", "45_condition_content.sql", "46_script_tables.sql", "47_legacy_shadow_rows.sql", "48_vmangos_parity_flags.sql", "53_raid_script_name_shadow.sql", "55_deal_damage_kill_datalong.sql", "56_creature_ai_missing_conditions.sql", "60_stock_conditions_repointed.sql", "90_state.sql")
     Write-Host "4/8 rows package schema layers (00-30)"
     foreach ($name in $preNames) {
         Invoke-MySql -Context $Context -Database $work.Target -InputFile (Join-Path $importDir $name) | Out-Null
@@ -2171,6 +2177,9 @@ function Invoke-WorldPipeline {
         Invoke-MySql -Context $Context -Database $work.Target -InputFile $file.FullName | Out-Null
         Write-Host ("  package follow-up {0}" -f $file.Name)
     }
+    # creature_template.health_multiplier: DOUBLE column + the float32 whose core product is exactly Tortoise's maximum health
+    # (a FLOAT column dumps with 6 digits). After the last creature_template writer, before carry_src; the reference is the staged source.
+    Invoke-DbTool -Context $Context -Tool "health_multiplier.py" -ToolArgs @("apply", "--db", $work.Target, "--ref-db", $work.SrcLive) -LogName "health-multiplier.log" | Out-Null
     Write-Host "7/8 carry_src apply (last write of the conversion) and the conversion gates"
     Invoke-DbTool -Context $Context -Tool "carry_src.py" -ToolArgs @("apply", "--source-db", $work.Vm, "--db", $work.Target) -LogName "carry-apply.log" | Out-Null
     # creature_template.flags_extra in this core's numbering: the converter already remaps what it imports, so this changes nothing on a fresh conversion
@@ -2440,6 +2449,33 @@ function Invoke-ServerGates {
         }
     }
 
+    if ($Context.GateHealth) {
+        # FAIL = a creature's maximum health (core formula over creature_classlevelstats and health_multiplier) differs from
+        # Tortoise's for a rank 3 / >= 100000 health row of health_exact_expected.tsv (health_exact.py; 50516 is excepted).
+        if ($Context.WorldSource -ceq "stock") {
+            Add-GateResult -Context $Context -Name "health_exact" -Status "SKIP" -Detail "stock world (no Tortoise creature data)"
+        } else {
+            $hpGate = Join-Path $script:ScriptDir "health_exact.py"
+            $hpLog = "gate-health-exact.log"
+            $hpRes = Invoke-External -FilePath $Context.PythonExe -ArgumentItems @($hpGate, "--db", $world, "--mysql", $Context.MysqlExe, "--host", $Context.DbHost, "--port", [string]$Context.DbPort, "--user", $Context.DbUser) -Environment (Get-MySqlEnvironment -Context $Context) -AllowFailure
+            Write-Utf8Text -Path (Join-Path $runDir $hpLog) -Text $hpRes.Output
+            $hpStatus = "PASS"
+            if ($hpRes.ExitCode -ne 0) { $hpStatus = "FAIL" }
+            Add-GateResult -Context $Context -Name "health_exact" -Status $hpStatus -Detail (Get-LastLine -Text $hpRes.Output) -Log (Join-Path $runDir $hpLog)
+        }
+    }
+
+    if ($Context.GateConf) {
+        # FAIL = the generated mangosd.conf lacks a gameplay key the cards run under (conf_lab_keys.py lists them).
+        $confGate = Join-Path $script:ScriptDir "conf_lab_keys.py"
+        $confLog = "gate-conf-lab-keys.log"
+        $confRes = Invoke-External -FilePath $Context.PythonExe -ArgumentItems @($confGate, (Join-Path $Context.ServerDir "etc\mangosd.conf")) -AllowFailure
+        Write-Utf8Text -Path (Join-Path $runDir $confLog) -Text $confRes.Output
+        $confStatus = "PASS"
+        if ($confRes.ExitCode -ne 0) { $confStatus = "FAIL" }
+        Add-GateResult -Context $Context -Name "conf_lab_keys" -Status $confStatus -Detail (Get-LastLine -Text $confRes.Output) -Log (Join-Path $runDir $confLog)
+    }
+
     if ($Context.GateBoot) {
         if (Test-TcpPort -HostName "127.0.0.1" -Port $Context.WorldPort) {
             Add-GateResult -Context $Context -Name "boot_gate" -Status "FAIL" -Detail ("world port {0} is in use; the boot gate needs it free" -f $Context.WorldPort)
@@ -2603,21 +2639,56 @@ function Invoke-DatabasePrep {
     Invoke-CoreMigrationSync -Context $Context
     Invoke-ModuleSql -Context $Context
 
-    # Optional install step "bots-sql" (off unless bots is static/dynamic): the bots module's own world SQL, read from the
-    # configured bots_dir (data/sql/world/*_world.sql, in name order). Nothing of it is stored in this repository.
-    if ($Context.Bots -cne "off") {
-        $botsSqlDir = Join-Path $Context.BotsDir "data\sql\world"
-        if (-not (Test-Path -LiteralPath $botsSqlDir -PathType Container)) {
-            throw ("bots-sql: bots_dir has no data/sql/world folder: {0}" -f $botsSqlDir)
-        }
-        $botsFiles = @(Get-ChildItem -LiteralPath $botsSqlDir -Filter "*_world.sql" -File | Sort-Object Name)
-        foreach ($botsFile in $botsFiles) {
-            Invoke-MySql -Context $Context -Database $Context.DbNames[0] -InputFile $botsFile.FullName | Out-Null
-        }
-        Write-Host ("bots-sql: imported {0} file(s) from {1}." -f $botsFiles.Count, $botsSqlDir)
-    } else {
-        Write-Host "bots-sql: skipped (optional, bots is off)."
+    Invoke-BotsSql -Context $Context
+}
+
+function Read-BotsSqlTolerated {
+    # bots_sql_tolerated.tsv next to this script: side, file name, text the failure must contain, reason.
+    $path = Join-Path $PSScriptRoot "bots_sql_tolerated.tsv"
+    if (-not (Test-Path -LiteralPath $path -PathType Leaf)) {
+        throw ("bots-sql: tolerated-failure list not found: {0}" -f $path)
     }
+    $entries = New-Object System.Collections.ArrayList
+    foreach ($line in @(Get-Content -LiteralPath $path)) {
+        if ([string]::IsNullOrWhiteSpace($line) -or $line.StartsWith("#")) { continue }
+        $cols = $line.Split("`t")
+        if ($cols.Count -lt 4) { throw ("bots-sql: malformed line in bots_sql_tolerated.tsv: {0}" -f $line) }
+        [void]$entries.Add([pscustomobject]@{ Side = $cols[0]; File = $cols[1]; Marker = $cols[2]; Reason = $cols[3] })
+    }
+    return ,$entries.ToArray()
+}
+
+function Invoke-BotsSql {
+    # Optional install step "bots-sql" (off unless bots is static/dynamic): the bots module's own data SQL, read from
+    # the configured bots_dir (data/sql/world/*_world.sql into the world database, then data/sql/character/*_char.sql
+    # into the characters database, each in name order). Nothing of it is stored in this repository. A file named in
+    # bots_sql_tolerated.tsv may fail with the listed text (it is harmless on this core); any other failure stops.
+    param($Context)
+    if ($Context.Bots -ceq "off") {
+        Write-Host "bots-sql: skipped (optional, bots is off)."
+        return
+    }
+    $tolerated = @(Read-BotsSqlTolerated)
+    $imported = 0
+    $skipped = 0
+    foreach ($side in @(@{ Name = "world"; Dir = "world"; Pattern = "*_world.sql"; Db = $Context.DbNames[0] }, @{ Name = "character"; Dir = "character"; Pattern = "*_char.sql"; Db = $Context.DbNames[1] })) {
+        $sqlDir = Join-Path $Context.BotsDir ("data\sql\" + $side.Dir)
+        if (-not (Test-Path -LiteralPath $sqlDir -PathType Container)) {
+            throw ("bots-sql: bots_dir has no data/sql/{0} folder: {1}" -f $side.Dir, $sqlDir)
+        }
+        foreach ($file in @(Get-ChildItem -LiteralPath $sqlDir -Filter $side.Pattern -File | Sort-Object -Property Name)) {
+            $res = Invoke-MySql -Context $Context -Database $side.Db -InputFile $file.FullName -AllowFailure
+            if ($res.ExitCode -eq 0) { $imported++; continue }
+            $entry = $tolerated | Where-Object { $_.Side -ceq $side.Name -and $_.File -ceq $file.Name } | Select-Object -First 1
+            if ($null -ne $entry -and $res.Output.Contains($entry.Marker)) {
+                Write-Host ("bots-sql: tolerated failure in {0}/{1} ({2}): {3}" -f $side.Name, $file.Name, $entry.Marker, $entry.Reason)
+                $skipped++
+                continue
+            }
+            throw ("bots-sql: {0}/{1} failed and is not a tolerated failure: {2}" -f $side.Name, $file.Name, $res.Output.Trim())
+        }
+    }
+    Write-Host ("bots-sql: imported {0} file(s), {1} tolerated failure(s) (bots_sql_tolerated.tsv), from {2}." -f $imported, $skipped, (Join-Path $Context.BotsDir "data\sql"))
 }
 
 function Set-ConfigLines {
@@ -2695,6 +2766,24 @@ function Copy-ModuleConfigs {
             Copy-Item -LiteralPath $confFile.FullName -Destination (Join-Path $serverEtcModules $destName) -Force
             $copied++
             Write-Host ("Copied module config: {0} -> etc/modules/{1}" -f $confFile.Name, $destName)
+        }
+    }
+    if ($Context.Bots -cne "off") {
+        # The bots module reads aiplayerbot.conf beside mangosd.conf and tortoise_bots.conf from etc/modules; a
+        # missing file stops the world at start, so both are checked here. An edited aiplayerbot.conf is kept.
+        $aiDist = Join-Path $Context.BotsDir "ai\playerbot\aiplayerbot.conf.dist.in"
+        $aiLive = Join-Path (Join-Path $Context.ServerDir "etc") "aiplayerbot.conf"
+        if (-not (Test-Path -LiteralPath $aiLive -PathType Leaf)) {
+            if (-not (Test-Path -LiteralPath $aiDist -PathType Leaf)) {
+                throw ("bots: template not found, cannot place aiplayerbot.conf: {0}" -f $aiDist)
+            }
+            Copy-Item -LiteralPath $aiDist -Destination $aiLive -Force
+            $copied++
+            Write-Host "Copied module config: aiplayerbot.conf.dist.in -> etc/aiplayerbot.conf"
+        }
+        $botsConf = Join-Path $serverEtcModules "tortoise_bots.conf"
+        if (-not (Test-Path -LiteralPath $botsConf -PathType Leaf)) {
+            throw ("bots: etc/modules/tortoise_bots.conf is missing ({0}); the world would wait at start with nothing on screen. Check that bots_dir has conf/tortoise_bots.conf.dist." -f $botsConf)
         }
     }
     Write-Host ("Module config files copied: {0}" -f $copied)
@@ -2822,6 +2911,46 @@ function Invoke-ServerLayout {
     $mangosdLines = @(Set-ConfigLines -Lines $mangosdLines -Key "BindIP" -Value '"0.0.0.0"')
     $mangosdLines = @(Set-ConfigLines -Lines $mangosdLines -Key "SkipCinematics" -Value "1")
     $mangosdLines = @(Set-ConfigLines -Lines $mangosdLines -Key "ShowHealthValues" -Value "1")
+    foreach ($labKey in @(
+        "ShowHealthValues=1",
+        "ServerTrace.Enable=1",
+        "ThreatRadius=100",
+        "Visibility.Distance.Continents=250",
+        "Visibility.Distance.Instances=250",
+        "MaxCreaturesAttackRadius=35",
+        "MaxPlayersStealthDetectRange=40",
+        "MaxCreaturesStealthDetectRange=10",
+        "DebuffLimit=40",
+        "DynamicRespawn.Range=120",
+        "DynamicRespawn.PercentPerPlayer=7",
+        "DynamicRespawn.MaxReductionRate=0.25",
+        "DynamicRespawn.MinRespawnTime=25",
+        "DynamicRespawn.AffectRespawnTimeBelow=900",
+        "DynamicRespawn.AffectLevelBelow=60",
+        "DynamicRespawn.PlayersThreshold=4",
+        "DynamicRespawn.PlayersMaxLevelDiff=5",
+        "AllowTwoSide.Accounts=1",
+        "AllowTwoSide.WhoList=1",
+        "AllowTwoSide.AddFriend=1",
+        "AllowTwoSide.Interaction.Chat=1",
+        "AllowTwoSide.Interaction.Channel=1",
+        "AllowTwoSide.Interaction.Group=1",
+        "AllowTwoSide.Interaction.Guild=1",
+        "AllowTwoSide.Interaction.Trade=1",
+        "AllowTwoSide.Interaction.Auction=1",
+        "AllowTwoSide.Interaction.Mail=1",
+        "GM.LoginState=1",
+        "GM.Visible=0",
+        "GM.AcceptTickets=1",
+        "GM.Chat=1",
+        "GM.WhisperingTo=1",
+        "GM.StartLevel=60",
+        "GM.LowerSecurity=1",
+        "GM.AllowPublicChannels=1"
+    )) {
+        $labPair = $labKey -split "=", 2
+        $mangosdLines = @(Set-ConfigLines -Lines $mangosdLines -Key $labPair[0] -Value $labPair[1])
+    }
     $mangosdLines = @(Set-ConfigLines -Lines $mangosdLines -Key "SOAP.Enabled" -Value "0")
     $mangosdLines = @(Set-ConfigLines -Lines $mangosdLines -Key "SOAP.Port" -Value ([string]$Context.SoapPort))
     Write-Utf8Lines -Path (Join-Path $serverEtc "mangosd.conf") -Lines $mangosdLines

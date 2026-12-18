@@ -350,6 +350,8 @@ values = {
     "CFG_GATE_CARRY": 1 if boolean(gates, "carry_src", True) else 0,
     "CFG_GATE_BG": 1 if boolean(gates, "bg_safe_locs", True) else 0,
     "CFG_GATE_AT": 1 if boolean(gates, "areatrigger_scripts_bound", True) else 0,
+    "CFG_GATE_CONF": 1 if boolean(gates, "conf_lab_keys", True) else 0,
+    "CFG_GATE_HEALTH": 1 if boolean(gates, "health_exact", True) else 0,
     "CFG_GATE_GSAI": 1 if boolean(gates, "generic_spell_ai", True) else 0,
     "CFG_GATE_FER": 1 if boolean(gates, "flags_extra_remap", True) else 0,
     "CFG_GATE_ANB": 1 if boolean(gates, "ai_name_blank", True) else 0,
@@ -1026,6 +1028,8 @@ print_install_plan() {
         gate_names+=("bots_rows_excluded")
         [[ "$CFG_GATE_BG" == "1" ]] && gate_names+=("bg_safe_locs")
         [[ "$CFG_GATE_AT" == "1" ]] && gate_names+=("areatrigger_scripts_bound")
+        [[ "$CFG_GATE_CONF" == "1" ]] && gate_names+=("conf_lab_keys")
+        [[ "$CFG_GATE_HEALTH" == "1" ]] && gate_names+=("health_exact")
         [[ "$CFG_GATE_BOOT" == "1" ]] && gate_names+=("boot_gate")
         lines+=("self-check gates: $(join_by ', ' "${gate_names[@]}") (any FAIL stops before the start)")
     fi
@@ -1316,7 +1320,7 @@ test_db_tools_present() {
     local tools_dir="$CFG_DB_DIR/tools/db"
     local needed=() missing=() name path
     if [[ "$CFG_WORLD_SOURCE" == "pipeline" ]]; then
-        needed+=(live_overlay.py convert_c0.py widen_to_source.py convert_run.py carry_src.py generic_spell_ai.py flags_extra_remap.py ai_name_blank.py)
+        needed+=(live_overlay.py convert_c0.py widen_to_source.py convert_run.py carry_src.py generic_spell_ai.py flags_extra_remap.py ai_name_blank.py health_multiplier.py)
     fi
     if [[ "$GATES_ON" == "1" ]]; then
         for name in bg_safe_locs.py areatrigger_scripts_bound.py boot_gate.py carry_src.py generic_spell_ai.py flags_extra_remap.py ai_name_blank.py; do
@@ -2032,7 +2036,7 @@ invoke_world_pipeline() {
     local package_files=() name
     mapfile -t package_files < <(rows_package_files)
     local pre_names=(00_schema.sql 10_conditions.sql 20_generic_scripts.sql 30_hook_tables.sql)
-    local overlay_names=(40_references.sql 45_condition_content.sql 46_script_tables.sql 47_legacy_shadow_rows.sql 48_vmangos_parity_flags.sql 53_raid_script_name_shadow.sql 90_state.sql)
+    local overlay_names=(40_references.sql 45_condition_content.sql 46_script_tables.sql 47_legacy_shadow_rows.sql 48_vmangos_parity_flags.sql 53_raid_script_name_shadow.sql 55_deal_damage_kill_datalong.sql 56_creature_ai_missing_conditions.sql 60_stock_conditions_repointed.sql 90_state.sql)
     note "4/8 rows package schema layers (00-30)"
     for name in "${pre_names[@]}"; do
         mysql_file "$WORK_TARGET" "$import_dir/$name"
@@ -2055,6 +2059,9 @@ invoke_world_pipeline() {
         mysql_file "$WORK_TARGET" "$import_dir/$name"
         note "  package follow-up $name"
     done
+    # creature_template.health_multiplier: DOUBLE column + the float32 whose core product is exactly Tortoise's maximum health
+    # (a FLOAT column dumps with 6 digits). After the last creature_template writer, before carry_src; the reference is the staged source.
+    invoke_db_tool health_multiplier.py health-multiplier.log 0 apply --db "$WORK_TARGET" --ref-db "$WORK_SRCLIVE"
     note "7/8 carry_src apply (last write of the conversion) and the conversion gates"
     invoke_db_tool carry_src.py carry-apply.log 0 apply --source-db "$WORK_VM" --db "$WORK_TARGET"
     # creature_template.flags_extra in this core's numbering: the converter already remaps what it imports, so this changes nothing on a fresh conversion
@@ -2246,24 +2253,55 @@ invoke_module_sql() {
 }
 
 invoke_bots_sql() {
-    # Optional install step (off unless bots is static/dynamic): the bots module's own world SQL, read from the
-    # configured bots_dir (data/sql/world/*_world.sql, in name order). Nothing of it is stored in this repository.
+    # Optional install step (off unless bots is static/dynamic): the bots module's own data SQL, read from the
+    # configured bots_dir (data/sql/world/*_world.sql into the world database, then data/sql/character/*_char.sql
+    # into the characters database, each in name order). Nothing of it is stored in this repository. A file named in
+    # bots_sql_tolerated.tsv (next to this script) may fail with the listed text (it is harmless on this core);
+    # any other failure stops the install.
     if [[ "$CFG_BOTS" == "off" ]]; then
         note "bots-sql: skipped (optional, bots is off)."
         return 0
     fi
-    local sql_dir="$CFG_BOTS_DIR/data/sql/world"
-    if [[ ! -d "$sql_dir" ]]; then
-        die "bots-sql: bots_dir has no data/sql/world folder: $sql_dir"
+    local list="$SCRIPT_DIR/bots_sql_tolerated.tsv"
+    if [[ ! -f "$list" ]]; then
+        die "bots-sql: tolerated-failure list not found: $list"
     fi
-    local files=() file count=0
-    mapfile -t files < <(find "$sql_dir" -maxdepth 1 -type f -name '*_world.sql' | LC_ALL=C sort)
-    for file in ${files[@]+"${files[@]}"}; do
-        [[ -n "$file" ]] || continue
-        mysql_file "$DB_WORLD" "$file"
-        count=$((count + 1))
+    local side dir pattern db sql_dir files=() file base out count=0 skipped=0 line l_side l_file l_marker l_reason
+    for side in world character; do
+        if [[ "$side" == "world" ]]; then
+            dir="world"; pattern='*_world.sql'; db="$DB_WORLD"
+        else
+            dir="character"; pattern='*_char.sql'; db="$DB_CHARACTERS"
+        fi
+        sql_dir="$CFG_BOTS_DIR/data/sql/$dir"
+        if [[ ! -d "$sql_dir" ]]; then
+            die "bots-sql: bots_dir has no data/sql/$dir folder: $sql_dir"
+        fi
+        mapfile -t files < <(find "$sql_dir" -maxdepth 1 -type f -name "$pattern" | LC_ALL=C sort)
+        for file in ${files[@]+"${files[@]}"}; do
+            [[ -n "$file" ]] || continue
+            base="$(basename "$file")"
+            if out="$(mysql_run "$db" < "$file" 2>&1)"; then
+                count=$((count + 1))
+                continue
+            fi
+            local tolerated=0
+            while IFS=$'\t' read -r l_side l_file l_marker l_reason; do
+                [[ -n "$l_side" && "${l_side:0:1}" != "#" ]] || continue
+                if [[ "$l_side" == "$side" && "$l_file" == "$base" && "$out" == *"$l_marker"* ]]; then
+                    note "bots-sql: tolerated failure in $side/$base ($l_marker): $l_reason"
+                    tolerated=1
+                    break
+                fi
+            done < "$list"
+            if (( tolerated == 0 )); then
+                printf '%s\n' "$out" | redact_stream >&2
+                die "bots-sql: $side/$base failed and is not a tolerated failure"
+            fi
+            skipped=$((skipped + 1))
+        done
     done
-    note "bots-sql: imported $count file(s) from $sql_dir."
+    note "bots-sql: imported $count file(s), $skipped tolerated failure(s) (bots_sql_tolerated.tsv), from $CFG_BOTS_DIR/data/sql."
 }
 
 show_gate_table() {
@@ -2349,6 +2387,32 @@ invoke_server_gates() {
         else
             invoke_gate_tool "areatrigger_scripts_bound" areatrigger_scripts_bound.py gate-areatrigger-scripts-bound.log --db "$world" --source-roots "${at_roots[@]}"
         fi
+    fi
+
+    if [[ "$CFG_GATE_HEALTH" == "1" ]]; then
+        # FAIL = a creature's maximum health (core formula over creature_classlevelstats and health_multiplier) differs from
+        # Tortoise's for a rank 3 / >= 100000 health row of health_exact_expected.tsv (health_exact.py; 50516 is excepted).
+        if [[ "$CFG_WORLD_SOURCE" == "stock" ]]; then
+            add_gate_result "health_exact" "SKIP" "stock world (no Tortoise creature data)"
+        else
+            ensure_run_dir
+            local hp_out hp_rc=0 hp_status="PASS"
+            hp_out="$(MYSQL_PWD="$CFG_DB_PASSWORD" "$PYTHON_BIN" "$SCRIPT_DIR/health_exact.py" --db "$world" --mysql "$MYSQL_BIN" \
+                --host "$CFG_DB_HOST" --port "$CFG_DB_PORT" --user "$CFG_DB_USER" 2>&1)" || hp_rc=$?
+            printf '%s\n' "$hp_out" > "$RUN_DIR/gate-health-exact.log"
+            (( hp_rc != 0 )) && hp_status="FAIL"
+            add_gate_result "health_exact" "$hp_status" "$(last_line "$hp_out")" "$RUN_DIR/gate-health-exact.log"
+        fi
+    fi
+
+    if [[ "$CFG_GATE_CONF" == "1" ]]; then
+        # FAIL = the generated mangosd.conf lacks a gameplay key the cards run under (conf_lab_keys.py lists them).
+        ensure_run_dir
+        local conf_out conf_rc=0 conf_status="PASS"
+        conf_out="$("$PYTHON_BIN" "$SCRIPT_DIR/conf_lab_keys.py" "$CFG_SERVER_DIR/etc/mangosd.conf" 2>&1)" || conf_rc=$?
+        printf '%s\n' "$conf_out" > "$RUN_DIR/gate-conf-lab-keys.log"
+        (( conf_rc != 0 )) && conf_status="FAIL"
+        add_gate_result "conf_lab_keys" "$conf_status" "$(last_line "$conf_out")" "$RUN_DIR/gate-conf-lab-keys.log"
     fi
 
     if [[ "$CFG_GATE_BOOT" == "1" ]]; then
@@ -2680,6 +2744,44 @@ if mode == "world":
     lines = set_key(lines, "BindIP", "BindIP = " + q("0.0.0.0"))
     lines = set_key(lines, "SkipCinematics", "SkipCinematics = 1")
     lines = set_key(lines, "ShowHealthValues", "ShowHealthValues = 1")
+    for pair in (
+        ("ShowHealthValues", "1"),
+        ("ServerTrace.Enable", "1"),
+        ("ThreatRadius", "100"),
+        ("Visibility.Distance.Continents", "250"),
+        ("Visibility.Distance.Instances", "250"),
+        ("MaxCreaturesAttackRadius", "35"),
+        ("MaxPlayersStealthDetectRange", "40"),
+        ("MaxCreaturesStealthDetectRange", "10"),
+        ("DebuffLimit", "40"),
+        ("DynamicRespawn.Range", "120"),
+        ("DynamicRespawn.PercentPerPlayer", "7"),
+        ("DynamicRespawn.MaxReductionRate", "0.25"),
+        ("DynamicRespawn.MinRespawnTime", "25"),
+        ("DynamicRespawn.AffectRespawnTimeBelow", "900"),
+        ("DynamicRespawn.AffectLevelBelow", "60"),
+        ("DynamicRespawn.PlayersThreshold", "4"),
+        ("DynamicRespawn.PlayersMaxLevelDiff", "5"),
+        ("AllowTwoSide.Accounts", "1"),
+        ("AllowTwoSide.WhoList", "1"),
+        ("AllowTwoSide.AddFriend", "1"),
+        ("AllowTwoSide.Interaction.Chat", "1"),
+        ("AllowTwoSide.Interaction.Channel", "1"),
+        ("AllowTwoSide.Interaction.Group", "1"),
+        ("AllowTwoSide.Interaction.Guild", "1"),
+        ("AllowTwoSide.Interaction.Trade", "1"),
+        ("AllowTwoSide.Interaction.Auction", "1"),
+        ("AllowTwoSide.Interaction.Mail", "1"),
+        ("GM.LoginState", "1"),
+        ("GM.Visible", "0"),
+        ("GM.AcceptTickets", "1"),
+        ("GM.Chat", "1"),
+        ("GM.WhisperingTo", "1"),
+        ("GM.StartLevel", "60"),
+        ("GM.LowerSecurity", "1"),
+        ("GM.AllowPublicChannels", "1"),
+    ):
+        lines = set_key(lines, pair[0], pair[0] + " = " + pair[1])
     lines = set_key(lines, "SOAP.Enabled", "SOAP.Enabled = 0")
     lines = set_key(lines, "SOAP.Port", "SOAP.Port = " + soap_port)
 elif mode == "realm":
@@ -2906,6 +3008,16 @@ layout_server() {
     fi
     if [[ "$CFG_BOTS" != "off" ]]; then
         stage_module_configs "TortoiseBots" "$CFG_BOTS_DIR"
+        # The bots module reads aiplayerbot.conf beside mangosd.conf and tortoise_bots.conf from etc/modules; a
+        # missing file stops the world at start, so both are checked here. An edited aiplayerbot.conf is kept.
+        local ai_dist="$CFG_BOTS_DIR/ai/playerbot/aiplayerbot.conf.dist.in"
+        local ai_live="$CFG_SERVER_DIR/etc/aiplayerbot.conf"
+        if [[ ! -f "$ai_live" ]]; then
+            [[ -f "$ai_dist" ]] || die "bots: template not found, cannot place aiplayerbot.conf: $ai_dist"
+            cp -f "$ai_dist" "$ai_live" || die "Failed to place aiplayerbot.conf from $ai_dist"
+            note "Staged TortoiseBots config: etc/aiplayerbot.conf"
+        fi
+        [[ -f "$CFG_SERVER_DIR/etc/modules/tortoise_bots.conf" ]] || die "bots: etc/modules/tortoise_bots.conf is missing; the world would wait at start with nothing on screen. Check that bots_dir has conf/tortoise_bots.conf.dist."
     fi
 
     note "Note: Windows runtime DLLs (libeay32.dll, libmySQL.dll) are not staged on Linux."
