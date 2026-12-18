@@ -894,6 +894,15 @@ void ScriptMgr::LoadScripts(ScriptMapMap& scripts, char const* tablename)
             }
             case SCRIPT_COMMAND_DEAL_DAMAGE:
             {
+                if (tmp.dealDamage.power == SO_DEALDAMAGE_KILL)
+                {
+                    if (tmp.dealDamage.damage != 0 || tmp.dealDamage.isPercent != 0 || tmp.dealDamage.drain != 0)
+                    {
+                        sLog.Out(LOG_DBERROR, LOG_LVL_MINIMAL, "Table `%s` has SCRIPT_COMMAND_DEAL_DAMAGE datalong4 2 (kill) for script id %u needs datalong, datalong2 and datalong3 0.", tablename, tmp.id);
+                        continue;
+                    }
+                    break;
+                }
                 if (tmp.dealDamage.damage == 0)
                 {
                     sLog.Out(LOG_DBERROR, LOG_LVL_MINIMAL, "Table `%s` has datalong = %u in SCRIPT_COMMAND_DEAL_DAMAGE for script id %u.", tablename, tmp.dealDamage.damage, tmp.id);

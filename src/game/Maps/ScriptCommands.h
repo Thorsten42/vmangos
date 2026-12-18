@@ -536,6 +536,13 @@ constexpr uint32 SF_GENERAL_HOLD_WHILE_PLAYER_GONE = 0x2000; // the step waits w
 
 #define ALL_DB_SCRIPT_FLAGS (SF_GENERAL_SWAP_INITIAL_TARGETS | SF_GENERAL_SWAP_FINAL_TARGETS | SF_GENERAL_TARGET_SELF | SF_GENERAL_ABORT_ON_FAILURE | SF_GENERAL_SKIP_MISSING_TARGETS)
 
+// Possible datalong4 values for SCRIPT_COMMAND_DEAL_DAMAGE: what the damage is taken from.
+enum eDealDamagePowers
+{
+    SO_DEALDAMAGE_HEALTH = 0,                               // health, as a hit
+    SO_DEALDAMAGE_KILL   = 2,                               // the target dies at once (Unit::Kill): no damage line; datalong, datalong2 and datalong3 are 0
+};
+
 struct ScriptInfo
 {
     uint32 id;
@@ -838,6 +845,8 @@ struct ScriptInfo
         {
             uint32 damage;                                  // datalong
             uint32 isPercent;                               // datalong2
+            uint32 drain;                                   // datalong3
+            uint32 power;                                   // datalong4, eDealDamagePowers
         } dealDamage;
 
         struct                                              // SCRIPT_COMMAND_ZONE_COMBAT_PULSE (49)

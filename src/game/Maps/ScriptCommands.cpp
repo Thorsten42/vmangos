@@ -1557,6 +1557,16 @@ bool Map::ScriptCommand_DealDamage(ScriptInfo const& script, WorldObject* source
     if (!pTarget->IsAlive())
         return ShouldAbortScript(script);
 
+    // Kill: the target dies at once, with no damage line and no combat (Unit::Kill, not DealDamage).
+    if (script.dealDamage.power == SO_DEALDAMAGE_KILL)
+    {
+        if (!pSource->IsAlive())
+            return ShouldAbortScript(script);
+
+        pSource->Kill(pTarget, nullptr, false);
+        return false;
+    }
+
     uint32 damage = script.dealDamage.isPercent ? pTarget->GetMaxHealth()*(script.dealDamage.damage / 100.0f) : script.dealDamage.damage;
     pSource->DealDamage(pTarget, damage, nullptr, DIRECT_DAMAGE, SPELL_SCHOOL_MASK_NORMAL, nullptr, false);
 
