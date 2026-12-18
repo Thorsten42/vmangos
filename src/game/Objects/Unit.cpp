@@ -4817,7 +4817,7 @@ void Unit::CombatStop(bool includingCast)
         pCreature->UpdateCombatState(false);
         pCreature->UpdateCombatWithZoneState(false);
         pCreature->ClearLastLeashExtensionTimePtr();
-        pCreature->m_targetNotReachableTimer = 0;
+        pCreature->m_TargetNotReachableTimer = 0;
         if (pCreature->GetTemporaryFactionFlags() & TEMPFACTION_RESTORE_COMBAT_STOP)
             pCreature->ClearTemporaryFaction();
     }

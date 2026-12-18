@@ -10,3 +10,7 @@ CreatureEventAI_Event 71 EventAI union members named as in the reference core: m
 CreatureAI 72 CreatureAI gains the virtuals OnAddToWorld and CanCastSpell of the reference core; every AI class shifts two vtable slots, no data member moves
 CreatureEventAI 72 CreatureAI gains the virtuals OnAddToWorld and CanCastSpell of the reference core; every AI class shifts two vtable slots, no data member moves
 ScriptedAI 72 CreatureAI gains the virtuals OnAddToWorld and CanCastSpell of the reference core; every AI class shifts two vtable slots, no data member moves
+Creature 72 Creature::m_targetNotReachableTimer renamed m_TargetNotReachableTimer as in the reference core (same offset)
+Pet 72 Creature::m_targetNotReachableTimer renamed m_TargetNotReachableTimer as in the reference core (same offset)
+TemporarySummon 72 Creature::m_targetNotReachableTimer renamed m_TargetNotReachableTimer as in the reference core (same offset)
+Totem 72 Creature::m_targetNotReachableTimer renamed m_TargetNotReachableTimer as in the reference core (same offset)

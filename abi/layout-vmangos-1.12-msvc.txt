@@ -318,7 +318,7 @@ Creature size 6216 loose
   at 5720 lootForCreator
   at 5724 m_spells
   at 5824 m_castingTargetGuid
-  at 5832 m_targetNotReachableTimer
+  at 5832 m_TargetNotReachableTimer
   at 5836 m_pacifiedTimer
   at 5840 m_manaRegen
   at 5844 m_groupLootTimer
@@ -1540,7 +1540,7 @@ Pet size 6440 loose
   at 5720 lootForCreator
   at 5724 m_spells
   at 5824 m_castingTargetGuid
-  at 5832 m_targetNotReachableTimer
+  at 5832 m_TargetNotReachableTimer
   at 5836 m_pacifiedTimer
   at 5840 m_manaRegen
   at 5844 m_groupLootTimer
@@ -2828,7 +2828,7 @@ TemporarySummon size 6248 loose
   at 5720 lootForCreator
   at 5724 m_spells
   at 5824 m_castingTargetGuid
-  at 5832 m_targetNotReachableTimer
+  at 5832 m_TargetNotReachableTimer
   at 5836 m_pacifiedTimer
   at 5840 m_manaRegen
   at 5844 m_groupLootTimer
@@ -3123,7 +3123,7 @@ Totem size 6224 loose
   at 5720 lootForCreator
   at 5724 m_spells
   at 5824 m_castingTargetGuid
-  at 5832 m_targetNotReachableTimer
+  at 5832 m_TargetNotReachableTimer
   at 5836 m_pacifiedTimer
   at 5840 m_manaRegen
   at 5844 m_groupLootTimer
