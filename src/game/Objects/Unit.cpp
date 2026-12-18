@@ -65,6 +65,8 @@
 
 #include <limits>
 #include "Mcm/McmHookCall.h"
+#include "ServerTrace.h"
+#include "ServerTraceTest.h"
 
 //#define DEBUG_DEBUFF_LIMIT
 
@@ -277,7 +279,11 @@ void Unit::Update(uint32 update_diff, uint32 p_time)
                 if (m_hostileRefManager.isEmpty())
                 {
                     if (!IsCharmerOrOwnerPlayerOrPlayerItself() && static_cast<Creature const*>(this)->HasExtraFlag(CREATURE_FLAG_EXTRA_NO_THREAT_LIST))
+                    {
+                        if (ServerTrace::On())
+                            ServerTrace::Evade(this, "combat_timer");
                         OnLeaveCombat();
+                    }
                     else
                     {
                         // World of Warcraft Client Patch 1.6.1 (2005-08-02)
@@ -1351,6 +1357,9 @@ void Unit::Kill(Unit* pVictim, SpellEntry const* spellProto, bool durabilityLoss
 
         if (ZoneScript* pScript = pCreatureVictim->GetZoneScript())
             pScript->OnCreatureDeath(pCreatureVictim);
+
+        if (ServerTrace::TestOn())
+            ServerTrace::NoteKill(pCreatureVictim);             // the kills of this instance (pets are left out inside)
 
         // Dungeon specific stuff, only applies to players killing creatures
         if (pCreatureVictim->GetInstanceId() && pCreatureVictim->GetMapId() > 1)
@@ -3416,6 +3425,9 @@ bool Unit::AddSpellAuraHolder(SpellAuraHolder* holder)
     // When we call _AddSpellAuraHolder, we must have a free aura slot
     holder->_AddSpellAuraHolder();
 
+    if (ServerTrace::On())
+        ServerTrace::AuraAdd(this, holder);
+
     // Module hook: a positive aura from another player, first application only --
     // a refresh is not a new gift.
     if (holder->IsPositive())
@@ -3994,6 +4006,9 @@ void Unit::RemoveSpellAuraHolder(SpellAuraHolder* holder, AuraRemoveMode mode)
         if (aura)
             RemoveAura(aura, mode);
     }
+
+    if (mode != AURA_REMOVE_BY_DELETE && ServerTrace::On())
+        ServerTrace::AuraRemove(this, holder, mode);
 
     holder->_RemoveSpellAuraHolder();
 
@@ -6169,6 +6184,9 @@ void Unit::SetInCombatState(uint32 combatTimer, Unit* pEnemy)
         // an escort under a script that is returning to its fight start keeps it, as the escort AI does
         if (!(pCreature->HasScriptEscort() && pCreature->GetMotionMaster()->GetCurrentMovementGeneratorType() == HOME_MOTION_TYPE))
             pCreature->SetCombatStartPosition(GetPositionX(), GetPositionY(), GetPositionZ());
+        // before OnEnterCombat, so the lines of the creature's aggro events carry the pull clock of a boss
+        if (ServerTrace::On())
+            ServerTrace::CombatEnter(pCreature, pEnemy);
         OnEnterCombat(pEnemy, true);
 
         // Some bosses are set into combat with zone
@@ -6179,6 +6197,10 @@ void Unit::SetInCombatState(uint32 combatTimer, Unit* pEnemy)
 
         if (m_isCreatureLinkingTrigger)
             GetMap()->GetCreatureLinkingHolder()->DoCreatureLinkingEvent(LINKING_EVENT_AGGRO, pCreature, pEnemy);
+
+        // zone combat and the linked aggro have run
+        if (ServerTrace::On())
+            ServerTrace::Pull(pCreature, pEnemy);
     }
 }
 
@@ -6325,6 +6347,14 @@ void Unit::SetInCombatWithVictim(Unit* pVictim, bool touchOnly/* = false*/, uint
     }
 }
 
+void Unit::SetCombatTimer(uint32 t)
+{
+    // Lab trace: the timer being set and whether the unit was in combat at that moment (callers set the in-combat flag after the timer).
+    if (ServerTrace::On())
+        ServerTrace::CombatTimer(this, t, IsInCombat());
+    m_combatTimer = t;
+}
+
 void Unit::ClearInCombat()
 {
     bool wasInCombat = IsInCombat();
@@ -6344,6 +6374,9 @@ void Unit::ClearInCombat()
         {
             script->OnUnitExitCombat(this);
         });
+
+        if (ServerTrace::On() && IsCreature())
+            ServerTrace::CombatLeave(this);
     }
 }
 
@@ -7716,7 +7749,11 @@ void Unit::TauntFadeOut(Unit* taunter)
     {
         // Nostalrius - no evade when charming something.
         if (!GetCharmGuid())
+        {
+            if (ServerTrace::On())
+                ServerTrace::Evade(this, "taunt_fade");
             OnLeaveCombat();
+        }
 
         if (m_isCreatureLinkingTrigger)
             GetMap()->GetCreatureLinkingHolder()->DoCreatureLinkingEvent(LINKING_EVENT_EVADE, (Creature*)this);
@@ -7830,6 +7867,8 @@ bool Unit::SelectHostileTarget()
     }
 
     // enter in evade mode in other case
+    if (ServerTrace::On())
+        ServerTrace::Evade(this, "no_target");
     OnLeaveCombat();
 
     if (m_isCreatureLinkingTrigger)

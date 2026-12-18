@@ -223,6 +223,8 @@ private:
     Unit* iOwner;
     ThreatContainer iThreatContainer;
     ThreatContainer iThreatOfflineContainer;
+    ObjectGuid m_traceTop;                                  // the top the server trace wrote last (empty = none)
+    uint32 m_traceGen = 0;                                  // the ServerTrace::Generation() m_traceTop belongs to
 };
 
 //=================================================

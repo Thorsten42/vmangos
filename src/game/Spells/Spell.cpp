@@ -51,6 +51,7 @@
 #include "Anticheat.h"
 #include "Utilities/Random.h"
 #include "Mcm/McmHookCall.h"
+#include "ServerTrace.h"
 
 using namespace Spells;
 
@@ -1146,6 +1147,9 @@ void Spell::DoAllEffectOnTarget(TargetInfo *target)
     Unit* unit = m_caster->GetObjectGuid() == target->targetGUID ? m_casterUnit : ObjectAccessor::GetUnit(*m_caster, target->targetGUID);
     if (!unit)
         return;
+
+    if (ServerTrace::On())
+        ServerTrace::SpellHit(this, unit, target->missCondition, effectMask);
 
     if (getState() == SPELL_STATE_DELAYED && (WorldTimer::getMSTime() - target->timeDelay) <= unit->m_lastSanctuaryTime && !m_spellInfo->IsPositiveSpell())
         return;
@@ -3517,6 +3521,9 @@ SpellCastResult Spell::prepare(Aura* triggeredByAura, uint32 chance)
         if (m_spellScript)
             m_spellScript->OnSuccessfulStart(this);
 
+        if (ServerTrace::On())
+            ServerTrace::SpellStart(this);
+
         if (!m_IsTriggeredSpell)
         {
             // will show cast bar
@@ -3620,7 +3627,9 @@ void Spell::cancel()
         } break;
     }
 
+    m_bIsBeingCancelled = true;
     finish(false);
+    m_bIsBeingCancelled = false;
     m_caster->RemoveDynObject(m_spellInfo->Id);
     if (m_casterUnit)
         m_casterUnit->RemoveGameObject(m_spellInfo->Id, true);
@@ -3748,6 +3757,9 @@ void Spell::cast(bool skipCheck)
 
     SendCastResult(castResult);
     InitializeDamageMultipliers();
+
+    if (ServerTrace::On())
+        ServerTrace::SpellGo(this);
 
     if (m_spellScript)
         m_spellScript->OnCast(this);
@@ -4367,6 +4379,9 @@ void Spell::finish(bool ok)
 
     m_spellState = SPELL_STATE_FINISHED;
 
+    if (ServerTrace::On())
+        ServerTrace::SpellEnd(this, m_bIsBeingCancelled ? "cancel" : (ok ? "ok" : "fail"));
+
     // Clear the creature's casting target so it faces victim
     if (m_setCreatureTarget)
         static_cast<Creature*>(m_caster)->ClearCastingTarget();
@@ -4485,6 +4500,9 @@ void Spell::finish(bool ok)
 
 void Spell::SendCastResult(SpellCastResult result)
 {
+    if (result != SPELL_CAST_OK && ServerTrace::On())
+        ServerTrace::SpellFail(this, uint32(result));
+
     if (!m_caster->IsPlayer())
         return;
 

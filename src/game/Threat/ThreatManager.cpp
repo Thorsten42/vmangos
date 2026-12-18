@@ -28,6 +28,7 @@
 #include "ObjectAccessor.h"
 #include "UnitEvents.h"
 #include "TargetedMovementGenerator.h"
+#include "ServerTrace.h"
 
 //==============================================================
 //================= ThreatCalcHelper ===========================
@@ -394,6 +395,13 @@ ThreatManager::ThreatManager(Unit* owner) : iCurrentVictim(nullptr), iOwner(owne
 
 void ThreatManager::clearReferences()
 {
+    if (ServerTrace::On())
+    {
+        uint32 const refs = uint32(iThreatContainer.getThreatList().size() + iThreatOfflineContainer.getThreatList().size());
+        if (refs)
+            ServerTrace::ThreatClear(iOwner, refs);
+        m_traceTop.Clear();
+    }
     iThreatContainer.clearReferences();
     iThreatOfflineContainer.clearReferences();
     iCurrentVictim = nullptr;
@@ -454,6 +462,8 @@ void ThreatManager::addThreatDirectly(Unit* pVictim, float threat, bool noNew)
         HostileReference* hostileReference = new HostileReference(pVictim, this, 0);
         iThreatContainer.addReference(hostileReference);
         hostileReference->addThreat(threat);                // now we add the real threat
+        if (ServerTrace::On())
+            ServerTrace::ThreatAdd(getOwner(), pVictim, hostileReference->getThreat());
         if (pVictim->GetTypeId() == TYPEID_PLAYER && ((Player*)pVictim)->IsGameMaster())
             hostileReference->setOnlineOfflineState(false); // GM is always offline
     }
@@ -516,6 +526,23 @@ void ThreatManager::tauntFadeOut(Unit* pTaunter)
 
 void ThreatManager::setCurrentVictim(HostileReference* pHostileReference)
 {
+    // a nullptr victim writes nothing; a new top does (the old top is the guid written last)
+    if (pHostileReference && ServerTrace::On())
+    {
+        // a top written before a `.trace off` -> `.trace on` is stale: the new file never heard of it
+        uint32 const traceGen = ServerTrace::Generation();
+        if (m_traceGen != traceGen)
+        {
+            m_traceGen = traceGen;
+            m_traceTop.Clear();
+        }
+        if (pHostileReference->getUnitGuid() != m_traceTop)
+        {
+            ObjectGuid const oldTop = m_traceTop;
+            m_traceTop = pHostileReference->getUnitGuid();
+            ServerTrace::ThreatTop(getOwner(), m_traceTop, pHostileReference->getThreat(), oldTop);
+        }
+    }
     iCurrentVictim = pHostileReference;
 }
 
@@ -539,6 +566,8 @@ void ThreatManager::processThreatEvent(ThreatRefStatusChangeEvent* threatRefStat
         case UEV_THREAT_REF_ONLINE_STATUS:
             if (!hostileReference->isOnline())
             {
+                if (ServerTrace::On())
+                    ServerTrace::ThreatStatus(getOwner(), hostileReference->getUnitGuid(), hostileReference->getThreat(), false);
                 if (hostileReference == getCurrentVictim())
                 {
                     setCurrentVictim(nullptr);
@@ -549,6 +578,8 @@ void ThreatManager::processThreatEvent(ThreatRefStatusChangeEvent* threatRefStat
             }
             else
             {
+                if (ServerTrace::On())
+                    ServerTrace::ThreatStatus(getOwner(), hostileReference->getUnitGuid(), hostileReference->getThreat(), true);
                 if (getCurrentVictim() && hostileReference->getThreat() > (1.1f * getCurrentVictim()->getThreat()))
                     setDirty(true);
                 iThreatContainer.addReference(hostileReference);
@@ -556,6 +587,8 @@ void ThreatManager::processThreatEvent(ThreatRefStatusChangeEvent* threatRefStat
             }
             break;
         case UEV_THREAT_REF_REMOVE_FROM_LIST:
+            if (ServerTrace::On())
+                ServerTrace::ThreatRemove(getOwner(), hostileReference->getUnitGuid(), hostileReference->getThreat());
             if (hostileReference == getCurrentVictim())
             {
                 setCurrentVictim(nullptr);

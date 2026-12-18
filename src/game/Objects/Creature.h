@@ -445,6 +445,7 @@ class Creature : public Unit
         // Used by Creature Spells system to always know result of cast
         SpellCastResult TryToCast(Unit* pTarget, uint32 uiSpell, uint32 uiCastFlags, uint8 uiChance);
         SpellCastResult TryToCast(Unit* pTarget, SpellEntry const* pSpellInfo, uint32 uiCastFlags, uint8 uiChance);
+        SpellCastResult TryToCastImpl(Unit* pTarget, SpellEntry const* pSpellInfo, uint32 uiCastFlags, uint8 uiChance);
 
         // Unit on which the creature is currently casting a spell. Used to make mobs face their cast target.
         // Client makes creatures always face unit sent in UNIT_FIELD_TARGET, orientation doesn't matter.

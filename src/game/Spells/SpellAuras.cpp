@@ -53,6 +53,7 @@
 #include "LoveIsInTheAir.h"
 #include "ScriptObjects.h"
 #include "Utilities/Random.h"
+#include "ServerTrace.h"
 
 using namespace Spells;
 
@@ -7145,6 +7146,8 @@ void SpellAuraHolder::SetStackAmount(uint32 stackAmount)
     bool refresh = stackAmount >= m_stackAmount;
     if (stackAmount != m_stackAmount)
     {
+        if (ServerTrace::On())
+            ServerTrace::AuraStack(this, m_stackAmount, stackAmount);
         m_stackAmount = stackAmount;
         UpdateAuraApplication();
 

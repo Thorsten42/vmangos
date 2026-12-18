@@ -58,6 +58,7 @@
 #include "Mcm/McmLab.h"
 #include "Mcm/McmExtensions.h"
 #include "Mcm/McmHookCall.h"
+#include "ServerTrace.h"
 
 uint32 CreatureData::GetRandomRespawnTime() const
 {
@@ -311,6 +312,8 @@ void Creature::RemoveFromWorld()
     // Remove the creature from the accessor
     if (IsInWorld())
     {
+        if (ServerTrace::On())
+            ServerTrace::Despawn(this);                     // a boss that leaves the map ends its pull
         if (GetUInt32Value(UNIT_CREATED_BY_SPELL))
         {
             StartCooldownForSummoner();
@@ -1055,7 +1058,11 @@ void Creature::Update(uint32 update_diff, uint32 diff)
                 {
                     // Reset after 24 secs
                     if (leash || (m_targetNotReachableTimer > 24000))
+                    {
+                        if (ServerTrace::On())
+                            ServerTrace::Evade(this, leash ? "leash" : "unreachable");
                         AI()->EnterEvadeMode();
+                    }
                     else if (!IsEvadeBecauseTargetNotReachable())
                     {
                         McmLabRollScope labScope(GetEntry());
@@ -2266,6 +2273,9 @@ float Creature::GetAttackDistance(Unit const* pTarget) const
 
 void Creature::SetDeathState(DeathState s)
 {
+    if (s == JUST_DIED && ServerTrace::On())
+        ServerTrace::Died(this);
+
     // what a script set does not outlive the creature's life
     if (s == JUST_DIED)
         SetScriptEscort(ObjectGuid());
@@ -3922,9 +3932,21 @@ bool Creature::CastSpellOnNearestVictim(uint32 spellId, float min, float max, bo
 {
     if (Unit* pTarget = GetNearestVictimInRange(min, max))
     {
+        // lab trace: `.lab castfail` can refuse this module cast, and one cast_try line says how it went
+        uint32 forced = 0;
+        if (ServerTrace::CastFailTake(this, spellId, false, forced))
+        {
+            if (ServerTrace::On())
+                ServerTrace::CastTry(this, pTarget, spellId, "try", forced);
+            return false;
+        }
         CastSpell(pTarget, spellId, triggered);
+        if (ServerTrace::On())
+            ServerTrace::CastTry(this, pTarget, spellId, "try", SPELL_CAST_OK);
         return true;
     }
+    if (ServerTrace::On())
+        ServerTrace::CastTry(this, nullptr, spellId, "try", SPELL_FAILED_BAD_IMPLICIT_TARGETS);
     return false;
 }
 
@@ -3997,13 +4019,19 @@ void Creature::CallNearestGuard(Unit* pEnemy) const
 SpellCastResult Creature::TryToCast(Unit* pTarget, uint32 uiSpell, uint32 uiCastFlags, uint8 uiChance)
 {
     if (IsNonMeleeSpellCasted(false) && !(uiCastFlags & (CF_TRIGGERED | CF_INTERRUPT_PREVIOUS)))
+    {
+        if (ServerTrace::On())
+            ServerTrace::CastTry(this, pTarget, uiSpell, "try", SPELL_FAILED_SPELL_IN_PROGRESS);
         return SPELL_FAILED_SPELL_IN_PROGRESS;
+    }
 
     SpellEntry const* pSpellInfo = sSpellMgr.GetSpellEntry(uiSpell);
 
     if (!pSpellInfo)
     {
         sLog.Out(LOG_BASIC, LOG_LVL_ERROR, "TryToCast: attempt to cast unknown spell %u by creature with entry: %u", uiSpell, GetEntry());
+        if (ServerTrace::On())
+            ServerTrace::CastTry(this, pTarget, uiSpell, "try", SPELL_FAILED_SPELL_UNAVAILABLE);
         return SPELL_FAILED_SPELL_UNAVAILABLE;
     }
 
@@ -4011,6 +4039,16 @@ SpellCastResult Creature::TryToCast(Unit* pTarget, uint32 uiSpell, uint32 uiCast
 }
 
 SpellCastResult Creature::TryToCast(Unit* pTarget, SpellEntry const* pSpellInfo, uint32 uiCastFlags, uint8 uiChance)
+{
+    uint32 forced = 0;
+    SpellCastResult const result = ServerTrace::CastFailTake(this, pSpellInfo->Id, false, forced) ? SpellCastResult(forced)
+                                   : TryToCastImpl(pTarget, pSpellInfo, uiCastFlags, uiChance);
+    if (ServerTrace::On())
+        ServerTrace::CastTry(this, pTarget, pSpellInfo->Id, "try", result);
+    return result;
+}
+
+SpellCastResult Creature::TryToCastImpl(Unit* pTarget, SpellEntry const* pSpellInfo, uint32 uiCastFlags, uint8 uiChance)
 {
     if (!pTarget)
         return SPELL_FAILED_BAD_IMPLICIT_TARGETS;

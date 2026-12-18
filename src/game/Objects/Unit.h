@@ -1163,7 +1163,7 @@ class Unit : public SpellCaster
         inline void SetOutOfCombatWithVictim(Unit* pVictim) { SetInCombatWithVictim(pVictim, true); }
         void TogglePlayerPvPFlagOnAttackVictim(Unit const* pVictim, bool touchOnly = false);
         uint32 GetCombatTimer() const { return m_combatTimer; }
-        void SetCombatTimer(uint32 t) { m_combatTimer = t; }
+        void SetCombatTimer(uint32 t);
         virtual void OnEnterCombat(Unit* /*pAttacker*/, bool /*notInCombat*/) {} // (pAttacker must be valid)
         bool UsesPvPCombatTimer() const; // 5 second combat timer
 
