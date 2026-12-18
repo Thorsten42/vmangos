@@ -118,7 +118,9 @@ bool GossipHello_npc_witch_doctor_mauari(Player* pPlayer, Creature* pCreature)
 
     if (pPlayer->GetQuestRewardStatus(975))
     {
-        pPlayer->ADD_GOSSIP_ITEM(GOSSIP_ICON_CHAT, "I'd like you to make me a new Cache of Mau'ari please.", GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 1);
+        // The cache is unique; offer a new one only when the player has none (bank included).
+        if (!pPlayer->HasItemCount(12384, 1, true))
+            pPlayer->ADD_GOSSIP_ITEM(GOSSIP_ICON_CHAT, "I'd like you to make me a new Cache of Mau'ari please.", GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 1);
         pPlayer->SEND_GOSSIP_MENU(3377, pCreature->GetGUID());
     }
     else
@@ -170,13 +172,17 @@ struct npc_artoriusAI : public ScriptedAI
     npc_artoriusAI(Creature* pCreature) : ScriptedAI(pCreature)
     {
         m_bTransform      = false;
+        m_bEvading        = false;
         m_uiDespawn_Timer = 0;
+        m_uiDemonic_Doom_Timer   = 7500;
+        m_uiDemonic_Frenzy_Timer = urand(5000, 8000);
         Reset();
     }
 
     uint32 m_uiTransform_Timer;
     uint32 m_uiTransformEmote_Timer;
     bool m_bTransform;
+    bool m_bEvading;
 
     ObjectGuid m_hunterGuid;
     uint32 m_uiDemonic_Doom_Timer;
@@ -189,11 +195,16 @@ struct npc_artoriusAI : public ScriptedAI
         {
             case NPC_ARTORIUS_THE_AMIABLE:
                 m_creature->SetHomePosition(7909.71f, -4598.67f, 710.008f, 0.606013f);
-                m_creature->NearTeleportTo(7909.71f, -4598.67f, 710.008f, 0.606013f);
-                if (m_creature->GetMotionMaster()->GetCurrentMovementGeneratorType() != WAYPOINT_MOTION_TYPE) 
-                { 
-                    m_creature->SetDefaultMovementType(WAYPOINT_MOTION_TYPE); 
-                    m_creature->GetMotionMaster()->Initialize(); 
+                // An evade walks home and resumes the path from there;
+                // only a fresh spawn or respawn blinks home and restarts the path.
+                if (!m_bEvading)
+                {
+                    m_creature->NearTeleportTo(7909.71f, -4598.67f, 710.008f, 0.606013f);
+                    if (m_creature->GetMotionMaster()->GetCurrentMovementGeneratorType() != WAYPOINT_MOTION_TYPE)
+                    {
+                        m_creature->SetDefaultMovementType(WAYPOINT_MOTION_TYPE);
+                        m_creature->GetMotionMaster()->Initialize();
+                    }
                 }
             
                 m_creature->SetUInt32Value(UNIT_NPC_FLAGS, UNIT_NPC_FLAG_GOSSIP);
@@ -202,16 +213,23 @@ struct npc_artoriusAI : public ScriptedAI
                 m_uiTransformEmote_Timer = 5000;
                 m_bTransform             = false;
                 m_uiDespawn_Timer        = 0;
+                m_hunterGuid.Clear();
                 break;
             case NPC_ARTORIUS_THE_DOOMBRINGER:
                  if (!m_uiDespawn_Timer)
                     m_uiDespawn_Timer = 20*MINUTE*IN_MILLISECONDS;
 
-                m_hunterGuid.Clear();
                 m_uiDemonic_Doom_Timer   = 7500;
                 m_uiDemonic_Frenzy_Timer = urand(5000, 8000);
                 break;
         }
+    }
+
+    void EnterEvadeMode() override
+    {
+        m_bEvading = true;
+        ScriptedAI::EnterEvadeMode();
+        m_bEvading = false;
     }
 
     /** Artorius the Amiable */
@@ -330,24 +348,27 @@ struct npc_artoriusAI : public ScriptedAI
         if (m_creature->GetThreatManager().getThreatList().size() > 1 /*|| pHunter->isDead()*/)
             DemonDespawn();
 
-        if (m_uiDemonic_Frenzy_Timer < uiDiff)
+        if (m_creature->GetEntry() == NPC_ARTORIUS_THE_DOOMBRINGER)
         {
-            if (DoCastSpellIfCan(m_creature, SPELL_DEMONIC_FRENZY) == CAST_OK)
-                m_uiDemonic_Frenzy_Timer = urand(15000, 20000);
-        }
-        else
-            m_uiDemonic_Frenzy_Timer -= uiDiff;    
+            if (m_uiDemonic_Frenzy_Timer < uiDiff)
+            {
+                if (DoCastSpellIfCan(m_creature, SPELL_DEMONIC_FRENZY) == CAST_OK)
+                    m_uiDemonic_Frenzy_Timer = urand(15000, 20000);
+            }
+            else
+                m_uiDemonic_Frenzy_Timer -= uiDiff;    
 
-        if (m_uiDemonic_Doom_Timer < uiDiff)
-        {
-            m_uiDemonic_Doom_Timer = 7500;
-            // only attempt to cast this once every 7.5 seconds to give the hunter some leeway
-            // LOWER max range for lag...
-            if (m_creature->IsWithinDistInMap(m_creature->GetVictim(), 25))
-                DoCastSpellIfCan(m_creature->GetVictim(), SPELL_DEMONIC_DOOM);
+            if (m_uiDemonic_Doom_Timer < uiDiff)
+            {
+                m_uiDemonic_Doom_Timer = 7500;
+                // only attempt to cast this once every 7.5 seconds to give the hunter some leeway
+                // LOWER max range for lag...
+                if (m_creature->IsWithinDistInMap(m_creature->GetVictim(), 25))
+                    DoCastSpellIfCan(m_creature->GetVictim(), SPELL_DEMONIC_DOOM);
+            }
+            else
+                m_uiDemonic_Doom_Timer -= uiDiff;
         }
-        else
-            m_uiDemonic_Doom_Timer -= uiDiff;
 
         DoMeleeAttackIfReady();
     }
