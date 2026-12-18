@@ -65,3 +65,21 @@ constexpr LfgRoles LFG_ROLE_DPS    = PLAYER_ROLE_DAMAGE;
 #define GetApplicationStartTime McmTbShimGetApplicationStartTime
 #define LfgRoles                McmTbShimLfgRoles
 #define LfgRolePriority         McmTbShimLfgRolePriority
+
+// ---- constants the module uses that this core does not name; values as in the data the module reads ----
+constexpr int      ITEM_SPELLTRIGGER_ON_NO_DELAY_USE       = 5;          // item spell without an equip cooldown
+constexpr uint32   AREA_FLAG_SLAVE_CAPITAL                 = 0x00000008;
+constexpr uint32   AREA_FLAG_CITY                          = 0x00000200;
+constexpr uint32   AURA_INTERRUPT_FLAG_NOT_SEATED          = 0x00040000; // removed by standing up
+constexpr uint32   TARGET_FLAG_UNK1                        = 0x00004000; // opening object/lock
+constexpr uint32   CREATURE_FLAG_EXTRA_INSTANCE_BIND       = 0x00000001; // killing it binds players to the raid
+constexpr uint32   SPELL_ATTR_TRADESPELL                   = 0x00000020;
+constexpr uint32   SPELL_ATTR_EX_DISPEL_AURAS_ON_IMMUNITY  = 0x00008000;
+constexpr uint32   SPELL_ATTR_EX2_TAME_BEAST               = 0x00010000;
+constexpr uint32   PLAYER_FLAGS_SANCTUARY                  = 0x00010000;
+constexpr uint32   SPELL_INTERRUPT_FLAG_INTERRUPT          = 0x04;
+constexpr uint32   UNIT_NPC_FLAG_OUTDOORPVP                = 0x20000000;
+constexpr AuraType SPELL_AURA_MOD_ATTACK_AND_SPELL_RANGE   = static_cast<AuraType>(207);
+
+// ---- typed packet handlers and queueing from plain packets ----
+#include "mcm_tortoisebots_packet_facade.h"
