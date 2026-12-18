@@ -17,13 +17,19 @@
 /* ScriptData
 SDName: Eastern_Plaguelands
 SD%Complete: 100
-SDComment: Quest support: 5211, 5742.
+SDComment: Quest support: 5721, 6041, 7622, and the caravan of 9165.
 SDCategory: Eastern Plaguelands
 EndScriptData */
 
 /* ContentData
-mobs_ghoul_flayer
-npc_darrowshire_spirit
+npc_eris_havenfire
+npc_eris_havenfire_peasant
+npc_darrowshire_trigger
+npc_joseph_redpath
+npc_demetria
+go_mark_of_detonation
+npc_guard_didier
+npc_caravan_mule
 EndContentData */
 
 #include "scriptPCH.h"
@@ -397,10 +403,10 @@ struct npc_eris_havenfireAI : public ScriptedAI
             }
 
             ++VillagerDiedCount;
-        }
 
-        if (VillagerDiedCount >= 15)
-            EchecEvent(GetPlayer(), true);
+            if (VillagerDiedCount >= 15)
+                EchecEvent(GetPlayer(), true);
+        }
 
         int Var = 0;
         while (VillagerGUIDs[Var] != pSummoned->GetGUID() && Var < 49)
@@ -435,7 +441,7 @@ struct npc_eris_havenfireAI : public ScriptedAI
 
     void DebutEvent(Player* pPlayer)
     {
-        if (!pPlayer)
+        if (!pPlayer || BeginQuete)
             return;
 
         Vague = 0;
@@ -660,9 +666,9 @@ struct npc_eris_havenfire_peasantAI : public ScriptedAI
         Reset();
     }
 
-    float X;
-    float Y;
-    float Z;
+    float X = 0.0f;
+    float Y = 0.0f;
+    float Z = 0.0f;
     float cX;
     float cY;
     float cZ;
@@ -672,8 +678,6 @@ struct npc_eris_havenfire_peasantAI : public ScriptedAI
 
     void Reset() override
     {
-        if (X == 0.0f && Y == 0.0f && Z == 0.0f)
-            m_creature->GetRandomPoint(ErisHavenfireEvent[PaysantsDest].X, ErisHavenfireEvent[PaysantsDest].Y, ErisHavenfireEvent[PaysantsDest].Z, 5.0f, X, Y, Z);
         cX = 3347.801025f + float(urand(0, 12));
         cY = -3048.161865f + float(urand(0, 12));
         cZ = 163.679321f;
@@ -1327,7 +1331,7 @@ struct npc_darrowshire_triggerAI : public ScriptedAI
                     {
                         if (PhaseStep <= 2)
                         {
-                            MobTimer[i] = 0;
+                            MobTimer[i] = 1000;
                             break;
                         }
 
@@ -1355,7 +1359,7 @@ struct npc_darrowshire_triggerAI : public ScriptedAI
                     {
                         if (PhaseStep <= 4)
                         {
-                            MobTimer[i] = 0;
+                            MobTimer[i] = 1000;
                             break;
                         }
 
@@ -1465,7 +1469,7 @@ struct npc_darrowshire_triggerAI : public ScriptedAI
                 }
                 case 1: // 2:30 - 3 mn apr�s que Joueur pose le sac
                 {
-                    if (Creature* davilLightfire = m_creature->SummonCreature(NPC_DAVIL_LIGHTFIRE, DarrowshireEvent[7].X, DarrowshireEvent[7].Y, DarrowshireEvent[7].Z, 0.0f, TEMPSUMMON_TIMED_OR_DEAD_DESPAWN, 120000))
+                    if (Creature* davilLightfire = m_creature->SummonCreature(NPC_DAVIL_LIGHTFIRE, DarrowshireEvent[7].X, DarrowshireEvent[7].Y, DarrowshireEvent[7].Z, 0.0f, TEMPSUMMON_DEAD_DESPAWN, 0))
                     {
                         DoScriptText(SAY_LIGHTFIRE_YELL, davilLightfire);
                         davilGuid = davilLightfire->GetObjectGuid();
@@ -1491,7 +1495,7 @@ struct npc_darrowshire_triggerAI : public ScriptedAI
 
                     float X, Y, Z;
                     m_creature->GetRandomPoint(davil->GetPositionX(), davil->GetPositionY(), davil->GetPositionZ(), 6.0f, X, Y, Z);
-                    if (Creature* horgus = m_creature->SummonCreature(NPC_HORGUS_THE_RAVAGER, X, Y, Z, 0.0f, TEMPSUMMON_TIMED_OR_DEAD_DESPAWN, 120000))
+                    if (Creature* horgus = m_creature->SummonCreature(NPC_HORGUS_THE_RAVAGER, X, Y, Z, 0.0f, TEMPSUMMON_DEAD_DESPAWN, 0))
                     {
                         horgus->AI()->AttackStart(davil);
                         horgusGuid = horgus->GetObjectGuid();
@@ -1510,7 +1514,7 @@ struct npc_darrowshire_triggerAI : public ScriptedAI
                         break;
                     }
 
-                    if (Creature* redpath = m_creature->SummonCreature(NPC_CAPTAIN_REDPATH, DarrowshireEvent[7].X, DarrowshireEvent[7].Y, DarrowshireEvent[7].Z, 0.0f, TEMPSUMMON_TIMED_OR_DEAD_DESPAWN, 120000))
+                    if (Creature* redpath = m_creature->SummonCreature(NPC_CAPTAIN_REDPATH, DarrowshireEvent[7].X, DarrowshireEvent[7].Y, DarrowshireEvent[7].Z, 0.0f, TEMPSUMMON_DEAD_DESPAWN, 0))
                     {
                         DoScriptText(SAY_REDPATH_YELL, redpath);
                         redpathGuid = redpath->GetObjectGuid();
@@ -1582,7 +1586,9 @@ enum JosephRedpathData
     SAY_PAMELA_4            = 7402,
     SAY_JOSEPH_3            = 7403,
 
-    NPC_PAMELA_REDPATH      = 10926
+    NPC_PAMELA_REDPATH      = 10926,
+
+    GOSSIP_TEXT_JOSEPH      = 5500701
 };
 
 struct npc_joseph_redpathAI : public ScriptedAI
@@ -1715,8 +1721,6 @@ struct npc_joseph_redpathAI : public ScriptedAI
                     DoScriptText(SAY_JOSEPH_3, m_creature);
                     m_creature->SetFlag(UNIT_NPC_FLAGS, UNIT_NPC_FLAG_GOSSIP);
                     m_creature->ForcedDespawn(6000);
-                    if (Creature* pamela = m_creature->FindNearestCreature(NPC_PAMELA_REDPATH, 150.0f, true))
-                        pamela->ForcedDespawn(4000);
                     EventTimer = 0;
                     break;
                 }
@@ -1736,7 +1740,7 @@ CreatureAI* GetAI_npc_joseph_redpath(Creature* pCreature)
 
 bool GossipHello_npc_joseph_redpath(Player* pPlayer, Creature* pCreature)
 {
-    pPlayer->SEND_GOSSIP_MENU(10935, pCreature->GetGUID());
+    pPlayer->SEND_GOSSIP_MENU(GOSSIP_TEXT_JOSEPH, pCreature->GetGUID());
     if (pPlayer->GetQuestStatus(QUEST_BATTLE_DARROWSHIRE) == QUEST_STATUS_INCOMPLETE)
     {
         pPlayer->AreaExploredOrEventHappens(QUEST_BATTLE_DARROWSHIRE);
@@ -1767,7 +1771,7 @@ bool EffectDummyGameObj_go_mark_of_detonation(WorldObject* pCaster, uint32 uiSpe
                 pCreature->DealDamage(pCreature, pCreature->GetHealth(), nullptr, DIRECT_DAMAGE, SPELL_SCHOOL_MASK_NORMAL, nullptr, false);
             }
             // Always return true when we are handling this spell and effect
-            pGameObjectTarget->Despawn();
+            pGameObjectTarget->SetLootState(GO_JUST_DEACTIVATED);
             return true;
         }
     }
@@ -1792,6 +1796,7 @@ struct npc_guard_didierAI : public ScriptedAI
     explicit npc_guard_didierAI(Creature* pCreature) : ScriptedAI(pCreature)
     {
         m_muleDied = false;
+        m_creature->SetReactState(REACT_PASSIVE);
         Reset();
     }
 
