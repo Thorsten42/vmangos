@@ -22,6 +22,7 @@ SDCategory: Temple of Ahn'Qiraj
 EndScriptData */
 
 #include "scriptPCH.h"
+#include "Mcm/McmLab.h"
 
 namespace mod_temple_of_ahnqiraj
 {
@@ -217,6 +218,8 @@ struct aqsentinelAI : public ScriptedAI
 
     void GetOtherSentinels(Unit *who)
     {
+        // the pick below is a urand draw: a forced roll (.lab roll force 15264 0 8 ...) matches only inside this entry's scope
+        McmLabRollScope labRollScope(m_creature->GetEntry());
         std::vector<bool> chosenAbilities(9);
         selectAbility(pickAbilityRandom(chosenAbilities));
 

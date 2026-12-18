@@ -10,3 +10,28 @@
 #     without one -- their ai_name, their rows.
 #     Default: 1
 mod-temple-of-ahnqiraj.Enable = 1
+
+# Lab test knobs: shorten a long wait so a card can play a whole fight. Always read (no build option); never set on a live
+# realm. C'Thun reads his knob when he is pulled (the whisper clocks, which run before any pull, when the
+# instance is created and at every whisper re-arm), so a `.reload config` takes effect at the next pull; `.npc
+# aiinfo` on C'Thun or his eye prints the value the conf holds. At the default the fight is retail.
+#
+# mod-temple-of-ahnqiraj.CThun.TimerScale
+#     Multiplies every C'Thun clock of 30 s or more together: the Eye's green beam phase (45 s) and Dark Glare
+#     phase (38 s), the phase 1 Eye Tentacle wave (45 s), the phase 2 first Eye Tentacle wave and first Giant Eye
+#     Tentacle (38 s each), the Giant Claw and Giant Eye Tentacle respawn (60 s), the phase 2 Eye Tentacle wave
+#     (30 s), the weakened phase (45 s), and the whispers (first 90 s, then 30-60 s apart, each whispered player
+#     muted for 600 s, the mute ending one longest whisper interval early as in retail). Left retail: the 8 s
+#     Claw Tentacle, the 3 s Dark Glare cast and 1 s cooling, the 3 s beam repeat, the 4 s and 8 s transition, the
+#     8 s first Giant Claw, the 10 s and 14.75 s stomach grabs, and every tentacle, stomach and spell cooldown.
+#     0 or less is 1.0.
+#     Default: 1.0
+mod-temple-of-ahnqiraj.CThun.TimerScale = 1.0
+#
+# mod-temple-of-ahnqiraj.Twins.BerserkScale
+#     Multiplies the Twin Emperors' Berserk clocks: the first Berserk (60 min) and the repeat after it (5 min).
+#     Read when either Twin is pulled; `.npc aiinfo` on a Twin prints the scale and the live timer. The Berserk
+#     aura lasts 5 min whatever the scale, so a scaled run removes it (.unaura 26662) before the repeat is due.
+#     0 or less is 1.0.
+#     Default: 1.0
+mod-temple-of-ahnqiraj.Twins.BerserkScale = 1.0
