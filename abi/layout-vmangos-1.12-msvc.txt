@@ -537,7 +537,7 @@ CreatureDataAddon size 30 loose
   at 17 sheath_state
   at 18 emote_state
   at 22 auras
-CreatureEventAI size 112 strict
+CreatureEventAI size 224 strict
   at 0 (base class BasicAI)
   at 0 (base class CreatureAI)
   at 0 {vfptr}
@@ -555,15 +555,21 @@ CreatureEventAI size 112 strict
   at 76 m_bEmptyList
   at 77 m_bInDamageTaken
   at 78 m_bFiredByHit
-  at 80 ?$vector@UCreatureEventAIHolder@@V?$allocator@UCreatureEventAIHolder@@@std@@ m_CreatureEventAIList
-  at 104 m_bLeavingCombat
-  at 105 m_lootBlocked
-  at 106 m_holdPausesTimers
-  at 107 m_holdKeepsTargetGuid
-  at 108 m_holdNoSelfEvade
-  at 109 m_holdPicks
-  at 110 m_holdQuietMelee
-  at 111 m_holdFixate
+  at 80 EventOutcome m_LastOutcome
+  at 88 m_SpacedQueues
+  at 184 m_SpacedClock
+  at 188 m_bSpacedPopped
+  at 189 m_bHasSpaced
+  at 190 m_bPassEnded
+  at 192 ?$vector@UCreatureEventAIHolder@@V?$allocator@UCreatureEventAIHolder@@@std@@ m_CreatureEventAIList
+  at 216 m_bLeavingCombat
+  at 217 m_lootBlocked
+  at 218 m_holdPausesTimers
+  at 219 m_holdKeepsTargetGuid
+  at 220 m_holdNoSelfEvade
+  at 221 m_holdPicks
+  at 222 m_holdQuietMelee
+  at 223 m_holdFixate
 vtable CreatureEventAI
   slot 0 CreatureEventAI::{dtor}
   slot 1 CreatureEventAI::GetAIInformation
@@ -605,39 +611,44 @@ vtable CreatureEventAI
   slot 37 CreatureEventAI::OnMoveInStealth
   slot 38 CreatureEventAI::CanBeLooted
   slot 39 CreatureAI::FillLoot
-CreatureEventAIHolder size 72 strict
+CreatureEventAIHolder size 96 strict
   at 0 CreatureEventAI_Event Event
-  at 64 Time
-  at 68 Enabled
-  at 69 FiredByHit
-CreatureEventAI_Event size 64 strict
+  at 72 Time
+  at 76 Enabled
+  at 77 FiredByHit
+  at 78 Due
+  at 80 ObjectGuid RetryInvoker
+  at 88 RetryPending
+  at 92 AbortRetryMs
+CreatureEventAI_Event size 72 strict
   at 0 event_id
   at 4 creature_id
   at 8 condition_id
   at 12 event_inverse_phase_mask
-  at 24 <unnamed-type-timer> timer
-  at 24 <unnamed-type-percent_range> percent_range
-  at 24 <unnamed-type-kill> kill
-  at 24 <unnamed-type-hit_by_spell> hit_by_spell
-  at 24 <unnamed-type-damage_taken> damage_taken
-  at 24 <unnamed-type-range> range
-  at 24 <unnamed-type-ooc_los> ooc_los
-  at 24 <unnamed-type-target_casting> target_casting
-  at 24 <unnamed-type-friendly_hp> friendly_hp
-  at 24 <unnamed-type-friendly_is_cc> friendly_is_cc
-  at 24 <unnamed-type-friendly_buff> friendly_buff
-  at 24 <unnamed-type-summoned> summoned
-  at 24 <unnamed-type-quest> quest
-  at 24 <unnamed-type-receive_emote> receive_emote
-  at 24 <unnamed-type-buffed> buffed
-  at 24 <unnamed-type-move_inform> move_inform
-  at 24 <unnamed-type-script_event> script_event
-  at 24 <unnamed-type-group_member_died> group_member_died
-  at 24 <unnamed-type-victim_rooted> victim_rooted
-  at 24 <unnamed-type-hit_by_aura> hit_by_aura
-  at 24 <unnamed-type-stealth_alert> stealth_alert
-  at 24 <unnamed-type-raw> raw
-  at 40 action
+  at 24 event_flags
+  at 28 <unnamed-type-timer> timer
+  at 28 <unnamed-type-percent_range> percent_range
+  at 28 <unnamed-type-kill> kill
+  at 28 <unnamed-type-hit_by_spell> hit_by_spell
+  at 28 <unnamed-type-damage_taken> damage_taken
+  at 28 <unnamed-type-range> range
+  at 28 <unnamed-type-ooc_los> ooc_los
+  at 28 <unnamed-type-target_casting> target_casting
+  at 28 <unnamed-type-friendly_hp> friendly_hp
+  at 28 <unnamed-type-friendly_is_cc> friendly_is_cc
+  at 28 <unnamed-type-friendly_buff> friendly_buff
+  at 28 <unnamed-type-summoned> summoned
+  at 28 <unnamed-type-quest> quest
+  at 28 <unnamed-type-receive_emote> receive_emote
+  at 28 <unnamed-type-buffed> buffed
+  at 28 <unnamed-type-move_inform> move_inform
+  at 28 <unnamed-type-script_event> script_event
+  at 28 <unnamed-type-group_member_died> group_member_died
+  at 28 <unnamed-type-victim_rooted> victim_rooted
+  at 28 <unnamed-type-hit_by_aura> hit_by_aura
+  at 28 <unnamed-type-stealth_alert> stealth_alert
+  at 28 <unnamed-type-raw> raw
+  at 48 action
 CreatureGroup size 64 strict
   at 0 ObjectGuid m_leaderGuid
   at 8 ObjectGuid m_originalLeaderGuid
