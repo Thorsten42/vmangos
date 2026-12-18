@@ -53,11 +53,13 @@ struct boss_tendris_warpwoodAI : public ScriptedAI
 
     void JustDied(Unit* pKiller) override
     {
+        // a death without a killer (a GM kill, an environment kill) spawns the spirit where he fell
+        Unit* pAt = pKiller ? pKiller : static_cast<Unit*>(m_creature);
         m_creature->SummonCreature(NPC_ANCIENT_EQUINE_SPIRIT, 
-                                   pKiller->GetPositionX(), 
-                                   pKiller->GetPositionY(), 
-                                   pKiller->GetPositionZ(), 
-                                   pKiller->GetOrientation(), 
+                                   pAt->GetPositionX(), 
+                                   pAt->GetPositionY(), 
+                                   pAt->GetPositionZ(), 
+                                   pAt->GetOrientation(), 
                                    TEMPSUMMON_CORPSE_TIMED_DESPAWN, 60000);
     }
 
@@ -87,13 +89,6 @@ struct boss_tendris_warpwoodAI : public ScriptedAI
         m_uiUppercutTimer = urand(2000, 4000);
         m_uiGraspingVinesTimer = urand(9000, 12000);
         m_uiAggroProtector = false;
-    }
-
-    void AttackStart(Unit* Who) override
-    {
-        ScriptedAI::AttackStart(Who);
-        if (m_pInstance)
-            m_pInstance->SetData(DATA_TENDRIS_AGGRO, IN_PROGRESS);
     }
 
     void UpdateAI(const uint32 uiDiff) override
