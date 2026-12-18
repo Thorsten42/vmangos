@@ -4,6 +4,7 @@
 
 #include "scriptPCH.h"
 #include "molten_core.h"
+#include "Config/Config.h"
 
 namespace mod_molten_core
 {
@@ -47,12 +48,28 @@ struct boss_garrAI : ScriptedAI
 
     ScriptedInstance* m_pInstance;
 
+    static float GarrExplodeScale()
+    {
+        float scale = sConfig.GetFloatDefault("mod-molten-core.Garr.ExplodeScale", 1.0f);
+        if (scale < 0.01f)
+            scale = 0.01f;
+        if (scale > 1.0f)
+            scale = 1.0f;
+        return scale;
+    }
+
+    void GetAIInformation(ChatHandler& reader) override
+    {
+        reader.PSendSysMessage("Garr.ExplodeScale %.2f", GarrExplodeScale());
+    }
+
     void Reset() override
     {
         m_uiAntiMagicPulseTimer = 15000;
         m_uiMagmaShacklesTimer  = 10000;
 
-        m_uiExplodeTimer = 360000; // 6 Minutes
+        // the lab knob scales only the first explosion (the 20 s repeat stays retail); a missing or bad value is 1.0
+        m_uiExplodeTimer = uint32(360000 * GarrExplodeScale()); // 6 Minutes, scaled
 
         if (m_creature->IsAlive() && m_pInstance && m_pInstance->GetData(TYPE_GARR) != DONE)
             m_pInstance->SetData(TYPE_GARR, NOT_STARTED);
