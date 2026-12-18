@@ -135,7 +135,15 @@ struct boss_mandokirAI : public ScriptedAI
         CheckVilebranchState(true);
     }
 
-    // trt A25: Ohgan's rows tell him of a player Ohgan killed (script event 1, the player its invoker), as
+    // The mount cast in Reset starts at the beginning of the evade and can finish on an evading
+    // creature (and be evaded); mount again once he is home.
+    void JustReachedHome() override
+    {
+        if (!m_creature->HasAura(SPELL_MOUNT))
+            DoCastSpellIfCan(m_creature, SPELL_MOUNT);
+    }
+
+    // Ohgan's rows tell him of a player Ohgan killed (script event 1, the player its invoker), as
     // mob_ohgan's KilledUnit called his -- his level up, the player he raises and his lines stay his.
     void OnScriptEventHappened(uint32 uiEvent, uint32 /*uiData*/, WorldObject* pInvoker) override
     {

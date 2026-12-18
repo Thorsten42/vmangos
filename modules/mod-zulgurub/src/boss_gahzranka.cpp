@@ -92,8 +92,7 @@ struct boss_gahzrankaAI : public ScriptedAI
 
         if (m_pInstance->GetData(TYPE_GAHZRANKA) != IN_PROGRESS)
         {
-            m_creature->DisappearAndDie();
-            m_creature->SetRespawnTime(259200);
+            m_creature->ForcedDespawn(0, 259200);
         }
         else
         {

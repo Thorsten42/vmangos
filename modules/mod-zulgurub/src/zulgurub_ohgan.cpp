@@ -115,10 +115,6 @@ struct mob_ohganAI : public ScriptedAI
                 m_uiExecute_Timer -= uiDiff;
             }
         }
-        else
-        {
-            m_uiExecute_Timer -= uiDiff;
-        }
 
         DoMeleeAttackIfReady();
     }

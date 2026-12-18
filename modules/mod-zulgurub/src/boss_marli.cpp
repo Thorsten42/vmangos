@@ -387,7 +387,8 @@ struct mob_spawn_of_marliAI : public ScriptedAI
         if (m_uiLevelUp_Timer < uiDiff)
         {
             DoCastSpellIfCan(m_creature, SPELL_LEVELUP);
-            m_creature->SetLevel(m_creature->GetLevel() + 1);
+            if (m_creature->GetLevel() < 99)
+                m_creature->SetLevel(m_creature->GetLevel() + 1);
             m_uiLevelUp_Timer = 3000;
         }
         else

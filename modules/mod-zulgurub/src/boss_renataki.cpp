@@ -96,8 +96,8 @@ struct boss_renatakiAI : public ScriptedAI
             {
                 Unit* pTarget = m_creature->SelectAttackingTarget(ATTACKING_TARGET_RANDOM, 0);
                 LeaveVanish();
-                ASSERT(pTarget);
-                Ambush(pTarget, SPELL_AMBUSH);
+                if (pTarget)
+                    Ambush(pTarget, SPELL_AMBUSH);
 
                 Invisible = false;
                 Visible_Timer = 20000;
