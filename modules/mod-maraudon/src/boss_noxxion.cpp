@@ -34,6 +34,7 @@ struct boss_noxxionAI : public ScriptedAI
 {
     boss_noxxionAI(Creature* pCreature) : ScriptedAI(pCreature)
     {
+        Invisible = false;
         Reset();
     }
 
@@ -45,6 +46,15 @@ struct boss_noxxionAI : public ScriptedAI
 
     void Reset() override
     {
+        // An evade inside the 15 s aside (a wipe's OnLeaveCombat, the leash) runs this: undo what the aside set
+        // (faction 35, not selectable, shape 11686), or he stays so, out of anyone's reach, until he respawns.
+        if (Invisible)
+        {
+            m_creature->DeMorph();
+            m_creature->SetFactionTemplateId(m_creature->GetCreatureInfo()->faction);
+            m_creature->RemoveFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_NOT_SELECTABLE);
+        }
+
         ToxicVolley_Timer = 7000;
         Uppercut_Timer = 16000;
         Adds_Timer = 19000;

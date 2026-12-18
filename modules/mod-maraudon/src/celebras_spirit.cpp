@@ -2,9 +2,8 @@
  * This program is free software licensed under GPL version 2
  * Please see the included DOCS/LICENSE.TXT for more information */
 
-// Celebras the Redeemed's escort and the book he reads, taken out of boss_celebras_the_cursed.cpp:
-// an escort paused on a book a player reads is more than rows say today. AM1 kept it in the core
-// (trt A7); AM2 moved it into mod-maraudon with the rest of map 349.
+// Celebras the Redeemed's escort and the book he reads: an escort paused on a book a player reads is more than
+// rows say today.
 #include "scriptPCH.h"
 
 namespace mod_maraudon
@@ -30,7 +29,6 @@ enum
     SAY_PRE_READ = 8950,
     SAY_POST_READ = 8948,
 
-    SPELL_CHANNEL = 21916,
     EMOTE_CHANNEL = 8951,
 
     QUEST_SCEPTER = 7046
@@ -41,24 +39,50 @@ struct celebrasSpiritAI : public npc_escortAI
     celebrasSpiritAI(Creature* pCreature) : npc_escortAI(pCreature)
     {
         m_pInstance = (ScriptedInstance*)pCreature->GetInstanceData();
-        Event_Timer = 0;
         SetEscortPaused(true);
-        auraGUID = 0;
-        Reset();
+        ResetEvent();
     }
 
     ScriptedInstance* m_pInstance;
     uint8 m_uiPhase;
     uint32 Event_Timer;
-    uint64 auraGUID;
     bool m_bBookRead;
+    ObjectGuid m_tomeGuid;
 
-    void Reset() override
+    // npc_escortAI::EnterEvadeMode calls Reset on every evade, mid-escort too: the escort's own state (the phase,
+    // its timer, the read book) must outlive a fight on the path, or an evade while paused at WP4 stalls him for
+    // good. It is reset only where an escort begins: at a respawn and at the accept.
+    void Reset() override {}
+
+    void ResetEvent()
     {
+        DespawnTome();
         m_uiPhase = 0;
         Event_Timer = 0;
-        auraGUID = 0;
         m_bBookRead = false;
+    }
+
+    // The tome is summoned with no lifetime; whatever ends the escort before the click takes it away, so a timeout
+    // leaves no tome and a second escort never stands two on one spot.
+    void DespawnTome()
+    {
+        if (!m_tomeGuid.IsEmpty())
+            if (GameObject* pTome = m_creature->GetMap()->GetGameObject(m_tomeGuid))
+                pTome->Delete();
+        m_tomeGuid.Clear();
+    }
+
+    void JustRespawned() override
+    {
+        npc_escortAI::JustRespawned();
+        ResetEvent();
+    }
+
+    // Also the core's player-gone path: JustDied(nullptr), then ResetEscort.
+    void JustDied(Unit* pKiller) override
+    {
+        DespawnTome();
+        npc_escortAI::JustDied(pKiller);
     }
 
     void WaypointReached(uint32 i) override
@@ -88,15 +112,14 @@ struct celebrasSpiritAI : public npc_escortAI
                 break;
 
             case 5:
-                //trigger => Player click on the book
+                // The stone's one Blue Aura: the DB spawn (1262070, spawned by script only) shown for 6 min, which
+                // outlives WP9; no second aura is summoned.
                 if (GameObject* pGo = m_creature->FindNearestGameObject(GO_CELEBRAS_BLUE_AURA, 250.0f))
                 {
                     pGo->SetRespawnTime(6*MINUTE);
                     pGo->Refresh();
                 }
                 DoScriptText(SAY_WP_5, m_creature);
-                if (GameObject* obj = m_creature->SummonGameObject(GO_CELEBRAS_BLUE_AURA, 652.463013f, 74.085098f, -85.335297f, 3.054616f, 0, 0, 0, 0, -1, false))
-                    auraGUID = obj->GetGUID();
                 break;
 
             case 6:
@@ -108,10 +131,6 @@ struct celebrasSpiritAI : public npc_escortAI
                 scepterList.clear();
 
                 break;
-            case 9:
-                if (GameObject* pAura = m_creature->GetMap()->GetGameObject(auraGUID))
-                    pAura->Delete();
-                break;
             case 13:
                 Stop();
                 Event_Timer = 3000;
@@ -121,7 +140,7 @@ struct celebrasSpiritAI : public npc_escortAI
 
     void QuestAccepted(Player* pPlayer, Quest const* pQuest)
     {
-        Reset();
+        ResetEvent();
         DoScriptText(SAY_ACCEPT, m_creature);
         Start(true, pPlayer->GetGUID(), pQuest);
     }
@@ -136,6 +155,7 @@ struct celebrasSpiritAI : public npc_escortAI
     void BookRead()
     {
         m_bBookRead = true;
+        m_tomeGuid.Clear();                                 // the click deleted it
         if (Event_Timer > 1000)
             Event_Timer = 1000;
     }
@@ -158,11 +178,12 @@ struct celebrasSpiritAI : public npc_escortAI
                         Event_Timer = 1000;
                         break;
                     case 3:
-                        m_creature->SummonGameObject(GO_TOME, 652.175f, 74.069f, -85.334327f, 5.6635f, 0, 0, 0, 0, -1, false);
+                        DespawnTome();
+                        if (GameObject* pTome = m_creature->SummonGameObject(GO_TOME, 652.175f, 74.069f, -85.334327f, 5.6635f, 0, 0, 0, 0, -1, false))
+                            m_tomeGuid = pTome->GetObjectGuid();
                         Event_Timer = 1000;
                         break;
                     case 4:
-                        // m_creature->CastSpell(m_creature, SPELL_CHANNEL, true);
                         DoScriptText(EMOTE_CHANNEL, m_creature, 0, CHAT_TYPE_TEXT_EMOTE);
                         SetEscortPaused(true);
                         Event_Timer = m_bBookRead ? 1000 : 30000;
@@ -171,6 +192,7 @@ struct celebrasSpiritAI : public npc_escortAI
                         if (!m_bBookRead)
                         {
                             // timed out waiting for book to be read
+                            DespawnTome();
                             ResetEscort();
                             return;
                         }
