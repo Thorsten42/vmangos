@@ -1,8 +1,7 @@
-// Stratholme's scripts, registered from the module: the module holds the whole of the map's C++
-// (AM1, handoff/manager-091, the first ten files; AM2 the last six, the instance among them).
+// Stratholme's scripts, registered from the module: the module holds the whole of the map's C++.
 // The legacy Script + RegisterSelf registers each under the script_name the world database
-// gives it. boss_order_of_silver_hand.cpp is compiled but neither declared nor called here: the
-// core's ScriptLoader never did either, so its boss_silver_hand_bosses stays unregistered.
+// gives it. boss_order_of_silver_hand.cpp (boss_silver_hand_bosses, never registered here nor in the
+// core's ScriptLoader, named by no row) was removed.
 #include "scriptPCH.h"
 #include "Config/Config.h"
 
