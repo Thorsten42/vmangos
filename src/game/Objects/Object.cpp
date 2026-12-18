@@ -1900,15 +1900,27 @@ float WorldObject::GetLeewayBonusRangeForTargets(Player const* player, Unit cons
 
 float WorldObject::GetLeewayBonusRange(Unit const* target, bool ability) const
 {
-    if (target && IsUnit())
+    if (!target || !IsUnit())
+        return 0.0f;
+
+    Unit const* self = static_cast<Unit const*>(this);
+    Player const* selfPlayer = ToPlayer();
+    Player const* targetPlayer = target->ToPlayer();
+    bool const moving = self->IsMovingButNotWalking() && target->IsMovingButNotWalking();
+
+    if (!selfPlayer && !targetPlayer)
     {
-        if (Player const* pPlayer = ToPlayer())
-            return GetLeewayBonusRangeForTargets(pPlayer, target, ability);
-        else if (Player const* pPlayer = target->ToPlayer())
-            return GetLeewayBonusRangeForTargets(pPlayer, static_cast<Unit const*>(this), ability);
+        // Only a player's pet gets the leeway against another creature.
+        bool const playerPet = (self->IsPet() && self->GetOwner() && self->GetOwner()->IsPlayer()) ||
+            (target->IsPet() && target->GetOwner() && target->GetOwner()->IsPlayer());
+        return (playerPet && moving) ? LEEWAY_BONUS_RANGE : 0.0f;
     }
 
-    return 0.0f;
+    if (ability)
+        return (self->GetXZFlagBasedSpeed() > LEEWAY_MIN_MOVE_SPEED && target->GetXZFlagBasedSpeed() > LEEWAY_MIN_MOVE_SPEED) ? LEEWAY_BONUS_RANGE : 0.0f;
+
+    // Auto attacks: full effect only between two players; a creature on either side gets none.
+    return (selfPlayer && targetPlayer && moving) ? LEEWAY_BONUS_RANGE : 0.0f;
 }
 
 float WorldObject::GetLeewayBonusRadius() const
