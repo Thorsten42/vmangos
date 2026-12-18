@@ -34,24 +34,23 @@ enum NightmareCorruptionData
 
 void Handle_NightmareCorruption(/*const*/ Player* player)
 {
-    if (player->IsDead() || player->GetQuestStatus(QUEST_NIGHTMARE_CORRUPTION) != QUEST_STATUS_INCOMPLETE)
+    if (player->IsDead() || player->IsGameMaster() || player->GetQuestStatus(QUEST_NIGHTMARE_CORRUPTION) != QUEST_STATUS_INCOMPLETE)
     {
         return;
     }
 
-    auto corrupter = player->FindNearestCreature(NPC_TWILIGHT_CORRUPTER, 350.0f);
+    // a living Corrupter near the grove means he was already called: no second one and no second whisper
+    if (player->FindNearestCreature(NPC_TWILIGHT_CORRUPTER, 350.0f))
+        return;
+
+    auto corrupter = player->SummonCreature(NPC_TWILIGHT_CORRUPTER, -10335.9f, -489.051f, 50.6233f, 2.59373f,
+        TEMPSUMMON_DEAD_DESPAWN, 0);
 
     if (!corrupter)
     {
-        corrupter = player->SummonCreature(NPC_TWILIGHT_CORRUPTER, -10335.9f, -489.051f, 50.6233f, 2.59373f,
-            TEMPSUMMON_DEAD_DESPAWN, 0);
-
-        if (!corrupter)
-        {
-            sLog.outError("Handle_NightmareCorruption: Could not summon creature %u for quest %u for player %s",
-                NPC_TWILIGHT_CORRUPTER, QUEST_NIGHTMARE_CORRUPTION, player->GetName());
-            return;
-        }
+        sLog.outError("Handle_NightmareCorruption: Could not summon creature %u for quest %u for player %s",
+            NPC_TWILIGHT_CORRUPTER, QUEST_NIGHTMARE_CORRUPTION, player->GetName());
+        return;
     }
 
     char message[200];
@@ -68,7 +67,8 @@ bool AreaTrigger_at_twilight_grove(Player* pPlayer, AreaTriggerEntry const* pAt)
 
 enum TwilightCorrupterData
 {
-    AGGRO_TEXT = 11269
+    AGGRO_TEXT = 11269,
+    SOUL_SWALLOW_TEXT = 11270
 };
 
 struct npc_twilight_corrupterAI : ScriptedAI
@@ -80,23 +80,17 @@ struct npc_twilight_corrupterAI : ScriptedAI
 
     uint32 m_uiSoulCorruptionTimer;
     uint32 m_uiCreatureOfNightmareTimer;
-    uint32 m_uiCheckTimer;
     bool bEngaged;
     uint64 CoNPlayerGuid;
     float CoNPlayerAggro;
-    uint64 GUIDs[40];
 
     void Reset() override
     {
         m_uiSoulCorruptionTimer         = urand(6000, 18000);
         m_uiCreatureOfNightmareTimer    = urand(10000, 20000);
-        m_uiCheckTimer  = 1000;
         CoNPlayerGuid   = 0;
         CoNPlayerAggro  = 0;
         bEngaged        = false;
-
-        for (uint64 & guid : GUIDs)
-            guid = 0;
     }
 
     void Aggro(Unit* /*pWho*/) override
@@ -108,20 +102,13 @@ struct npc_twilight_corrupterAI : ScriptedAI
         }
     }
 
-    void FillPlayerList()
+    // a player he kills: he swallows the soul
+    void KilledUnit(Unit* pVictim) override
     {
-        for (uint64 & guid : GUIDs)
-            guid = 0;
-
-        ThreatList const& tList = m_creature->GetThreatManager().getThreatList();
-        for (const auto i : tList)
+        if (pVictim && pVictim->IsPlayer())
         {
-            Unit* pUnit = m_creature->GetMap()->GetUnit(i->getUnitGuid());
-
-            if (pUnit && pUnit->IsPlayer())
-                for (uint64 & guid : GUIDs)
-                    if (guid == 0)
-                        guid = pUnit->GetGUID();
+            DoScriptText(SOUL_SWALLOW_TEXT, m_creature, pVictim);
+            m_creature->CastSpell(m_creature, SPELL_SWELL_OF_SOULS, true);
         }
     }
 
@@ -170,28 +157,6 @@ struct npc_twilight_corrupterAI : ScriptedAI
         }
         else
             m_uiCreatureOfNightmareTimer -= uiDiff;
-
-        if (m_uiCheckTimer < uiDiff)
-        {
-            FillPlayerList();
-            for (uint64 & guid : GUIDs)
-            {
-                if (Player* player = m_creature->GetMap()->GetPlayer(guid))
-                {
-                    if (player->IsDead())
-                    {
-                        char eMessage[200];
-                        sprintf(eMessage, "Twilight Corrupter squeezes the last bit of life out of %s and swallows their soul.", player->GetName());
-                        m_creature->MonsterTextEmote(eMessage, nullptr, false);
-                        m_creature->CastSpell(m_creature, SPELL_SWELL_OF_SOULS, true);
-                        guid = 0;
-                    }
-                }
-            }
-            m_uiCheckTimer = 1000;
-        }
-        else
-            m_uiCheckTimer -= uiDiff;
 
         DoMeleeAttackIfReady();
     }
@@ -354,7 +319,9 @@ enum LordElloEbonlockeData
 {
     NPC_STITCHES = 412,
 
-    QUEST_TRANSLATION_TO_ELO = 252
+    QUEST_TRANSLATION_TO_ELO = 252,
+
+    ELLO_SAY_AMBIENT = 63
 };
 
 struct elloEbonlockeAI : ScriptedAI
@@ -367,9 +334,19 @@ struct elloEbonlockeAI : ScriptedAI
 
     ObjectGuid m_stitchesGuid;
     uint32 m_uiTimer;
+    uint32 m_uiSayTimer;
     bool m_bCanSummon;
 
-    void Reset() override { }
+    // the ambient say: first 20-30 s after a spawn or after coming home from a fight, then every 120 s, out of combat only
+    void Reset() override
+    {
+        m_uiSayTimer = urand(20000, 30000);
+    }
+
+    void JustReachedHome() override
+    {
+        m_uiSayTimer = urand(20000, 30000);
+    }
 
     void ResetCreature() override
     {
@@ -389,6 +366,22 @@ struct elloEbonlockeAI : ScriptedAI
 
     void UpdateAI(uint32 const uiDiff) override
     {
+        // a Stitches removed without dying starts the wait as his death does
+        if (m_stitchesGuid && !m_creature->GetMap()->GetCreature(m_stitchesGuid))
+            StitchesDied();
+
+        if (m_uiSayTimer <= uiDiff)
+        {
+            m_uiSayTimer = 0;
+            if (!m_creature->IsInCombat() && !m_creature->IsInEvadeMode())
+            {
+                DoScriptText(ELLO_SAY_AMBIENT, m_creature);
+                m_uiSayTimer = 120000;
+            }
+        }
+        else
+            m_uiSayTimer -= uiDiff;
+
         if (!m_stitchesGuid && !m_bCanSummon)
         {
             if (m_uiTimer < uiDiff)
@@ -480,10 +473,12 @@ struct npc_stitchesAI : npc_escortAI
 
         DespawnWatcher();
 
-        if (auto pDodds = m_creature->GetMap()->GetCreature(m_DoddsGuid))
+        auto pDodds = m_creature->GetMap()->GetCreature(m_DoddsGuid);
+        if (pDodds && pDodds->IsAlive())
             pDodds->GetMotionMaster()->MoveTargetedHome();
 
-        if (auto pPaige = m_creature->GetMap()->GetCreature(m_PaigeGuid))
+        auto pPaige = m_creature->GetMap()->GetCreature(m_PaigeGuid);
+        if (pPaige && pPaige->IsAlive())
             pPaige->GetMotionMaster()->MoveTargetedHome();
 
         if (auto pEllo = m_creature->GetMap()->GetCreature(m_lordElloGuid))
@@ -564,11 +559,11 @@ struct npc_stitchesAI : npc_escortAI
                 pSummoned->GetMotionMaster()->MovePoint(0, -10902.211914f, -375.488495f, 40.000954f, MOVE_PATHFINDING);
                 pSummoned->SetCombatStartPosition(-10902.211914f, -375.488495f, 40.000954f);
                 pSummoned->SetHomePosition(-10902.211914f, -375.488495f, 40.000954f, 0.0f);
-                if (auto pSummonedAI = static_cast<npc_watcher_blombergAI*>(pSummoned->AI()))
-                {
-                    m_DoddsGuid = pSummonedAI->m_DoddsGuid;
-                    m_PaigeGuid = pSummonedAI->m_PaigeGuid;
-                }
+                // the two he calls to the camp 3 s later, found by the same search; sent home at the death
+                if (auto pDodds = pSummoned->FindNearestCreature(NPC_WATCHER_DODDS, 200.0f))
+                    m_DoddsGuid = pDodds->GetObjectGuid();
+                if (auto pPaige = pSummoned->FindNearestCreature(NPC_WATCHER_PAIGE, 200.0f))
+                    m_PaigeGuid = pPaige->GetObjectGuid();
                 break;
             case NPC_WATCHER_CUTFORD:
                 pSummoned->SetWalk(false);
@@ -684,10 +679,9 @@ struct npc_stitchesAI : npc_escortAI
                 m_uiAuraOfRotTimer = 3000;
         }
         else
-        {
             m_uiAuraOfRotTimer -= uiDiff;
-            DoMeleeAttackIfReady();
-        }  
+
+        DoMeleeAttackIfReady();
     }
 };
 
