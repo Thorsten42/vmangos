@@ -16,15 +16,17 @@ struct boss_aszosh_grimbladeAI final : ScriptedAI
 
     void Reset() override
     {
-        // TODO This is for debugging. SQL Patch required to fix NPC.
+        // His spells need 50000 mana; the base template has 7458. The rows set it in the template (as_rows), the
+        // restore puts 7458 back, so with the module the mana stays here.
         me->SetMaxPower(POWER_MANA, 50000);
         me->SetPower(POWER_MANA, 50000);
 
+        // His Risen Lackeys (spell 17618 summons) go at an evade; unsummoned, not pulled out of the map.
         list<Creature *> risenLackeys;
         me->GetCreatureListWithEntryInGrid(risenLackeys, 10482, 500.f);
         for (auto lackey : risenLackeys)
         {
-            lackey->RemoveFromWorld();
+            lackey->DespawnOrUnsummon();
         }
     }
 
@@ -121,9 +123,6 @@ private:
      */
     double _mindBlastEveryPct = 0.05;
 
-    /**
-     * \brief Contains all spell IDs for spells cast by Aszosh Grimflame.
-     */
     enum eSpellIds
     {
         SpellRisenLackey = 17618,
@@ -132,9 +131,6 @@ private:
         SpellCorruption = 18656,
     };
 
-    /**
-     * \brief Contains all script events for spell casts etc. for Aszosh Grimflame.
-     */
     enum class eSpellCastEvents
     {
         EventNone,
@@ -162,10 +158,6 @@ private:
      */
     uint32_t _lastMindBlastHealth;
 
-    /**
-     * \brief Attempts to pop an event from the event queue.
-     * \return The event to execute, or EventNone if no action should be taken.
-     */
     [[nodiscard]]
     eSpellCastEvents PopEvent()
     {
@@ -185,9 +177,6 @@ private:
         return poppedEvent;
     }
 
-    /**
-     * \brief Event handler for the EventCastDrainLife event.
-     */
     void EventCastDrainLifeHandler()
     {
         DoCast(me->GetVictim(), SpellDrainLife);
@@ -215,10 +204,6 @@ private:
         }
     }
 
-    /**
-     * \brief Predicate for the EventCastDrainLife event.
-     * \return True if the event handler should fire, false if we should requeue the event.
-     */
     [[nodiscard]]
     bool EventCastDrainLifePredicate() const
     {
@@ -242,9 +227,6 @@ private:
         return false;
     }
 
-    /**
-     * \brief Event handler for the EventCastMindBlast event.
-     */
     void EventCastMindBlastHandler()
     {
         DoCast(me->GetVictim(), SpellMindBlast);
@@ -258,10 +240,6 @@ private:
         _eventQueue.ScheduleEvent(static_cast<uint32_t>(eSpellCastEvents::EventCastMindBlast), Milliseconds(400));
     }
 
-    /**
-     * @brief Predicate for the EventCastMindBlast event.
-     * @return True if the event handler should fire, false if we should requeue the event.
-     */
     [[nodiscard]]
     bool EventCastMindBlastPredicate() const
     {
@@ -274,9 +252,6 @@ private:
         return _lastMindBlastHealth - healthToLose > me->GetHealth();
     }
 
-    /**
-     * @brief Event handler for the EventCastCorruption event.
-     */
     void EventCastCorruptionHandler()
     {
         const auto victim = me->GetNearestVictimInRange(0.f, 40.f, false);
@@ -296,19 +271,12 @@ private:
         _eventQueue.ScheduleEvent(static_cast<uint32_t>(eSpellCastEvents::EventCastCorruption), Seconds(30));
     }
 
-    /**
-     * @brief Predicate for the EventCastCorruption event.
-     * @return True if the event handler should fire, false if we should requeue the event.
-     */
     [[nodiscard]]
     bool EventCastCorruptionPredicate() const
     {
         return !me->IsNonMeleeSpellCasted();
     }
 
-    /**
-     * @brief Event handler for the EventCastRisenLackey event.
-     */
     void EventCastRisenLackeyHandler()
     {
         DoCast(me, SpellRisenLackey);
@@ -321,10 +289,6 @@ private:
         _eventQueue.ScheduleEvent(static_cast<uint32_t>(eSpellCastEvents::EventCastRisenLackey), Milliseconds(400));
     }
 
-    /**
-     * @brief Predicate for the EventCastRisenLackey event.
-     * @return True if the event handler should fire, false if we should requeue the event.
-     */
     [[nodiscard]]
     bool EventCastRisenLackeyPredicate() const
     {

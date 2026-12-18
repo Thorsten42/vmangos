@@ -15,7 +15,6 @@ enum
 	DATA_DR_CHAMPION,
 	DATA_MAX_ENCOUNTER,
 
-	DATA_MOROES_STAGE,
 	DATA_DR_APPRETINCE_FIRST,
 	DATA_DR_APPRETINCE_SECOND,
 
@@ -52,7 +51,6 @@ protected:
 	uint32 m_uiBossState[DATA_MAX_ENCOUNTER]{};
 	uint64 m_uiDRChampionGUID{};
 	uint64 m_uiDRAppretinceGUID[2]{};
-	uint32 m_uiMoroesStage{};
 	std::string m_strInstData{};
 };
 

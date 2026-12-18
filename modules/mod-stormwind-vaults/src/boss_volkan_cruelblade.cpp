@@ -76,9 +76,6 @@ struct boss_volkan_cruelbladeAI final : ScriptedAI {
     }
 
 private:
-    /**
-     * \brief Contains all spell IDs for spells cast by Volkan Cruelblade.
-     */
     enum eSpellIds {
         SpellBlinkVisual = 7141,
         SpellBloodlust = 23951,
@@ -86,9 +83,6 @@ private:
         SpellBladestorm = 9632,
     };
 
-    /**
-     * \brief Contains all script events for spell casts etc. for Volkan Cruelblade.
-     */
     enum class eSpellCastEvents {
         EventNone,
         EventCastBlink,
@@ -116,10 +110,6 @@ private:
     eBloodlustPhases _bloodlustPhase = eBloodlustPhases::PhaseOne;
     eBladestormPhases _bladestormPhase = eBladestormPhases::PhaseOne;
 
-    /**
-     * \brief Attempts to pop an event from the event queue.
-     * \return The event to execute, or EventNone if no action should be taken.
-     */
     [[nodiscard]]
     eSpellCastEvents PopEvent() {
         // If we're popping events too quickly, return EventNone.
@@ -135,22 +125,18 @@ private:
         return poppedEvent;
     }
 
-    /**
-     * \brief Event handler for the EventCastBlink event.
-     */
     void EventCastBlinkHandler() {
         // If we're casting something already, interrupt it so we can blink.
         if (me->IsNonMeleeSpellCasted()) {
             me->CastStop();
         }
 
+        // He blinks behind someone other than his victim. There is no blink in the Bladestorm phase: the Bladestorm
+        // handler clears the queue and queues only itself, so this never runs once it has begun.
         const auto victim = me->GetVictim();
-        list<Player *> targets{1};
+        list<Player *> targets;
         if (victim->IsPlayer()) {
-            // We check the Bladestorm phase because if we're blinking during Bladestorm, the tank tried to run away.
-            if (_bladestormPhase != eBladestormPhases::PhaseTwo) {
-                targets.push_back(victim->ToPlayer());
-            }
+            targets.push_back(victim->ToPlayer());
         }
 
         const auto player = GetRandomPlayerInRange(40.f, true, &targets);
@@ -175,10 +161,6 @@ private:
         _eventQueue.ScheduleEvent(static_cast<uint32_t>(eSpellCastEvents::EventCastBlink), Seconds(30));
     }
 
-    /**
-     * \brief Predicate for the EventCastBloodlust event.
-     * \return True if the event handler should fire, false if we should requeue the event.
-     */
     [[nodiscard]]
     bool EventCastBloodlustPredicate() const {
         switch (_bloodlustPhase) {
@@ -195,9 +177,6 @@ private:
         return false;
     }
 
-    /**
-     * \brief Event handler for the EventCastBloodlust event.
-     */
     void EventCastBloodlustHandler() {
         DoCast(me, SpellBloodlust);
         switch (_bloodlustPhase) {
@@ -222,26 +201,16 @@ private:
         }
     }
 
-    /**
-     * \brief Event handler for the EventCastThunderClap event.
-     */
     void EventCastThunderClapHandler() {
         DoCastAOE(SpellThunderClap);
         _eventQueue.ScheduleEvent(static_cast<uint32_t>(eSpellCastEvents::EventCastThunderClap), Seconds(90), Seconds(120));
     }
 
-    /**
-     * \brief Predicate for the EventCastBladestorm event.
-     * \return True if the event handler should fire, false if we should requeue the event.
-     */
     [[nodiscard]]
     bool EventCastBladestormPredicate() const {
         return me->GetHealthPercent() <= 5 && !me->IsNonMeleeSpellCasted();
     }
 
-    /**
-     * \brief Event handler for the EventCastBladestorm event.
-     */
     void EventCastBladestormHandler() {
         // We need to Bladestorm until death, so clear the event queue and only queue Bladestorm.
         _eventQueue.Reset();

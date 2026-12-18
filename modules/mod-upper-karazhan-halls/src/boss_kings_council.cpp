@@ -1,6 +1,6 @@
 #include "scriptPCH.h"
 
-// Its spell and aura scripts are in upper_karazhan_halls_spells.cpp, in this module (trt A17, AM2).
+// Its spell and aura scripts are in upper_karazhan_halls_spells.cpp, in this module.
 
 namespace mod_upper_karazhan_halls
 {
@@ -24,7 +24,7 @@ enum
     NPC_KING = 59967,
 };
 
-// A piece's death: the King answers with King's Fury (B195).
+// A piece's death: the King answers with King's Fury.
 void KingsFury(Creature* pPiece);
 
 struct npc_kara_bishopAI : public ScriptedAI
@@ -73,7 +73,8 @@ struct npc_kara_bishopAI : public ScriptedAI
             {
                 if (pPawn->GetHealthPercent() < 75.0f)
                 {
-                    if (DoCastSpellIfCan(pPawn, SPELL_HEAL) == CAST_OK)
+                    // CF_INTERRUPT_PREVIOUS: as for the Redemption, his chained bolts would refuse the 1 s retry
+                    if (DoCastSpellIfCan(pPawn, SPELL_HEAL, CF_INTERRUPT_PREVIOUS) == CAST_OK)
                     {
                         m_healTimer = 12000;
                         return;
@@ -103,7 +104,7 @@ struct npc_kara_bishopAI : public ScriptedAI
                 if (Creature* pPawn = m_creature->FindNearestCreature(NPC_PAWN, 40.0f, false))
                 {
                     // CF_INTERRUPT_PREVIOUS: his Shadow Bolts (51212/51213) chain back to back, and a cast while casting is refused
-                    // (CAST_FAIL_IS_CASTING), so the 1 s retry never landed (B271, a17h5c on i2; the rows say the same, 8140023)
+                    // (CAST_FAIL_IS_CASTING), so the 1 s retry would never land
                     if (DoCastSpellIfCan(pPawn, SPELL_REDEMPTION, CF_INTERRUPT_PREVIOUS) == CAST_OK)
                     {
                         m_redemptionTimer = 30000;
@@ -122,7 +123,8 @@ struct npc_kara_bishopAI : public ScriptedAI
             {
                 if (Unit* pTarget = m_creature->SelectAttackingTarget(ATTACKING_TARGET_RANDOM, 0, SPELL_SILENCE, SELECT_FLAG_PLAYER | SELECT_FLAG_POWER_MANA))
                 {
-                    if (DoCastSpellIfCan(pTarget, SPELL_SILENCE) == CAST_OK)
+                    // CF_INTERRUPT_PREVIOUS, as the Heal and the Redemption
+                    if (DoCastSpellIfCan(pTarget, SPELL_SILENCE, CF_INTERRUPT_PREVIOUS) == CAST_OK)
                     {
                         m_silenceTimer = 14000;
                         return;
@@ -212,7 +214,7 @@ struct npc_kara_rookAI : public ScriptedAI
         if (m_advanceTimer <= uiDiff)
         {
             m_advanceTimer = 1000;
-            if (Unit* pTarget = m_creature->SelectAttackingTarget(ATTACKING_TARGET_RANDOM, 0, SPELL_SILENCE, SELECT_FLAG_PLAYER | SELECT_FLAG_NOT_IN_MELEE_RANGE))
+            if (Unit* pTarget = m_creature->SelectAttackingTarget(ATTACKING_TARGET_RANDOM, 0, SPELL_ADVANCE, SELECT_FLAG_PLAYER | SELECT_FLAG_NOT_IN_MELEE_RANGE))
             {
                 if (DoCastSpellIfCan(pTarget, SPELL_ADVANCE) == CAST_OK)
                 {
@@ -411,7 +413,7 @@ struct npc_kara_kingAI : public ScriptedAI
             return;
 
         // A piece died: King's Fury goes first. A Summon Pawn (or anything else) in progress is interrupted,
-        // a Fury already in progress is let finish; a refused cast is tried again next tick (B195).
+        // a Fury already in progress is let finish; a refused cast is tried again next tick.
         if (m_pendingFury)
         {
             Spell* pCurrent = m_creature->GetCurrentSpell(CURRENT_GENERIC_SPELL);

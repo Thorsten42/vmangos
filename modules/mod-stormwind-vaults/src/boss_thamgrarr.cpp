@@ -12,13 +12,15 @@ struct boss_thamgrarrAI final : ScriptedAI {
     }
 
     void Reset() override {
-        // TODO This is for debugging. SQL Patch required to fix NPC.
+        // His spells need 50000 mana; the base template has none. The rows set it in the template (as_rows), the
+        // restore puts 0 back, so with the module the mana stays here.
         me->SetMaxPower(POWER_MANA, 50000);
         me->SetPower(POWER_MANA, 50000);
     }
 
     void Aggro(Unit *) override {
         _lastUpdateTick = 0;
+        _iceBlockPhase = eIceBlockPhases::PhaseOne;
 
         _lastSpellEventProcessedAt = 0;
         _spellEventQueue.Reset();
@@ -31,6 +33,12 @@ struct boss_thamgrarrAI final : ScriptedAI {
         _textEventQueue.Reset();
         _textEventQueue.ScheduleEvent(static_cast<uint32_t>(eTextEvents::AggroTham), Milliseconds(0));
         _textEventQueue.ScheduleEvent(static_cast<uint32_t>(eTextEvents::AggroGrarr), Milliseconds(0));
+    }
+
+    void JustDied(Unit *) override {
+        // Said here, not queued: UpdateAI no longer runs once he is dead.
+        me->MonsterSendTextToZone("Defeated by mongrels...", CHAT_MSG_MONSTER_SAY, LANG_UNIVERSAL, nullptr, _nameTham);
+        me->MonsterSendTextToZone("Tham, Grarr not feel so good...", CHAT_MSG_MONSTER_SAY, LANG_UNIVERSAL, nullptr, _nameGrarr);
     }
 
     void UpdateAI(const uint32_t diff) override {
@@ -110,12 +118,6 @@ struct boss_thamgrarrAI final : ScriptedAI {
             case eTextEvents::IceBlockGrarr:
                 me->MonsterSendTextToZone("Grarr starting to feel cold...", CHAT_MSG_MONSTER_SAY, LANG_UNIVERSAL, nullptr, _nameGrarr);
                 break;
-            case eTextEvents::DeathTham:
-                me->MonsterSendTextToZone("Defeated by mongrels...", CHAT_MSG_MONSTER_SAY, LANG_UNIVERSAL, nullptr, _nameTham);
-                break;
-            case eTextEvents::DeathGrarr:
-                me->MonsterSendTextToZone("Tham, Grarr not feel so good...", CHAT_MSG_MONSTER_SAY, LANG_UNIVERSAL, nullptr, _nameGrarr);
-                break;
         }
     }
 
@@ -145,8 +147,6 @@ private:
         KnockAwayGrarr,
         IceBlockTham,
         IceBlockGrarr,
-        DeathTham,
-        DeathGrarr,
     };
 
     enum class eIceBlockPhases {
@@ -165,10 +165,6 @@ private:
     const char *_nameGrarr = "Grarr";
     eIceBlockPhases _iceBlockPhase = eIceBlockPhases::PhaseOne;
 
-    /**
-     * \brief Attempts to pop an event from the spell event queue.
-     * \return The event to execute, or EventNone if no action should be taken.
-     */
     [[nodiscard]]
     eSpellEvents PopSpellEvent() {
         // If we're popping events too quickly, return EventNone.
@@ -184,10 +180,6 @@ private:
         return poppedEvent;
     }
 
-    /**
-     * \brief Attempts to pop an event from the text event queue.
-     * \return The event to execute, or EventNone if no action should be taken.
-     */
     [[nodiscard]]
     eTextEvents PopTextEvent() {
         // If we're popping events too quickly, return EventNone.
@@ -203,18 +195,11 @@ private:
         return poppedEvent;
     }
 
-    /**
-     * \brief Predicate for the RainOfFire spell event.
-     * \return True if the event handler should fire, false if we should requeue the event.
-     */
     [[nodiscard]]
     bool SpellEventRainOfFirePredicate() const {
         return !me->IsNonMeleeSpellCasted();
     }
 
-    /**
-     * \brief Event handler for the RainOfFire spell event.
-     */
     void SpellEventRainOfFireHandler() {
         DoCast(me->GetVictim(), SpellRainOfFire);
         _textEventQueue.ScheduleEvent(static_cast<uint32_t>(eTextEvents::RainOfFireTham), Milliseconds(0));
@@ -222,18 +207,11 @@ private:
         _spellEventQueue.ScheduleEvent(static_cast<uint32_t>(eSpellEvents::RainOfFire), Seconds(18), Seconds(20));
     }
 
-    /**
-     * \brief Predicate for the Fireball spell event.
-     * \return True if the event handler should fire, false if we should requeue the event.
-     */
     [[nodiscard]]
     bool SpellEventFireballPredicate() const {
         return !me->IsNonMeleeSpellCasted();
     }
 
-    /**
-     * \brief Event handler for the Fireball spell event.
-     */
     void SpellEventFireballHandler() {
         const auto randomPlayer = GetRandomPlayerInRange(30.f, true, nullptr);
         if (randomPlayer == nullptr) {
@@ -245,18 +223,11 @@ private:
         _spellEventQueue.ScheduleEvent(static_cast<uint32_t>(eSpellEvents::Fireball), Seconds(10));
     }
 
-    /**
-     * \brief Predicate for the KnockAway spell event.
-     * \return True if the event handler should fire, false if we should requeue the event.
-     */
     [[nodiscard]]
     bool SpellEventSlamPredicate() const {
         return !me->IsNonMeleeSpellCasted();
     }
 
-    /**
-     * \brief Event handler for the KnockAway spell event.
-     */
     void SpellEventSlamHandler() {
         DoCast(me->GetVictim(), SpellKnockAway);
         _textEventQueue.ScheduleEvent(static_cast<uint32_t>(eTextEvents::KnockAwayTham), Milliseconds(0));
@@ -264,10 +235,6 @@ private:
         _spellEventQueue.ScheduleEvent(static_cast<uint32_t>(eSpellEvents::KnockAway), Seconds(12), Seconds(14));
     }
 
-    /**
-     * \brief Predicate for the IceBlock spell event.
-     * \return True if the event handler should fire, false if we should requeue the event.
-     */
      [[nodiscard]]
     bool SpellEventIceBlockPredicate() const {
         if (me->IsNonMeleeSpellCasted()) {
@@ -283,9 +250,6 @@ private:
         }
     }
 
-    /**
-     * \brief Event handler for the IceBlock spell event.
-     */
     void SpellEventIceBlockHandler() {
         DoCast(me, SpellIceBlock);
         switch (_iceBlockPhase) {

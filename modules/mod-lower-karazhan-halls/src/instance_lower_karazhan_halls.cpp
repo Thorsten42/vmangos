@@ -14,7 +14,6 @@ instance_lower_karazhan_halls::instance_lower_karazhan_halls(Map* p_Map) : Scrip
 
 void instance_lower_karazhan_halls::Initialize()
 {
-	m_uiMoroesStage = 0;
 }
 
 void instance_lower_karazhan_halls::OnCreatureCreate(Creature* pCreature)
@@ -33,6 +32,8 @@ void instance_lower_karazhan_halls::OnCreatureCreate(Creature* pCreature)
 		case NPC_DARK_RIDER_CHAMPION:
 		{
 			m_uiDRChampionGUID = pCreature->GetGUID();
+			if (!pCreature->IsAlive())
+				break;
 			for (uint8 i = 0; i < 2; ++i)
 			{
 				if (Creature* slave = pCreature->SummonCreature(61203, pCreature->GetPositionX(), pCreature->GetPositionY(), pCreature->GetPositionZ(), pCreature->GetOrientation(), TEMPSUMMON_DEAD_DESPAWN, 60 * IN_MILLISECONDS))
@@ -68,18 +69,12 @@ uint64 instance_lower_karazhan_halls::GetData64(uint32 uiType)
 
 uint32 instance_lower_karazhan_halls::GetData(uint32 uiType)
 {
-	if (uiType == DATA_MOROES_STAGE)
-		return m_uiMoroesStage;
-	else
-		return m_uiBossState[uiType];
+	return m_uiBossState[uiType];
 }
 
 void instance_lower_karazhan_halls::SetData(uint32 uiType, uint32 uiData)
 {
-	if (uiType == DATA_MOROES_STAGE)
-		m_uiMoroesStage = uiData;
-	else
-		m_uiBossState[uiType] = uiData;
+	m_uiBossState[uiType] = uiData;
 
 	if (uiData == DONE)
 	{
@@ -605,9 +600,6 @@ struct skitterweb_darkfangAI : public ScriptedAI
 
 	void Reset() override
 	{
-		if (m_creature->HasAura(8216))
-			DoCastSpellIfCan(m_creature, 8216, CF_TRIGGERED | CF_FORCE_CAST);
-
 		m_DarkfangVenomTimer = 1 * IN_MILLISECONDS;
 		m_VenomInfluxTimer = 5 * IN_MILLISECONDS;
 		m_ReStealthTimer = 0;
@@ -810,9 +802,6 @@ struct shadowbane_ambusherAI : public ScriptedAI
 
 	void Reset() override
 	{
-		if (m_creature->HasAura(8216))
-			DoCastSpellIfCan(m_creature, 8216, CF_TRIGGERED | CF_FORCE_CAST);
-
 		m_RendTimer = 1 * IN_MILLISECONDS;
 		m_ReStealthTimer = 0;
 	}
@@ -1026,8 +1015,8 @@ struct grellkin_channelerAI : public ScriptedAI
 
 		if (m_creature->GetHealthPercent() <= 50.0f && !shielded)
 		{
-			shielded = true;
-			DoCastSpellIfCan(m_creature, 13874);
+			if (DoCastSpellIfCan(m_creature, 13874) == CAST_OK)
+				shielded = true;
 		}
 
 		DoMeleeAttackIfReady();
@@ -1069,32 +1058,25 @@ struct dark_rider_championAI : public ScriptedAI
 
 	void CheckAppretinces()
 	{
-		Creature* first = m_pInstance->GetCreature(m_pInstance->GetData64(DATA_DR_APPRETINCE_FIRST));
-		Creature* second = m_pInstance->GetCreature(m_pInstance->GetData64(DATA_DR_APPRETINCE_SECOND));
+		const uint32 apprenticeData[2] = { DATA_DR_APPRETINCE_FIRST, DATA_DR_APPRETINCE_SECOND };
+		const float followAngle[2] = { PET_FOLLOW_ANGLE + M_PI_F, PET_FOLLOW_ANGLE + 2 * M_PI_F };
 
-		if (!first || !second)
-			return;
+		for (uint8 i = 0; i < 2; ++i)
+		{
+			Creature* apprentice = m_pInstance->GetCreature(m_pInstance->GetData64(apprenticeData[i]));
+			if (!apprentice)
+				continue;
 
-		if (!first->IsAlive())
-			first->Respawn();
+			if (!apprentice->IsAlive())
+				apprentice->Respawn();
 
-		if (!second->IsAlive())
-			second->Respawn();
+			float angle = followAngle[i];
+			while (angle > M_PI_F * 2)
+				angle -= M_PI_F * 2;
 
-		float firstFAngle = PET_FOLLOW_ANGLE + M_PI_F;
-		float secondFAngle = PET_FOLLOW_ANGLE + 2 * M_PI_F;
-
-		while (firstFAngle > M_PI_F * 2)
-			firstFAngle -= M_PI_F * 2;
-
-		while (secondFAngle > M_PI_F * 2)
-			secondFAngle -= M_PI_F * 2;
-
-		if (first->GetMotionMaster()->GetCurrentMovementGeneratorType() != FOLLOW_MOTION_TYPE)
-			first->GetMotionMaster()->MoveFollow(m_creature, PET_FOLLOW_DIST, firstFAngle);
-
-		if (second->GetMotionMaster()->GetCurrentMovementGeneratorType() != FOLLOW_MOTION_TYPE)
-			second->GetMotionMaster()->MoveFollow(m_creature, PET_FOLLOW_DIST, secondFAngle);
+			if (apprentice->GetMotionMaster()->GetCurrentMovementGeneratorType() != FOLLOW_MOTION_TYPE)
+				apprentice->GetMotionMaster()->MoveFollow(m_creature, PET_FOLLOW_DIST, angle);
+		}
 	}
 
 	void UpdateAI(const uint32 uiDiff) override

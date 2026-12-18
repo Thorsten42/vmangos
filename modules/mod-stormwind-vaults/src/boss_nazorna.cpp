@@ -125,10 +125,6 @@ private:
     eShadowBoltVolleyPhases _shadowBoltVolleyPhase = eShadowBoltVolleyPhases::PhaseOne;
     eInfernoPhases _infernoPhase = eInfernoPhases::PhaseOne;
 
-    /**
-     * \brief Attempts to pop an event from the event queue.
-     * \return The event to execute, or EventNone if no action should be taken.
-     */
     [[nodiscard]]
     eSpellCastEvents PopEvent() {
         // If we're popping events too quickly, return EventNone.
@@ -144,10 +140,6 @@ private:
         return poppedEvent;
     }
 
-    /**
-     * @brief Spell cast predicate for the ShadowBoltVolley event.
-     * @return True if we should cast, false otherwise.
-     */
     [[nodiscard]]
     bool EventCastShadowBoltVolleyPredicate() const {
         if (me->IsNonMeleeSpellCasted()) {
@@ -171,9 +163,6 @@ private:
         }
     }
 
-    /**
-     *  @brief Spell cast handler for the Shadow Bolt Volley spell.
-     */
     void EventCastShadowBoltVolleyHandler() {
         DoCast(me, SpellShadowBoltVolley);
         me->MonsterSendTextToZone("Perish!", CHAT_MSG_MONSTER_YELL);
@@ -201,10 +190,6 @@ private:
         }
     }
 
-    /**
-     * @brief Predicate for the Inferno spell.
-     * @return True if we should cast, false otherwise.
-     */
     [[nodiscard]]
     bool EventCastInfernoPredicate() const {
         if (me->IsNonMeleeSpellCasted()) {
@@ -240,9 +225,6 @@ private:
         }
     }
 
-    /**
-     * @brief Casts the Inferno spell.
-     */
     void EventCastInfernoHandler() {
         DoCast(me, SpellInferno);
         me->MonsterSendTextToZone("My will burns yours!", CHAT_MSG_MONSTER_YELL);
@@ -286,10 +268,6 @@ private:
         }
     }
 
-    /**
-     * @brief Predicate for the cast armageddon event.
-     * @return True if we should cast, false otherwise.
-     */
     [[nodiscard]]
     bool EventCastArmageddonPredicate() {
         if (me->IsNonMeleeSpellCasted()) {
@@ -299,9 +277,6 @@ private:
         return me->GetHealthPercent() <= 3;
     }
 
-    /**
-     * Casts the Armageddon spell.
-     */
     void EventCastArmageddonHandler() {
         DoCast(me, SpellArmageddon);
         me->MonsterSendTextToZone("The flames will eat you all alive!", CHAT_MSG_MONSTER_YELL);
