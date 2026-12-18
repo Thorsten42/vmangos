@@ -67,3 +67,12 @@ rand_chance
 # Registered battleground types: the out-of-line halves of GetBattleGroundTypeIdByMapId / GetBattleGrounMapIdByTypeId
 GetRegisteredBattleGroundTypeIdByMapId
 GetRegisteredBattleGroundMapIdByTypeId
+# Server trace seam (mod-lab): the sink pointer and flags, SetSink, the map tag helpers
+ServerTrace::g_sink
+ServerTrace::g_on
+ServerTrace::g_gen
+ServerTrace::g_test
+ServerTrace::SetSink
+ServerTrace::MapTag::Set
+ServerTrace::MapTag::SetOfPlayer
+ServerTrace::MapTag::Restore

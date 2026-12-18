@@ -192,6 +192,11 @@ class Log : public MaNGOS::Singleton<Log, MaNGOS::ClassLevelLockable<Log, std::m
         void Player(uint32 accountId, LogType logType, LogLevel logLevel, char const* format, ...) ATTR_PRINTF(5, 6);
         void Player(uint32 accountId, LogType logType, char const* subTytpe, LogLevel logLevel, char const* format, ...) ATTR_PRINTF(6, 7);
 
+        // a per-thread prefix that error lines print in front of their text ("" = none). Copies at most 31 chars;
+        // nullptr or "" clears. ThreadTag() never returns nullptr.
+        static void SetThreadTag(char const* tag);
+        static char const* ThreadTag();
+
         bool IsSmartLog(uint32 entry, uint32 guid) const;
 
         uint32 GetConsoleLevel() const { return m_consoleLevel; }

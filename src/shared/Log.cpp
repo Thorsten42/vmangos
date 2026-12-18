@@ -377,8 +377,49 @@ if (logType != LOG_PERFORMANCE && logType != LOG_DBERRFIX && m_consoleLevel >= l
     LOG_TO_FILE_HELPER(logLevel, LOG_BASIC, format, ap);                      \
 }                                                                             \
 
+// the map/instance tag of the thread (ServerTrace::MapTag sets it). Defined here, out of line, so a dynamic module that
+// calls sLog reads the same thread-local as the core.
+static thread_local char t_tag[32] = "";
+
+void Log::SetThreadTag(char const* tag)
+{
+    if (!tag || !tag[0])
+    {
+        t_tag[0] = '\0';
+        return;
+    }
+    size_t n = 0;
+    while (n < sizeof(t_tag) - 1 && tag[n])
+    {
+        t_tag[n] = tag[n];
+        ++n;
+    }
+    t_tag[n] = '\0';
+}
+
+char const* Log::ThreadTag()
+{
+    return t_tag;
+}
+
 void Log::Out(LogType logType, LogLevel logLevel, char const* format, ...)
 {
+    // an error line on a thread that carries a tag prints the tag in front of its text
+    if (logLevel == LOG_LVL_ERROR && t_tag[0] && format)
+    {
+        char text[4096];
+        va_list tap;
+        va_start(tap, format);
+        vsnprintf(text, sizeof(text), format, tap);
+        va_end(tap);
+        char tag[sizeof(t_tag)];
+        memcpy(tag, t_tag, sizeof(tag));
+        t_tag[0] = '\0';
+        Out(logType, logLevel, "%s%s", tag, text);
+        memcpy(t_tag, tag, sizeof(tag));
+        return;
+    }
+
     if (!(logType >= 0 && logType < LOG_TYPE_MAX&& logLevel >= 0 && logLevel <= LOG_LVL_DEBUG))
         return;
 

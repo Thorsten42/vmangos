@@ -141,6 +141,7 @@ set (game_SRCS
     Maps/GridStates.cpp
     Maps/InstanceData.cpp
     Maps/Map.cpp
+    Maps/TraceSink.cpp
     Maps/MapManager.cpp
     Maps/MapPersistentStateMgr.cpp
     Maps/MapReference.cpp
@@ -379,6 +380,8 @@ set (game_SRCS
     Maps/GridStates.h
     Maps/InstanceData.h
     Maps/Map.h
+    Maps/ServerTrace.h
+    Maps/ServerTraceTest.h
     Maps/MapManager.h
     Maps/MapPersistentStateMgr.h
     Maps/MapReference.h
