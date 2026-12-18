@@ -164,21 +164,26 @@ bool ChatHandler::HandleCheatGodCommand(char* args)
 
 bool ChatHandler::HandleGodCommand(char* args)
 {
-    // .god [on|off]: the GM's own god mode (the Turtle command; .cheat god is the same switch for a named player)
-    Player* player = m_session ? m_session->GetPlayer() : nullptr;
+    // .god [on|off]: god mode of the selected player, else the GM's own; without an argument it only reports
+    Player* player = GetSelectedPlayer();
+    if (!player)
+        player = m_session ? m_session->GetPlayer() : nullptr;
     if (!player)
         return false;
 
-    bool value = player->GetInvincibilityHpThreshold() == 0;
-    if (*args && !ExtractOnOff(&args, value))
+    if (*args)
     {
-        SendSysMessage(LANG_USE_BOL);
-        SetSentErrorMessage(true);
-        return false;
+        bool value;
+        if (!ExtractOnOff(&args, value))
+        {
+            SendSysMessage(LANG_USE_BOL);
+            SetSentErrorMessage(true);
+            return false;
+        }
+        player->SetCheatGod(value, m_session && player == m_session->GetPlayer());
     }
 
-    player->SetCheatGod(value, true);
-    PSendSysMessage("Mode GOD : [%s]", value ? "ON" : "OFF");
+    PSendSysMessage("Mode GOD : [%s]", player->GetInvincibilityHpThreshold() ? "ON" : "OFF");
     return true;
 }
 
