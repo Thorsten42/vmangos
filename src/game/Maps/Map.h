@@ -505,6 +505,15 @@ class Map : public GridRefManager<NGridType>
         void ScriptCommandStart(ScriptInfo const& script, uint32 delay, ObjectGuid sourceGuid, ObjectGuid targetGuid);
         // Immediately executes the provided command.
         bool ScriptCommandStartDirect(ScriptInfo const& script, WorldObject* source, WorldObject* target);
+        // The threat pools of the map, keyed by a pool id (a module's row command joins a creature; CreatureEventAI::DoThreatPool runs the member). The pools are kept in
+        // the map's keyed store ("core.threat-pools"), not in a member of the map, and die with the map.
+        // Join: the member enters and its threat on creatures moves into the table. Leave: the member goes; the last one leaving clears the table.
+        void ThreatPoolJoin(uint32 poolId, Creature* member);
+        void ThreatPoolLeave(uint32 poolId, ObjectGuid memberGuid);
+        // The member's update: its own countdown (5000 ms from the join, then 2500) recalculates the pool when the pool's skip counter allows; returns the top of the table, or an empty guid
+        ObjectGuid ThreatPoolTick(uint32 poolId, ObjectGuid memberGuid, uint32 diff);
+        // A player died: the guid leaves every table of the map
+        void ThreatPoolRemoveVictim(ObjectGuid victimGuid);
         // Removes all parts of script from the queue.
         void TerminateScript(ScriptAction const& step);
         // Checks cooldown and starts script from areatrigger_scripts table.

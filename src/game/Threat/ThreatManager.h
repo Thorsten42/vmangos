@@ -199,6 +199,7 @@ public:
     float getThreat(Unit* pVictim, bool pAlsoSearchOfflineList = false);
 
     bool isThreatListEmpty() const { return iThreatContainer.empty(); }
+    bool isOnThreatList(Unit* pVictim) { return iThreatContainer.getReferenceByTarget(pVictim) != nullptr; }
 
     void processThreatEvent(ThreatRefStatusChangeEvent* threatRefStatusChangeEvent);
 

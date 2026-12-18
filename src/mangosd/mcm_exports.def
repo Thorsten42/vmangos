@@ -4588,6 +4588,7 @@ EXPORTS
     ?IsGroupVisibleFor@Player@@QEBA_NPEBV1@@Z
     ?IsGuard@Creature@@QEBA_NXZ
     ?IsHasDelayedTeleport@Player@@AEBA_NXZ
+    ?IsHeldAtControl@CreatureEventAI@@QEBA_NXZ
     ?IsHighRankOfSpell@SpellMgr@@QEBA_NII@Z
     ?IsHonorOrXPTarget@Player@@QEBA_NPEBVUnit@@@Z
     ?IsHostileTo@DynamicObject@@UEBA_NPEBVWorldObject@@@Z
@@ -4911,6 +4912,7 @@ EXPORTS
     ?LeaveCreatureGroup@Creature@@QEAAXXZ
     ?LeaveLFGChannel@Player@@QEAAXXZ
     ?LeaveNotify@Channel@@QEAAXVObjectGuid@@@Z
+    ?LeaveThreatPool@CreatureEventAI@@QEAAXXZ
     ?LeaveVanish@ScriptedAI@@QEAAXXZ
     ?LeftChannel@ChannelMgr@@QEAAXAEBV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@Z
     ?LeftChannel@Player@@QEAAXPEAVChannel@@@Z
@@ -5613,6 +5615,7 @@ EXPORTS
     ?RefreshAuraPeriodicTimers@SpellAuraHolder@@QEAAXH@Z
     ?RefreshBitsForVisibleUnits@Player@@QEAAXPEAVUpdateMask@@I@Z
     ?RefreshHolder@SpellAuraHolder@@QEAAXXZ
+    ?RefusesByAttackFilter@CreatureEventAI@@QEAA_NPEAVUnit@@@Z
     ?Regenerate@Player@@AEAAXW4Powers@@@Z
     ?RegenerateAll@Creature@@UEAAXI_N@Z
     ?RegenerateAll@Pet@@UEAAXI_N@Z
@@ -6956,6 +6959,10 @@ EXPORTS
     ?ThreadEnd@Database@@UEAAXXZ
     ?ThreadStart@Database@@UEAAXXZ
     ?ThreadTag@Log@@SAPEBDXZ
+    ?ThreatPoolJoin@Map@@QEAAXIPEAVCreature@@@Z
+    ?ThreatPoolLeave@Map@@QEAAXIVObjectGuid@@@Z
+    ?ThreatPoolRemoveVictim@Map@@QEAAXVObjectGuid@@@Z
+    ?ThreatPoolTick@Map@@QEAA?AVObjectGuid@@IV2@I@Z
     ?TickLoyaltyChange@Pet@@QEAAXXZ
     ?ToCorpse@Object@@QEBAPEBVCorpse@@XZ
     ?ToCreature@Object@@QEAAPEAVCreature@@XZ

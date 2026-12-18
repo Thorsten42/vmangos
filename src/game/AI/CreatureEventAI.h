@@ -75,7 +75,10 @@ enum EventAI_Type
     EVENT_T_STEALTH_ALERT           = 35,                   // RepeatMin, RepeatMax
     EVENT_T_SPELL_HIT_TARGET        = 36,                   // SpellID (0 any), eSpellHitTargetFilter, RepeatMin, RepeatMax
     EVENT_T_DAMAGE_TAKEN            = 37,                   // HealthPct (0 the killing blow, 100 every hit), eDamageTakenMode | options | (minimum hit << 16), RepeatMin, RepeatMax. The high 16 bits of param2 are a minimum hit: a smaller hit does not match the rule (0 = no minimum); DAMAGE_TAKEN_RECORD also refuses a hit smaller than the largest one this rule has fired on
-    EVENT_T_TIMER_ALIVE             = 38,                   // 0, 0, RepeatMin, RepeatMax. Created disarmed, armed by SET_EVENT_TIMER; counts while alive, in combat or out, evading too (checked every EVENT_UPDATE_TIME)
+    EVENT_T_TIMER_ALIVE             = 38,                   // 0, 0, RepeatMin, RepeatMax. Created disarmed, armed by SET_EVENT_TIMER; counts while alive, in combat or out, evading too (EFLAG_PRECISE required, so on every update)
+    EVENT_T_ATTACK_REQUEST          = 39,                   // 0, 0, 0, 0. A REACT_PASSIVE creature with such a row that is asked to attack (AttackStart): a unit beyond GetAttackDistance(who) only gives threat; a unit within it fires the row (the unit is the invoker), then the attack goes on
+    EVENT_T_ATTACK_FILTER           = 40,                   // Param1 = 0 any unit, 1 players only; param2 = 0 a refused unit comes off the threat list, 1 it stays on it. condition_id required (the creature is its source, the unit its target), no script, chance 100. Never fires: AttackStart (CreatureEventAI and PetEventAI) and the dungeon branch of MoveInLineOfSight refuse a unit the condition fails for
+    EVENT_T_DAMAGE_DEALT            = 41,                   // eSpellHitTargetFilter | eDamageDealtFlags (the victim), minimum damage (0 = any hit above 0), RepeatMin, RepeatMax. Any damage the creature itself deals, after armor, resists and absorbs; the victim is the invoker. The damage is never changed
 
     EVENT_T_END,
 };
@@ -88,6 +91,14 @@ enum eSpellHitTargetFilter
     SPELL_HIT_TARGET_PLAYER_OR_THEIRS = 2,                  // a player, or a unit a player owns or charms
     SPELL_HIT_TARGET_NOT_SELF         = 3,                  // any unit but the caster itself
     SPELL_HIT_TARGET_FILTER_MAX
+};
+
+// EVENT_T_DAMAGE_DEALT param1: the victim filter (eSpellHitTargetFilter) in the low byte, the option above it.
+enum eDamageDealtFlags
+{
+    DAMAGE_DEALT_FILTER_MASK    = 0xFF,
+    DAMAGE_DEALT_ON_ZERO        = 0x100,                    // the rule also fires on a hit of 0 (a miss, a dodge, a parry, a full absorb or resist); the minimum damage is not tested then
+    DAMAGE_DEALT_OPTION_MASK    = DAMAGE_DEALT_ON_ZERO
 };
 
 // What an EVENT_T_DAMAGE_TAKEN does to the hit once its rule has fired. It fires when a hit would leave the creature
@@ -120,10 +131,10 @@ enum EventFlags
     EFLAG_KILL_ANY_VICTIM       = 0x100,                    //EVENT_T_KILL fires for any victim (a pet, a possessed or charmed creature). Type 5 only
     EFLAG_WHOLE_SECONDS         = 0x200,                    //a random timer draws whole seconds, urand(min / 1000, max / 1000) * 1000. Types 0, 1 and 38; every drawn param a multiple of 1000
     EFLAG_EVADE_EACH            = 0x400,                    //EVENT_T_EVADE runs at every evade, not once per fight (the event is enabled again before each). Type 7 only
-    EFLAG_TIMER_OOC_HOLD        = 0x800,                    //a precise EVENT_T_TIMER_OOC does not count down in a fight or an evade (bit kept, not run by this core)
-    EFLAG_TIMER_COMBAT_KEEP     = 0x1000,                   //an EVENT_T_TIMER_IN_COMBAT row keeps its wait through a fight (bit kept, not run by this core)
-    EFLAG_EVADE_IDLE            = 0x2000,                   //on an EVENT_T_EVADE row: the evade idles in place (bit kept, not run by this core)
-    EFLAG_TIMER_COUNT_COND      = 0x4000,                   //a timer in combat counts down only while its condition holds (bit kept, not run by this core)
+    EFLAG_TIMER_OOC_HOLD        = 0x800,                    //a precise EVENT_T_TIMER_OOC does not count down in a fight or an evade, and keeps its wait through a pull and the reset of a reached home. Type 1 only
+    EFLAG_TIMER_COMBAT_KEEP     = 0x1000,                   //an EVENT_T_TIMER_IN_COMBAT row keeps its wait through the fights after the first one since the spawn, and counts only with a victim
+    EFLAG_EVADE_IDLE            = 0x2000,                   //on an EVENT_T_EVADE row: the evade idles in place (auras and threat go; no walk home, no combat stop, no reset)
+    EFLAG_TIMER_COUNT_COND      = 0x4000,                   //a timer counts down only while its condition holds for the victim (no victim: it waits)
     EFLAG_RETRY_KEEP_WAIT       = 0x8000,                   //a precise timer whose action aborts under EFLAG_CHECK_RESULT keeps the wait it had before that update instead of becoming due at once. Needs EFLAG_PRECISE and EFLAG_CHECK_RESULT
     EFLAG_ONE_ACTION_PER_UPDATE = 0x10000,                  //a precise timer whose actions ran ends the creature's event pass for this update: no later precise timer, no 500 ms tick pass, no melee swing and no spell-list update in that update. Needs EFLAG_PRECISE
     // uint32 field
@@ -217,10 +228,10 @@ struct CreatureEventAI_Event
             uint32 repeatMin;
             uint32 repeatMax;
         } damage_taken;
-        // EVENT_T_DAMAGE_DEALT                             = 41 (not run by this core, the layout only)
+        // EVENT_T_DAMAGE_DEALT                             = 41
         struct
         {
-            uint32 filter;                                  // eSpellHitTargetFilter in the low byte, 0x100 above it: the rule also fires on a hit of 0
+            uint32 filter;                                  // eSpellHitTargetFilter in the low byte (the unit the damage lands on), DAMAGE_DEALT_ON_ZERO 0x100 above it
             uint32 minDamage;                               // the damage must be at least this (0 = any hit above 0)
             uint32 repeatMin;
             uint32 repeatMax;
@@ -375,7 +386,7 @@ struct CreatureEventAIHolder
     bool Due = false;                                       // waiting in a spaced queue
     ObjectGuid RetryInvoker;                                // the invoker of a spaced event of a non-timer type while its retry runs
     bool RetryPending = false;                              // a spaced event of a non-timer type counts down a retry in Time (0 = due next update)
-    bool TraceHeld = false;                                 // the held / released line of an EFLAG_TIMER_COUNT_COND timer is written on the change only (not used by this core)
+    bool TraceHeld = false;                                 // the held / released line of an EFLAG_TIMER_COUNT_COND timer is written on the change only
     uint32 AbortRetryMs = 0;                                // SET_EVENT_SPACING dataint3/dataint4: this event's own retry after an aborted pop, in place of the queue's abortRetry (0 = the queue's)
 
     // helper
@@ -393,6 +404,9 @@ class CreatureEventAI : public BasicAI
 
         void GetAIInformation(ChatHandler& reader) override;
 
+        // held by a charmer while the AI stayed (SetUseAiAtControl, so SwitchAiAtControl is false): no pick, no event pass, only the charmer's attack command swings
+        bool IsHeldAtControl() const;
+
         // The hold of SCRIPT_COMMAND_COMBAT_HOLD (Creature::GetHold). The flags (eCombatHoldFlags) are set afresh by every COMBAT_HOLD:
         // 0x1 pauses the event pass, 0x2 keeps the target guid, 0x4 skips the self-evade, 0x10 (soft) keeps picking, 0x20 (soft) no melee, 0x40 (soft) fixates.
         void SetHoldFlags(uint32 flags);
@@ -402,6 +416,7 @@ class CreatureEventAI : public BasicAI
         static bool IsChainTimer(CreatureEventAI_Event const& event);
         void AttackStart(Unit* pVictim) override;
         bool AssistEscortPlayer(Unit* pWho);
+        bool RefusesByAttackFilter(Unit* who);              // EVENT_T_ATTACK_FILTER: a row refuses the unit (with param2 0 it also comes off the threat list); PetEventAI::AttackStart reads it too
 
         // The timer events (types 0 and 1: in combat, out of combat) of the creature by their event id, for a module's script rows.
         // SetEventTimer: the event's wait becomes ms and it is enabled again; onlyIfDisarmed leaves a running one alone, raise only
@@ -414,6 +429,32 @@ class CreatureEventAI : public BasicAI
         // abortRetryMs with abortRetryEvent set that one spaced event's own abort retry. A gap of 0 pops every update.
         void SetEventSpacing(uint32 queue, uint32 gap, uint32 retry, uint32 abortRetry, bool startNow, bool abortFree, uint32 abortRetryMs = 0, uint32 abortRetryEvent = 0);
         bool GetEventTimer(uint32 eventId, uint32& ms, bool& live) const;
+        // The melee spell (a module's row command sets it). While a spell is set, UpdateAI casts it (TryToCast with the flags) at the victim in place of the white hit, when the
+        // swing is ready and the victim in reach, and restarts the swing timer. 0 puts the white hit back. JustDied and JustRespawned clear it; Reset does not.
+        void SetMeleeSpell(uint32 spellId, uint32 castFlags) { m_meleeSpell = spellId; m_meleeSpellFlags = spellId ? castFlags : 0; }
+        void ClearMeleeSpell() { SetMeleeSpell(0, 0); }
+        // The swing cast. One slot: a spell, its CF_* flags, N (one roll in N per swing), the flags (0x1 on the creature itself, else on its victim; 0x2 after a swing went
+        // out, else before the swing) and a condition id. UpdateAI makes the roll in its melee block (see DoSwingCast).
+        // JustDied and JustRespawned clear it; Reset does not, so it is kept across evades. Spell 0 turns it off.
+        void SetSwingCast(uint32 spellId, uint32 castFlags, uint32 chance, uint32 flags, uint32 conditionId)
+        {
+            m_swingSpell = spellId;
+            m_swingCastFlags = spellId ? castFlags : 0;
+            m_swingChance = spellId ? chance : 0;
+            m_swingFlags = spellId ? flags : 0;
+            m_swingCondition = spellId ? conditionId : 0;
+        }
+        void ClearSwingCast() { SetSwingCast(0, 0, 0, 0, 0); }
+        // The threat pool. The id of the map's threat pool this creature is a member of (0 none; Map::ThreatPoolJoin is the caller's). While it is set, UpdateAI attacks the top
+        // of the pool's table (DoThreatPool). JustDied and JustRespawned leave the pool (LeaveThreatPool).
+        uint32 GetThreatPool() const { return m_threatPool; }
+        void SetThreatPool(uint32 poolId) { m_threatPool = poolId; }
+        void LeaveThreatPool();
+        // The melee picker. While on, UpdateAI runs DoMeleePicker on every update (see there). JustDied and JustRespawned clear it; Reset does not.
+        // percent: the threat handed over; classMask: 0x2 players, 0x4 pets, 0x8 other units (0 = all); flags: 0x1 add the victim's threat, 0x2 no swing,
+        // 0x4 reset facing (mode 2), 0x8 no AttackStart while casting (mode 2). reachOnly (mode 2) is the tentacle's targeting, run in place of SelectHostileTarget.
+        void SetMeleePicker(uint32 percent, uint32 classMask, uint32 flags, bool reachOnly = false) { m_meleePicker = true; m_pickerPercent = percent; m_pickerClassMask = classMask; m_pickerFlags = flags; m_pickerReachOnly = reachOnly; }
+        void ClearMeleePicker() { m_meleePicker = false; m_pickerPercent = 0; m_pickerClassMask = 0; m_pickerFlags = 0; m_pickerReachOnly = false; }
 
         void JustRespawned() override;
         // Called by Creature::AddToWorld (no virtual: the vtable of every AI stays as it is). A summon's SPAWNED rules wait for it.
@@ -433,6 +474,7 @@ class CreatureEventAI : public BasicAI
         void SpellHit(SpellCaster* pCaster, SpellEntry const* pSpellEntry) override;
         void SpellHitTarget(Unit* pTarget, SpellEntry const* pSpellEntry) override;
         void DamageTaken(Unit* pDoneBy, uint32& uiDamage) override;
+        void DamageDeal(Unit* pVictim, uint32& uiDamage) override;
         void MovementInform(uint32 type, uint32 id) override;
         void UpdateAI(uint32 const diff) override;
         void ReceiveEmote(Player* pPlayer, uint32 text_emote) override;
@@ -455,7 +497,7 @@ class CreatureEventAI : public BasicAI
         uint32 m_EventDiff;                                 //Time between the last event call
         bool   m_bEmptyList;
         bool   m_bInDamageTaken = false;                    // a rule's own damage does not start the rules again
-        bool   m_bInDamageDeal = false;                     // a rule's own damage does not start the rules again (EVENT_T_DAMAGE_DEALT, not run by this core)
+        bool   m_bInDamageDeal = false;                     // a rule's own damage does not start the rules again (EVENT_T_DAMAGE_DEALT)
         bool   m_bFiredByHit = false;                       // a holder's FiredByHit is set, to clear at the next update
         bool   m_bLeavingCombat = false;
         bool   m_holdPausesTimers = false;
@@ -465,8 +507,12 @@ class CreatureEventAI : public BasicAI
         bool   m_holdQuietMelee = false;
         bool   m_holdFixate = false;
         bool   m_lootBlocked = false;
-        // The members below to m_pickerReachOnly are the state of the melee spell, swing cast, threat pool and melee picker commands; they are
-        // kept and initialised here, no command sets them in this core yet.
+        // The members below to m_pickerReachOnly are the state of the melee spell, swing cast, threat pool and melee picker
+        // (SetMeleeSpell, SetSwingCast, SetThreatPool, SetMeleePicker); UpdateAI runs them.
+        void DoMeleeSpellIfReady();                         // UpdateAI's melee when m_meleeSpell is set
+        void DoSwingCast();                                 // the condition, the roll and the cast
+        bool DoThreatPool(uint32 diff);                     // the member's countdown and its attack on the top of the pool's table; true when the pool gave a victim
+        void DoMeleePicker(bool allowSwing, bool reachOnly = false); // the pick, the hand-over and (unless the no-swing flag) the swing; reachOnly is the tentacle's targeting and swing
         uint32 m_meleeSpell = 0;                            // the spell cast in place of the swing (0 = the white hit)
         uint32 m_meleeSpellFlags = 0;                       // its CF_* cast flags
         uint32 m_swingSpell = 0;                            // the spell cast around a swing (0 = off)
@@ -485,11 +531,11 @@ class CreatureEventAI : public BasicAI
         //Variables used by Events themselves
         typedef std::vector<CreatureEventAIHolder> CreatureEventAIList;
         CreatureEventAIList m_CreatureEventAIList;          //Holder for events (stores enabled, time, and eventid)
-        float  m_AttackDistance = 0.0f;                     // Distance to attack from (not used by this core)
-        float  m_AttackAngle = 0.0f;                        // Angle of attack (not used by this core)
-        bool m_bKeepOocHold = false;                        // EFLAG_TIMER_OOC_HOLD (bit kept, not run by this core)
-        bool m_bFightSinceSpawn = false;                    // EFLAG_TIMER_COMBAT_KEEP (bit kept, not run by this core)
-        bool m_bEvadeIdle = false;                          // EFLAG_EVADE_IDLE (bit kept, not run by this core)
+        float  m_AttackDistance = 0.0f;                     // Distance to attack from (the chase of AttackStart)
+        float  m_AttackAngle = 0.0f;                        // Angle of attack (the chase of AttackStart)
+        bool m_bKeepOocHold = false;                        // set around the Reset of JustReachedHome: an EFLAG_TIMER_OOC_HOLD timer keeps its wait
+        bool m_bFightSinceSpawn = false;                    // a fight has begun since the spawn, respawn or death: an EFLAG_TIMER_COMBAT_KEEP timer keeps its wait from now on
+        bool m_bEvadeIdle = false;                          // the creature has an EVENT_T_EVADE row with EFLAG_EVADE_IDLE
 
         // the spaced queues. A queue holds events that are due; one pops per gap.
         struct SpacedEntry
@@ -531,6 +577,7 @@ class CreatureEventAI : public BasicAI
         void UpdateEventsOn_MoveInLineOfSight(Unit* pWho);
         void EndHold();
         bool IsHoldBlindInCombat() const;
+        bool IsTimerHeldByCondition(CreatureEventAIHolder const& holder) const; // EFLAG_TIMER_COUNT_COND: the timer waits (the condition fails, or there is no victim)
 };
 
 #endif
