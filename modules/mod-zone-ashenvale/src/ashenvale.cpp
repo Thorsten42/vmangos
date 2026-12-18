@@ -214,6 +214,14 @@ struct npc_muglashAI : public npc_escortAI
 
     void UpdateEscortAI(const uint32 uiDiff) override
     {
+        // Make nearby enemies aggro the passive escort npc, as the base escort update does.
+        if (HasEscortState(STATE_ESCORT_ESCORTING) && !m_creature->IsInCombat())
+        {
+            if (Unit* pTarget = m_creature->SelectNearestHostileUnitInAggroRange(true))
+                if ((pTarget->GetTypeId() == TYPEID_UNIT) && !pTarget->GetCharmInfo() && !pTarget->IsInCombat())
+                    pTarget->AI()->AttackStart(m_creature);
+        }
+
         if (!m_creature->SelectHostileTarget() || !m_creature->GetVictim())
         {
             if (HasEscortState(STATE_ESCORT_PAUSED))
@@ -504,6 +512,14 @@ struct npc_torekAI : public npc_escortAI
 
     void UpdateEscortAI(const uint32 uiDiff) override
     {
+        // Make nearby enemies aggro the passive escort npc, as the base escort update does.
+        if (HasEscortState(STATE_ESCORT_ESCORTING) && !m_creature->IsInCombat())
+        {
+            if (Unit* pTarget = m_creature->SelectNearestHostileUnitInAggroRange(true))
+                if ((pTarget->GetTypeId() == TYPEID_UNIT) && !pTarget->GetCharmInfo() && !pTarget->IsInCombat())
+                    pTarget->AI()->AttackStart(m_creature);
+        }
+
         if (!m_creature->SelectHostileTarget() || !m_creature->GetVictim())
             return;
 
@@ -531,7 +547,6 @@ bool QuestAccept_npc_torek(Player* pPlayer, Creature* pCreature, const Quest* pQ
 {
     if (pQuest->GetQuestId() == QUEST_TOREK_ASSULT)
     {
-        //TODO: find companions, make them follow Torek, at any time (possibly done by mangos/database in future?)
         DoScriptText(SAY_READY, pCreature, pPlayer);
 
         // Faction changes during escort.
@@ -539,7 +554,11 @@ bool QuestAccept_npc_torek(Player* pPlayer, Creature* pCreature, const Quest* pQ
         std::list<Creature*> lCrea;
         pCreature->GetCreatureListWithEntryInGrid(lCrea, NPC_SPLINTERTREE_RAIDER, 40.0f);
         for (const auto& it : lCrea)
+        {
             it->SetFactionTemporary(FACTION_ORGRIMMAR, TEMPFACTION_RESTORE_RESPAWN);
+            // The raiders come along: each follows Torek at its own distance and angle.
+            it->GetMotionMaster()->MoveFollow(pCreature, 2.0f + urand(0, 2), M_PI_F * 0.5f + frand(0, M_PI_F));
+        }
 
         if (npc_torekAI* pEscortAI = dynamic_cast<npc_torekAI*>(pCreature->AI()))
             pEscortAI->Start(true, pPlayer->GetGUID(), pQuest);
@@ -679,8 +698,12 @@ struct npc_feero_ironhandAI : public npc_escortAI
         m_creature->SummonCreature(uiEntry, fX, fY, fZ, 0, TEMPSUMMON_TIMED_OR_DEAD_DESPAWN, 20000);
     }
 
-    void SummonedCreatureJustDied(Creature* pSummoned) override
+    // Counts one summon off the wave and says the wave end line when the last one is gone.
+    void CountOff(Creature* pSummoned)
     {
+        if (!m_uiCreaturesCount)
+            return;
+
         --m_uiCreaturesCount;
 
         if (!m_uiCreaturesCount)
@@ -702,6 +725,18 @@ struct npc_feero_ironhandAI : public npc_escortAI
         }
     }
 
+    void SummonedCreatureJustDied(Creature* pSummoned) override
+    {
+        CountOff(pSummoned);
+    }
+
+    void SummonedCreatureDespawn(Creature* pSummoned) override
+    {
+        // A despawn reaches this hook for dead summons too; count only the living.
+        if (pSummoned->IsAlive())
+            CountOff(pSummoned);
+    }
+
     void JustSummoned(Creature* pSummoned) override
     {
         if (pSummoned->GetEntry() == NPC_FORSAKEN_SCOUT)
@@ -715,8 +750,8 @@ struct npc_feero_ironhandAI : public npc_escortAI
 
         ++m_uiCreaturesCount;
 
-        if (Player* pPlayer = GetPlayerForEscort())
-            pSummoned->AI()->AttackStart(pPlayer);
+        // The ambushers go for Feero; the player has to defend him.
+        pSummoned->AI()->AttackStart(m_creature);
     }
 };
 
@@ -1020,13 +1055,17 @@ struct npc_enraged_foulwealdAI : public ScriptedAI
 
     void SpellHit(SpellCaster* pCaster, const SpellEntry* pSpell) override
     {
+        // The event ends when the banner is destroyed in reach of the Foulweald, not at the mound.
         if (pSpell->Id == SPELL_DESTROY_KARANG_S_BANNER_2)
         {
-            if (GameObject* pGo{ m_creature->FindNearestGameObject(GO_MOUND, 3) })
+            if (m_creature->FindNearestGameObject(GO_KARANG_S_BANNER, 5.0f))
             {
-                if (go_foulweald_totem_moundAI* pMoundAI{ dynamic_cast<go_foulweald_totem_moundAI*>(pGo->AI()) })
+                if (GameObject* pGo{ m_creature->GetMap()->GetGameObject(m_GUIDMound) })
                 {
-                    pMoundAI->EventEnded();
+                    if (go_foulweald_totem_moundAI* pMoundAI{ dynamic_cast<go_foulweald_totem_moundAI*>(pGo->AI()) })
+                    {
+                        pMoundAI->EventEnded();
+                    }
                 }
             }
         }
