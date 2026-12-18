@@ -21,8 +21,7 @@ SDComment: Burning Adrenaline not correctly implemented in core
 SDCategory: Blackwing Lair
 EndScriptData */
 
-// Vaelastrasz the Corrupt, the whole of him: the core's part (his quest accept, kept under the same name by
-// trt A28's second pass and AM1) is gone (AM2), so this is his only script; unloaded, his rows have him.
+// Vaelastrasz the Corrupt, the whole of him: this is his only script; unloaded, his rows have him.
 #include "scriptPCH.h"
 #include "blackwing_lair.h"
 

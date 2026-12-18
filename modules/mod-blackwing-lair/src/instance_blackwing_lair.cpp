@@ -801,7 +801,7 @@ struct instance_blackwing_lair : public ScriptedInstance
         {
             OUT_SAVE_INST_DATA;
 
-            // trt B221: token k = type k (0-9, the scepter run is type 9); then the mark and the script's
+            // token k = type k (0-9, the scepter run is type 9); then the mark and the script's
             // own values, which rows cannot read: breath, colour, run time, champion GUID.
             std::vector<std::pair<uint32, uint32>> typeValue;
             for (uint32 i = 0; i < MAX_ENCOUNTER; ++i)
@@ -899,7 +899,7 @@ struct instance_blackwing_lair : public ScriptedInstance
 
         OUT_LOAD_INST_DATA(chrIn);
 
-        // trt B221: a marked string is read by type (then the private tail); an unmarked one is the
+        // a marked string is read by type (then the private tail); an unmarked one is the
         // legacy layout, by position.
         std::vector<uint32> t;
         std::vector<uint64> tail;

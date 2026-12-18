@@ -1,7 +1,5 @@
-// The Death Talons, the corrupted whelps and the Vael-room trigger, taken out of
-// instance_blackwing_lair.cpp: they go to mod-blackwing-lair and its rows (trt A28, AM1). The instance, the
-// technicians (one threat list shared through it) and the other bosses moved here too (AM2): the module holds the
-// whole of Blackwing Lair's C++, and the core none of it.
+// The Death Talons, the corrupted whelps and the Vael-room trigger. The module holds the whole of Blackwing Lair's C++;
+// the technicians share one threat list through the instance.
 #include "scriptPCH.h"
 #include "blackwing_lair.h"
 
