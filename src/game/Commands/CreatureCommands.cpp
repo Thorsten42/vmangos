@@ -142,6 +142,50 @@ bool ChatHandler::HandleNpcInfoCommand(char* /*args*/)
     return true;
 }
 
+namespace
+{
+    class AllCreaturesInRangeCheck
+    {
+    public:
+        AllCreaturesInRangeCheck(WorldObject const* pObject, float fMaxRange) : m_pObject(pObject), m_fRange(fMaxRange) {}
+        bool operator() (Unit* pUnit)
+        {
+            return m_pObject->IsWithinDist(pUnit, m_fRange, false);
+        }
+
+    private:
+        WorldObject const* m_pObject;
+        float m_fRange;
+    };
+}
+
+bool ChatHandler::HandleNpcNearCommand(char* args)
+{
+    float distance;
+    if (!ExtractOptFloat(&args, distance, 10.0f))
+        return false;
+
+    uint32 count = 0;
+
+    Player* pl = m_session->GetPlayer();
+
+    AllCreaturesInRangeCheck check(pl, distance);
+    std::list<Creature*> creatures;
+    MaNGOS::CreatureListSearcher<AllCreaturesInRangeCheck> searcher(creatures, check);
+
+    Cell::VisitGridObjects(pl, searcher, distance);
+
+    for (const auto& creature : creatures)
+    {
+        PSendSysMessage("Creature: GuidLow %u, %s, entry %u, name %s, pos: %f, %f, %f, mapid: %u", creature->GetGUIDLow(), PrepareStringNpcOrGoSpawnInformation<Creature>(creature->GetGUIDLow()).c_str(),
+            creature->GetEntry(), creature->GetName(), creature->GetPositionX(), creature->GetPositionY(), creature->GetPositionZ(), creature->GetMapId());
+        ++count;
+    }
+
+    PSendSysMessage(LANG_COMMAND_NEAROBJMESSAGE, distance, count);
+    return true;
+}
+
 bool ChatHandler::HandleNpcAIInfoCommand(char* /*args*/)
 {
     Creature* pTarget = GetSelectedCreature();
