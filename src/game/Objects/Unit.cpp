@@ -313,7 +313,7 @@ void Unit::Update(uint32 update_diff, uint32 p_time)
 
         while (m_extraAttacks)
         {
-            AttackerStateUpdate(victim, BASE_ATTACK, true, true);
+            AttackerStateUpdateEx(victim, BASE_ATTACK, true, true);
             if (m_extraAttacks > 0)
                 --m_extraAttacks;
         }
@@ -2354,7 +2354,12 @@ void Unit::CalculateAbsorbResistBlock(SpellCaster* pCaster, SpellNonMeleeDamage*
     damageInfo->damage = (damageInfo->damage <= malus ? 0 : (damageInfo->damage - malus));
 }
 
-void Unit::AttackerStateUpdate(Unit* pVictim, WeaponAttackType attType, bool checkLoS, bool extra)
+void Unit::AttackerStateUpdate(Unit* pVictim, WeaponAttackType attType, bool checkLoS)
+{
+    AttackerStateUpdateEx(pVictim, attType, checkLoS, false);
+}
+
+void Unit::AttackerStateUpdateEx(Unit* pVictim, WeaponAttackType attType, bool checkLoS, bool extra)
 {
     if (!pVictim->IsAlive())
         return;

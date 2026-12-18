@@ -1006,7 +1006,8 @@ class Unit : public SpellCaster
         }
         virtual bool CanBeDisarmed() const = 0;
 
-        void AttackerStateUpdate(Unit* pVictim, WeaponAttackType attType = BASE_ATTACK, bool checkLoS = true, bool extra = false);
+        void AttackerStateUpdate(Unit* pVictim, WeaponAttackType attType = BASE_ATTACK, bool checkLoS = true);
+        void AttackerStateUpdateEx(Unit* pVictim, WeaponAttackType attType, bool checkLoS, bool extra);
         void SendAttackStateUpdate(CalcDamageInfo const* damageInfo) const;
         void SendAttackStateUpdate(uint32 hitInfo, Unit const* target, SpellSchoolMask damageSchoolMask, uint32 damage, uint32 absorbDamage, int32 resist, VictimState targetState, uint32 blockedAmount) const;
         std::unique_ptr<ServerPacket const> BuildMeleeAttackStopPacket(ObjectGuid victimGuid = ObjectGuid()) const;
