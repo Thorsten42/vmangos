@@ -122,7 +122,14 @@ struct npc_elder_starstriderAI : public ScriptedAI
         m_eventActive = false;
     }
 
-    void AttackStart(Unit* /*pWho*/) override {}
+    void AttackStart(Unit* pWho) override
+    {
+        // He ignores attackers while the celebration runs; otherwise he fights back.
+        if (m_eventActive)
+            return;
+
+        ScriptedAI::AttackStart(pWho);
+    }
 
     void StartEvent(Player* pPlayer)
     {
@@ -165,7 +172,13 @@ struct npc_elder_starstriderAI : public ScriptedAI
     void UpdateAI(uint32 const uiDiff) override
     {
         if (!m_eventActive)
+        {
+            if (!m_creature->SelectHostileTarget() || !m_creature->GetVictim())
+                return;
+
+            DoMeleeAttackIfReady();
             return;
+        }
 
         if (m_eventTimer > uiDiff)
         {
