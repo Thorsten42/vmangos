@@ -1,6 +1,7 @@
 
 #include "scriptPCH.h"
 #include "naxxramas.h"
+#include "LabScale.h"
 #include <vector>
 
 namespace mod_naxxramas
@@ -183,6 +184,9 @@ struct boss_anubrekhanAI : public ScriptedAI
         if (!m_pInstance)
             return;
         m_pInstance->SetData(TYPE_ANUB_REKHAN, IN_PROGRESS);
+        // the lab test knob (naxxramas.h): Locust Swarm's first 80-120 s and its 90-110 s repeat; Reset armed the literal,
+        // scaled here without a second draw (at 1.0 the value Reset drew)
+        m_uiLocustSwarmTimer = LabScaled(m_uiLocustSwarmTimer, LabScale::Factor());
         // Setting in combat with zone and pulling the two crypt-guards
         m_creature->SetInCombatWithZone();
 
@@ -332,7 +336,7 @@ struct boss_anubrekhanAI : public ScriptedAI
             // Reset cd and summon a new crypt guard at the initial possition of anub'rekhan on successfull cast
             if (DoCastSpellIfCan(m_creature, SPELL_LOCUSTSWARM) == CanCastResult::CAST_OK)
             {
-                m_uiLocustSwarmTimer = LOCUST_SWARM_CD(false);
+                m_uiLocustSwarmTimer = LabScaled(LOCUST_SWARM_CD(false), LabScale::Factor());
                 if (Creature* pCryptGuard = m_creature->SummonCreature(MOB_CRYPT_GUARD, CGs[2][0], CGs[2][1], CGs[2][2], CGs[2][3], TEMPSUMMON_MANUAL_DESPAWN))
                 {
                     summonedCryptGuards.push_back(pCryptGuard->GetObjectGuid());

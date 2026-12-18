@@ -18,6 +18,7 @@
 
 #include "scriptPCH.h"
 #include "naxxramas.h"
+#include "LabScale.h"
 #include "Duration.h"
 
 #include <algorithm>
@@ -135,6 +136,14 @@ struct boss_nothAI : public ScriptedAI
     uint32 killSayCooldown;
     EventMap m_events;
     bool isOnBalc;
+
+    // the lab scale (.debug timescale) shortens the ground and balcony phases and the second wave's offset together, never past
+    // x3.33, so the second wave still comes before the teleport down (its first wave stays 5-7 s)
+    uint32 Scaled(uint32 seconds) const
+    {
+        return LabScaled(seconds * IN_MILLISECONDS, std::min(LabScale::Factor(), 10.0f / 3.0f));
+    }
+
     void Reset() override
     {
         isOnBalc = false;
@@ -163,7 +172,7 @@ struct boss_nothAI : public ScriptedAI
         m_events.ScheduleEvent(EVENT_CURSE, Seconds(urand(8,12)));
         m_events.ScheduleEvent(EVENT_BLINK, Seconds(urand(30,40)));
         m_events.ScheduleEvent(EVENT_WARRIORS, Seconds(10));
-        m_events.ScheduleEvent(EVENT_TP_BALC, Seconds(90));
+        m_events.ScheduleEvent(EVENT_TP_BALC, Scaled(90));
 
         DoScriptText(urand(SAY_AGGRO3, SAY_AGGRO1), m_creature); // ids descend: urand(min, max) on uint32
 
@@ -225,20 +234,20 @@ struct boss_nothAI : public ScriptedAI
         isOnBalc = true;
         m_events.Reset();
         // 70, 95 and 120 seconds for 1st, 2nd and 3rd balc phase respectively.
-        m_events.ScheduleEvent(EVENT_TP_GROUND, Seconds(70 + 25 * phaseCounter));
+        m_events.ScheduleEvent(EVENT_TP_GROUND, Scaled(70 + 25 * phaseCounter));
 
         auto first_spawn = Seconds(urand(5, 7));
         m_events.ScheduleEvent(EVENT_BALC_ADDS, first_spawn);
         switch (phaseCounter)
         {
         case 0:
-            m_events.ScheduleEvent(EVENT_BALC_ADDS, first_spawn + Seconds(25 + urand(0,5)));
+            m_events.ScheduleEvent(EVENT_BALC_ADDS, first_spawn + Milliseconds(Scaled(25 + urand(0,5))));
             break;
         case 1:
-            m_events.ScheduleEvent(EVENT_BALC_ADDS, first_spawn + Seconds(44 + urand(0, 5)));
+            m_events.ScheduleEvent(EVENT_BALC_ADDS, first_spawn + Milliseconds(Scaled(44 + urand(0, 5))));
             break;
         case 2:
-            m_events.ScheduleEvent(EVENT_BALC_ADDS, first_spawn + Seconds(57 + urand(0, 5)));
+            m_events.ScheduleEvent(EVENT_BALC_ADDS, first_spawn + Milliseconds(Scaled(57 + urand(0, 5))));
             break;
         }
 
@@ -341,16 +350,16 @@ struct boss_nothAI : public ScriptedAI
         {
         // case 0: won't happen, its initialized from Aggro()
         case 1:
-            m_events.ScheduleEvent(EVENT_TP_BALC, Seconds(110));
+            m_events.ScheduleEvent(EVENT_TP_BALC, Scaled(110));
             break;
         case 2:
-            m_events.ScheduleEvent(EVENT_TP_BALC, Seconds(180));
+            m_events.ScheduleEvent(EVENT_TP_BALC, Scaled(180));
             break;
         default:
             // No good sources on duration of 4th ground phase, all guides explain it as a wipe
             // if you don't kill him during the 3rd ground phase. We'll just repeat previous phase logic
             // after this. It's highly unlikely that any guild get to this stage without killing him or wiping.
-            m_events.ScheduleEvent(EVENT_TP_BALC, Seconds(180));
+            m_events.ScheduleEvent(EVENT_TP_BALC, Scaled(180));
             //sLog.outError("boss_nothAI::OnRemoveVulnerability() called with phaseCounter: %d", phaseCounter);
         }
     }

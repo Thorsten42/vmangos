@@ -23,6 +23,7 @@ EndScriptData */
 
 #include "scriptPCH.h"
 #include "naxxramas.h"
+#include "LabScale.h"
 #include "Config/Config.h"
 
 namespace mod_naxxramas
@@ -133,6 +134,10 @@ struct boss_gothikAI : public ScriptedAI
     void Aggro(Unit* pWho) override
     {
         m_uiSideHeadcount = uint32(sConfig.GetIntDefault("mod-naxxramas.Gothik.SideHeadcount", 10));
+        // the speeches and the first wave follow the world lab factor, read at the pull as the rows read it at the fight start
+        m_uiSpeechTimer = LabScaled(5000, LabScale::Factor());
+        m_uiSummonTimer = LabScaled(4000, LabScale::Factor());
+
         m_creature->SetInCombatWithZone();
 
         DoScriptText(SAY_SPEECH_1, m_creature);
@@ -428,7 +433,7 @@ struct boss_gothikAI : public ScriptedAI
                         return;
                     }
 
-                    m_uiSpeechTimer = 5000;
+                    m_uiSpeechTimer = LabScaled(5000, LabScale::Factor());
                     ++m_uiSpeechCount;
 
                     switch (m_uiSpeechCount)
@@ -510,7 +515,7 @@ struct boss_gothikAI : public ScriptedAI
                     if (auiSummonData[m_uiSummonCount][2])
                         SummonAdds(true, auiSummonData[m_uiSummonCount][2]);
 
-                    m_uiSummonTimer += auiSummonData[m_uiSummonCount][3];
+                    m_uiSummonTimer += LabScaled(auiSummonData[m_uiSummonCount][3], LabScale::Factor());
                     if (m_uiSummonTimer <= uiDiff)
                         m_uiSummonTimer = 0;
                     else

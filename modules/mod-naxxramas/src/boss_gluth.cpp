@@ -16,6 +16,7 @@
 
 #include "scriptPCH.h"
 #include "naxxramas.h"
+#include "LabScale.h"
 
 namespace mod_naxxramas
 {
@@ -118,10 +119,10 @@ struct boss_gluthAI : public ScriptedAI
             m_pInstance->SetData(TYPE_GLUTH, IN_PROGRESS);
         
         m_events.ScheduleEvent(EVENT_MORTAL_WOUND, MORTAL_WOUND_CD);
-        m_events.ScheduleEvent(EVENT_DECIMATE, DECIMATE_CD);
+        m_events.ScheduleEvent(EVENT_DECIMATE, LabScaled(DECIMATE_CD, LabScale::Factor()));
         m_events.ScheduleEvent(EVENT_FRENZY, FRENZY_CD);
         m_events.ScheduleEvent(EVENT_SUMMON, SUMMON_CD);
-        m_events.ScheduleEvent(EVENT_BERSERK, BERSERK_CD);
+        m_events.ScheduleEvent(EVENT_BERSERK, LabScaled(BERSERK_CD, LabScale::Factor()));
         m_events.ScheduleEvent(EVENT_TERRIFYING_ROAR, FEAR_CD);
         m_events.ScheduleEvent(EVENT_ZOMBIE_SEARCH, ZOMBIE_SEARCH_CD);
         m_events.ScheduleEvent(EVENT_EVADE_CHECK, Seconds(5));
@@ -187,10 +188,10 @@ struct boss_gluthAI : public ScriptedAI
                         // stop summoning zombies for 15s
                         // https://github.com/slowtorta/turtlewow-bug-tracker/issues/207                    {
                         m_events.CancelEvent(EVENT_SUMMON);
-                        m_events.ScheduleEvent(EVENT_SUMMON, 15000);
+                        m_events.ScheduleEvent(EVENT_SUMMON, LabScaled(15000, LabScale::Factor()));
                         decimate_hit = true;
 
-                        m_events.Repeat(DECIMATE_CD);
+                        m_events.Repeat(LabScaled(DECIMATE_CD, LabScale::Factor()));
                     }
                     else
                         m_events.Repeat(100);

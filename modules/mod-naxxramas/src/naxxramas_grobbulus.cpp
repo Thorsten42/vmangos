@@ -1,6 +1,7 @@
 // Grobbulus.
 #include "scriptPCH.h"
 #include "naxxramas.h"
+#include "LabScale.h"
 
 namespace mod_naxxramas
 {
@@ -83,7 +84,8 @@ struct boss_grobbulusAI : public ScriptedAI
         m_events.ScheduleEvent(EVENT_MUTATING_INJECTION, INJECTION_CD(true));
         m_events.ScheduleEvent(EVENT_POISON_CLOUD, POISONCLOUD_CD());
         m_events.ScheduleEvent(EVENT_SLIME_SPRAY, SLIMESPRAY_CD(true));
-        m_events.ScheduleEvent(EVENT_BERSERK, BERSERK_TIMER);
+        // the lab test knob (naxxramas.h): the Berserk only
+        m_events.ScheduleEvent(EVENT_BERSERK, LabScaled(BERSERK_TIMER, LabScale::Factor()));
     }
 
     void JustDied(Unit* /*pKiller*/) override

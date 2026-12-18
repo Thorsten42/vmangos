@@ -19,6 +19,7 @@
 
 #include "scriptPCH.h"
 #include "naxxramas.h"
+#include "LabScale.h"
 #include "MovementGenerator.h"
 
 namespace mod_naxxramas
@@ -318,6 +319,9 @@ struct boss_sapphironAI : public ScriptedAI
             return;
         if (m_pInstance)
             m_pInstance->SetData(TYPE_SAPPHIRON, IN_PROGRESS);
+
+        // the lab test knob (naxxramas.h): Berserk's 15 minutes and its 5 minute repeat, the air cycle stays retail
+        berserkTimer = LabScaled(900000, LabScale::Factor());
 
         events.ScheduleEvent(EVENT_LIFEDRAIN, Seconds(12));
         events.ScheduleEvent(EVENT_BLIZZARD, Seconds(10));
@@ -641,7 +645,7 @@ struct boss_sapphironAI : public ScriptedAI
             if (DoCastSpellIfCan(m_creature, SPELL_BESERK) == CAST_OK)
             {
                 DoScriptText(EMOTE_ENRAGE, m_creature);
-                berserkTimer = 300000;
+                berserkTimer = LabScaled(300000, LabScale::Factor());
             }
         }
         else

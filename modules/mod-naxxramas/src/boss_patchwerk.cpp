@@ -23,6 +23,7 @@ EndScriptData */
 
 #include "scriptPCH.h"
 #include "naxxramas.h"
+#include "LabScale.h"
 
 namespace mod_naxxramas
 {
@@ -116,9 +117,10 @@ struct boss_patchwerkAI : public ScriptedAI
         if (m_pInstance)
             m_pInstance->SetData(TYPE_PATCHWERK, IN_PROGRESS);
             
-        m_events.ScheduleEvent(EVENT_BERSERK, BERSERK_TIMER);
+        // the lab test knob (naxxramas.h): Berserk and the Slimebolt defined from it, together
+        m_events.ScheduleEvent(EVENT_BERSERK, LabScaled(BERSERK_TIMER, LabScale::Factor()));
         m_events.ScheduleEvent(EVENT_HATEFULSTRIKE, HATEFUL_CD);
-        m_events.ScheduleEvent(EVENT_SLIMEBOLT, SLIMEBOLT_INITIAL);
+        m_events.ScheduleEvent(EVENT_SLIMEBOLT, LabScaled(SLIMEBOLT_INITIAL, LabScale::Factor()));
     }
 
     void DoHatefulStrike()

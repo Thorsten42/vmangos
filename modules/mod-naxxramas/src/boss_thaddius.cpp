@@ -16,6 +16,7 @@
 
 #include "scriptPCH.h"
 #include "naxxramas.h"
+#include "LabScale.h"
 #include <random>
 #include <algorithm>
 
@@ -758,7 +759,8 @@ struct boss_thaddiusAI : public ScriptedAI
                     AttackStart(pTarget);
                 }
 
-                m_events.ScheduleEvent(EVENT_BERSERK, ENRAGE_TIMER);
+                // the lab test knob (naxxramas.h): the 5 min enrage only, Polarity Shift and Chain Lightning stay retail
+                m_events.ScheduleEvent(EVENT_BERSERK, LabScaled(ENRAGE_TIMER, LabScale::Factor()));
                 m_events.ScheduleEvent(EVENT_SHIFT, PolarityShiftTimer(true));
                 m_events.ScheduleEvent(EVENT_CHAIN, ChainLightningTimer());
 
