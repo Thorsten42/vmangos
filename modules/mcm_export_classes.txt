@@ -77,3 +77,10 @@ Bag
 PlayerSocial
 # Sunnyglade Valley battleground (mod-sunnyglade): HonorMgr::Add for the skirmish honor
 HonorMgr
+# Server trace module (mod-lab): the instance, terrain and linking lookups of the trace and its test scenes
+CreatureLinkingMgr
+MapManager
+TerrainManager
+PathInfo
+FindCreatureData
+FindGOData

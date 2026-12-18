@@ -73,6 +73,14 @@ ServerTrace::g_on
 ServerTrace::g_gen
 ServerTrace::g_test
 ServerTrace::SetSink
-ServerTrace::MapTag::Set
-ServerTrace::MapTag::SetOfPlayer
-ServerTrace::MapTag::Restore
+=?Set@MapTag@ServerTrace@@AEAAXPEBVMap@@@Z
+=?SetOfPlayer@MapTag@ServerTrace@@AEAAXPEBVPlayer@@@Z
+=?Restore@MapTag@ServerTrace@@AEAAXXZ
+# Server trace module (mod-lab): terrain height, the scene walk (MoveSplineInit) and the vmap manager
+=?GetHeightStatic@TerrainInfo@@QEBAMMMM_NM@Z
+=??0MoveSplineInit@Movement@@QEAA@AEAVUnit@@PEBD@Z
+=?Launch@MoveSplineInit@Movement@@QEAAHXZ
+=?Move@MoveSplineInit@Movement@@QEAAXPEBVPathInfo@@@Z
+=?createOrGetVMapManager@VMapFactory@VMAP@@SAPEAVIVMapManager@2@XZ
+=??RFindCreatureData@@QEAA_NAEBU?$pair@$$CBIUCreatureData@@@std@@@Z
+=??RFindGOData@@QEAA_NAEBU?$pair@$$CBIUGameObjectData@@@std@@@Z
