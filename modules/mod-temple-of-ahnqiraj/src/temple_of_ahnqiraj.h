@@ -132,6 +132,9 @@ public:
 
     bool IsEncounterInProgress() const override;
 
+    // the outdoor parts of the temple allow mounts
+    bool AllowsMountAt(Unit const* caster) const override;
+
     void OnCreatureRespawn(Creature* pCreature) override;
     void OnCreatureCreate(Creature* pCreature) override;
     void OnCreatureDeath(Creature* creature) override;

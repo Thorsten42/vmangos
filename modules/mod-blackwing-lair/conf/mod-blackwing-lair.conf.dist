@@ -10,3 +10,23 @@
 #     without one -- their ai_name, their rows.
 #     Default: 1
 mod-blackwing-lair.Enable = 1
+
+# Lab test knobs: shorten a long wait so a card can play a whole fight. Always read (no build option); never set on a live
+# realm. Nefarian reads his knob when the fight starts (his arrival yell, after Lord Victor Nefarius' drakonid
+# phase), so a `.reload config` takes effect at the next Nefarian; `.npc aiinfo` on Nefarian prints the value the
+# conf holds. At the default the fight is retail.
+#
+# mod-blackwing-lair.Nefarian.TimerScale
+#     Multiplies the Class Call clock together: the first call and every re-arm (retail 25-35 s apart; at 0.2
+#     5-7 s). Class Call is his only clock that reaches past 30 s. Left retail: Shadow Flame 18-25 s, Bellowing Roar
+#     25-30 s, and every shorter clock. Lord Victor Nefarius' phase is not scaled (phase 2 starts on the drakonid
+#     kill count, not a clock). 0 or less is 1.0.
+#     Default: 1.0
+mod-blackwing-lair.Nefarian.TimerScale = 1.0
+#
+# mod-blackwing-lair.Victor.KillCount
+#     The drakonid kill count of Lord Victor Nefarius' hand-off (retail 42; Nefarian is called at the count minus 2).
+#     A value under 3 is the retail count. Read when the fight is set up; not written here, so unset.
+#
+# mod-blackwing-lair.Victor.ScepterScale
+#     Multiplies the scepter run clock (retail 5 h) and its taunt interval. 0 or less is 1.0; not written here, so unset.

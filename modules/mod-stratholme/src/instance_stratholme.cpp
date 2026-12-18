@@ -764,7 +764,7 @@ struct instance_stratholme : public ScriptedInstance
             {
                 if (Player* pPlayer = player.getSource())
                 {
-                    if (pPlayer->IsTargetableBy(nullptr) &&
+                    if (pPlayer->IsTargetable(true, false) &&
                         pPlayer->GetDistance3dToCenter(unforgivenTriggerSpot) < 10.0f)
                     {
                         SetData(TYPE_UNFORGIVEN, DONE);
