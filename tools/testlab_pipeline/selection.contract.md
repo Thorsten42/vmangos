@@ -117,7 +117,7 @@ module DLLs under `<source>/bin/modules/Release/`.
   },
   "gates": {
     "enabled": true,
-    "boot_gate": true, "carry_src": true, "bg_safe_locs": true, "areatrigger_scripts_bound": true,
+    "boot_gate": true, "carry_src": true, "bg_safe_locs": true, "areatrigger_scripts_bound": true, "conf_lab_keys": true,
     "generic_spell_ai": true, "live_overlay": true,
     "boot_max_errors": -1, "boot_wait": 300, "carry_source_db": ""
   },
@@ -225,6 +225,7 @@ gates and the summary says the install is unchecked.
 | `bots_rows_excluded` | no `creature_template`/`creature` rows 95000-95067 | bots off (always) |
 | `bg_safe_locs` | `bg_safe_locs.py check --dbc <data_dir>/dbc/WorldSafeLocs.dbc` | pipeline, dump (after the module SQL) |
 | `areatrigger_scripts_bound` | `areatrigger_scripts_bound.py --source-roots <source>/src/scripts <source>/modules`; FAIL when a registered area-trigger script name with a `scripted_areatrigger` row is not in `areatrigger_template.script_name` | pipeline, dump (after the module SQL) |
+| `conf_lab_keys` | `conf_lab_keys.py <etc/mangosd.conf>` (beside the installer, reads only the conf; also usable on any lab conf); FAIL names each key with expected and actual; prints a `GATE_JSON` line | after the server layout |
 | `boot_gate` | `boot_gate.py` with the generated `etc/mangosd.conf`, the staged `mangosd.exe`, the world port | after the server layout; PASS needs `World initialized.` and a `Loaded dynamic module` line per selected module; `boot_max_errors` (-1 = report only) |
 
 ### Runtime DLL rules
@@ -291,7 +292,7 @@ checkout exists. If `runtime_dll_dir` is configured it is validated immediately.
    `<build_dir>/src/mangosd/mangosd.conf.dist` and
    `<source>/src/realmd/realmd.conf.dist.in` to `etc/mangosd.conf` and
    `etc/realmd.conf`, replacing DB connection lines, `DataDir`, `LogsDir`,
-   `WorldServerPort`, `BindIP = "0.0.0.0"`, `SkipCinematics = 1`, `ShowHealthValues = 1` (exact health in the client; cards read exact max HP),
+   `WorldServerPort`, `BindIP = "0.0.0.0"`, `SkipCinematics = 1`, `ShowHealthValues = 1` (exact health in the client; cards read exact max HP) and every gameplay key listed in `conf_lab_keys.py` (`ServerTrace.Enable`, `ThreatRadius`, `Visibility.Distance.Continents/Instances`, `DynamicRespawn.*`, `AllowTwoSide.*`, `GM.*` ... at the values of the reference lab),
    `SOAP.Enabled = 0`, `SOAP.Port`, `RealmServerPort`, and adding
    `VanillaLayoutMaxBuild = 7272` to `realmd.conf`. Keep all other defaults.
    Write `<server_dir>/etc/testlab.resolved.json` with resolved non-secret values
