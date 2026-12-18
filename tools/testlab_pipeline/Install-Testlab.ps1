@@ -994,6 +994,7 @@ function Show-InstallPlan {
         [void]$gateNames.Add("bots_rows_excluded")
         if ($Context.GateBg) { [void]$gateNames.Add("bg_safe_locs") }
         if ($Context.GateAt) { [void]$gateNames.Add("areatrigger_scripts_bound") }
+        if ($Context.GateConf) { [void]$gateNames.Add("conf_lab_keys") }
         if ($Context.GateBoot) { [void]$gateNames.Add("boot_gate") }
         [void]$lines.Add("self-check gates: " + (@($gateNames) -join ", ") + " (any FAIL stops before the start)")
     }
@@ -1201,6 +1202,7 @@ function Invoke-Preflight {
     $gateCarry = ConvertTo-ConfigBool -Value (Get-JsonValue $gatesCfg "carry_src" $null) -Default $true -Name "gates.carry_src"
     $gateBg = ConvertTo-ConfigBool -Value (Get-JsonValue $gatesCfg "bg_safe_locs" $null) -Default $true -Name "gates.bg_safe_locs"
     $gateAt = ConvertTo-ConfigBool -Value (Get-JsonValue $gatesCfg "areatrigger_scripts_bound" $null) -Default $true -Name "gates.areatrigger_scripts_bound"
+    $gateConf = ConvertTo-ConfigBool -Value (Get-JsonValue $gatesCfg "conf_lab_keys" $null) -Default $true -Name "gates.conf_lab_keys"
     $gateGsai = ConvertTo-ConfigBool -Value (Get-JsonValue $gatesCfg "generic_spell_ai" $null) -Default $true -Name "gates.generic_spell_ai"
     $gateLive = ConvertTo-ConfigBool -Value (Get-JsonValue $gatesCfg "live_overlay" $null) -Default $true -Name "gates.live_overlay"
     $gateBootMaxErrors = -1
@@ -1325,6 +1327,7 @@ function Invoke-Preflight {
         GateCarry             = $gateCarry
         GateBg                = $gateBg
         GateAt                = $gateAt
+        GateConf              = $gateConf
         GateGsai              = $gateGsai
         GateLive              = $gateLive
         GateBootMaxErrors     = $gateBootMaxErrors
@@ -2390,6 +2393,17 @@ function Invoke-ServerGates {
         }
     }
 
+    if ($Context.GateConf) {
+        # FAIL = the generated mangosd.conf lacks a gameplay key the cards run under (conf_lab_keys.py lists them).
+        $confGate = Join-Path $script:ScriptDir "conf_lab_keys.py"
+        $confLog = "gate-conf-lab-keys.log"
+        $confRes = Invoke-External -FilePath $Context.PythonExe -ArgumentItems @($confGate, (Join-Path $Context.ServerDir "etc\mangosd.conf")) -AllowFailure
+        Write-Utf8Text -Path (Join-Path $runDir $confLog) -Text $confRes.Output
+        $confStatus = "PASS"
+        if ($confRes.ExitCode -ne 0) { $confStatus = "FAIL" }
+        Add-GateResult -Context $Context -Name "conf_lab_keys" -Status $confStatus -Detail (Get-LastLine -Text $confRes.Output) -Log (Join-Path $runDir $confLog)
+    }
+
     if ($Context.GateBoot) {
         if (Test-TcpPort -HostName "127.0.0.1" -Port $Context.WorldPort) {
             Add-GateResult -Context $Context -Name "boot_gate" -Status "FAIL" -Detail ("world port {0} is in use; the boot gate needs it free" -f $Context.WorldPort)
@@ -2747,6 +2761,46 @@ function Invoke-ServerLayout {
     $mangosdLines = @(Set-ConfigLines -Lines $mangosdLines -Key "BindIP" -Value '"0.0.0.0"')
     $mangosdLines = @(Set-ConfigLines -Lines $mangosdLines -Key "SkipCinematics" -Value "1")
     $mangosdLines = @(Set-ConfigLines -Lines $mangosdLines -Key "ShowHealthValues" -Value "1")
+    foreach ($labKey in @(
+        "ShowHealthValues=1",
+        "ServerTrace.Enable=1",
+        "ThreatRadius=100",
+        "Visibility.Distance.Continents=250",
+        "Visibility.Distance.Instances=250",
+        "MaxCreaturesAttackRadius=35",
+        "MaxPlayersStealthDetectRange=40",
+        "MaxCreaturesStealthDetectRange=10",
+        "DebuffLimit=40",
+        "DynamicRespawn.Range=120",
+        "DynamicRespawn.PercentPerPlayer=7",
+        "DynamicRespawn.MaxReductionRate=0.25",
+        "DynamicRespawn.MinRespawnTime=25",
+        "DynamicRespawn.AffectRespawnTimeBelow=900",
+        "DynamicRespawn.AffectLevelBelow=60",
+        "DynamicRespawn.PlayersThreshold=4",
+        "DynamicRespawn.PlayersMaxLevelDiff=5",
+        "AllowTwoSide.Accounts=1",
+        "AllowTwoSide.WhoList=1",
+        "AllowTwoSide.AddFriend=1",
+        "AllowTwoSide.Interaction.Chat=1",
+        "AllowTwoSide.Interaction.Channel=1",
+        "AllowTwoSide.Interaction.Group=1",
+        "AllowTwoSide.Interaction.Guild=1",
+        "AllowTwoSide.Interaction.Trade=1",
+        "AllowTwoSide.Interaction.Auction=1",
+        "AllowTwoSide.Interaction.Mail=1",
+        "GM.LoginState=1",
+        "GM.Visible=0",
+        "GM.AcceptTickets=1",
+        "GM.Chat=1",
+        "GM.WhisperingTo=1",
+        "GM.StartLevel=60",
+        "GM.LowerSecurity=1",
+        "GM.AllowPublicChannels=1"
+    )) {
+        $labPair = $labKey -split "=", 2
+        $mangosdLines = @(Set-ConfigLines -Lines $mangosdLines -Key $labPair[0] -Value $labPair[1])
+    }
     $mangosdLines = @(Set-ConfigLines -Lines $mangosdLines -Key "SOAP.Enabled" -Value "0")
     $mangosdLines = @(Set-ConfigLines -Lines $mangosdLines -Key "SOAP.Port" -Value ([string]$Context.SoapPort))
     Write-Utf8Lines -Path (Join-Path $serverEtc "mangosd.conf") -Lines $mangosdLines

@@ -44,7 +44,7 @@ Key config sections (full schema in `selection.contract.md`):
 | `extract` | `{ "enabled", "threads", "flags", "extractor_dir" }`; when enabled the installer configures `-DBUILD_EXTRACTORS=ON` and builds the extractor targets. |
 | `database` | MySQL connection (`host`, `port`, `user`, `password`, `prefix`) and optional `mysql`/`mysqldump` paths. |
 | `database.world` | World content: `source` = `pipeline` (default; convert `pipeline.source_db`, by default `tw_world_src`, on the same server; when it does not exist, import `pipeline.source_dump` / the db repo's published `dumps/tw_world_src` dump, or build it from `pipeline.tortoise_sql_dir`), `dump` (`dump.file` `.sql`/`.sql.gz`, optional `dump.sha256`) or `stock`; `module_sql` (default true). Keys in `selection.contract.md`. |
-| `gates` | Self-check gates, all on by default: `boot_gate`, `carry_src`, `bg_safe_locs`, `areatrigger_scripts_bound`, `generic_spell_ai`, `live_overlay`, plus `boot_max_errors` (-1 = report only), `boot_wait`, `carry_source_db`. |
+| `gates` | Self-check gates, all on by default: `boot_gate`, `carry_src`, `bg_safe_locs`, `areatrigger_scripts_bound`, `conf_lab_keys`, `generic_spell_ai`, `live_overlay`, plus `boot_max_errors` (-1 = report only), `boot_wait`, `carry_source_db`. |
 | `backup` | `{ "enabled", "dir" }`; existing target databases are dumped before any rebuild. |
 | `ports` | `{ "world", "realm", "soap" }`, each 1–65535. |
 | `realm_name` | Name written to `realmlist` id 1. |
@@ -146,10 +146,10 @@ Windows installer flow:
    runtime DLLs next to the executables, copies selected modules' `conf/*.conf.dist` files
    into `etc/modules/<name>.conf` (the core's `LoadModulesConfigs()` reads
    `etc/modules/`), generates `etc/mangosd.conf` and `etc/realmd.conf` from the
-   build/source templates with the configured DB/DataDir/LogsDir/ports/BindIP/SkipCinematics/ShowHealthValues/
+   build/source templates with the configured DB/DataDir/LogsDir/ports/BindIP/SkipCinematics/ShowHealthValues/the gameplay keys of `conf_lab_keys.py` (ThreatRadius, Visibility.Distance, DynamicRespawn, AllowTwoSide, GM.* ...)/
    SOAP values and `VanillaLayoutMaxBuild = 7272`, and writes `etc/testlab.resolved.json`
    without secrets. Module DLLs of modules no longer selected are removed from `bin/modules/`.
-   Then the **self-check gates** (`bots_rows_excluded`, `bg_safe_locs`, `areatrigger_scripts_bound`, `boot_gate`; the
+   Then the **self-check gates** (`bots_rows_excluded`, `bg_safe_locs`, `areatrigger_scripts_bound`, `conf_lab_keys`, `boot_gate`; the
    conversion gates ran in step 5): a PASS/FAIL/SKIP table, also in `etc/testlab.gates.json`;
    any FAIL stops the install here.
 7. **Logon rows** — `REPLACE`s `realmlist` id 1 and ensures the 1.18.1/7272 Win x86

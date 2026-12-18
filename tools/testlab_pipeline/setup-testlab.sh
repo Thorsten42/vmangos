@@ -350,6 +350,7 @@ values = {
     "CFG_GATE_CARRY": 1 if boolean(gates, "carry_src", True) else 0,
     "CFG_GATE_BG": 1 if boolean(gates, "bg_safe_locs", True) else 0,
     "CFG_GATE_AT": 1 if boolean(gates, "areatrigger_scripts_bound", True) else 0,
+    "CFG_GATE_CONF": 1 if boolean(gates, "conf_lab_keys", True) else 0,
     "CFG_GATE_GSAI": 1 if boolean(gates, "generic_spell_ai", True) else 0,
     "CFG_GATE_LIVE": 1 if boolean(gates, "live_overlay", True) else 0,
     "CFG_GATE_BOOT_MAX_ERRORS": integer(gates, "boot_max_errors", -1),
@@ -1021,6 +1022,7 @@ print_install_plan() {
         gate_names+=("bots_rows_excluded")
         [[ "$CFG_GATE_BG" == "1" ]] && gate_names+=("bg_safe_locs")
         [[ "$CFG_GATE_AT" == "1" ]] && gate_names+=("areatrigger_scripts_bound")
+        [[ "$CFG_GATE_CONF" == "1" ]] && gate_names+=("conf_lab_keys")
         [[ "$CFG_GATE_BOOT" == "1" ]] && gate_names+=("boot_gate")
         lines+=("self-check gates: $(join_by ', ' "${gate_names[@]}") (any FAIL stops before the start)")
     fi
@@ -2307,6 +2309,16 @@ invoke_server_gates() {
         fi
     fi
 
+    if [[ "$CFG_GATE_CONF" == "1" ]]; then
+        # FAIL = the generated mangosd.conf lacks a gameplay key the cards run under (conf_lab_keys.py lists them).
+        ensure_run_dir
+        local conf_out conf_rc=0 conf_status="PASS"
+        conf_out="$("$PYTHON_BIN" "$SCRIPT_DIR/conf_lab_keys.py" "$CFG_SERVER_DIR/etc/mangosd.conf" 2>&1)" || conf_rc=$?
+        printf '%s\n' "$conf_out" > "$RUN_DIR/gate-conf-lab-keys.log"
+        (( conf_rc != 0 )) && conf_status="FAIL"
+        add_gate_result "conf_lab_keys" "$conf_status" "$(last_line "$conf_out")" "$RUN_DIR/gate-conf-lab-keys.log"
+    fi
+
     if [[ "$CFG_GATE_BOOT" == "1" ]]; then
         if tcp_ready "$CFG_PORT_WORLD"; then
             add_gate_result "boot_gate" "FAIL" "world port $CFG_PORT_WORLD is in use; the boot gate needs it free"
@@ -2636,6 +2648,44 @@ if mode == "world":
     lines = set_key(lines, "BindIP", "BindIP = " + q("0.0.0.0"))
     lines = set_key(lines, "SkipCinematics", "SkipCinematics = 1")
     lines = set_key(lines, "ShowHealthValues", "ShowHealthValues = 1")
+    for pair in (
+        ("ShowHealthValues", "1"),
+        ("ServerTrace.Enable", "1"),
+        ("ThreatRadius", "100"),
+        ("Visibility.Distance.Continents", "250"),
+        ("Visibility.Distance.Instances", "250"),
+        ("MaxCreaturesAttackRadius", "35"),
+        ("MaxPlayersStealthDetectRange", "40"),
+        ("MaxCreaturesStealthDetectRange", "10"),
+        ("DebuffLimit", "40"),
+        ("DynamicRespawn.Range", "120"),
+        ("DynamicRespawn.PercentPerPlayer", "7"),
+        ("DynamicRespawn.MaxReductionRate", "0.25"),
+        ("DynamicRespawn.MinRespawnTime", "25"),
+        ("DynamicRespawn.AffectRespawnTimeBelow", "900"),
+        ("DynamicRespawn.AffectLevelBelow", "60"),
+        ("DynamicRespawn.PlayersThreshold", "4"),
+        ("DynamicRespawn.PlayersMaxLevelDiff", "5"),
+        ("AllowTwoSide.Accounts", "1"),
+        ("AllowTwoSide.WhoList", "1"),
+        ("AllowTwoSide.AddFriend", "1"),
+        ("AllowTwoSide.Interaction.Chat", "1"),
+        ("AllowTwoSide.Interaction.Channel", "1"),
+        ("AllowTwoSide.Interaction.Group", "1"),
+        ("AllowTwoSide.Interaction.Guild", "1"),
+        ("AllowTwoSide.Interaction.Trade", "1"),
+        ("AllowTwoSide.Interaction.Auction", "1"),
+        ("AllowTwoSide.Interaction.Mail", "1"),
+        ("GM.LoginState", "1"),
+        ("GM.Visible", "0"),
+        ("GM.AcceptTickets", "1"),
+        ("GM.Chat", "1"),
+        ("GM.WhisperingTo", "1"),
+        ("GM.StartLevel", "60"),
+        ("GM.LowerSecurity", "1"),
+        ("GM.AllowPublicChannels", "1"),
+    ):
+        lines = set_key(lines, pair[0], pair[0] + " = " + pair[1])
     lines = set_key(lines, "SOAP.Enabled", "SOAP.Enabled = 0")
     lines = set_key(lines, "SOAP.Port", "SOAP.Port = " + soap_port)
 elif mode == "realm":
