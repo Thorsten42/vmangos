@@ -36,6 +36,15 @@
 
 INSTANTIATE_SINGLETON_1(Log);
 
+// Log derives from Singleton<Log, ClassLevelLockable<Log, std::mutex>>, so Log::Instance() names that base's accessor; it answers with the one
+// object sLog reaches, which a caller of either spelling gets.
+#ifndef MCM_MODULE_DLL
+template <> Log& MaNGOS::Singleton<Log, MaNGOS::ClassLevelLockable<Log, std::mutex>, MaNGOS::OperatorNew<Log>, MaNGOS::ObjectLifeTime<Log> >::Instance()
+{
+    return MaNGOS::Singleton<Log>::Instance();
+}
+#endif
+
 namespace
 {
 uint16 GetConsoleColor()

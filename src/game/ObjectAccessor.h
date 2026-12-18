@@ -23,6 +23,7 @@
 #define MANGOS_OBJECTACCESSOR_H
 
 #include "Common.h"
+#include "McmCoreApi.h"
 #include "Platform/Define.h"
 #include "Policies/Singleton.h"
 #include "Policies/ThreadingModel.h"
@@ -80,8 +81,8 @@ class HashMapHolder
         //Non instanceable only static
         HashMapHolder() {}
 
-        static LockType i_lock;
-        static MapType  m_objectMap;
+        static MCM_CORE_API LockType i_lock;
+        static MCM_CORE_API MapType  m_objectMap;
 };
 
 class ObjectAccessor : public MaNGOS::Singleton<ObjectAccessor, MaNGOS::ClassLevelLockable<ObjectAccessor, std::mutex> >

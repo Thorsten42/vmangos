@@ -23,6 +23,7 @@
 #define __MANGOS_REPUTATION_MGR_H
 
 #include "Common.h"
+#include "McmCoreApi.h"
 #include "SharedDefines.h"
 #include "DBCStructure.h"
 #include <map>
@@ -70,7 +71,7 @@ class ReputationMgr
         void SaveToDB();
         void LoadFromDB(std::unique_ptr<QueryResult> result);
     public:                                                 // statics
-        static int32 const PointsInRank[MAX_REPUTATION_RANK];
+        static MCM_CORE_API int32 const PointsInRank[MAX_REPUTATION_RANK];
         static int32 const Reputation_Cap    =  42999;
         static int32 const Reputation_Bottom = -42000;
 

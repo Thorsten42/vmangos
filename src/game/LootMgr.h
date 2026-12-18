@@ -24,6 +24,7 @@
 
 #include "ItemEnchantmentMgr.h"
 #include "ByteBuffer.h"
+#include "McmCoreApi.h"
 #include "ObjectGuid.h"
 #include "Utilities/LinkedReference/RefManager.h"
 #include "SharedDefines.h"
@@ -406,15 +407,15 @@ struct LootView
     void WriteLoot(WorldPackets::Loot::LootResponse& packet);
 };
 
-extern LootStore LootTemplates_Creature;
-extern LootStore LootTemplates_Fishing;
-extern LootStore LootTemplates_Gameobject;
-extern LootStore LootTemplates_Item;
-extern LootStore LootTemplates_Mail;
-extern LootStore LootTemplates_Pickpocketing;
-extern LootStore LootTemplates_Skinning;
-extern LootStore LootTemplates_Disenchant;
-extern LootStore LootTemplates_Reference;
+extern MCM_CORE_API LootStore LootTemplates_Creature;
+extern MCM_CORE_API LootStore LootTemplates_Fishing;
+extern MCM_CORE_API LootStore LootTemplates_Gameobject;
+extern MCM_CORE_API LootStore LootTemplates_Item;
+extern MCM_CORE_API LootStore LootTemplates_Mail;
+extern MCM_CORE_API LootStore LootTemplates_Pickpocketing;
+extern MCM_CORE_API LootStore LootTemplates_Skinning;
+extern MCM_CORE_API LootStore LootTemplates_Disenchant;
+extern MCM_CORE_API LootStore LootTemplates_Reference;
 
 void LoadLootTemplates_Creature();
 void LoadLootTemplates_Fishing();

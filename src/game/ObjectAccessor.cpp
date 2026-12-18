@@ -327,4 +327,5 @@ template <class T> nonstd::shared_mutex HashMapHolder<T>::i_lock;
 template class HashMapHolder<Player>;
 template class HashMapHolder<Corpse>;
 template class HashMapHolder<ShipTransport>;
+template class HashMapHolder<GenericTransport>;
 template class HashMapHolder<MasterPlayer>;

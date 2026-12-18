@@ -55,31 +55,31 @@ SkillRaceClassInfoEntry const* GetSkillRaceClassInfo(uint32 skill, uint8 race, u
 
 uint8 ValidateName(std::wstring const& name);
 
-extern DBCStorage <AuctionHouseEntry>            sAuctionHouseStore;
+extern MCM_CORE_API DBCStorage <AuctionHouseEntry>            sAuctionHouseStore;
 extern DBCStorage <BankBagSlotPricesEntry>       sBankBagSlotPricesStore;
 //extern DBCStorage <ChatChannelsEntry>           sChatChannelsStore; -- accessed using function, no usable index
 extern DBCStorage <CharacterFacialHairStylesEntry>  sCharacterFacialHairStylesStore;
 extern DBCStorage <CharSectionsEntry>            sCharSectionsStore;
 extern MCM_CORE_API DBCStorage <ChrClassesEntry>              sChrClassesStore;
-extern DBCStorage <ChrRacesEntry>                sChrRacesStore;
+extern MCM_CORE_API DBCStorage <ChrRacesEntry>                sChrRacesStore;
 extern DBCStorage <CinematicSequencesEntry>      sCinematicSequencesStore;
 extern DBCStorage <CreatureDisplayInfoEntry>     sCreatureDisplayInfoStore;
 extern DBCStorage <CreatureDisplayInfoExtraEntry>sCreatureDisplayInfoExtraStore;
 extern DBCStorage <CreatureModelDataEntry>       sCreatureModelDataStore;
 extern DBCStorage <CreatureSoundDataEntry>       sCreatureSoundDataStore;
-extern DBCStorage <CreatureFamilyEntry>          sCreatureFamilyStore;
+extern MCM_CORE_API DBCStorage <CreatureFamilyEntry>          sCreatureFamilyStore;
 extern DBCStorage <CreatureTypeEntry>            sCreatureTypeStore;
-extern DBCStorage <DurabilityCostsEntry>         sDurabilityCostsStore;
-extern DBCStorage <DurabilityQualityEntry>       sDurabilityQualityStore;
+extern MCM_CORE_API DBCStorage <DurabilityCostsEntry>         sDurabilityCostsStore;
+extern MCM_CORE_API DBCStorage <DurabilityQualityEntry>       sDurabilityQualityStore;
 extern DBCStorage <EmotesEntry>                  sEmotesStore;
-extern DBCStorage <EmotesTextEntry>              sEmotesTextStore;
+extern MCM_CORE_API DBCStorage <EmotesTextEntry>              sEmotesTextStore;
 extern DBCStorage <ExhaustionEntry>              sExhaustionStore;
 extern DBCStorage <GameObjectDisplayInfoEntry>   sGameObjectDisplayInfoStore;
 
 extern DBCStorage <ItemBagFamilyEntry>           sItemBagFamilyStore;
 //extern DBCStorage <ItemDisplayInfoEntry>      sItemDisplayInfoStore; -- not used currently
-extern DBCStorage <ItemRandomPropertiesEntry>    sItemRandomPropertiesStore;
-extern DBCStorage <ItemSetEntry>                 sItemSetStore;
+extern MCM_CORE_API DBCStorage <ItemRandomPropertiesEntry>    sItemRandomPropertiesStore;
+extern MCM_CORE_API DBCStorage <ItemSetEntry>                 sItemSetStore;
 extern MCM_CORE_API DBCStorage <LockEntry>     sLockStore;
 extern DBCStorage <QuestSortEntry>               sQuestSortStore;
 extern MCM_CORE_API DBCStorage <SkillLineEntry> sSkillLineStore;
@@ -92,17 +92,17 @@ extern MCM_CORE_API DBCStorage <SpellItemEnchantmentEntry>    sSpellItemEnchantm
 extern DBCStorage <SpellCategoryEntry>           sSpellCategoryStore;
 extern SpellCategoriesStore                      sSpellCategoriesStore;
 extern PetFamilySpellsStore                      sPetFamilySpellsStore;
-extern DBCStorage <SpellRadiusEntry>             sSpellRadiusStore;
+extern MCM_CORE_API DBCStorage <SpellRadiusEntry>             sSpellRadiusStore;
 extern MCM_CORE_API DBCStorage <SpellRangeEntry> sSpellRangeStore;
 extern DBCStorage <SpellShapeshiftFormEntry>     sSpellShapeshiftFormStore;
 extern DBCStorage <SpellVisualEntry>             sSpellVisualStore;
 extern DBCStorage <StableSlotPricesEntry>        sStableSlotPricesStore;
 extern MCM_CORE_API DBCStorage <TalentEntry>   sTalentStore;
 extern MCM_CORE_API DBCStorage <TalentTabEntry> sTalentTabStore;
-extern DBCStorage <TaxiPathEntry>                sTaxiPathStore;
+extern MCM_CORE_API DBCStorage <TaxiPathEntry>                sTaxiPathStore;
 extern TaxiMask                                  sTaxiNodesMask;
 extern TaxiPathSetBySource                       sTaxiPathSetBySource;
-extern TaxiPathNodesByPath                       sTaxiPathNodesByPath;
+extern MCM_CORE_API TaxiPathNodesByPath                       sTaxiPathNodesByPath;
 extern DBCStorage <TransportAnimationEntry> sTransportAnimationStore;
 extern DBCStorage <WMOAreaTableEntry>            sWMOAreaTableStore;
 //extern DBCStorage <WorldMapAreaEntry>           sWorldMapAreaStore; -- use Zone2MapCoordinates and Map2ZoneCoordinates

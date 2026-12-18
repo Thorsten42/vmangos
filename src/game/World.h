@@ -27,6 +27,7 @@
 #define __WORLD_H
 
 #include "Common.h"
+#include "McmCoreApi.h"
 #include "Timer.h"
 #include "Policies/Singleton.h"
 #include "SharedDefines.h"
@@ -675,7 +676,7 @@ class World
 #ifdef MCM_COMPAT_WORLD_MEMBERS
         MCM_COMPAT_WORLD_MEMBERS
 #endif
-        static std::atomic<uint32> m_worldLoopCounter;
+        static MCM_CORE_API std::atomic<uint32> m_worldLoopCounter;
 
         World();
         ~World();
@@ -982,8 +983,8 @@ class World
         void ProcessAsyncPackets();
 
         // for max speed access
-        static float m_MaxVisibleDistanceOnContinents;
-        static float m_MaxVisibleDistanceInInstances;
+        static MCM_CORE_API float m_MaxVisibleDistanceOnContinents;
+        static MCM_CORE_API float m_MaxVisibleDistanceInInstances;
         static float m_MaxVisibleDistanceInBG;
 
         static float m_MaxVisibleDistanceInFlight;
@@ -1016,8 +1017,8 @@ class World
         std::unique_ptr<ThreadPool> m_updateThreads;
 
         static uint32 m_currentMSTime;
-        static TimePoint m_currentTime;
-        static uint32 m_currentDiff;
+        static MCM_CORE_API TimePoint m_currentTime;
+        static MCM_CORE_API uint32 m_currentDiff;
 
         Messager<World> m_messager;
 };
