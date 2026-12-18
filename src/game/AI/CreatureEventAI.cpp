@@ -471,6 +471,19 @@ bool CreatureEventAI::ProcessEvent(CreatureEventAIHolder& pHolder, SpellCaster* 
         }
     }
 
+    // a rule with a flee step does not run while the creature casts (the rule stays enabled and no chance is rolled)
+    for (const auto& action : pHolder.Event.action)
+    {
+        if (action)
+        {
+            for (const auto& x : *action)
+            {
+                if ((x.second.command == SCRIPT_COMMAND_FLEE) && (m_creature->IsNonMeleeSpellCasted(false, false, false)))
+                    return false;
+            }
+        }
+    }
+
     //Disable non-repeatable events
     if (!(pHolder.Event.event_flags & EFLAG_REPEATABLE))
         pHolder.Enabled = false;
@@ -576,8 +589,25 @@ bool CreatureEventAI::ProcessAction(ScriptMap* action, uint32 EventId, SpellCast
     return false;
 }
 
+bool CreatureEventAI::IsHeldAtControl() const
+{
+    return m_bUseAiAtControl && !m_creature->GetCharmerGuid().IsEmpty();
+}
+
+bool CreatureEventAI::IsTimerHeldByCondition(CreatureEventAIHolder const& holder) const
+{
+    if (!(holder.Event.event_flags & EFLAG_TIMER_COUNT_COND) || !holder.Event.condition_id)
+        return false;
+    // no victim, no evaluation: a condition that needs a target would log a bad-parameters error at every tick, and the timer does not count anyway
+    Unit* victim = m_creature->GetVictim();
+    if (!victim)
+        return true;
+    return !IsConditionSatisfied(holder.Event.condition_id, victim, m_creature->GetMap(), m_creature, CONDITION_FROM_EVENTAI);
+}
+
 void CreatureEventAI::JustRespawned()
 {
+    m_bFightSinceSpawn = false;
     Reset();
 
     BasicAI::JustRespawned();
@@ -744,6 +774,23 @@ void CreatureEventAI::SetHoldFlags(uint32 flags)
 // this one check covers AttackedBy, MoveInLineOfSight and SCRIPT_COMMAND_ATTACK_START. 0x20 under the soft hold: a new victim gets no melee.
 void CreatureEventAI::AttackStart(Unit* pVictim)
 {
+    if (!pVictim)
+        return;
+
+    // held: only the charmer's attack command starts a swing, no threat and no chase (the possessor moves it).
+    // Any other caller (AttackedBy on a hit, ATTACK_START rows) is ignored.
+    if (IsHeldAtControl())
+    {
+        CharmInfo* charmInfo = m_creature->GetCharmInfo();
+        if (charmInfo && charmInfo->IsCommandAttack())
+        {
+            charmInfo->SetIsCommandAttack(false);
+            if (m_creature->IsValidAttackTarget(pVictim))
+                m_creature->Attack(pVictim, true);
+        }
+        return;
+    }
+
     CreatureHold const hold = m_creature->GetHold();
     if (hold == HOLD_STOPPED || (hold == HOLD_SOFT && !m_holdPicks && !m_holdFixate))
         return;
@@ -779,6 +826,9 @@ void CreatureEventAI::Reset()
             //Reset all out of combat timers
             case EVENT_T_TIMER_OOC:
             {
+                // a held timer keeps its wait through the reset of a reached home
+                if (m_bKeepOocHold && (event.event_flags & EFLAG_TIMER_OOC_HOLD))
+                    break;
                 if (i.UpdateRepeatTimer(m_creature, event.timer.initialMin, event.timer.initialMax))
                     i.Enabled = true;
                 break;
@@ -798,14 +848,28 @@ void CreatureEventAI::JustReachedHome()
         }
     }
 
+    m_bKeepOocHold = true;
     Reset();
+    m_bKeepOocHold = false;
 }
 
 void CreatureEventAI::EnterEvadeMode()
 {
-    BasicAI::EnterEvadeMode();
-    ClearSpacedQueues(true);
-    EndHold();
+    if (m_bEvadeIdle && m_creature->IsAlive() && !m_creature->IsCharmed())
+    {
+        // EFLAG_EVADE_IDLE: neither a walk home nor a combat stop nor a reset. The creature stays flagged in combat, and the pick evades it again at every update
+        m_creature->RemoveAllAuras();
+        m_creature->DeleteThreatList();
+        m_creature->GetMotionMaster()->MoveIdle();
+        EndHold();
+    }
+    else
+    {
+        BasicAI::EnterEvadeMode();
+
+        ClearSpacedQueues(true);
+        EndHold();
+    }
 
     if (m_bEmptyList)
         return;
@@ -861,6 +925,7 @@ void CreatureEventAI::OnCombatStop()
 
 void CreatureEventAI::JustDied(Unit* killer)
 {
+    m_bFightSinceSpawn = false;
     Reset();
 
     if (m_bEmptyList)
@@ -939,6 +1004,9 @@ void CreatureEventAI::EnterCombat(Unit* enemy)
         for (auto& i : m_CreatureEventAIList)
         {
             CreatureEventAI_Event const& event = i.Event;
+            // held, a hit pulls it back into combat and only the aggro rules run; its timers and events keep their state
+            if (IsHeldAtControl() && event.event_type != EVENT_T_AGGRO)
+                continue;
             switch (event.event_type)
             {
                 case EVENT_T_AGGRO:
@@ -947,6 +1015,9 @@ void CreatureEventAI::EnterCombat(Unit* enemy)
                     break;
                 //Reset all in combat timers
                 case EVENT_T_TIMER_IN_COMBAT:
+                    // EFLAG_TIMER_COMBAT_KEEP: the wait of the first fight goes on through the next ones
+                    if ((event.event_flags & EFLAG_TIMER_COMBAT_KEEP) && m_bFightSinceSpawn)
+                        break;
                     if (IsChainTimer(event))
                     {
                         // waits for the event it follows
@@ -962,6 +1033,16 @@ void CreatureEventAI::EnterCombat(Unit* enemy)
                 // a timer while alive keeps its time and whether it is armed through a fight
                 case EVENT_T_TIMER_ALIVE:
                     break;
+                // a held out of combat timer keeps its wait through a fight
+                case EVENT_T_TIMER_OOC:
+                    if (event.event_flags & EFLAG_TIMER_OOC_HOLD)
+                        break;
+                    // otherwise the same rule as the other events
+                    if (i.FiredByHit)
+                        break;
+                    i.Enabled = true;
+                    i.Time = 0;
+                    break;
                 //All normal events need to be re-enabled and their time set to 0
                 default:
                     // Not one the opening hit fired just now: a one-shot rule stays spent, a repeated one keeps its time.
@@ -974,6 +1055,7 @@ void CreatureEventAI::EnterCombat(Unit* enemy)
         }
     }
 
+    m_bFightSinceSpawn = true;
     m_EventUpdateTime = EVENT_UPDATE_TIME;
     m_EventDiff = 0;
 }
@@ -1025,6 +1107,9 @@ void CreatureEventAI::MoveInLineOfSight(Unit* pWho)
         return;
 
     if (m_creature->HasScriptEscort() && pWho->IsTargetableBy(m_creature) && pWho->IsInAccessablePlaceFor(m_creature) && AssistEscortPlayer(pWho))
+        return;
+
+    if (IsHeldAtControl())                                  // a charmed one aggroes no one by sight
         return;
 
     // Check for OOC LOS Event
@@ -1230,6 +1315,15 @@ void CreatureEventAI::UpdateAI(uint32 const diff)
                 pTarget->AI()->AttackStart(m_creature);
     }
 
+    // held (possess / charm) with the AI kept: no pick (and so no evade), no event pass, no spell list, timers frozen (m_EventDiff does not grow);
+    // the charmer's victim gets the white swings.
+    if (IsHeldAtControl())
+    {
+        if (m_creature->IsAlive() && m_creature->GetVictim())
+            DoMeleeAttackIfReady();
+        return;
+    }
+
     // SET_VISIBILITY with SVF_HOLD hid it, or COMBAT_HOLD stopped it: the target stays clear, no pick, no swing, no spells; timers and events run.
     // A soft hold with COMBAT_HOLD 0x10 still picks (first, as a script that picks and then clears the guid); with 0x40 it keeps its victim and swings and casts.
     CreatureHold const holdState = m_creature->GetHold();
@@ -1413,9 +1507,29 @@ void CreatureEventAI::UpdateSpacedEvents(uint32 const diff, bool Combat)
             continue;
         if (!holder.Enabled || !holder.Armed || holder.Due)
             continue;
+        // a held out of combat timer waits: a fight or an evade neither counts it down nor eats its wait
+        if ((holder.Event.event_flags & EFLAG_TIMER_OOC_HOLD) && (m_creature->IsInCombat() || m_creature->IsInEvadeMode()))
+            continue;
         // an event blocked by the phase mask neither counts down nor pops
         if (holder.Event.event_inverse_phase_mask & (1 << m_Phase))
             continue;
+        // a timer with EFLAG_TIMER_COUNT_COND waits while its condition fails
+        if (holder.Time && IsTimerHeldByCondition(holder))
+        {
+            if (!holder.TraceHeld)
+            {
+                holder.TraceHeld = true;
+                if (ServerTrace::On())
+                    ServerTrace::EventAI(m_creature, nullptr, holder, "held", -1, m_Phase);
+            }
+            continue;
+        }
+        if (holder.TraceHeld)
+        {
+            holder.TraceHeld = false;
+            if (ServerTrace::On())
+                ServerTrace::EventAI(m_creature, nullptr, holder, "released", -1, m_Phase);
+        }
 
         if (holder.Time > diff)
         {
@@ -1550,6 +1664,25 @@ void CreatureEventAI::UpdateEventsOn_UpdateAI(uint32 const diff, bool Combat)
             //Decrement Timers
             if (i.Time)
             {
+                // a kept in-combat timer counts only with a victim; a conditional one only while its condition holds
+                if (!Combat && (i.Event.event_flags & EFLAG_TIMER_COMBAT_KEEP))
+                    continue;
+                if (IsTimerHeldByCondition(i))
+                {
+                    if (!i.TraceHeld)
+                    {
+                        i.TraceHeld = true;
+                        if (ServerTrace::On())
+                            ServerTrace::EventAI(m_creature, nullptr, i, "held", -1, m_Phase);
+                    }
+                    continue;
+                }
+                if (i.TraceHeld)
+                {
+                    i.TraceHeld = false;
+                    if (ServerTrace::On())
+                        ServerTrace::EventAI(m_creature, nullptr, i, "released", -1, m_Phase);
+                }
                 if (i.Time > m_EventDiff)
                 {
                     //Do not decrement timers if event cannot trigger in this phase

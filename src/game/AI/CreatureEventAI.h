@@ -120,10 +120,10 @@ enum EventFlags
     EFLAG_KILL_ANY_VICTIM       = 0x100,                    //EVENT_T_KILL fires for any victim (a pet, a possessed or charmed creature). Type 5 only
     EFLAG_WHOLE_SECONDS         = 0x200,                    //a random timer draws whole seconds, urand(min / 1000, max / 1000) * 1000. Types 0, 1 and 38; every drawn param a multiple of 1000
     EFLAG_EVADE_EACH            = 0x400,                    //EVENT_T_EVADE runs at every evade, not once per fight (the event is enabled again before each). Type 7 only
-    EFLAG_TIMER_OOC_HOLD        = 0x800,                    //a precise EVENT_T_TIMER_OOC does not count down in a fight or an evade (bit kept, not run by this core)
-    EFLAG_TIMER_COMBAT_KEEP     = 0x1000,                   //an EVENT_T_TIMER_IN_COMBAT row keeps its wait through a fight (bit kept, not run by this core)
-    EFLAG_EVADE_IDLE            = 0x2000,                   //on an EVENT_T_EVADE row: the evade idles in place (bit kept, not run by this core)
-    EFLAG_TIMER_COUNT_COND      = 0x4000,                   //a timer in combat counts down only while its condition holds (bit kept, not run by this core)
+    EFLAG_TIMER_OOC_HOLD        = 0x800,                    //a precise EVENT_T_TIMER_OOC does not count down in a fight or an evade, and keeps its wait through a pull and the reset of a reached home. Type 1 only
+    EFLAG_TIMER_COMBAT_KEEP     = 0x1000,                   //an EVENT_T_TIMER_IN_COMBAT row keeps its wait through the fights after the first one since the spawn, and counts only with a victim
+    EFLAG_EVADE_IDLE            = 0x2000,                   //on an EVENT_T_EVADE row: the evade idles in place (auras and threat go; no walk home, no combat stop, no reset)
+    EFLAG_TIMER_COUNT_COND      = 0x4000,                   //a timer counts down only while its condition holds for the victim (no victim: it waits)
     EFLAG_RETRY_KEEP_WAIT       = 0x8000,                   //a precise timer whose action aborts under EFLAG_CHECK_RESULT keeps the wait it had before that update instead of becoming due at once. Needs EFLAG_PRECISE and EFLAG_CHECK_RESULT
     EFLAG_ONE_ACTION_PER_UPDATE = 0x10000,                  //a precise timer whose actions ran ends the creature's event pass for this update: no later precise timer, no 500 ms tick pass, no melee swing and no spell-list update in that update. Needs EFLAG_PRECISE
     // uint32 field
@@ -375,7 +375,7 @@ struct CreatureEventAIHolder
     bool Due = false;                                       // waiting in a spaced queue
     ObjectGuid RetryInvoker;                                // the invoker of a spaced event of a non-timer type while its retry runs
     bool RetryPending = false;                              // a spaced event of a non-timer type counts down a retry in Time (0 = due next update)
-    bool TraceHeld = false;                                 // the held / released line of an EFLAG_TIMER_COUNT_COND timer is written on the change only (not used by this core)
+    bool TraceHeld = false;                                 // the held / released line of an EFLAG_TIMER_COUNT_COND timer is written on the change only
     uint32 AbortRetryMs = 0;                                // SET_EVENT_SPACING dataint3/dataint4: this event's own retry after an aborted pop, in place of the queue's abortRetry (0 = the queue's)
 
     // helper
@@ -392,6 +392,9 @@ class CreatureEventAI : public BasicAI
         }
 
         void GetAIInformation(ChatHandler& reader) override;
+
+        // held by a charmer while the AI stayed (SetUseAiAtControl, so SwitchAiAtControl is false): no pick, no event pass, only the charmer's attack command swings
+        bool IsHeldAtControl() const;
 
         // The hold of SCRIPT_COMMAND_COMBAT_HOLD (Creature::GetHold). The flags (eCombatHoldFlags) are set afresh by every COMBAT_HOLD:
         // 0x1 pauses the event pass, 0x2 keeps the target guid, 0x4 skips the self-evade, 0x10 (soft) keeps picking, 0x20 (soft) no melee, 0x40 (soft) fixates.
@@ -487,9 +490,9 @@ class CreatureEventAI : public BasicAI
         CreatureEventAIList m_CreatureEventAIList;          //Holder for events (stores enabled, time, and eventid)
         float  m_AttackDistance = 0.0f;                     // Distance to attack from (not used by this core)
         float  m_AttackAngle = 0.0f;                        // Angle of attack (not used by this core)
-        bool m_bKeepOocHold = false;                        // EFLAG_TIMER_OOC_HOLD (bit kept, not run by this core)
-        bool m_bFightSinceSpawn = false;                    // EFLAG_TIMER_COMBAT_KEEP (bit kept, not run by this core)
-        bool m_bEvadeIdle = false;                          // EFLAG_EVADE_IDLE (bit kept, not run by this core)
+        bool m_bKeepOocHold = false;                        // set around the Reset of JustReachedHome: an EFLAG_TIMER_OOC_HOLD timer keeps its wait
+        bool m_bFightSinceSpawn = false;                    // a fight has begun since the spawn, respawn or death: an EFLAG_TIMER_COMBAT_KEEP timer keeps its wait from now on
+        bool m_bEvadeIdle = false;                          // the creature has an EVENT_T_EVADE row with EFLAG_EVADE_IDLE
 
         // the spaced queues. A queue holds events that are due; one pops per gap.
         struct SpacedEntry
@@ -531,6 +534,7 @@ class CreatureEventAI : public BasicAI
         void UpdateEventsOn_MoveInLineOfSight(Unit* pWho);
         void EndHold();
         bool IsHoldBlindInCombat() const;
+        bool IsTimerHeldByCondition(CreatureEventAIHolder const& holder) const; // EFLAG_TIMER_COUNT_COND: the timer waits (the condition fails, or there is no victim)
 };
 
 #endif
