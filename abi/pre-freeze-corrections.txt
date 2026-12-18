@@ -14,3 +14,4 @@ Creature 72 Creature::m_targetNotReachableTimer renamed m_TargetNotReachableTime
 Pet 72 Creature::m_targetNotReachableTimer renamed m_TargetNotReachableTimer as in the reference core (same offset)
 TemporarySummon 72 Creature::m_targetNotReachableTimer renamed m_TargetNotReachableTimer as in the reference core (same offset)
 Totem 72 Creature::m_targetNotReachableTimer renamed m_TargetNotReachableTimer as in the reference core (same offset)
+InstanceData 72 AllowsMountAt virtual after IsEncounterInProgress (branch sync-gaps) joins this 1.72 change; Player gains xy_speed after m_launched (Player is outside the dump)

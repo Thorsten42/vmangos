@@ -285,6 +285,7 @@ Player::Player(WorldSession* session) : Unit(),
 
     // TODO: remove it
     m_launched = false;
+    xy_speed = 0.0f;
     m_justBoarded = false;
     m_cameraUpdateTimer = 0;
     m_longSightSpell = 0;

@@ -1706,6 +1706,8 @@ class Player final: public Unit
 
         // knockback/jumping states
         bool m_launched;
+        // not null only if player has knockback state
+        float xy_speed;
 
         LiquidTypeEntry const* m_lastLiquid;
         uint8 m_isunderwater;
@@ -1870,6 +1872,8 @@ class Player final: public Unit
         // knockback/jumping states
         bool IsLaunched() const { return m_launched; }
         void SetLaunched(bool apply) { m_launched = apply; }
+        float GetXYSpeed() const { return xy_speed; }
+        void SetXYSpeed(float speed) { xy_speed = speed; }
 
         void SendRaidGroupOnlyError(uint32 timer, RaidGroupError error) const;
         void SendInitialPacketsBeforeAddToMap();

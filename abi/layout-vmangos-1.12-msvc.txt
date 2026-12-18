@@ -1919,6 +1919,7 @@ Player size 9296 loose
   at 7820 WorldLocation m_homebind
   at 7840 m_homebindAreaId
   at 7842 m_launched
+  at 7844 xy_speed
   at 7848 m_lastLiquid
   at 7856 m_isunderwater
   at 7864 ?$unordered_set@VObjectGuid@@U?$hash@VObjectGuid@@@std@@U?$equal_to@VObjectGuid@@@3@V?$allocator@VObjectGuid@@@3@ m_visibleGUIDs
