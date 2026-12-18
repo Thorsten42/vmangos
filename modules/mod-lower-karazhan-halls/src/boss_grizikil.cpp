@@ -18,7 +18,6 @@ struct boss_grizikilAI : public ScriptedAI
 	uint32 m_GrellkinROFTimer;
 	uint32 m_GrellkinFlameweaveTimer;
 	bool phase;
-	bool frenzy;
 
 	void Reset() override
 	{
