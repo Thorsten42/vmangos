@@ -44,7 +44,6 @@ struct boss_theravenianAI : public ScriptedAI
     uint32 Cleave_Timer;
     uint32 SunderingCleave_Timer;
     uint32 KnockAway_Timer;
-    bool HasYelled;
 
     void Reset() override
     {
@@ -52,7 +51,6 @@ struct boss_theravenianAI : public ScriptedAI
         Cleave_Timer = 15000;
         SunderingCleave_Timer = 40000;
         KnockAway_Timer = 32000;
-        HasYelled = false;
     }
 
     void JustDied(Unit *killer) override

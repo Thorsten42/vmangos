@@ -43,6 +43,7 @@ struct boss_jandicebarovAI : public ScriptedAI
 {
     boss_jandicebarovAI(Creature* pCreature) : ScriptedAI(pCreature)
     {
+        Invisible = false;                                  // Reset reads it
         Reset();
     }
 
@@ -58,6 +59,16 @@ struct boss_jandicebarovAI : public ScriptedAI
 
     void Reset() override
     {
+        // Reset while hidden (an evade the core starts outside UpdateAI: the leash, a group's evade, a
+        // respawn after a death while hidden): the return in UpdateAI never runs once Invisible is false,
+        // so undo the hiding here -- her own faction, selectable, seen.
+        if (Invisible)
+        {
+            m_creature->SetFactionTemplateId(m_creature->GetCreatureInfo()->faction);
+            m_creature->RemoveFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_NOT_SELECTABLE);
+            m_creature->SetVisibility(VISIBILITY_ON);
+        }
+
         CurseOfBlood_Timer = 10000;
         Illusion_Timer = 15000;
         Invisible_Timer = 3000;                             //Too much too low?

@@ -95,8 +95,10 @@ struct boss_rasfrostAI : public ScriptedAI
         //Fear_Timer
         if (Fear_Timer < diff)
         {
-            DoCastSpellIfCan(m_creature->GetVictim(), SPELL_FEAR);
-            Fear_Timer = 30000;
+            // Re-armed only when the cast started: while his own Freeze (3.5 s, due at 42 s) is casting, the Fear due at 45 s
+            // fails with CAST_FAIL_IS_CASTING; the timer stays run out and the Fear is tried again on the next update.
+            if (DoCastSpellIfCan(m_creature->GetVictim(), SPELL_FEAR) == CAST_OK)
+                Fear_Timer = 30000;
         }
         else Fear_Timer -= diff;
 
@@ -111,8 +113,10 @@ struct boss_rasfrostAI : public ScriptedAI
         //FrostVolley_Timer
         if (FrostVolley_Timer < diff)
         {
-            DoCastSpellIfCan(m_creature->GetVictim(), SPELL_FROSTVOLLEY);
-            FrostVolley_Timer = 15000;
+            // Re-armed only when the cast started: a Frostbolt cast in the same update (8 s cadence) makes the volley fail
+            // with CAST_FAIL_IS_CASTING, and it is tried again on the next update.
+            if (DoCastSpellIfCan(m_creature->GetVictim(), SPELL_FROSTVOLLEY) == CAST_OK)
+                FrostVolley_Timer = 15000;
         }
         else FrostVolley_Timer -= diff;
 

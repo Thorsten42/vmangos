@@ -30,7 +30,7 @@ void DefineGoChallenge(Creature * crea, uint64 gobjGUID);
 /// Script du GameObject de challenge (GO_CHALLENGE_UROK)
 struct go_urok_challengeAI: public GameObjectAI
 {
-    go_urok_challengeAI(GameObject* go) : GameObjectAI(go), _actived(true), _step(0), _timer(0), _spellTimer(0)
+    go_urok_challengeAI(GameObject* go) : GameObjectAI(go), _actived(true), _step(0), _timer(0), _spellTimer(0), _goneCheckTimer(5000)
     {
         nbDeadUnderlings=0;
     }
@@ -39,6 +39,7 @@ struct go_urok_challengeAI: public GameObjectAI
     uint32 _step;
     uint32 _timer;
     uint32 _spellTimer;
+    uint32 _goneCheckTimer;
     ObjectGuid _runes[6];
 
     // Fonction appellees toutes les 100ms en moyenne.
@@ -76,6 +77,18 @@ struct go_urok_challengeAI: public GameObjectAI
             }
             else
                 _timer -= diff;
+
+            // An ogre summoned TIMED_DESPAWN_OUT_OF_COMBAT (600 s) leaves without JustDied: count it as gone,
+            // as a death, or the challenge waits for it for ever.
+            if (_goneCheckTimer < diff)
+            {
+                _goneCheckTimer = 5000;
+                for (uint64 const underlingGuid : guidCurrentUnderlings)
+                    if (underlingGuid && !me->GetMap()->GetCreature(underlingGuid))
+                        UrokUnderlingDied(underlingGuid);
+            }
+            else
+                _goneCheckTimer -= diff;
         }
     }
 
@@ -171,7 +184,7 @@ struct go_urok_challengeAI: public GameObjectAI
     }
     uint8 runeOrder[10] = {0,2,3,1,4,5,1,2,3,5};
     uint8 nbDeadUnderlings;
-    uint64 guidCurrentUnderlings[3];
+    uint64 guidCurrentUnderlings[3] = {0, 0, 0};
     void UrokUnderlingDied(uint64 creatureGUID)
     {
         if(! _actived)
@@ -180,6 +193,7 @@ struct go_urok_challengeAI: public GameObjectAI
         {
             if(creatureGUID == guidCurrentUnderlings[i])
             {
+                guidCurrentUnderlings[i] = 0;           // counted once; SpawnAtRune puts the next one here
                 nbDeadUnderlings++;
                 if(nbDeadUnderlings<8)
                 {
@@ -213,7 +227,7 @@ struct urokUnderlingAI : public ScriptedAI
     }
     virtual void abilityReset(){}
     uint32 timer;
-    uint64 guidMound;
+    uint64 guidMound = 0;
     void JustDied(Unit* pKiller) override
     {
         if(GameObject* gobj=m_creature->GetMap()->GetGameObject(guidMound))

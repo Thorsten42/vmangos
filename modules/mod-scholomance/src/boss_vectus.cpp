@@ -52,19 +52,18 @@ struct boss_vectusAI : public ScriptedAI
         eventGambitStart = false;
         findGambit = false;
         m_uiGambitEvent_Timer = 0;
-        pGambit = nullptr;
+        m_uiGambitGUID = 0;
         Reset();
     }
 
     uint32 m_uiFlameStrike_Timer;
     uint32 m_uiBlastWave_Timer;
-    uint32 m_uiFrenzy_Timer;
     uint32 m_uiGambitEvent_Timer;
     bool   _fullAggroDone;
     bool   eventGambitDone;
     bool   eventGambitStart;
     bool   findGambit;
-    GameObject* pGambit;
+    uint64 m_uiGambitGUID;                                  // looked up at use: the object may be gone in the 2 s
 
     bool m_bStartedDialogue;
 
@@ -72,7 +71,6 @@ struct boss_vectusAI : public ScriptedAI
     {
         m_uiFlameStrike_Timer = 2000;
         m_uiBlastWave_Timer = 14000;
-        m_uiFrenzy_Timer = 0;
         _fullAggroDone = false;
 
         m_creature->EnableMoveInLosEvent();
@@ -111,15 +109,19 @@ struct boss_vectusAI : public ScriptedAI
                 {
                     if (!findGambit)
                     {
-                        if (pGambit = GetClosestGameObjectWithEntry(m_creature, GO_DAWN_S_GAMBIT, 100.0f))
+                        if (GameObject* pGambit = GetClosestGameObjectWithEntry(m_creature, GO_DAWN_S_GAMBIT, 100.0f))
                         {
+                            m_uiGambitGUID = pGambit->GetGUID();
                             m_uiGambitEvent_Timer = 2000;
                             findGambit = true;
                         }
                     }
                     else
                     {
-                        pGambit->Delete();
+                        // The Gambit was placed: the event goes on even if the object is already gone.
+                        if (GameObject* pGambit = m_creature->GetMap()->GetGameObject(m_uiGambitGUID))
+                            pGambit->Delete();
+                        m_uiGambitGUID = 0;
                         m_uiGambitEvent_Timer = 12000;
                         eventGambitStart = true;
                     }
@@ -215,7 +217,9 @@ struct npc_scholomance_studentAI : public ScriptedAI
     npc_scholomance_studentAI(Creature* pCreature) : ScriptedAI(pCreature)
     {
         m_pInstance = (ScriptedInstance*) pCreature->GetInstanceData();
-        isTransformed = false;
+        // The Gambit calls AIM_Initialize right after the transform, which builds a new AI:
+        // read the state from the aura so it survives that.
+        isTransformed = pCreature->HasAura(SPELL_VIEWING_ROOM_STUDENT_TRANSFORM_EFFECT);
         Reset();
     }
     ScriptedInstance* m_pInstance;
