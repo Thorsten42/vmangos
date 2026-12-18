@@ -92,11 +92,14 @@ CreatureEventAI::CreatureEventAI(Creature* c) : BasicAI(c)
                 c->EnableMoveInLosEvent();
 
             m_CreatureEventAIList.emplace_back(i);
-            // a timer while alive starts disarmed; SET_EVENT_TIMER arms it
-            if (i.event_type == EVENT_T_TIMER_ALIVE)
-                m_CreatureEventAIList.back().Enabled = false;
+            // a timer while alive starts disarmed (SET_EVENT_TIMER arms it); a chained timer waits for the event it follows
+            m_CreatureEventAIList.back().Armed = !IsChainTimer(i) && i.event_type != EVENT_T_TIMER_ALIVE;
             if (i.event_flags & EFLAG_SPACED_OR_PRECISE)
                 m_bHasSpaced = true;
+            if (i.event_type == EVENT_T_EVADE && (i.event_flags & EFLAG_EVADE_IDLE))
+                m_bEvadeIdle = true;
+            if (IsChainTimer(i))
+                m_bHasChain = true;
         }
     }
     else if (!c->IsPet())
@@ -106,20 +109,51 @@ CreatureEventAI::CreatureEventAI(Creature* c) : BasicAI(c)
     m_Phase = 0;
 
     //Handle Spawned Events
+    // A summon gets its AI before it enters the map, so its SPAWNED steps would land on a creature not yet in the world:
+    // they wait for OnAddToWorld. A static spawn gets its AI in Creature::AddToWorld, already in the world.
+    // A static spawn loaded dead (its respawn pending) has not spawned: its SPAWNED rules wait for JustRespawned.
     c->SetAI(this);
-    if (!m_bEmptyList)
+    if (!m_bEmptyList && !c->IsInWorld())
+        m_bSpawnedPending = true;                           // OnAddToWorld runs them and marks the creation events done
+    else
     {
-        for (auto& i : m_CreatureEventAIList)
-            if (i.Event.event_type == EVENT_T_SPAWNED)
-                ProcessEvent(i);
+        if (!m_bEmptyList && c->IsAlive())
+        {
+            for (auto& i : m_CreatureEventAIList)
+                if (IsCreationSpawnedEvent(i))
+                    ProcessEvent(i);
+        }
+        c->SetCreationEventsDone();
     }
     Reset();
+}
+
+// a SPAWNED rule's param1 0 = at creation and at a respawn, 1 = at creation only, 2 = at a respawn only;
+// mode 1 only for the first AI this object gets (Creature::AreCreationEventsDone), not one rebuilt after a charm or a respawn.
+bool CreatureEventAI::IsCreationSpawnedEvent(CreatureEventAIHolder const& holder) const
+{
+    return holder.Event.event_type == EVENT_T_SPAWNED && holder.Event.raw.param1 != 2 &&
+        (holder.Event.raw.param1 != 1 || !m_creature->AreCreationEventsDone());
+}
+
+// A summon's SPAWNED rules, held back from the constructor: they run as it enters the map, before the instant AI notify
+// of Unit::AddToWorld can start an aggro on sight, so a SPAWNED sleep or aura is in place before an AGGRO rule wakes it.
+void CreatureEventAI::OnAddToWorld()
+{
+    if (!m_bSpawnedPending)
+        return;
+
+    m_bSpawnedPending = false;
+    for (auto& i : m_CreatureEventAIList)
+        if (IsCreationSpawnedEvent(i))
+            ProcessEvent(i);
+    m_creature->SetCreationEventsDone();
 }
 
 bool CreatureEventAI::ProcessEvent(CreatureEventAIHolder& pHolder, SpellCaster* pActionInvoker, bool fromQueue)
 {
     m_LastOutcome = OUTCOME_BLOCKED;
-    if (!pHolder.Enabled || pHolder.Time)
+    if (!pHolder.Enabled || pHolder.Time || !pHolder.Armed)
         return false;
 
     // a spaced event is due the moment its trigger fires and runs when its queue pops it. The timer ones are queued by UpdateSpacedEvents.
@@ -507,6 +541,10 @@ bool CreatureEventAI::ProcessEvent(CreatureEventAIHolder& pHolder, SpellCaster* 
 
     m_LastOutcome = OUTCOME_RAN;
 
+    // the timers that follow this event start now
+    StartChainedTimers(pHolder.Event.event_id);
+
+    // after the chain, so its timer lines come first and Time is the final one
     if (ServerTrace::On())
         ServerTrace::EventAI(m_creature, pActionInvoker, pHolder, "fire", traceChosen, tracePhase);
 
@@ -542,22 +580,26 @@ void CreatureEventAI::JustRespawned()
 {
     Reset();
 
-    // the timers while alive are disarmed with the creature's life
-    for (auto& i : m_CreatureEventAIList)
-        if (i.Event.event_type == EVENT_T_TIMER_ALIVE)
-        {
-            i.Enabled = false;
-            i.Time = 0;
-        }
-
     BasicAI::JustRespawned();
+
+    m_bSpawnedPending = false;
 
     if (m_bEmptyList)
         return;
 
+    // a respawned creature has the death events again, as a pull does (EnterCombat): one killed with no pull since the respawn
+    // (a GM kill) fires them like the first death did
+    for (auto& i : m_CreatureEventAIList)
+        if (i.Event.event_type == EVENT_T_DEATH)
+        {
+            i.Enabled = true;
+            i.Time = 0;
+        }
+
     //Handle Spawned Events
     for (auto& i : m_CreatureEventAIList)
-        if (i.Event.event_type == EVENT_T_SPAWNED)
+        // param1 0 = at creation and at a respawn, 1 = at creation only, 2 = at a respawn only
+        if (i.Event.event_type == EVENT_T_SPAWNED && i.Event.raw.param1 != 1)
             ProcessEvent(i);
 }
 
@@ -603,12 +645,22 @@ bool CreatureEventAI::SetEventTimer(uint32 eventId, uint32 ms, bool onlyIfDisarm
             continue;
         if (!IsSettableEventTimer(holder.Event))
             return false;
-        if (onlyIfDisarmed && holder.Enabled)
+        // a timer that is running (enabled and armed) is not set again
+        if (onlyIfDisarmed && holder.Enabled && holder.Armed)
             return true;
-        if (raise && (!holder.Enabled || holder.Time >= ms))
-            return true;
+        // only a running timer, and its wait only grows; one that is not running is not started
+        if (raise)
+        {
+            if (!holder.Enabled || !holder.Armed)
+                return true;
+            if (holder.Time >= ms)
+                return true;
+        }
         holder.Time = ms;
+        if (ServerTrace::On())
+            ServerTrace::EventAITimer(m_creature, eventId, ms, false);
         holder.Enabled = true;
+        holder.Armed = true;
         return true;
     }
     return false;
@@ -627,7 +679,9 @@ bool CreatureEventAI::DisarmEventTimer(uint32 eventId)
         if (holder.Due)
             RemoveFromSpacedQueue(index);
         holder.Time = 0;
-        holder.Enabled = false;
+        if (ServerTrace::On())
+            ServerTrace::EventAITimer(m_creature, eventId, 0, false);
+        holder.Armed = false;
         return true;
     }
     return false;
@@ -642,7 +696,7 @@ bool CreatureEventAI::GetEventTimer(uint32 eventId, uint32& ms, bool& live) cons
         if (!IsSettableEventTimer(holder.Event))
             return false;
         ms = holder.Time;
-        live = holder.Enabled;
+        live = holder.Enabled && holder.Armed;
         return true;
     }
     return false;
@@ -719,6 +773,7 @@ void CreatureEventAI::Reset()
     for (auto& i : m_CreatureEventAIList)
     {
         CreatureEventAI_Event const& event = i.Event;
+        i.BiggestHit = 0;
         switch (event.event_type)
         {
             //Reset all out of combat timers
@@ -808,14 +863,6 @@ void CreatureEventAI::JustDied(Unit* killer)
 {
     Reset();
 
-    // the timers while alive are disarmed with the creature's life
-    for (auto& i : m_CreatureEventAIList)
-        if (i.Event.event_type == EVENT_T_TIMER_ALIVE)
-        {
-            i.Enabled = false;
-            i.Time = 0;
-        }
-
     if (m_bEmptyList)
         return;
 
@@ -900,6 +947,15 @@ void CreatureEventAI::EnterCombat(Unit* enemy)
                     break;
                 //Reset all in combat timers
                 case EVENT_T_TIMER_IN_COMBAT:
+                    if (IsChainTimer(event))
+                    {
+                        // waits for the event it follows
+                        i.Armed = false;
+                        i.Enabled = true;
+                        i.Time = 0;
+                        break;
+                    }
+                    i.Armed = true;
                     if (i.UpdateRepeatTimer(m_creature, event.timer.initialMin, event.timer.initialMax))
                         i.Enabled = true;
                     break;
@@ -1067,17 +1123,31 @@ void CreatureEventAI::DamageTaken(Unit* pDoneBy, uint32& uiDamage)
         uint32 const mode = i.Event.damage_taken.mode;
         if (pDoneBy == m_creature && !(mode & DAMAGE_TAKEN_COUNT_SELF))
             continue;
+        // the minimum hit (the high 16 bits of the mode) and the record are compared with the hit as this rule sees it:
+        // an earlier rule of the creature may have clamped or absorbed it already
+        if (uiDamage < (mode >> 16))
+            continue;
+        if ((mode & DAMAGE_TAKEN_RECORD) && uiDamage < i.BiggestHit)
+            continue;
 
         uint32 const percent = i.Event.damage_taken.percent;
         uint32 const health = m_creature->GetHealth();
         uint32 const left = uiDamage >= health ? 0 : health - uiDamage;
-        if (percent ? uint64(left) * 100 > uint64(maxHealth) * percent : left > 0)
+        if (percent ? ((mode & DAMAGE_TAKEN_STRICT) ? uint64(left) * 100 >= uint64(maxHealth) * percent : uint64(left) * 100 > uint64(maxHealth) * percent) : left > 0)
             continue;
 
         if (!ProcessEvent(i, pDoneBy))
-            continue;
-        i.FiredByHit = true;
-        m_bFiredByHit = true;
+        {
+            // an aborted action still cuts the hit when the rule says so; a blocked or chance-failed event does not
+            if (!((mode & DAMAGE_TAKEN_CUT_ON_ABORT) && m_LastOutcome == OUTCOME_ABORTED))
+                continue;
+        }
+        else
+        {
+            i.FiredByHit = true;
+            m_bFiredByHit = true;
+            i.BiggestHit = uiDamage;                        // only a fired hit moves the record
+        }
 
         if (!m_creature->IsAlive() || !m_creature->IsInWorld())
         {
@@ -1085,7 +1155,7 @@ void CreatureEventAI::DamageTaken(Unit* pDoneBy, uint32& uiDamage)
             break;
         }
 
-        switch (mode & ~DAMAGE_TAKEN_COUNT_SELF)
+        switch (mode & DAMAGE_TAKEN_MODE_BITS)
         {
             case DAMAGE_TAKEN_CLAMP:
             {
@@ -1109,18 +1179,33 @@ void CreatureEventAI::DamageTaken(Unit* pDoneBy, uint32& uiDamage)
 
 void CreatureEventAI::SpellHitTarget(Unit* pTarget, SpellEntry const* pSpellEntry)
 {
-    if (m_bEmptyList)
+    if (m_bEmptyList || !pTarget || !pSpellEntry)
         return;
 
     for (auto& i : m_CreatureEventAIList)
     {
-        if (i.Event.event_type == EVENT_T_SPELL_HIT_TARGET)
+        if (i.Event.event_type != EVENT_T_SPELL_HIT_TARGET)
+            continue;
+        if (i.Event.spell_hit_target.spellId && pSpellEntry->Id != i.Event.spell_hit_target.spellId)
+            continue;
+
+        bool wanted = true;
+        switch (i.Event.spell_hit_target.filter)
         {
-            //If spell id matches (or no spell id) & if spell school matches (or no spell school)
-            if (!i.Event.hit_by_spell.spellId || pSpellEntry->Id == i.Event.hit_by_spell.spellId)
-                if (GetSchoolMask(pSpellEntry->School) & i.Event.hit_by_spell.schoolMask)
-                    ProcessEvent(i, pTarget);
+            case SPELL_HIT_TARGET_PLAYER:
+                wanted = pTarget->IsPlayer();
+                break;
+            case SPELL_HIT_TARGET_PLAYER_OR_THEIRS:
+                wanted = pTarget->IsCharmerOrOwnerPlayerOrPlayerItself();
+                break;
+            case SPELL_HIT_TARGET_NOT_SELF:
+                wanted = pTarget != m_creature;
+                break;
+            default:
+                break;
         }
+        if (wanted)
+            ProcessEvent(i, pTarget);
     }
 }
 
@@ -1222,6 +1307,33 @@ void CreatureEventAI::UpdateAI(uint32 const diff)
     }
 }
 
+bool CreatureEventAI::IsChainTimer(CreatureEventAI_Event const& event)
+{
+    return event.event_type == EVENT_T_TIMER_IN_COMBAT && (event.event_flags & EFLAG_SPACED_OR_PRECISE)
+        && !(event.event_flags & EFLAG_REPEATABLE) && event.timer.repeatMin;
+}
+
+void CreatureEventAI::StartChainedTimers(uint32 eventId)
+{
+    if (!m_bHasChain)
+        return;
+
+    for (uint32 index = 0; index < m_CreatureEventAIList.size(); ++index)
+    {
+        CreatureEventAIHolder& holder = m_CreatureEventAIList[index];
+        if (!IsChainTimer(holder.Event) || holder.Event.timer.repeatMin != eventId)
+            continue;
+
+        if (holder.Due)
+            RemoveFromSpacedQueue(index);
+        holder.Armed = true;
+        holder.Enabled = true;
+        holder.UpdateRepeatTimer(m_creature, holder.Event.timer.initialMin, holder.Event.timer.initialMax);
+        if (ServerTrace::On())
+            ServerTrace::EventAITimer(m_creature, holder.Event.event_id, holder.Time, true);
+    }
+}
+
 void CreatureEventAI::ClearSpacedQueues(bool resetConfig)
 {
     for (auto& q : m_SpacedQueues)
@@ -1299,7 +1411,7 @@ void CreatureEventAI::UpdateSpacedEvents(uint32 const diff, bool Combat)
         bool const retrying = !precise && holder.Event.event_type != EVENT_T_TIMER_IN_COMBAT;
         if (retrying && !holder.RetryPending)
             continue;
-        if (!holder.Enabled || holder.Due)
+        if (!holder.Enabled || !holder.Armed || holder.Due)
             continue;
         // an event blocked by the phase mask neither counts down nor pops
         if (holder.Event.event_inverse_phase_mask & (1 << m_Phase))
@@ -1522,7 +1634,7 @@ void CreatureEventAI::OnScriptEventHappened(uint32 uiEvent, uint32 uiData, World
     for (auto& i : m_CreatureEventAIList)
     {
         if (i.Event.event_type == EVENT_T_SCRIPT)
-            if ((i.Event.script_event.eventId == uiEvent) && (i.Event.script_event.data == uiData))
+            if ((i.Event.map_event.eventId == uiEvent) && (i.Event.map_event.data == uiData))
                 ProcessEvent(i, ToUnit(pInvoker));
     }
 }

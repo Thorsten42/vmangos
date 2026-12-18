@@ -27,6 +27,8 @@
 #include "GridNotifiersImpl.h"
 #include "CellImpl.h"
 #include "Utilities/Random.h"
+#include "Creature.h"
+#include "CreatureAI.h"
 #include "Mcm/McmHookCall.h"
 
 bool ChatHandler::HandleGUIDCommand(char* /*args*/)
@@ -2448,6 +2450,11 @@ bool ChatHandler::HandleDamageCommand(char* args)
     // flat melee damage without resistence/etc reduction
     if (!*args)
     {
+        // Apply creature scripting: this path skips DealDamageMods, which is where the school paths below reach DamageTaken
+        if (Creature* targetCreature = target->ToCreature())
+            if (CreatureAI* targetAI = targetCreature->AI())
+                targetAI->DamageTaken(player, damage);
+
         player->DealDamage(target, damage, nullptr, DIRECT_DAMAGE, SPELL_SCHOOL_MASK_NORMAL, nullptr, false);
         if (target != player)
             player->SendAttackStateUpdate(HITINFO_AFFECTS_VICTIM, target, SPELL_SCHOOL_MASK_NORMAL, damage, 0, 0, VICTIMSTATE_NORMAL, 0);

@@ -44,7 +44,7 @@ void CreatureEventAIMgr::LoadCreatureEventAI_Events()
     std::unique_ptr<QueryResult> result = WorldDatabase.Query("SELECT id, creature_id, condition_id, event_type, event_inverse_phase_mask, event_chance, event_flags, "
                           "event_param1, event_param2, event_param3, event_param4, "
                           "action1_script, action2_script, action3_script "
-                          "FROM creature_ai_events");
+                          "FROM creature_ai_events ORDER BY id");   // a creature's rules in id order (an add's death reads the higher phase first)
     if (result)
     {
         BarGoLink bar(result->GetRowCount());
@@ -147,6 +147,7 @@ void CreatureEventAIMgr::LoadCreatureEventAI_Events()
             if (temp.event_flags & EFLAG_WHOLE_SECONDS)
             {
                 bool const timerType = temp.event_type == EVENT_T_TIMER_IN_COMBAT || temp.event_type == EVENT_T_TIMER_OOC || temp.event_type == EVENT_T_TIMER_ALIVE;
+                bool const chain = timerType && CreatureEventAI::IsChainTimer(temp);    // param3 is the id of the event it follows, not a time
                 if (!timerType)
                 {
                     sLog.Out(LOG_DBERROR, LOG_LVL_MINIMAL, "CreatureEventAI: Creature %u has EFLAG_WHOLE_SECONDS (0x200) on event type %u in event %u -- it is for types 0, 1 and 38 (the timers). Removing EFLAG_WHOLE_SECONDS.", temp.creature_id, temp.event_type, i);
@@ -154,7 +155,7 @@ void CreatureEventAIMgr::LoadCreatureEventAI_Events()
                 }
                 // only a drawn pair (min < max) is asked for whole seconds: a fixed time (min == max) is taken as it is
                 else if ((temp.timer.initialMin < temp.timer.initialMax && (temp.timer.initialMin % IN_MILLISECONDS || temp.timer.initialMax % IN_MILLISECONDS))
-                    || (temp.timer.repeatMin < temp.timer.repeatMax && (temp.timer.repeatMin % IN_MILLISECONDS || temp.timer.repeatMax % IN_MILLISECONDS)))
+                    || (!chain && temp.timer.repeatMin < temp.timer.repeatMax && (temp.timer.repeatMin % IN_MILLISECONDS || temp.timer.repeatMax % IN_MILLISECONDS)))
                 {
                     sLog.Out(LOG_DBERROR, LOG_LVL_MINIMAL, "CreatureEventAI: Creature %u has EFLAG_WHOLE_SECONDS (0x200) in event %u with a time that is not a whole second (params %u, %u, %u, %u). Removing EFLAG_WHOLE_SECONDS.", temp.creature_id, i, temp.timer.initialMin, temp.timer.initialMax, temp.timer.repeatMin, temp.timer.repeatMax);
                     temp.event_flags &= ~EFLAG_WHOLE_SECONDS;
@@ -210,7 +211,13 @@ void CreatureEventAIMgr::LoadCreatureEventAI_Events()
                 case EVENT_T_TIMER_OOC:
                     if (temp.timer.initialMax < temp.timer.initialMin)
                         sLog.Out(LOG_DBERROR, LOG_LVL_MINIMAL, "CreatureEventAI:  Creature %u is using timed event(%u) with param2 < param1 (InitialMax < InitialMin). Event will never repeat.", temp.creature_id, i);
-                    if (temp.timer.repeatMax < temp.timer.repeatMin)
+                    // a one-shot spaced or precise timer keeps the id of the event it follows in param3, checked after the load
+                    if (CreatureEventAI::IsChainTimer(temp))
+                    {
+                        if (temp.timer.repeatMax)
+                            sLog.Out(LOG_DBERROR, LOG_LVL_MINIMAL, "CreatureEventAI:  Creature %u is using chained timer event(%u) with param4 (RepeatMax) set. A chained timer has no repeat; param4 is ignored.", temp.creature_id, i);
+                    }
+                    else if (temp.timer.repeatMax < temp.timer.repeatMin)
                         sLog.Out(LOG_DBERROR, LOG_LVL_MINIMAL, "CreatureEventAI:  Creature %u is using repeatable event(%u) with param4 < param3 (RepeatMax < RepeatMin). Event will never repeat.", temp.creature_id, i);
                     break;
                 case EVENT_T_TIMER_ALIVE:
@@ -253,16 +260,41 @@ void CreatureEventAIMgr::LoadCreatureEventAI_Events()
                         sLog.Out(LOG_DBERROR, LOG_LVL_MINIMAL, "CreatureEventAI:  Creature %u has health percent %u > 100 (param1) in event %u.", temp.creature_id, temp.damage_taken.percent, i);
                         continue;
                     }
-                    if ((temp.damage_taken.mode & ~DAMAGE_TAKEN_COUNT_SELF) >= DAMAGE_TAKEN_MODE_MAX)
+                    // param2: the mode (low byte), the options 0x100-0x800, the minimum hit (high 16 bits); the bits 0x1000-0xFFFF are not used
+                    if ((temp.damage_taken.mode & DAMAGE_TAKEN_MODE_BITS) >= DAMAGE_TAKEN_MODE_MAX || (temp.damage_taken.mode & 0xFFFF & ~(DAMAGE_TAKEN_MODE_BITS | DAMAGE_TAKEN_OPTION_MASK)))
                     {
                         sLog.Out(LOG_DBERROR, LOG_LVL_MINIMAL, "CreatureEventAI:  Creature %u has unknown damage taken mode (param2 = %u) in event %u.", temp.creature_id, temp.damage_taken.mode, i);
                         continue;
                     }
+                    if ((temp.damage_taken.mode & DAMAGE_TAKEN_CUT_ON_ABORT) &&
+                        (!(temp.event_flags & EFLAG_CHECK_RESULT) || !(temp.damage_taken.mode & DAMAGE_TAKEN_MODE_BITS)))
+                    {
+                        sLog.Out(LOG_DBERROR, LOG_LVL_MINIMAL, "CreatureEventAI:  Creature %u has DAMAGE_TAKEN_CUT_ON_ABORT (param2 = %u) in event %u without EFLAG_CHECK_RESULT or with mode REACT: the bit is removed.", temp.creature_id, temp.damage_taken.mode, i);
+                        temp.damage_taken.mode &= ~uint32(DAMAGE_TAKEN_CUT_ON_ABORT);
+                    }
+                    if ((temp.damage_taken.mode & DAMAGE_TAKEN_STRICT) && !temp.damage_taken.percent)
+                    {
+                        sLog.Out(LOG_DBERROR, LOG_LVL_MINIMAL, "CreatureEventAI:  Creature %u has DAMAGE_TAKEN_STRICT (param2 = %u) in event %u with percent 0 (it could never fire): the bit is removed.", temp.creature_id, temp.damage_taken.mode, i);
+                        temp.damage_taken.mode &= ~uint32(DAMAGE_TAKEN_STRICT);
+                    }
                     if (temp.damage_taken.repeatMax < temp.damage_taken.repeatMin)
                         sLog.Out(LOG_DBERROR, LOG_LVL_MINIMAL, "CreatureEventAI:  Creature %u is using repeatable event(%u) with param4 < param3 (RepeatMax < RepeatMin). Event will never repeat.", temp.creature_id, i);
                     break;
-                case EVENT_T_HIT_BY_SPELL:
                 case EVENT_T_SPELL_HIT_TARGET:
+                    if (temp.spell_hit_target.spellId && !sSpellMgr.GetSpellEntry(temp.spell_hit_target.spellId))
+                    {
+                        sLog.Out(LOG_DBERROR, LOG_LVL_MINIMAL, "CreatureEventAI:  Creature %u has nonexistent SpellID(%u) defined in event %u.", temp.creature_id, temp.spell_hit_target.spellId, i);
+                        continue;
+                    }
+                    if (temp.spell_hit_target.filter >= SPELL_HIT_TARGET_FILTER_MAX)
+                    {
+                        sLog.Out(LOG_DBERROR, LOG_LVL_MINIMAL, "CreatureEventAI:  Creature %u has unknown filter (param2 = %u) of the unit hit in event %u.", temp.creature_id, temp.spell_hit_target.filter, i);
+                        continue;
+                    }
+                    if (temp.spell_hit_target.repeatMax < temp.spell_hit_target.repeatMin)
+                        sLog.Out(LOG_DBERROR, LOG_LVL_MINIMAL, "CreatureEventAI:  Creature %u is using repeatable event(%u) with param4 < param3 (RepeatMax < RepeatMin). Event will never repeat.", temp.creature_id, i);
+                    break;
+                case EVENT_T_HIT_BY_SPELL:
                     if (temp.hit_by_spell.spellId)
                     {
                         SpellEntry const* pSpell = sSpellMgr.GetSpellEntry(temp.hit_by_spell.spellId);
@@ -300,6 +332,12 @@ void CreatureEventAIMgr::LoadCreatureEventAI_Events()
                         sLog.Out(LOG_DBERROR, LOG_LVL_MINIMAL, "CreatureEventAI:  Creature %u is using repeatable event(%u) with param4 < param3 (RepeatMax < RepeatMin). Event will never repeat.", temp.creature_id, i);
                     break;
                 case EVENT_T_SPAWNED:
+                    // param1 0 = creation and respawn, 1 = creation only, 2 = respawn only
+                    if (temp.raw.param1 > 2)
+                    {
+                        sLog.Out(LOG_DBERROR, LOG_LVL_MINIMAL, "CreatureEventAI:  Creature %u has invalid mode (%u) in param1 of EVENT_T_SPAWNED, event %u (0 both, 1 creation only, 2 respawn only).", temp.creature_id, temp.raw.param1, i);
+                        continue;
+                    }
                     break;
                 case EVENT_T_FRIENDLY_HP:
                     if (temp.friendly_hp.repeatMax < temp.friendly_hp.repeatMin)
@@ -482,6 +520,32 @@ void CreatureEventAIMgr::LoadCreatureEventAI_Events()
 
         sLog.Out(LOG_BASIC, LOG_LVL_MINIMAL, "");
         sLog.Out(LOG_BASIC, LOG_LVL_MINIMAL, ">> Loaded %u CreatureEventAI events.", Count);
+
+        // a chained timer (non-repeatable spaced or precise, event_param3 = the event it follows) follows an event of its own creature
+        for (auto& entry : m_CreatureEventAI_Event_Map)
+        {
+            CreatureEventAI_Event_Vec& events = entry.second;
+            for (auto itr = events.begin(); itr != events.end();)
+            {
+                bool bad = false;
+                if (CreatureEventAI::IsChainTimer(*itr))
+                {
+                    bool found = false;
+                    for (auto const& other : events)
+                        if (other.event_id == itr->timer.repeatMin && &other != &*itr)
+                            found = true;
+                    if (!found)
+                    {
+                        sLog.Out(LOG_DBERROR, LOG_LVL_MINIMAL, "CreatureEventAI: Creature %u event %u is a chained timer after event %u (param3), but that is no event of this creature, skipped.", itr->creature_id, itr->event_id, itr->timer.repeatMin);
+                        bad = true;
+                    }
+                }
+                if (bad)
+                    itr = events.erase(itr);
+                else
+                    ++itr;
+            }
+        }
     }
     else
     {

@@ -39,6 +39,7 @@
 #include "SpellModifier.h"
 #include "ObjectAccessor.h"
 #include "CreatureAI.h"
+#include "CreatureEventAI.h"
 #include "GameObjectAI.h"
 #include "TemporarySummon.h"
 #include "Formulas.h"
@@ -8531,7 +8532,17 @@ uint32 Unit::GetCreatePowers(Powers power) const
 
 void Unit::AddToWorld()
 {
+    bool const wasInWorld = IsInWorld();
+
     Object::AddToWorld();
+
+    // An AI made before the unit entered the map (a summon) hears it here, ahead of the instant AI notify below:
+    // that one can start an aggro on sight, and a SPAWNED rule must have run before the AGGRO rule wakes it.
+    // Not a virtual of CreatureAI: that would move the vtable of every AI.
+    if (!wasInWorld && GetTypeId() == TYPEID_UNIT)
+        if (CreatureEventAI* eventAI = dynamic_cast<CreatureEventAI*>(AI()))
+            eventAI->OnAddToWorld();
+
     ScheduleAINotify(0);
 
     if (sWorld.getConfig(CONFIG_UINT32_SPELL_PROC_DELAY))
