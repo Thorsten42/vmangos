@@ -41,7 +41,6 @@ struct boss_lorekeeperpolkeltAI : public ScriptedAI
     }
 
     uint32 VolatileInfection_Timer;
-    uint32 Darkplague_Timer;
     uint32 CorrosiveAcid_Timer;
     uint32 NoxiousCatalyst_Timer;
 

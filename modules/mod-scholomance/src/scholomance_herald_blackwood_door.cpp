@@ -1,5 +1,4 @@
-// The Brazier of the Herald, Lord Blackwood and the Viewing Room door, taken out of instance_scholomance.cpp:
-// they go to mod-scholomance and their rows, while the instance stayed in the core until AM2 (trt A23 second pass, AM1).
+// The Brazier of the Herald, Lord Blackwood and the Viewing Room door.
 #include "scriptPCH.h"
 #include "scholomance.h"
 

@@ -61,6 +61,9 @@ struct boss_darkmaster_gandlingAI : public ScriptedAI
     {
         m_pInstance = (ScriptedInstance*)pCreature->GetInstanceData();
         Reset();
+        // Said here even when the summon is not yet in the map (TemporarySummon::Summon runs AIM_Initialize before
+        // Map::Add): the yell visits the cells around his position on his map, both set by Creature::Create, and
+        // reaches every player's camera in range.
         DoScriptText(SAY_GANDLING_SPAWN, m_creature);
         // display Christmas Hat Gandling during Feast of Winter Veil
         if (sGameEventMgr.IsActiveEvent(2))
@@ -156,11 +159,16 @@ struct boss_darkmaster_gandlingAI : public ScriptedAI
 
                     if (target->IsAlive())
                     {
+                        // The six points stand 0.25 yd over their room's floor (`.gps` FloorZ): the client drops the
+                        // player that little, where a point under the floor drops him through it into the room below.
+                        // The guards' Z stay: the server sets a creature where it is told and its chase path is on
+                        // the navmesh, no client fall.
                         switch (urand(0, 5))
                         {
                             case 0: // Pokelt
-                                DoTeleportPlayer(target, 250.0696f, 0.3921f, 84.8408f, 3.149f);
-                                m_pInstance->SetData(TYPE_BONEMINION0, IN_PROGRESS);
+                                DoTeleportPlayer(target, 250.0696f, 0.3921f, 85.0908f, 3.149f);
+                                if (m_pInstance)
+                                    m_pInstance->SetData(TYPE_BONEMINION0, IN_PROGRESS);
                                 if (Creature* Summoned = m_creature->SummonCreature(30000, 229.229f, 5.39118f, 85.2283f, 0.0961165f, TEMPSUMMON_TIMED_DESPAWN_OUT_OF_COMBAT, 15000))
                                 {
                                     Summoned->SetInCombatWith(target);
@@ -181,8 +189,9 @@ struct boss_darkmaster_gandlingAI : public ScriptedAI
                                 }
                                 break;
                             case 1: // Theolen
-                                DoTeleportPlayer(target, 181.4220f, -91.9481f, 84.8410f, 1.608f);
-                                m_pInstance->SetData(TYPE_BONEMINION1, IN_PROGRESS);
+                                DoTeleportPlayer(target, 181.4220f, -91.9481f, 85.4783f, 1.608f);
+                                if (m_pInstance)
+                                    m_pInstance->SetData(TYPE_BONEMINION1, IN_PROGRESS);
                                 if (Creature* Summoned = m_creature->SummonCreature(30001, 186.217f, -50.0985f, 85.2283f, 4.75432f, TEMPSUMMON_TIMED_DESPAWN_OUT_OF_COMBAT, 15000))
                                 {
                                     Summoned->SetInCombatWith(target);
@@ -209,8 +218,9 @@ struct boss_darkmaster_gandlingAI : public ScriptedAI
                                 }
                                 break;
                             case 2: // Malicia
-                                DoTeleportPlayer(target, 95.1547f, -1.8173f, 85.2289f, 0.043f);
-                                m_pInstance->SetData(TYPE_BONEMINION2, IN_PROGRESS);
+                                DoTeleportPlayer(target, 95.1547f, -1.8173f, 85.6264f, 0.043f);
+                                if (m_pInstance)
+                                    m_pInstance->SetData(TYPE_BONEMINION2, IN_PROGRESS);
                                 if (Creature* Summoned = m_creature->SummonCreature(30002, 128.205f, 5.00569f, 85.2283f, 3.09949f, TEMPSUMMON_TIMED_DESPAWN_OUT_OF_COMBAT, 15000))
                                 {
                                     Summoned->SetInCombatWith(target);
@@ -231,8 +241,9 @@ struct boss_darkmaster_gandlingAI : public ScriptedAI
                                 }
                                 break;
                             case 3: // Illucia
-                                DoTeleportPlayer(target, 250.0696f, 0.3921f, 72.6722f, 3.149f);
-                                m_pInstance->SetData(TYPE_BONEMINION3, IN_PROGRESS);
+                                DoTeleportPlayer(target, 250.0696f, 0.3921f, 72.9146f, 3.149f);
+                                if (m_pInstance)
+                                    m_pInstance->SetData(TYPE_BONEMINION3, IN_PROGRESS);
                                 if (Creature* Summoned = m_creature->SummonCreature(30003, 235.598f, 0.588147f, 72.6727f, 2.92513f, TEMPSUMMON_TIMED_DESPAWN_OUT_OF_COMBAT, 15000))
                                 {
                                     Summoned->SetInCombatWith(target);
@@ -253,8 +264,9 @@ struct boss_darkmaster_gandlingAI : public ScriptedAI
                                 }
                                 break;
                             case 4: // Alexei
-                                DoTeleportPlayer(target, 181.4220f, -91.9481f, 70.7734f, 1.608f);
-                                m_pInstance->SetData(TYPE_BONEMINION4, IN_PROGRESS);
+                                DoTeleportPlayer(target, 181.4220f, -91.9481f, 71.0234f, 1.608f);
+                                if (m_pInstance)
+                                    m_pInstance->SetData(TYPE_BONEMINION4, IN_PROGRESS);
                                 if (Creature* Summoned = m_creature->SummonCreature(30004, 170.96f, -56.9603f, 75.3971f, 3.75058f, TEMPSUMMON_TIMED_DESPAWN_OUT_OF_COMBAT, 15000))
                                 {
                                     Summoned->SetInCombatWith(target);
@@ -281,8 +293,9 @@ struct boss_darkmaster_gandlingAI : public ScriptedAI
                                 }
                                 break;
                             case 5: // Voracien
-                                DoTeleportPlayer(target, 106.1541f, -1.8994f, 75.3663f, 0.043f);
-                                m_pInstance->SetData(TYPE_BONEMINION5, IN_PROGRESS);
+                                DoTeleportPlayer(target, 106.1541f, -1.8994f, 75.6164f, 0.043f);
+                                if (m_pInstance)
+                                    m_pInstance->SetData(TYPE_BONEMINION5, IN_PROGRESS);
                                 if (Creature* Summoned = m_creature->SummonCreature(30005, 138.599f, 4.62909f, 75.397f, 0.065487f, TEMPSUMMON_TIMED_DESPAWN_OUT_OF_COMBAT, 10000))
                                 {
                                     Summoned->SetInCombatWith(target);
@@ -304,6 +317,14 @@ struct boss_darkmaster_gandlingAI : public ScriptedAI
                                 break;
                         }
                     }
+                    Teleport_Timer = urand(20000, 35000);
+                }
+                else
+                {
+                    // The portal's target left the map in the 2 s (logout, hearth, a port out): no port this
+                    // time, and the next portal on the same 20-35 s as after a port.
+                    ShadowPortalTargetGUID = 0;
+                    bShadowPortalCasted = false;
                     Teleport_Timer = urand(20000, 35000);
                 }
             }

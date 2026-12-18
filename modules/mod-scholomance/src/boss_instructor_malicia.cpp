@@ -47,7 +47,6 @@ struct boss_instructormaliciaAI : public ScriptedAI
     uint32 Renew_Timer;
     uint32 HealingTouch_Timer;
     uint32 FlashCounter;
-    uint32 TouchCounter;
 
     void Reset() override
     {
@@ -57,7 +56,6 @@ struct boss_instructormaliciaAI : public ScriptedAI
         Renew_Timer = 15000;
         HealingTouch_Timer = 25000;
         FlashCounter = 0;
-        TouchCounter = 0;
     }
 
     void JustDied(Unit *killer) override
@@ -101,18 +99,21 @@ struct boss_instructormaliciaAI : public ScriptedAI
         //FlashHeal_Timer
         if (FlashHeal_Timer < diff)
         {
-            DoCastSpellIfCan(m_creature, SPELL_FLASHHEAL);
-
-            //5 Flashheals will be casted
-            if (FlashCounter < 2)
+            // Three Flash Heals, 5 s apart, then 30 s. A heal counts only when its cast started: one due while her own
+            // Healing Touch (3.5 s) or Corruption is casting fails with CAST_FAIL_IS_CASTING, and the timer stays run out,
+            // so it is tried again on the next update.
+            if (DoCastSpellIfCan(m_creature, SPELL_FLASHHEAL) == CAST_OK)
             {
-                FlashHeal_Timer = 5000;
-                ++FlashCounter;
-            }
-            else
-            {
-                FlashCounter = 0;
-                FlashHeal_Timer = 30000;
+                if (FlashCounter < 2)
+                {
+                    FlashHeal_Timer = 5000;
+                    ++FlashCounter;
+                }
+                else
+                {
+                    FlashCounter = 0;
+                    FlashHeal_Timer = 30000;
+                }
             }
         }
         else FlashHeal_Timer -= diff;
@@ -120,19 +121,10 @@ struct boss_instructormaliciaAI : public ScriptedAI
         //HealingTouch_Timer
         if (HealingTouch_Timer < diff)
         {
-            DoCastSpellIfCan(m_creature, SPELL_HEALINGTOUCH);
-
-            //3 Healingtouchs will be casted
-            if (HealingTouch_Timer < 2)
-            {
-                HealingTouch_Timer = 5500;
-                ++TouchCounter;
-            }
-            else
-            {
-                TouchCounter = 0;
+            // One Healing Touch every 30 s. Re-armed only when the cast started: behind a Renew cast in the same
+            // update it fails with CAST_FAIL_IS_CASTING and is tried again on the next update.
+            if (DoCastSpellIfCan(m_creature, SPELL_HEALINGTOUCH) == CAST_OK)
                 HealingTouch_Timer = 30000;
-            }
         }
         else HealingTouch_Timer -= diff;
 

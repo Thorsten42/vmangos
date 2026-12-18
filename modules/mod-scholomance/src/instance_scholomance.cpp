@@ -61,6 +61,8 @@ struct instance_scholomance : public ScriptedInstance
     {
         memset(&m_auiEncounter, 0, sizeof(m_auiEncounter));
 
+        m_uiVectusGUID = 0;                                 // GetData64 can be asked before they are created
+        m_uiMardukeGUID = 0;
         m_uiGateKirtonosGUID = 0;
         m_uiGateGandlingGUID = 0;
         m_uiGateMiliciaGUID = 0;
@@ -161,6 +163,9 @@ struct instance_scholomance : public ScriptedInstance
                 if (GameObject* pGo = instance->GetGameObject(m_uiGateKirtonosGUID))
                     if (pGo->GetGoState() != GO_STATE_ACTIVE) // ferm�e
                         DoUseDoorOrButton(m_uiGateKirtonosGUID);
+                // His death is saved: after a reload the brazier stays refused, as it is in the session
+                // (slot 7 IN_PROGRESS, which Load turns back to NOT_STARTED).
+                SetData(TYPE_KIRTONOS, DONE);
                 break;
         }
     }
@@ -357,7 +362,9 @@ struct instance_scholomance : public ScriptedInstance
         for (uint32 & i : m_auiEncounter)
         {
             loadStream >> i;
-            if (i == IN_PROGRESS)
+            // A FAIL saved by a later DONE (a Risen Guard's death, the door) is an attempt that ended, not a
+            // state to keep: Gandling's slot left at FAIL would never read SPECIAL again.
+            if (i == IN_PROGRESS || i == FAIL)
                 i = NOT_STARTED;
         }
         SummonGandlingIfPossible();

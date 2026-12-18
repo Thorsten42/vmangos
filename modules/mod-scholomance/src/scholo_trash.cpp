@@ -167,8 +167,9 @@ struct npc_spectral_projectionAI : public ScriptedAI
         {
             // hack life leech effect
             pUnitCaster->SetHealth(pUnitCaster->GetHealth() + 1000.0f);
-            // remove from world, or projections will respawn 
-            m_creature->RemoveFromWorld();
+            // The projection is a guardian (17653, effect 42): unsummoned, it leaves its Tutor's guardian list
+            // and the map at its safe point, and never respawns.
+            m_creature->DespawnOrUnsummon();
         }
     }
 };
