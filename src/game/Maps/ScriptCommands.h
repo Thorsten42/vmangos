@@ -396,6 +396,7 @@ enum CastFlags
     CF_ONLY_IN_MELEE          = 0x040,                     // Only casts if the creature is in melee range of the target
     CF_NOT_IN_MELEE           = 0x080,                     // Only casts if the creature is not in melee range of the target
     CF_TARGET_CASTING         = 0x100,                     // Only casts if the target is currently casting a spell
+    CF_IGNORE_LOS             = 0x200,                     // the AI cast checks (CreatureAI::DoCastSpellIfCan) skip the line of sight and behind-target tests
     CF_IGNORE_HARDCORE_TARGETS = 0x400,                    // TortoiseWoW: charm spells are not cast on hardcore characters
 };
 

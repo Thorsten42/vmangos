@@ -197,7 +197,7 @@ SpellCastResult CreatureAI::DoCastSpellIfCanImpl(Unit* pTarget, uint32 uiSpell, 
     // The AI's own checks (overridable by module AIs) run before the creature's cast path, unless the cast is forced.
     if (!(uiCastFlags & CF_FORCE_CAST))
     {
-        SpellCastResult const castResult = CanCastSpell(pTarget, pSpell, (uiCastFlags & CF_TRIGGERED) != 0);
+        SpellCastResult const castResult = CanCastSpell(pTarget, pSpell, (uiCastFlags & CF_TRIGGERED) != 0, (uiCastFlags & CF_IGNORE_LOS) != 0);
         if (castResult != SPELL_CAST_OK)
             return castResult;
     }
