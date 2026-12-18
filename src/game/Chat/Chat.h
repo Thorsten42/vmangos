@@ -697,6 +697,7 @@ class ChatHandler
         bool HandleNpcSummonCommand(char* args);
         bool HandleNpcAddVendorItemCommand(char* args);
         bool HandleNpcAIInfoCommand(char* args);
+        bool HandleNpcNearCommand(char* args);
         bool HandleNpcAllowMovementCommand(char* args);
         bool HandleNpcAllowAttackCommand(char* args);
         bool HandleNpcSetEntryCommand(char* args);

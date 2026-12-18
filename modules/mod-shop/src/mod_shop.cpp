@@ -6,6 +6,11 @@
 #include "Chat.h"
 #include "WorldSession.h"
 #include "Config/Config.h"
+#include "AccountMgr.h"
+#include "ObjectAccessor.h"
+#include "ObjectMgr.h"
+#include <climits>
+#include <memory>
 
 #include <cstdio>
 #include <map>
@@ -156,6 +161,124 @@ namespace
         return true;
     }
 
+    // an account id from a name argument (any case); 0 when the name is empty or unknown
+    uint32 AccountFromName(char* name, std::string& normalized)
+    {
+        if (!name || !*name)
+            return 0;
+        normalized = name;
+        for (char& c : normalized)
+            c = char(toupper((unsigned char)c));
+        return sAccountMgr.GetId(normalized);
+    }
+
+    // .balance <account> [coins]: shows the shop coins of an account, or adds coins (negative removes)
+    bool HandleBalance(ChatHandler* handler, char* args)
+    {
+        char* name = args ? strtok(args, " ") : nullptr;
+        char* amountText = name ? strtok(nullptr, " ") : nullptr;
+        if (!name)
+            return false;
+        std::string accountName;
+        uint32 const account = AccountFromName(name, accountName);
+        if (!account)
+        {
+            handler->PSendSysMessage("Account %s does not exist.", name);
+            return false;
+        }
+        int32 const coinsArg = amountText ? int32(atoi(amountText)) : 0;
+        int64 const current = Coins(account);
+        if (!coinsArg)
+        {
+            handler->PSendSysMessage("Current coins on account %s is : %i", accountName.c_str(), int32(current));
+            return true;
+        }
+        int64 const updated = current + coinsArg;
+        if (updated < 0 || updated > INT_MAX)
+        {
+            handler->PSendSysMessage("Can't go below zero, the current balance is %i.", int32(current));
+            return false;
+        }
+        LoginDatabase.PExecute("UPDATE `shop_coins` SET `coins`=`coins`+%i WHERE `id`=%u", coinsArg, account);
+        handler->PSendSysMessage("You've successfully added %i coins to %s.", coinsArg, accountName.c_str());
+        handler->PSendSysMessage("Account %s now has %i coins.", accountName.c_str(), int32(updated));
+        return true;
+    }
+
+    // .shop log [account]: the purchase history of an account (the selected player's when no name is given); refunds inside 48 h are plain,
+    // older ones red, refunded ones blue
+    bool HandleShopLog(ChatHandler* handler, char* args)
+    {
+        uint32 account = 0;
+        std::string accountName;
+        char* name = args ? strtok(args, " ") : nullptr;
+        if (!name)
+        {
+            Player* self = handler->GetSession() ? handler->GetSession()->GetPlayer() : nullptr;
+            Player* selected = self ? ObjectAccessor::FindPlayer(self->GetSelectionGuid()) : nullptr;
+            if (!selected || !selected->GetSession())
+                return false;
+            account = selected->GetSession()->GetAccountId();
+            accountName = selected->GetSession()->GetUsername();
+        }
+        else
+        {
+            account = AccountFromName(name, accountName);
+            if (!account)
+            {
+                handler->PSendSysMessage("Account %s does not exist.", name);
+                return false;
+            }
+        }
+        handler->PSendSysMessage("Current tokens on accouns %s : %i", accountName.c_str(), int32(Coins(account)));
+        handler->PSendSysMessage("Payment history for account %s", accountName.c_str());
+        std::unique_ptr<QueryResult> result(LoginDatabase.PQuery("SELECT `id`, `time`, `guid`, `item`, `price`, `refunded`, FROM_UNIXTIME(`time`) FROM `shop_logs` WHERE `account` = %u AND (`realm_id` = %u OR `realm_id` = 0) ORDER BY `time` ASC",
+            account, uint32(sConfig.GetIntDefault("RealmID", 1))));
+        if (!result)
+        {
+            handler->PSendSysMessage("No payment history for account %s (ID: %u)", accountName.c_str(), account);
+            return false;
+        }
+        time_t const now = time(nullptr);
+        uint32 const refundWindow = HOUR * 48;
+        do
+        {
+            Field* fields = result->Fetch();
+            uint32 const id = fields[0].GetUInt32();
+            time_t const when = time_t(fields[1].GetUInt32());
+            uint32 const guid = fields[2].GetUInt32();
+            bool const refunded = fields[5].GetUInt32() != 0;
+            std::string charName = "Unknown";
+            if (PlayerCacheData const* cached = sObjectMgr.GetPlayerDataByGUID(guid))
+                charName = cached->sName;
+            char const* color = refunded ? "|cff0cbecf" : (now - refundWindow > when ? "|cffb81d0f" : "");
+            handler->PSendSysMessage("%s%s | (ID %u) | %s (GUID:%u) spent %u tokens on item %u %s%s", color, fields[6].GetString(),
+                id, charName.c_str(), guid, fields[4].GetUInt32(), fields[3].GetUInt32(), refunded ? "([REFUNDED])" : "", *color ? "|r" : "");
+        } while (result->NextRow());
+        return true;
+    }
+
+    // .shop refund <id>: marks a purchase refunded; the items and the balance are left to the game master
+    bool HandleShopRefund(ChatHandler* handler, char* args)
+    {
+        uint32 const shopId = (args && *args) ? uint32(strtoul(args, nullptr, 10)) : 1;
+        std::unique_ptr<QueryResult> result(LoginDatabase.PQuery("SELECT `guid`, `refunded` FROM `shop_logs` WHERE `id` = %u", shopId));
+        if (!result)
+        {
+            handler->SendSysMessage("Could not find shop entry for given ID.");
+            return false;
+        }
+        Field* fields = result->Fetch();
+        if (fields[1].GetUInt32())
+        {
+            handler->PSendSysMessage("ID %u is already refunded.", shopId);
+            return false;
+        }
+        LoginDatabase.PExecute("UPDATE `shop_logs` SET `refunded` = 1 WHERE `id` = %u", shopId);
+        handler->PSendSysMessage("Shop ID %u for player %u marked as refunded. Do not forget to remove items or restore balance if applicable.", shopId, fields[0].GetUInt32());
+        return true;
+    }
+
     ChatCommand Row(char const* name, uint8 sec, bool console, bool (*fn)(ChatHandler*, char*), char const* help)
     {
         ChatCommand c(name, sec, console, nullptr, help, nullptr);
@@ -214,9 +337,16 @@ namespace
         ModShopCommands() : CommandScript("mod-shop_commands") {}
         std::vector<ChatCommand> GetCommands() const override
         {
-            static ChatCommand sub[] = { Row("reload", SEC_ADMINISTRATOR, true, &HandleReload, "Syntax: .shop reload"), End() };
+            static ChatCommand sub[] =
+            {
+                Row("reload", SEC_ADMINISTRATOR, true, &HandleReload, "Syntax: .shop reload"),
+                Row("log", SEC_DEVELOPER, false, &HandleShopLog, "Syntax: .shop log [$account]\nThe purchase history of an account, or of the selected player's account."),
+                Row("refund", SEC_DEVELOPER, false, &HandleShopRefund, "Syntax: .shop refund $id\nMarks a purchase of the log as refunded."),
+                End()
+            };
             static ChatCommand top[] = { ChatCommand("shop", SEC_ADMINISTRATOR, true, nullptr, "", sub), End() };
-            return { top[0] };
+            static ChatCommand balance[] = { Row("balance", SEC_DEVELOPER, true, &HandleBalance, "Syntax: .balance $account [$coins]\nThe shop coins of an account; with an amount adds it (negative removes)."), End() };
+            return { top[0], balance[0] };
         }
     };
 }

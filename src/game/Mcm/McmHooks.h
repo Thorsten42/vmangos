@@ -93,6 +93,7 @@ enum McmHookId : std::uint32_t
     MCM_HOOK_CHAR_ENUM_FLAGS = 58,          // the character list: the character flags of one entry before they are sent (McmHookCharEnumFlags)
     MCM_HOOK_UNIT_ATTACK_OUTCOME = 59,      // notification: Unit::ProcSkillsAndReactives, a melee or ranged attack was a crit, parry, dodge or block, after the core's reactive states (McmHookUnitAttackOutcome)
     MCM_HOOK_BG_PREMATURE_WINNER = 60,      // BattleGround::Update: the winner when the premature finish timer of a battleground runs out (McmHookBgPrematureWinner)
+    MCM_HOOK_LAB_ENCOUNTER = 61,            // module to module: the lab module's .lab instance done asks every WorldScript whether a map's instance data offers an encounter (phase 0) and tells it the encounter is done (phase 1) (McmHookLabEncounter); the core never fires it
     MCM_HOOK_COUNT
 };
 
@@ -613,6 +614,15 @@ struct McmHookUnitAttackOutcome : McmHookArgs
     std::uint32_t is_victim;        // 1 = unit was attacked, 0 = unit attacked
     std::uint32_t att_type;         // WeaponAttackType
     std::uint32_t spell_id;         // the attack's spell, 0 for a white swing
+};
+
+struct McmHookLabEncounter : McmHookArgs
+{
+    void* map;                      // Map*: the map the game master stands on
+    void* gm;                       // Player*: the game master who typed the command
+    std::uint32_t type;             // the instance data slot
+    std::uint32_t phase;            // 0 = is the encounter offered, 1 = the slot was set DONE, run what the real fight leaves behind
+    std::uint32_t offered;          // phase 0, out: 1 = this instance data lets the lab mark the slot DONE
 };
 
 struct McmHookBgPrematureWinner : McmHookArgs

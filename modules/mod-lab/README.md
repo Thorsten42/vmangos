@@ -61,7 +61,8 @@ The lab module of the TWoW core has more commands. This table is what the vmango
 | `.lab pick force` | yes | |
 | `.trace on`, `off`, `status`, `mark`, `state`, `scene`, `clear`, `at` | yes | the server trace; needs the core's trace seam (`ServerTrace.h`) |
 | `.lab castfail`, `.lab loot`, `.lab walk` | yes | |
-| `.lab instance done`, `.lab victor kills`, `.lab selector` | no | the core has no seam for them |
+| `.lab instance done $slot` | yes | through `MCM_HOOK_LAB_ENCOUNTER` (module to module); answered by the rows instance data (mod-tortoise-db-scripts, `instance_hook_script` event 5) |
+| `.lab victor kills`, `.lab selector` | no | the core has no seam for them |
 
 ## Layout
 

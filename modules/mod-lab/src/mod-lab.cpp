@@ -16,6 +16,9 @@
 #include "Log.h"
 #include "lab_trace.h"
 #include "Map.h"
+#include "InstanceData.h"
+#include "AI/ScriptedInstance.h"
+#include "Mcm/McmHooks.h"
 #include "Creature.h"
 #include "CreatureAI.h"
 #include "MoveSplineInit.h"
@@ -183,6 +186,7 @@ struct LabCommandAccess
     static bool HandleLabCastFailCommand(ChatHandler& ch, char* args);
     static bool HandleLabWalkCommand(ChatHandler& ch, char* args);
     static bool HandleLabLootCommand(ChatHandler& ch, char* args);
+    static bool HandleLabInstanceDoneCommand(ChatHandler& ch, char* args);
 
     static bool LabRollList(ChatHandler* ch, char*)
     {
@@ -473,6 +477,49 @@ bool LabCommandAccess::HandleLabWalkCommand(ChatHandler& ch, char* args)
     return true;
 }
 
+// .lab instance done <slot>: marks an encounter of the map's instance data DONE through its own SetData, so every DONE branch
+// runs, then lets the instance data run what the real fight leaves behind. Whether a slot is offered is the instance data's say,
+// asked through MCM_HOOK_LAB_ENCOUNTER.
+bool LabCommandAccess::HandleLabInstanceDoneCommand(ChatHandler& ch, char* args)
+{
+    Player* const player = ch.GetSession() ? ch.GetSession()->GetPlayer() : nullptr;
+    if (!player)
+        return false;
+    InstanceData* const data = player->GetMap() ? player->GetMap()->GetInstanceData() : nullptr;
+    if (!data)
+    {
+        ch.SendSysMessage("This map has no instance data.");
+        ch.SetSentErrorMessage(true);
+        return false;
+    }
+    uint32 type;
+    if (!ch.ExtractUInt32(&args, type))
+        return false;
+
+    McmHookLabEncounter hook;
+    hook.size = sizeof(hook);
+    hook.id = MCM_HOOK_LAB_ENCOUNTER;
+    hook.map = player->GetMap();
+    hook.gm = player;
+    hook.type = type;
+    hook.phase = 0;
+    hook.offered = 0;
+    ScriptRegistry<WorldScript>::ForEach([&](WorldScript* script) { script->OnMcmHook(hook.id, &hook); });
+    if (!hook.offered)
+    {
+        // the map says which side refuses: a rows world has no event 5 row for (map, type), a module's data refuses by its own list
+        ch.PSendSysMessage("This instance does not offer .lab instance done for type %u (map %u, instance data %s).", type, player->GetMapId(), typeid(*data).name());
+        ch.SetSentErrorMessage(true);
+        return false;
+    }
+    uint32 const oldState = data->GetData(type);
+    data->SetData(type, DONE);
+    hook.phase = 1;
+    ScriptRegistry<WorldScript>::ForEach([&](WorldScript* script) { script->OnMcmHook(hook.id, &hook); });
+    ch.PSendSysMessage("Instance encounter %u: state %u -> %u (DONE).", type, oldState, data->GetData(type));
+    return true;
+}
+
 bool LabCommandAccess::HandleLabLootCommand(ChatHandler& ch, char* /*args*/)
 {
     Creature* c = ch.GetSelectedCreature();
@@ -551,8 +598,14 @@ namespace
                 Row("at", SEC_DEVELOPER, false, &LabCommandAccess::Thunk<&LabCommandAccess::HandleTraceAtCommand>, "Syntax: .trace at creature|creature_entry|gameobject|gameobject_entry $n [dist=$yd]\nTeleports you next to the live object, else to its DB spawn."),
                 End()
             };
+            static ChatCommand labInstanceTable[] =
+            {
+                Row("done", SEC_ADMINISTRATOR, false, &LabCommandAccess::Thunk<&LabCommandAccess::HandleLabInstanceDoneCommand>, "Syntax: .lab instance done $slot\nMarks the instance data slot DONE through the script's own SetData (doors, the next bosses' spawn conditions), then runs what the real fight leaves behind. Refused where the instance data does not offer the slot."),
+                End()
+            };
             static ChatCommand labTable[] =
             {
+                Row("instance", SEC_ADMINISTRATOR, true, nullptr, "Syntax: .lab instance done $slot", labInstanceTable),
                 Row("roll", SEC_ADMINISTRATOR, true, nullptr, "Syntax: .lab roll force|list|clear", rollTable),
                 Row("pick", SEC_ADMINISTRATOR, true, nullptr, "Syntax: .lab pick force $entry $player [$uses]", pickTable),
                 Row("castfail", SEC_ADMINISTRATOR, true, &LabCommandAccess::Thunk<&LabCommandAccess::HandleLabCastFailCommand>, "Syntax: .lab castfail $entry $spell $word [$n]\n.lab castfail clear | list\nThe next $n (default 1, 0 = until cleared) cast attempts of the creature entry with the spell are refused with $word (out_of_range, too_close, no_los, no_power, state, in_progress, aura_present) without a Spell being built; the trace says so."),
