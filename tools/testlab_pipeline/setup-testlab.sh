@@ -351,6 +351,7 @@ values = {
     "CFG_GATE_BG": 1 if boolean(gates, "bg_safe_locs", True) else 0,
     "CFG_GATE_AT": 1 if boolean(gates, "areatrigger_scripts_bound", True) else 0,
     "CFG_GATE_CONF": 1 if boolean(gates, "conf_lab_keys", True) else 0,
+    "CFG_GATE_HEALTH": 1 if boolean(gates, "health_exact", True) else 0,
     "CFG_GATE_GSAI": 1 if boolean(gates, "generic_spell_ai", True) else 0,
     "CFG_GATE_LIVE": 1 if boolean(gates, "live_overlay", True) else 0,
     "CFG_GATE_BOOT_MAX_ERRORS": integer(gates, "boot_max_errors", -1),
@@ -1023,6 +1024,7 @@ print_install_plan() {
         [[ "$CFG_GATE_BG" == "1" ]] && gate_names+=("bg_safe_locs")
         [[ "$CFG_GATE_AT" == "1" ]] && gate_names+=("areatrigger_scripts_bound")
         [[ "$CFG_GATE_CONF" == "1" ]] && gate_names+=("conf_lab_keys")
+        [[ "$CFG_GATE_HEALTH" == "1" ]] && gate_names+=("health_exact")
         [[ "$CFG_GATE_BOOT" == "1" ]] && gate_names+=("boot_gate")
         lines+=("self-check gates: $(join_by ', ' "${gate_names[@]}") (any FAIL stops before the start)")
     fi
@@ -1310,7 +1312,7 @@ test_db_tools_present() {
     local tools_dir="$CFG_DB_DIR/tools/db"
     local needed=() missing=() name path
     if [[ "$CFG_WORLD_SOURCE" == "pipeline" ]]; then
-        needed+=(live_overlay.py convert_c0.py widen_to_source.py convert_run.py carry_src.py generic_spell_ai.py)
+        needed+=(live_overlay.py convert_c0.py widen_to_source.py convert_run.py carry_src.py generic_spell_ai.py health_multiplier.py)
     fi
     if [[ "$GATES_ON" == "1" ]]; then
         for name in bg_safe_locs.py areatrigger_scripts_bound.py boot_gate.py carry_src.py generic_spell_ai.py; do
@@ -2044,6 +2046,9 @@ invoke_world_pipeline() {
         mysql_file "$WORK_TARGET" "$import_dir/$name"
         note "  package follow-up $name"
     done
+    # creature_template.health_multiplier: DOUBLE column + the float32 whose core product is exactly Tortoise's maximum health
+    # (a FLOAT column dumps with 6 digits). After the last creature_template writer, before carry_src; the reference is the staged source.
+    invoke_db_tool health_multiplier.py health-multiplier.log 0 apply --db "$WORK_TARGET" --ref-db "$WORK_SRCLIVE"
     note "7/8 carry_src apply (last write of the conversion) and the conversion gates"
     invoke_db_tool carry_src.py carry-apply.log 0 apply --source-db "$WORK_VM" --db "$WORK_TARGET"
     if [[ "$GATES_ON" == "1" ]]; then
@@ -2306,6 +2311,22 @@ invoke_server_gates() {
             add_gate_result "areatrigger_scripts_bound" "SKIP" "no C++ source folder under $CFG_SOURCE_DIR"
         else
             invoke_gate_tool "areatrigger_scripts_bound" areatrigger_scripts_bound.py gate-areatrigger-scripts-bound.log --db "$world" --source-roots "${at_roots[@]}"
+        fi
+    fi
+
+    if [[ "$CFG_GATE_HEALTH" == "1" ]]; then
+        # FAIL = a creature's maximum health (core formula over creature_classlevelstats and health_multiplier) differs from
+        # Tortoise's for a rank 3 / >= 100000 health row of health_exact_expected.tsv (health_exact.py; 50516 is excepted).
+        if [[ "$CFG_WORLD_SOURCE" == "stock" ]]; then
+            add_gate_result "health_exact" "SKIP" "stock world (no Tortoise creature data)"
+        else
+            ensure_run_dir
+            local hp_out hp_rc=0 hp_status="PASS"
+            hp_out="$(MYSQL_PWD="$CFG_DB_PASSWORD" "$PYTHON_BIN" "$SCRIPT_DIR/health_exact.py" --db "$world" --mysql "$MYSQL_BIN" \
+                --host "$CFG_DB_HOST" --port "$CFG_DB_PORT" --user "$CFG_DB_USER" 2>&1)" || hp_rc=$?
+            printf '%s\n' "$hp_out" > "$RUN_DIR/gate-health-exact.log"
+            (( hp_rc != 0 )) && hp_status="FAIL"
+            add_gate_result "health_exact" "$hp_status" "$(last_line "$hp_out")" "$RUN_DIR/gate-health-exact.log"
         fi
     fi
 

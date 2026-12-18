@@ -995,6 +995,7 @@ function Show-InstallPlan {
         if ($Context.GateBg) { [void]$gateNames.Add("bg_safe_locs") }
         if ($Context.GateAt) { [void]$gateNames.Add("areatrigger_scripts_bound") }
         if ($Context.GateConf) { [void]$gateNames.Add("conf_lab_keys") }
+        if ($Context.GateHealth) { [void]$gateNames.Add("health_exact") }
         if ($Context.GateBoot) { [void]$gateNames.Add("boot_gate") }
         [void]$lines.Add("self-check gates: " + (@($gateNames) -join ", ") + " (any FAIL stops before the start)")
     }
@@ -1202,6 +1203,7 @@ function Invoke-Preflight {
     $gateCarry = ConvertTo-ConfigBool -Value (Get-JsonValue $gatesCfg "carry_src" $null) -Default $true -Name "gates.carry_src"
     $gateBg = ConvertTo-ConfigBool -Value (Get-JsonValue $gatesCfg "bg_safe_locs" $null) -Default $true -Name "gates.bg_safe_locs"
     $gateAt = ConvertTo-ConfigBool -Value (Get-JsonValue $gatesCfg "areatrigger_scripts_bound" $null) -Default $true -Name "gates.areatrigger_scripts_bound"
+    $gateHealth = ConvertTo-ConfigBool -Value (Get-JsonValue $gatesCfg "health_exact" $null) -Default $true -Name "gates.health_exact"
     $gateConf = ConvertTo-ConfigBool -Value (Get-JsonValue $gatesCfg "conf_lab_keys" $null) -Default $true -Name "gates.conf_lab_keys"
     $gateGsai = ConvertTo-ConfigBool -Value (Get-JsonValue $gatesCfg "generic_spell_ai" $null) -Default $true -Name "gates.generic_spell_ai"
     $gateLive = ConvertTo-ConfigBool -Value (Get-JsonValue $gatesCfg "live_overlay" $null) -Default $true -Name "gates.live_overlay"
@@ -1328,6 +1330,7 @@ function Invoke-Preflight {
         GateBg                = $gateBg
         GateAt                = $gateAt
         GateConf              = $gateConf
+        GateHealth            = $gateHealth
         GateGsai              = $gateGsai
         GateLive              = $gateLive
         GateBootMaxErrors     = $gateBootMaxErrors
@@ -1853,7 +1856,7 @@ function Test-DbToolsPresent {
     }
     $needed = New-Object System.Collections.ArrayList
     if ($Context.WorldSource -ceq "pipeline") {
-        foreach ($name in @("live_overlay.py", "convert_c0.py", "widen_to_source.py", "convert_run.py", "carry_src.py", "generic_spell_ai.py")) {
+        foreach ($name in @("live_overlay.py", "convert_c0.py", "widen_to_source.py", "convert_run.py", "carry_src.py", "generic_spell_ai.py", "health_multiplier.py")) {
             [void]$needed.Add($name)
         }
     }
@@ -2155,6 +2158,9 @@ function Invoke-WorldPipeline {
         Invoke-MySql -Context $Context -Database $work.Target -InputFile $file.FullName | Out-Null
         Write-Host ("  package follow-up {0}" -f $file.Name)
     }
+    # creature_template.health_multiplier: DOUBLE column + the float32 whose core product is exactly Tortoise's maximum health
+    # (a FLOAT column dumps with 6 digits). After the last creature_template writer, before carry_src; the reference is the staged source.
+    Invoke-DbTool -Context $Context -Tool "health_multiplier.py" -ToolArgs @("apply", "--db", $work.Target, "--ref-db", $work.SrcLive) -LogName "health-multiplier.log" | Out-Null
     Write-Host "7/8 carry_src apply (last write of the conversion) and the conversion gates"
     Invoke-DbTool -Context $Context -Tool "carry_src.py" -ToolArgs @("apply", "--source-db", $work.Vm, "--db", $work.Target) -LogName "carry-apply.log" | Out-Null
     if ($Context.GatesEnabled) {
@@ -2390,6 +2396,22 @@ function Invoke-ServerGates {
             Add-GateResult -Context $Context -Name "areatrigger_scripts_bound" -Status "SKIP" -Detail ("no C++ source folder under " + $Context.SourceDir)
         } else {
             Invoke-GateTool -Context $Context -Name "areatrigger_scripts_bound" -Tool "areatrigger_scripts_bound.py" -ToolArgs (@("--db", $world, "--source-roots") + $atRoots) -LogName "gate-areatrigger-scripts-bound.log"
+        }
+    }
+
+    if ($Context.GateHealth) {
+        # FAIL = a creature's maximum health (core formula over creature_classlevelstats and health_multiplier) differs from
+        # Tortoise's for a rank 3 / >= 100000 health row of health_exact_expected.tsv (health_exact.py; 50516 is excepted).
+        if ($Context.WorldSource -ceq "stock") {
+            Add-GateResult -Context $Context -Name "health_exact" -Status "SKIP" -Detail "stock world (no Tortoise creature data)"
+        } else {
+            $hpGate = Join-Path $script:ScriptDir "health_exact.py"
+            $hpLog = "gate-health-exact.log"
+            $hpRes = Invoke-External -FilePath $Context.PythonExe -ArgumentItems @($hpGate, "--db", $world, "--mysql", $Context.MysqlExe, "--host", $Context.DbHost, "--port", [string]$Context.DbPort, "--user", $Context.DbUser) -Environment (Get-MySqlEnvironment -Context $Context) -AllowFailure
+            Write-Utf8Text -Path (Join-Path $runDir $hpLog) -Text $hpRes.Output
+            $hpStatus = "PASS"
+            if ($hpRes.ExitCode -ne 0) { $hpStatus = "FAIL" }
+            Add-GateResult -Context $Context -Name "health_exact" -Status $hpStatus -Detail (Get-LastLine -Text $hpRes.Output) -Log (Join-Path $runDir $hpLog)
         }
     }
 

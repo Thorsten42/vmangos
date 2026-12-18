@@ -44,7 +44,7 @@ Key config sections (full schema in `selection.contract.md`):
 | `extract` | `{ "enabled", "threads", "flags", "extractor_dir" }`; when enabled the installer configures `-DBUILD_EXTRACTORS=ON` and builds the extractor targets. |
 | `database` | MySQL connection (`host`, `port`, `user`, `password`, `prefix`) and optional `mysql`/`mysqldump` paths. |
 | `database.world` | World content: `source` = `pipeline` (default; convert `pipeline.source_db`, by default `tw_world_src`, on the same server; when it does not exist, import `pipeline.source_dump` / the db repo's published `dumps/tw_world_src` dump, or build it from `pipeline.tortoise_sql_dir`), `dump` (`dump.file` `.sql`/`.sql.gz`, optional `dump.sha256`) or `stock`; `module_sql` (default true). Keys in `selection.contract.md`. |
-| `gates` | Self-check gates, all on by default: `boot_gate`, `carry_src`, `bg_safe_locs`, `areatrigger_scripts_bound`, `conf_lab_keys`, `generic_spell_ai`, `live_overlay`, plus `boot_max_errors` (-1 = report only), `boot_wait`, `carry_source_db`. |
+| `gates` | Self-check gates, all on by default: `boot_gate`, `carry_src`, `bg_safe_locs`, `areatrigger_scripts_bound`, `conf_lab_keys`, `health_exact`, `generic_spell_ai`, `live_overlay`, plus `boot_max_errors` (-1 = report only), `boot_wait`, `carry_source_db`. |
 | `backup` | `{ "enabled", "dir" }`; existing target databases are dumped before any rebuild. |
 | `ports` | `{ "world", "realm", "soap" }`, each 1–65535. |
 | `realm_name` | Name written to `realmlist` id 1. |
