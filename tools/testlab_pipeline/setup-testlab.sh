@@ -1744,26 +1744,31 @@ sync_core_migrations() {
     if [[ ! -d "$dir" ]]; then
         return 0
     fi
-    local applied_ids f base ts
-    if ! applied_ids="$(mysql_run "$DB_WORLD" -N -B -e "SELECT id FROM \`migrations\`" 2>/dev/null)"; then
-        die "Failed checking core migrations in $DB_WORLD"
-    fi
-    for f in "$dir"/*_world.sql; do
-        [[ -f "$f" ]] || continue
-        base="$(basename "$f")"
-        ts="${base%%_*}"
-        [[ "$ts" =~ ^[0-9]{14}$ ]] || continue
-        if printf '%s\n' "$applied_ids" | grep -qx "$ts"; then
-            continue
+    # world -> $DB_WORLD, characters -> $DB_CHARACTERS: same id order, same recorded-id check.
+    local pair suffix db applied_ids f base ts
+    for pair in "world:$DB_WORLD" "characters:$DB_CHARACTERS"; do
+        suffix="${pair%%:*}"
+        db="${pair#*:}"
+        if ! applied_ids="$(mysql_run "$db" -N -B -e "SELECT id FROM \`migrations\`" 2>/dev/null)"; then
+            die "Failed checking core migrations in $db"
         fi
-        note "Applying core migration $base..."
-        if ! mysql_run "$DB_WORLD" < "$f"; then
-            die "Failed applying core migration $base to $DB_WORLD"
-        fi
-        if [[ "$(mysql_value "$DB_WORLD" "SELECT COUNT(*) FROM \`migrations\` WHERE id='$ts'")" == "0" ]]; then
-            die "Core migration $base did not record id $ts in the migrations table."
-        fi
-        applied_ids="$applied_ids"$'\n'"$ts"
+        for f in "$dir"/*_"$suffix".sql; do
+            [[ -f "$f" ]] || continue
+            base="$(basename "$f")"
+            ts="${base%%_*}"
+            [[ "$ts" =~ ^[0-9]{14}$ ]] || continue
+            if printf '%s\n' "$applied_ids" | grep -qx "$ts"; then
+                continue
+            fi
+            note "Applying core migration $base to $db..."
+            if ! mysql_run "$db" < "$f"; then
+                die "Failed applying core migration $base to $db"
+            fi
+            if [[ "$(mysql_value "$db" "SELECT COUNT(*) FROM \`migrations\` WHERE id='$ts'")" == "0" ]]; then
+                die "Core migration $base did not record id $ts in the migrations table of $db."
+            fi
+            applied_ids="$applied_ids"$'\n'"$ts"
+        done
     done
 }
 
@@ -2889,10 +2894,16 @@ layout_server() {
 
     note "Note: Windows runtime DLLs (libeay32.dll, libmySQL.dll) are not staged on Linux."
 
-    local mangosd_template="$CFG_BUILD_DIR/src/mangosd/mangosd.conf.dist"
+    local mangosd_template="" t
+    for t in "$CFG_BUILD_DIR/src/mangosd/mangosd.conf.dist" \
+             "$CFG_BUILD_DIR/bin/Release/mangosd.conf.dist" \
+             "$CFG_SOURCE_DIR/bin/Release/mangosd.conf.dist" \
+             "$CFG_SOURCE_DIR/src/mangosd/mangosd.conf.dist"; do
+        if [[ -f "$t" ]]; then mangosd_template="$t"; break; fi
+    done
     local realmd_template="$CFG_SOURCE_DIR/src/realmd/realmd.conf.dist.in"
     if [[ ! -f "$mangosd_template" ]]; then
-        die "mangosd config template not found in build tree: $mangosd_template (run CMake configure without --no-build)."
+        die "mangosd config template not found (run CMake configure without --no-build). Tried: $CFG_BUILD_DIR/src/mangosd/mangosd.conf.dist; $CFG_BUILD_DIR/bin/Release/mangosd.conf.dist; $CFG_SOURCE_DIR/bin/Release/mangosd.conf.dist; $CFG_SOURCE_DIR/src/mangosd/mangosd.conf.dist"
     fi
     if [[ ! -f "$realmd_template" ]]; then
         die "realmd config template not found: $realmd_template"
@@ -3335,8 +3346,9 @@ run_build
 run_extraction
 prep_database
 layout_server
-invoke_server_gates
+# The realmlist row must exist before the boot gate: mangosd refuses to start with an unknown realm id.
 apply_logon_rows
+invoke_server_gates
 create_first_account
 
 if [[ "$CFG_START" == "1" && "$NO_START" == "0" ]]; then
