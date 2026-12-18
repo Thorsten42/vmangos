@@ -1,0 +1,59 @@
+#pragma once
+// Force-included before every translation unit of the TortoiseBots module.
+// Maps names the module uses onto what this core provides. Adds nothing that
+// would pretend to implement a feature the core does not have.
+
+#include "Common.h"
+#include "Server/WorldSocket.h"
+#include "Objects/Item.h"
+#include "Objects/Bag.h"
+#include "Objects/Unit.h"
+#include "Objects/Player.h"
+#include "Spells/SpellDefines.h"
+#include "LFG/LFGDefines.h"
+#include "LFG/LFGMgr.h"
+#include "LFG/LFGQueue.h"
+#include "Group/Group.h"
+#include "Maps/Map.h"
+#include "Transports/Transport.h"
+#include "Transports/TransportMgr.h"
+#include "ObjectAccessor.h"
+#include "Objects/TradeData.h"
+#include "Movement/spline/MoveSpline.h"
+#include "Movement/MotionMaster.h"
+#include "Utilities/Random.h"
+#include "ProgressBar.h"
+
+// ---- unit state flags (UNIT_STAT_* are UNIT_STATE_* here) ----
+#define UNIT_STAT_CAN_NOT_REACT                 UNIT_STATE_CAN_NOT_REACT
+#define UNIT_STAT_CAN_NOT_REACT_OR_LOST_CONTROL UNIT_STATE_CAN_NOT_REACT_OR_LOST_CONTROL
+#define UNIT_STAT_CHASE                         UNIT_STATE_CHASE
+#define UNIT_STAT_CONFUSED                      UNIT_STATE_CONFUSED
+#define UNIT_STAT_FEIGN_DEATH                   UNIT_STATE_FEIGN_DEATH
+#define UNIT_STAT_FLEEING                       UNIT_STATE_FLEEING
+#define UNIT_STAT_FOLLOW                        UNIT_STATE_FOLLOW
+#define UNIT_STAT_IGNORE_PATHFINDING            UNIT_STATE_IGNORE_PATHFINDING
+#define UNIT_STAT_MELEE_ATTACKING               UNIT_STATE_MELEE_ATTACKING
+#define UNIT_STAT_NO_FREE_MOVE                  UNIT_STATE_NO_FREE_MOVE
+#define UNIT_STAT_PENDING_STUNNED               UNIT_STATE_PENDING_STUNNED
+#define UNIT_STAT_ROOT                          UNIT_STATE_ROOT
+#define UNIT_STAT_STUNNED                       UNIT_STATE_STUNNED
+
+// ---- area / spell attribute names ----
+#define AREA_FLAG_CAPITAL                       AREA_FLAG_ALLOW_TRADE_CHANNEL
+#define AREA_FLAG_DUEL                          AREA_FLAG_ALLOW_DUELING
+#define SPELL_ATTR_RANGED                       SPELL_ATTR_USES_RANGED_SLOT
+#define SPELL_ATTR_CASTABLE_WHILE_MOUNTED       SPELL_ATTR_ALLOW_WHILE_MOUNTED
+#define SPELL_ATTR_EX2_IGNORE_LOS               SPELL_ATTR_EX2_IGNORE_LINE_OF_SIGHT
+#define SPELL_ATTR_ON_NEXT_SWING_1              SPELL_ATTR_ON_NEXT_SWING_NO_DAMAGE
+#define SPELL_ATTR_ON_NEXT_SWING_2              SPELL_ATTR_ON_NEXT_SWING
+#define SPELL_ATTR_EX2_AUTOREPEAT_FLAG          SPELL_ATTR_EX2_AUTO_REPEAT
+
+// ---- names the module's own shim defines for itself, while the core already owns them.
+// The core headers above are already read, so only the module's later text is renamed;
+// the module's definitions then sit beside the core's instead of redefining them.
+#define Transport               GenericTransport
+#define BarGoLink               McmTbShimBarGoLink
+#define GetApplicationStartTime McmTbShimGetApplicationStartTime
+#define LfgRoles                McmTbShimLfgRoles
+#define LfgRolePriority         McmTbShimLfgRolePriority
