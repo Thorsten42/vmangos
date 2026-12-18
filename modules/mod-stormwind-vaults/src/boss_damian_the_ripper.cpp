@@ -12,7 +12,11 @@ struct boss_damian_the_ripperAI final : ScriptedAI {
     }
 
     void Reset() override {
+        // An evade in the middle of a vanish: the vanish is over, and he is seen again (SetVisibility outlives the aura).
         _vanishedAt = 0;
+        if (me->GetVisibility() == VISIBILITY_OFF) {
+            me->SetVisibility(VISIBILITY_ON);
+        }
     }
 
     void Aggro(Unit *target) override {
@@ -56,7 +60,11 @@ struct boss_damian_the_ripperAI final : ScriptedAI {
             // No longer vanished!
             const auto randomPlayer = GetRandomPlayerInRange(80.f, true, nullptr);
             if (randomPlayer == nullptr) {
-                // Failed to find a player, just return and try again.
+                // Failed to find a player, just return and try again. With nobody left on his threat list
+                // (the party dead), let the core's evade run: it ends in Reset, which shows him again.
+                if (me->GetThreatManager().isThreatListEmpty()) {
+                    me->SelectHostileTarget();
+                }
                 return;
             }
 
@@ -80,14 +88,12 @@ struct boss_damian_the_ripperAI final : ScriptedAI {
             // Special Attack Handling
             if (randomPlayer->GetHealthPercent() <= 40)
             {
-                int32 damage = randomPlayer->GetHealth();
-                me->CastCustomSpell(randomPlayer, SpellBackstab, &damage, nullptr, nullptr, false);
+                CastArmorBlindBackstab(randomPlayer, randomPlayer->GetHealth());
                 me->MonsterSendTextToZone("Another one bites the dust.", CHAT_MSG_MONSTER_YELL);
             }
             else
             {
-                int32 damage = randomPlayer->GetHealth() / 2;
-                me->CastCustomSpell(randomPlayer, SpellBackstab, &damage, nullptr, nullptr, false);
+                CastArmorBlindBackstab(randomPlayer, randomPlayer->GetHealth() / 2);
             }
         }
 
@@ -198,19 +204,35 @@ private:
     uint32_t _vanishedAt = 0;
     Milliseconds _vanishDuration = Seconds(3);
 
-    /**
-     * @brief Used to evaluate whether Damian is currently vanished.
-     * @return True if Damian is currently vanished, false otherwise.
-     */
     [[nodiscard]]
     bool IsVanished() const {
         return _vanishedAt != 0;
     }
 
     /**
-     * \brief Attempts to pop an event from the event queue.
-     * \return The event to execute, or EventNone if no action should be taken.
+     * @brief The Backstab for the given share of the player's health, with no armor taken off.
+     *
+     * 46320 is physical (school 0, melee damage class), so the core's armor step would cut the damage its base
+     * points name (WorldObject::CalculateSpellDamage). A copy of the spell with SPELL_CUSTOM_IGNORE_ARMOR skips
+     * that step and still goes out as 46320 (its spell-go and its damage log). The copy's base points carry the
+     * damage: the Spell starts from EffectBasePoints + EffectBaseDice (SpellEntry::CalculateSimpleValue), and with
+     * one die side that is what WorldObject::CalculateSpellDamage returns. The copy belongs to the Spell:
+     * CastCustomSpell marks it custom and Spell::Delete frees it, as farraki_arena.cpp's CastZeroCostHellfire
+     * does. Both Backstabs (whole and half) cast it.
      */
+    void CastArmorBlindBackstab(Unit *target, uint32 damage) {
+        SpellEntry const *backstab = sSpellMgr.GetSpellEntry(SpellBackstab);
+        if (!backstab) {
+            return;
+        }
+
+        auto armorBlind = new SpellEntry(*backstab);
+        armorBlind->Internal |= SPELL_INTERNAL_CUSTOM;
+        armorBlind->Custom |= SPELL_CUSTOM_IGNORE_ARMOR;
+        armorBlind->EffectBasePoints[EFFECT_INDEX_0] = int32(damage) - int32(armorBlind->EffectBaseDice[EFFECT_INDEX_0]);
+        me->CastCustomSpell(target, armorBlind, false);
+    }
+
     [[nodiscard]]
     eSpellCastEvents PopEvent() {
         // If we're popping events too quickly, return EventNone.
@@ -226,10 +248,6 @@ private:
         return poppedEvent;
     }
 
-    /**
-     * @brief Predicate for the EventCastDarkMending event.
-     * @return True if the event handler should fire, false if we should requeue the event.
-     */
     [[nodiscard]]
     bool EventCastDarkMendingPredicate() {
         if (me->IsNonMeleeSpellCasted()) {
@@ -247,9 +265,6 @@ private:
         }
     }
 
-    /**
-     * @brief Event handler for the EventCastDarkMending event.
-     */
     void EventCastDarkMendingHandler() {
         switch (_darkMendingPhase) {
             case eDarkMendingPhases::PhaseOne: {
@@ -265,10 +280,6 @@ private:
         }
     }
 
-    /**
-     * @brief Predicate for the EventCastGouge event.
-     * @return True if the event handler should fire, false if we should requeue the event.
-     */
     [[nodiscard]]
     bool EventCastGougePredicate() {
         if (me->IsNonMeleeSpellCasted()) {
@@ -278,9 +289,6 @@ private:
         return me->GetNearestVictimInRange(0.f, 4.5f, false) != nullptr;
     }
 
-    /**
-     * @brief Event handler for the EventCastGouge event.
-     */
     void EventCastGougeHandler() {
         const auto randomPlayer = GetRandomPlayerInRange(4.5f, true, nullptr);
         if (randomPlayer == nullptr || !IsFacing(randomPlayer, me->GetPosition())) {
@@ -293,10 +301,6 @@ private:
         _eventQueue.ScheduleEvent(static_cast<uint32_t>(eSpellCastEvents::EventCastGouge), _gougeInterval);
     }
 
-    /**
-     * @brief Predicate for the EventCastSinisterStrike event.
-     * @return True if the event handler should fire, false otherwise.
-     */
     [[nodiscard]]
     bool EventCastSinisterStrikePredicate() {
         if (me->IsNonMeleeSpellCasted()) {
@@ -306,19 +310,12 @@ private:
         return me->GetDistance(me->GetVictim()) <= 4.5f;
     }
 
-    /**
-     * Event handler for the SpellCastSinisterStrike event.
-     */
     void EventCastSinisterStrikeHandler() {
         DoCast(me->GetVictim(), SpellSinisterStrike);
         me->MonsterSendTextToZone("My blade craves your blood!", CHAT_MSG_MONSTER_YELL);
         _eventQueue.ScheduleEvent(static_cast<uint32_t>(eSpellCastEvents::EventCastSinisterStrike), _sinisterStrikeInterval);
     }
 
-    /**
-     * @brief Predicate for the EventCastTheRippersMadness event.
-     * @return True if the event handler should fire, false if we should requeue the event.
-     */
     [[nodiscard]]
     bool EventCastTheRippersMadnessPredicate() {
         if (me->IsNonMeleeSpellCasted()) {
@@ -346,10 +343,6 @@ private:
         }
     }
 
-    /**
-     * @brief Predicate for the EventCastVanish event.
-     * @return True if the event handler should fire, false if we should requeue the event.
-     */
     [[nodiscard]]
     bool EventCastVanishPredicate() {
         if (me->IsNonMeleeSpellCasted()) {
@@ -373,9 +366,6 @@ private:
         }
     }
 
-    /**
-     * @brief Event handler for the EventCastVanish event.
-     */
     void EventCastVanishHandler() {
         switch (_vanishPhase) {
             case eVanishPhases::PhaseOne: {

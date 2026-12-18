@@ -1,6 +1,6 @@
-// Stormwind Vaults's scripts, registered from the module: the core has no copy of them. The module holds
-// all of map 35's built C++ -- AM1 (handoff/manager-091): Arc'tiras, Aszosh, the Black Bride, Nazorna,
-// Tham'Grarr; AM2: Damian, Volkan, the instance and the rat trap. The legacy Script + RegisterSelf
+// Stormwind Vaults's scripts, registered from the module. The module holds
+// all of map 35's built C++: Arc'tiras, Aszosh, the Black Bride, Nazorna,
+// Tham'Grarr, Damian, Volkan, the instance and the rat trap. The legacy Script + RegisterSelf
 // registers each under the script_name the world database gives it.
 #include "scriptPCH.h"
 #include "Config/Config.h"

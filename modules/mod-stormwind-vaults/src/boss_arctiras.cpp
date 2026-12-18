@@ -52,9 +52,17 @@ struct boss_ArctirasAI : public GenericSpellMob
 	virtual void Reset() override 
 	{
 		GenericSpellMob::Reset();
+		// Frost Nova is added at 35 % (Stage3_ActivateAdditionalSpell): take it off again, or after an evade
+		// the next pull casts it from the start and the next 35 % adds a second copy.
+		for (auto it = m_uiSpells.begin(); it != m_uiSpells.end();)
+		{
+			if (it->spellId == SPELL_FROST_NOVA)
+				it = m_uiSpells.erase(it);
+			else
+				++it;
+		}
 		me->AddUnitState(UNIT_STAT_ROOT);
 		// UNIT_STAT_CANT_ROTATE is a Tortoise-core state the MCM core does not read; Arctiras only stays rooted
-
 		Stage = eArctirasStages::Stage0_WaitFor60;
 	}
 
@@ -124,13 +132,25 @@ struct boss_ArctirasAI : public GenericSpellMob
 		ObjectGuid ObstructionGameObjectGuid(HIGHGUID_GAMEOBJECT, (uint32)GOBJ_TYPE_OBSTRUCTION, (uint32)GOBJ_OBSTRUCTION);
 		ObjectGuid ObstructionGameObjectGuid2(HIGHGUID_GAMEOBJECT, (uint32)GOBJ_TYPE_OBSTRUCTION_DECOR, (uint32)GOBJ_OBSTRUCTION_DECOR);
 
+		// Gone for the instance's life, not for their own 900 / 300 s: a week outlasts any reset of this
+		// 5-man, and the respawn time is saved, so a reload keeps them gone too.
+		// GameObject::Despawn only sets the respawn time, so a client standing still would keep them until it
+		// moved. The visibility update tells every player in range, as the core's GO_JUST_DEACTIVATED despawn does.
+		auto const despawnForInstance = [](GameObject* obstruction)
+		{
+			obstruction->SetRespawnDelay(7 * DAY);
+			obstruction->Despawn();
+			obstruction->SaveRespawnTime();
+			obstruction->UpdateObjectVisibility();
+		};
+
 		if (GameObject* ObstructionObj = me->GetMap()->GetGameObject(ObstructionGameObjectGuid))
 		{
-			ObstructionObj->Despawn();
+			despawnForInstance(ObstructionObj);
 		}
 		if (GameObject* ObstructionObj2 = me->GetMap()->GetGameObject(ObstructionGameObjectGuid2))
 		{
-			ObstructionObj2->Despawn();
+			despawnForInstance(ObstructionObj2);
 		}
 
 		// Summon Vault Armory Equipment
