@@ -1,5 +1,8 @@
 #include "scriptPCH.h"
 #include "instance_onyxia_lair.h"
+#include <sstream>
+#include <string>
+#include <vector>
 
 namespace mod_onyxias_lair
 {
@@ -20,8 +23,12 @@ struct instance_onyxia_lair : public ScriptedInstance
         Initialize();
     };
     uint32 m_auiEncounter[MAX_ENCOUNTER];
+    std::string m_strInstData;
 
-    void Initialize() override { }
+    void Initialize() override
+    {
+        memset(&m_auiEncounter, 0, sizeof(m_auiEncounter));
+    }
 
     bool IsEncounterInProgress() const override
     {
@@ -47,9 +54,54 @@ struct instance_onyxia_lair : public ScriptedInstance
         switch (uiType)
         {
             case DATA_ONYXIA_EVENT:
+                if (m_auiEncounter[0] == uiData)
+                    return;
                 m_auiEncounter[0] = uiData;
                 break;
+            default:
+                return;
         }
+
+        // saved in the generic store's layout (type k is token k), so a save made with the module
+        // loaded or unloaded loads on either side
+        OUT_SAVE_INST_DATA;
+        m_strInstData = GenSaveDataByType({ { DATA_ONYXIA_EVENT, m_auiEncounter[0] } });
+        SaveToDB();
+        OUT_SAVE_INST_DATA_COMPLETE;
+    }
+
+    const char* Save() override { return m_strInstData.c_str(); }
+
+    void Load(const char* chrIn) override
+    {
+        if (!chrIn)
+        {
+            OUT_LOAD_INST_DATA_FAIL;
+            return;
+        }
+
+        OUT_LOAD_INST_DATA(chrIn);
+
+        // a marked string is read by type; an unmarked one by position, token k = type k
+        std::vector<uint32> byType;
+        std::vector<uint64> tail;
+        if (!LoadSaveDataByType(chrIn, byType, tail))
+        {
+            std::istringstream loadStream(chrIn);
+            uint32 uiValue;
+            while (byType.size() <= DATA_ONYXIA_EVENT && (loadStream >> uiValue))
+                byType.push_back(uiValue);
+        }
+        m_auiEncounter[0] = DATA_ONYXIA_EVENT < byType.size() ? byType[DATA_ONYXIA_EVENT] : NOT_STARTED;
+
+        // a fight the instance closed on is not going on when it opens again
+        if (m_auiEncounter[0] == IN_PROGRESS)
+            m_auiEncounter[0] = NOT_STARTED;
+
+        // Save() returns m_strInstData: refill it, or a save before the next SetData would store ""
+        m_strInstData = GenSaveDataByType({ { DATA_ONYXIA_EVENT, m_auiEncounter[0] } });
+
+        OUT_LOAD_INST_DATA_COMPLETE;
     }
 
     void OnObjectCreate(GameObject* pGo) override
