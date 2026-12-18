@@ -22,3 +22,4 @@ dcf3a541d6eb3a47e64732e1c35c4e28 *57_majordomo_add_counter_order.sql
 f0f53606bbffb610736250e72484fe07 *59_kt_pull_guard_script_loaded.sql
 8193097435b420b22416af8c9023367b *60_stock_conditions_repointed.sql
 4db25c74e7e353c6c9290b8098c0c60d *61_script_callers.sql
+0f07827b8ceb47161cfebb2e8e354002 *62_held_callers.sql
