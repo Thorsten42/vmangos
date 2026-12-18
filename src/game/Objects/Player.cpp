@@ -12586,7 +12586,9 @@ void Player::SendPreparedGossip(WorldObject* pSource)
             return;
 
         // in case no gossip flag and quest menu not empty, open quest menu (client expect gossip menu with this flag)
+        // unless the creature asks for its gossip page anyway (CREATURE_FLAG_EXTRA_GOSSIP_WITHOUT_FLAG)
         if (!((Creature*)pSource)->HasFlag(UNIT_NPC_FLAGS, UNIT_NPC_FLAG_GOSSIP) && !questMenu.Empty()
+                && !((Creature*)pSource)->HasExtraFlag(CREATURE_FLAG_EXTRA_GOSSIP_WITHOUT_FLAG)
                 && !((Creature*)pSource)->HasFlag(UNIT_NPC_FLAGS, UNIT_NPC_FLAG_VENDOR)) // Fix mobs vendeurs avec des quetes.
         {
             SendPreparedQuest(pSource->GetObjectGuid());
