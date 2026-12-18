@@ -429,6 +429,32 @@ class CreatureEventAI : public BasicAI
         // abortRetryMs with abortRetryEvent set that one spaced event's own abort retry. A gap of 0 pops every update.
         void SetEventSpacing(uint32 queue, uint32 gap, uint32 retry, uint32 abortRetry, bool startNow, bool abortFree, uint32 abortRetryMs = 0, uint32 abortRetryEvent = 0);
         bool GetEventTimer(uint32 eventId, uint32& ms, bool& live) const;
+        // The melee spell (a module's row command sets it). While a spell is set, UpdateAI casts it (TryToCast with the flags) at the victim in place of the white hit, when the
+        // swing is ready and the victim in reach, and restarts the swing timer. 0 puts the white hit back. JustDied and JustRespawned clear it; Reset does not.
+        void SetMeleeSpell(uint32 spellId, uint32 castFlags) { m_meleeSpell = spellId; m_meleeSpellFlags = spellId ? castFlags : 0; }
+        void ClearMeleeSpell() { SetMeleeSpell(0, 0); }
+        // The swing cast. One slot: a spell, its CF_* flags, N (one roll in N per swing), the flags (0x1 on the creature itself, else on its victim; 0x2 after a swing went
+        // out, else before the swing) and a condition id. UpdateAI makes the roll in its melee block (see DoSwingCast).
+        // JustDied and JustRespawned clear it; Reset does not, so it is kept across evades. Spell 0 turns it off.
+        void SetSwingCast(uint32 spellId, uint32 castFlags, uint32 chance, uint32 flags, uint32 conditionId)
+        {
+            m_swingSpell = spellId;
+            m_swingCastFlags = spellId ? castFlags : 0;
+            m_swingChance = spellId ? chance : 0;
+            m_swingFlags = spellId ? flags : 0;
+            m_swingCondition = spellId ? conditionId : 0;
+        }
+        void ClearSwingCast() { SetSwingCast(0, 0, 0, 0, 0); }
+        // The threat pool. The id of the map's threat pool this creature is a member of (0 none; Map::ThreatPoolJoin is the caller's). While it is set, UpdateAI attacks the top
+        // of the pool's table (DoThreatPool). JustDied and JustRespawned leave the pool (LeaveThreatPool).
+        uint32 GetThreatPool() const { return m_threatPool; }
+        void SetThreatPool(uint32 poolId) { m_threatPool = poolId; }
+        void LeaveThreatPool();
+        // The melee picker. While on, UpdateAI runs DoMeleePicker on every update (see there). JustDied and JustRespawned clear it; Reset does not.
+        // percent: the threat handed over; classMask: 0x2 players, 0x4 pets, 0x8 other units (0 = all); flags: 0x1 add the victim's threat, 0x2 no swing,
+        // 0x4 reset facing (mode 2), 0x8 no AttackStart while casting (mode 2). reachOnly (mode 2) is the tentacle's targeting, run in place of SelectHostileTarget.
+        void SetMeleePicker(uint32 percent, uint32 classMask, uint32 flags, bool reachOnly = false) { m_meleePicker = true; m_pickerPercent = percent; m_pickerClassMask = classMask; m_pickerFlags = flags; m_pickerReachOnly = reachOnly; }
+        void ClearMeleePicker() { m_meleePicker = false; m_pickerPercent = 0; m_pickerClassMask = 0; m_pickerFlags = 0; m_pickerReachOnly = false; }
 
         void JustRespawned() override;
         // Called by Creature::AddToWorld (no virtual: the vtable of every AI stays as it is). A summon's SPAWNED rules wait for it.
@@ -481,8 +507,12 @@ class CreatureEventAI : public BasicAI
         bool   m_holdQuietMelee = false;
         bool   m_holdFixate = false;
         bool   m_lootBlocked = false;
-        // The members below to m_pickerReachOnly are the state of the melee spell, swing cast, threat pool and melee picker commands; they are
-        // kept and initialised here, no command sets them in this core yet.
+        // The members below to m_pickerReachOnly are the state of the melee spell, swing cast, threat pool and melee picker
+        // (SetMeleeSpell, SetSwingCast, SetThreatPool, SetMeleePicker); UpdateAI runs them.
+        void DoMeleeSpellIfReady();                         // UpdateAI's melee when m_meleeSpell is set
+        void DoSwingCast();                                 // the condition, the roll and the cast
+        bool DoThreatPool(uint32 diff);                     // the member's countdown and its attack on the top of the pool's table; true when the pool gave a victim
+        void DoMeleePicker(bool allowSwing, bool reachOnly = false); // the pick, the hand-over and (unless the no-swing flag) the swing; reachOnly is the tentacle's targeting and swing
         uint32 m_meleeSpell = 0;                            // the spell cast in place of the swing (0 = the white hit)
         uint32 m_meleeSpellFlags = 0;                       // its CF_* cast flags
         uint32 m_swingSpell = 0;                            // the spell cast around a swing (0 = off)

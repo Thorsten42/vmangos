@@ -36,6 +36,47 @@
 #include "ServerTrace.h"
 #include "Mcm/McmHookCall.h"
 
+// The flag values of the swing cast and the melee picker, as the module's row commands pass them to SetSwingCast and SetMeleePicker. They are kept in this file,
+// not in a header: the module that owns the commands defines the same names for its own code.
+namespace
+{
+    enum eSwingCastFlags : uint32
+    {
+        SWING_CAST_SELF         = 0x1,                      // cast on the creature itself, else on its victim
+        SWING_CAST_AFTER_SWING  = 0x2                       // roll after a swing went out (DoMeleeAttackIfReady returned true), else before the swing when the attack is ready
+    };
+
+    enum eMeleePickerFlags : uint32
+    {
+        MELEE_PICKER_ADD_VICTIM_THREAT              = 0x1,  // the hand-over adds the victim's threat (taken before the cut) to the pick through addThreat; clear = modifyThreatPercent both ways
+        MELEE_PICKER_NO_SWING                       = 0x2,  // the picker never swings: the normal melee runs after it, at the current victim
+        MELEE_PICKER_RESET_FACING                   = 0x4,  // mode 2 only: with no target the unit turns to its home orientation
+        MELEE_PICKER_NO_ATTACK_START_WHILE_CASTING  = 0x8   // mode 2 only: AttackStart returns while the unit is casting a non-melee spell
+    };
+
+    enum eMeleeReachClass : uint32
+    {
+        MELEE_REACH_PLAYER      = 0x2,                      // a player who is not a GM
+        MELEE_REACH_PET         = 0x4,
+        MELEE_REACH_OTHER       = 0x8,                      // any non-player unit (a pet too, as SELECT_FLAG_NOT_PLAYER)
+        MELEE_REACH_CLASS_MASK  = MELEE_REACH_PLAYER | MELEE_REACH_PET | MELEE_REACH_OTHER
+    };
+
+    // whether a unit's class is in a MELEE_REACH_PLAYER / _PET / _OTHER mask (0 = all three). A player who is a GM is never eligible.
+    bool IsMeleeReachClassEligible(Unit const* pUnit, uint32 mask)
+    {
+        if (!pUnit)
+            return false;
+        if (!(mask & MELEE_REACH_CLASS_MASK))
+            mask = MELEE_REACH_CLASS_MASK;
+        if (pUnit->IsPlayer())
+            return (mask & MELEE_REACH_PLAYER) && !static_cast<Player const*>(pUnit)->IsGameMaster();
+        if (pUnit->IsPet())
+            return (mask & (MELEE_REACH_PET | MELEE_REACH_OTHER)) != 0;
+        return (mask & MELEE_REACH_OTHER) != 0;
+    }
+}
+
 bool CreatureEventAIHolder::UpdateRepeatTimer(Creature* creature, uint32 repeatMin, uint32 repeatMax)
 {
     if (repeatMin == repeatMax)
@@ -865,6 +906,11 @@ void CreatureEventAI::AttackStart(Unit* pVictim)
         }
     }
 
+    // MELEE_PICKER_NO_ATTACK_START_WHILE_CASTING (mode 2): the unit takes no new victim during a cast, from any caller; Unit::Attack would otherwise
+    // overwrite the target guid of the cast and send attack-start. The picker's own AttackStart never runs during a cast.
+    if (m_meleePicker && m_pickerReachOnly && (m_pickerFlags & MELEE_PICKER_NO_ATTACK_START_WHILE_CASTING) && m_creature->IsNonMeleeSpellCasted(false))
+        return;
+
     // The attack itself is this class's own, not CreatureAI::AttackStart: no REACT_PASSIVE refusal (a passive creature that is asked attacks),
     // and the chase keeps the script's distance and angle.
     // COMBAT_HOLD 0x20 under the soft hold: no melee, so a new victim gets no attack-start and the swing state stays clear
@@ -1539,10 +1585,23 @@ void CreatureEventAI::UpdateAI(uint32 const diff)
             m_creature->SelectHostileTarget();
         Combat = m_creature->IsInCombat();
     }
+    else if (m_meleePicker && m_pickerReachOnly)
+    {
+        // The melee picker in mode 2: the tentacle's reach-only targeting takes the place of SelectHostileTarget: no evade, no chase.
+        // With melee off nothing is targeted at all.
+        if (IsMeleeAttackEnabled())
+            DoMeleePicker(true, true);
+        Combat = m_creature->IsInCombat();
+    }
     else
     {
+        // a member of a threat pool attacks the top of the pool's table and skips its own pick; with no pool victim it falls back to SelectHostileTarget (its evade too)
+        bool const pooled = m_threatPool && m_creature->IsAlive() && m_creature->IsInCombat() && DoThreatPool(diff);
+
         //Check if we are in combat (also updates calls threat update code)
-        m_creature->SelectHostileTarget();
+        if (!pooled)
+            m_creature->SelectHostileTarget();
+
         Combat = m_creature->GetVictim();
     }
 
@@ -1576,15 +1635,238 @@ void CreatureEventAI::UpdateAI(uint32 const diff)
     else if (!m_bEmptyList)
         UpdateEventsOn_UpdateAI(diff, Combat);
 
-    // an EFLAG_ONE_ACTION_PER_UPDATE event ran (m_bPassEnded): neither the spell list nor the swing runs in this update
-    if (Combat && !m_bPassEnded && (!hold || (fixate && m_creature->GetVictim())))
+    if (Combat && (!hold || (fixate && m_creature->GetVictim())))
     {
-        if (!m_CreatureSpells.empty())
+        // an EFLAG_ONE_ACTION_PER_UPDATE event ran (m_bPassEnded): the spell list does not count this update, as a script's return before UpdateSpellsList does
+        if (!m_CreatureSpells.empty() && !m_bPassEnded)
             UpdateSpellsList(diff);
 
+        // the melee picker looks at every update, before the melee (its swing is the white hit's replacement, so only when no spaced event popped, below).
+        // Mode 2 picked and swung at the top of this update (it took SelectHostileTarget's place), so neither the picker nor the swing runs again
+        bool pickerSwings = m_meleePicker && m_pickerReachOnly;
+        if (m_meleePicker && !m_pickerReachOnly && IsMeleeAttackEnabled())
+        {
+            pickerSwings = !(m_pickerFlags & MELEE_PICKER_NO_SWING);
+            DoMeleePicker(!m_bSpacedPopped);
+        }
+
         // swing only when no event was popped
-        if (!m_bSpacedPopped)
+        if (!m_bSpacedPopped && !pickerSwings)
+        {
+            // the swing cast before the swing: with a victim and the attack ready, the roll and the cast come first
+            if (m_swingSpell && !(m_swingFlags & SWING_CAST_AFTER_SWING) && m_creature->GetVictim() && m_creature->IsAttackReady(BASE_ATTACK))
+                DoSwingCast();
+
+            // a spell in place of the white hit. A spell swing counts as no swing for SWING_CAST_AFTER_SWING
+            bool swung = false;
+            if (m_meleeSpell)
+                DoMeleeSpellIfReady();
+            else
+                swung = DoMeleeAttackIfReady();
+
+            // the swing cast after the swing: only when a swing went out
+            if (swung && m_swingSpell && (m_swingFlags & SWING_CAST_AFTER_SWING))
+                DoSwingCast();
+        }
+    }
+}
+
+// The spell set by SetMeleeSpell takes the swing's place: cast at the victim when the swing is ready and the victim in reach. The swing timer is reset whether or not
+// the cast took. No white hit while a spell is set, and none while melee is off (SetMeleeAttack): the spell does not add a swing.
+void CreatureEventAI::DoMeleeSpellIfReady()
+{
+    if (!IsMeleeAttackEnabled())
+        return;
+
+    Unit* pVictim = m_creature->GetVictim();
+    if (!pVictim || !m_creature->IsAttackReady() || !m_creature->CanReachWithMeleeAutoAttack(pVictim))
+        return;
+
+    m_creature->TryToCast(pVictim, m_meleeSpell, m_meleeSpellFlags, 0u);
+    m_creature->ResetAttackTimer();
+}
+
+// The pool recalculates on the member's own countdown and the member attacks the top of the table on every update, with AttackStart (a victim it already
+// has is left alone). Rows that want the pooled victim (the casts, the line of sight) read GetVictim after this. True when the pool gave a victim: UpdateAI then
+// skips SelectHostileTarget, which would AttackStart the member's own top first and switch twice an update.
+bool CreatureEventAI::DoThreatPool(uint32 diff)
+{
+    Map* pMap = m_creature->GetMap();
+    ObjectGuid const victimGuid = pMap->ThreatPoolTick(m_threatPool, m_creature->GetObjectGuid(), diff);
+    if (victimGuid.IsEmpty())
+        return false;
+
+    Unit* pVictim = pMap->GetUnit(victimGuid);
+    if (!pVictim)
+        return false;
+
+    if (pVictim != m_creature->GetVictim())
+        AttackStart(pVictim);
+    return true;
+}
+
+void CreatureEventAI::LeaveThreatPool()
+{
+    if (!m_threatPool)
+        return;
+
+    m_creature->GetMap()->ThreatPoolLeave(m_threatPool, m_creature->GetObjectGuid());
+    m_threatPool = 0;
+}
+
+// The swing cast (SetSwingCast). The condition is tested first with the creature as source and target (the auras are tested before the roll), then one roll
+// urand(0, N - 1) == 0 (N 1 is every time), then the cast on the creature itself or on its victim.
+void CreatureEventAI::DoSwingCast()
+{
+    Unit* pTarget = (m_swingFlags & SWING_CAST_SELF) ? static_cast<Unit*>(m_creature) : m_creature->GetVictim();
+    if (!pTarget)
+        return;
+
+    if (m_swingCondition && !IsConditionSatisfied(m_swingCondition, m_creature, m_creature->GetMap(), m_creature, CONDITION_FROM_EVENTAI))
+        return;
+
+    if (m_swingChance > 1 && urand(0, m_swingChance - 1) != 0)
+        return;
+
+    m_creature->TryToCast(pTarget, m_swingSpell, m_swingCastFlags, 0u);
+}
+
+// The melee picker (SetMeleePicker; Ragnaros and Ouro). The check runs on every update, only the swing waits for the attack timer.
+// The first step that matches wins; every unit must be in reach (CanReachWithMeleeAutoAttack) and in LoS, and its class in the mask:
+//   1. the victim, if it is a player who is not a GM -- no hand-over;
+//   2. else the top-threat non-GM player (SELECT_FLAG_PLAYER_NOT_GM);
+//   3. else the top-threat pet (SELECT_FLAG_PET);
+//   4. else the top-threat non-player (SELECT_FLAG_NOT_PLAYER), which can be the victim itself (no special case).
+// Steps 2-4 hand the victim's threat over: modifyThreatPercent(victim, -p) then (pick, +p); with MELEE_PICKER_ADD_VICTIM_THREAT the victim's threat is read first,
+// cut by p percent, then addThreat(pick, it). The victim is not set directly, the next SelectHostileTarget takes the new top. The swing (AttackerStateUpdate at the
+// step's unit, ResetAttackTimer) is when the swing is ready and no spell is being cast; with MELEE_PICKER_NO_SWING it never happens here. allowSwing is false for an
+// update that popped a spaced event.
+// reachOnly (mode 2) is the whole of the C'Thun tentacle's melee update and target pick and ignores allowSwing and the mode-1 settings: UpdateAI calls it in place of
+// SelectHostileTarget, so the unit never evades and never chases. A cast in progress counts as a target; a taunter in reach is the target, one out of reach loses
+// all its threat; else a random attacker in reach is the test: an old victim that is out of reach (and is not that attacker) loses all its threat, and the target is
+// the threat list's top. No target: AttackStop, and with MELEE_PICKER_RESET_FACING the unit turns to its home orientation (server side only, no packet). Unless
+// crowd-controlled it faces the target and AttackStarts it; with a target it swings itself.
+void CreatureEventAI::DoMeleePicker(bool allowSwing, bool reachOnly)
+{
+    if (reachOnly)
+    {
+        if (!m_creature->IsAlive())
+            return;
+
+        bool hasTarget = false;
+        if (m_creature->IsNonMeleeSpellCasted(false))
+            hasTarget = true;
+        else
+        {
+            Unit* oldTarget = m_creature->GetVictim();
+            Unit* target = nullptr;
+
+            Unit::AuraList const& tauntAuras = m_creature->GetAurasByType(SPELL_AURA_MOD_TAUNT);
+            for (auto it = tauntAuras.crbegin(); it != tauntAuras.crend(); ++it)
+            {
+                Unit* caster = (*it)->GetCaster();
+                if (!caster)
+                    continue;
+
+                if (caster->IsInMap(m_creature) && caster->IsTargetableBy(m_creature) && m_creature->CanReachWithMeleeAutoAttack(caster))
+                {
+                    target = caster;
+                    break;
+                }
+                m_creature->GetThreatManager().modifyThreatPercent(caster, -100);
+            }
+
+            if (!target)
+            {
+                Unit* tmpTarget = m_creature->SelectAttackingTarget(ATTACKING_TARGET_RANDOM, 0, static_cast<SpellEntry const*>(nullptr), SELECT_FLAG_IN_MELEE_RANGE);
+
+                if (oldTarget && tmpTarget != oldTarget && !oldTarget->CanReachWithMeleeAutoAttack(m_creature))
+                    m_creature->GetThreatManager().modifyThreatPercent(oldTarget, -100);
+
+                if (tmpTarget)
+                    target = m_creature->GetThreatManager().getHostileTarget();     // forces the threat list's update
+            }
+
+            if (target)
+            {
+                if (!m_creature->HasUnitState(UNIT_STATE_STUNNED | UNIT_STATE_PENDING_STUNNED | UNIT_STATE_FEIGN_DEATH | UNIT_STATE_CONFUSED | UNIT_STATE_FLEEING)
+                    && (!m_creature->HasAuraType(SPELL_AURA_MOD_FEAR) || m_creature->HasAuraType(SPELL_AURA_PREVENTS_FLEEING)) && !m_creature->HasAuraType(SPELL_AURA_MOD_CONFUSE))
+                {
+                    m_creature->SetInFront(target);
+                    AttackStart(target);
+                }
+                hasTarget = true;
+            }
+        }
+
+        if (hasTarget)
             DoMeleeAttackIfReady();
+        else
+        {
+            if (m_creature->GetVictim())
+                m_creature->AttackStop();
+            if (m_pickerFlags & MELEE_PICKER_RESET_FACING)
+            {
+                // GetHomePosition falls back to the respawn coordinates and then to the summon point, whose orientation is the one the summon was created with
+                float homeX, homeY, homeZ, homeO;
+                m_creature->GetHomePosition(homeX, homeY, homeZ, homeO);
+                m_creature->SetOrientation(homeO);
+            }
+        }
+        return;
+    }
+
+    Unit* pVictim = m_creature->GetVictim();
+    if (!pVictim)
+        return;
+
+    uint32 const mask = (m_pickerClassMask & MELEE_REACH_CLASS_MASK) ? (m_pickerClassMask & MELEE_REACH_CLASS_MASK) : uint32(MELEE_REACH_CLASS_MASK);
+
+    Unit* pPick = nullptr;
+    bool handOver = false;
+
+    if (pVictim->IsPlayer() && IsMeleeReachClassEligible(pVictim, mask) &&
+        m_creature->CanReachWithMeleeAutoAttack(pVictim) && m_creature->IsWithinLOSInMap(pVictim))
+    {
+        pPick = pVictim;
+    }
+    else
+    {
+        uint32 const common = SELECT_FLAG_IN_MELEE_RANGE | SELECT_FLAG_IN_LOS;
+        SpellEntry const* const noSpell = nullptr;
+        if (mask & MELEE_REACH_PLAYER)
+            pPick = m_creature->SelectAttackingTarget(ATTACKING_TARGET_TOPAGGRO, 0, noSpell, common | SELECT_FLAG_PLAYER_NOT_GM);
+        if (!pPick && (mask & MELEE_REACH_PET))
+            pPick = m_creature->SelectAttackingTarget(ATTACKING_TARGET_TOPAGGRO, 0, noSpell, common | SELECT_FLAG_PET);
+        if (!pPick && (mask & MELEE_REACH_OTHER))
+            pPick = m_creature->SelectAttackingTarget(ATTACKING_TARGET_TOPAGGRO, 0, noSpell, common | SELECT_FLAG_NOT_PLAYER);
+        handOver = pPick != nullptr;
+    }
+
+    if (!pPick)
+        return;                                             // nothing in reach: no hand-over, no swing
+
+    if (handOver)
+    {
+        ThreatManager& threat = m_creature->GetThreatManager();
+        int32 const percent = int32(m_pickerPercent);
+        if (m_pickerFlags & MELEE_PICKER_ADD_VICTIM_THREAT)
+        {
+            uint32 const victimThreat = uint32(threat.getThreat(pVictim));
+            threat.modifyThreatPercent(pVictim, -percent);
+            threat.addThreat(pPick, float(victimThreat));
+        }
+        else
+        {
+            threat.modifyThreatPercent(pVictim, -percent);
+            threat.modifyThreatPercent(pPick, percent);
+        }
+    }
+
+    if (!(m_pickerFlags & MELEE_PICKER_NO_SWING) && allowSwing && m_creature->IsAttackReady() && !m_creature->IsNonMeleeSpellCasted(false))
+    {
+        m_creature->AttackerStateUpdate(pPick);
+        m_creature->ResetAttackTimer();
     }
 }
 
