@@ -1025,7 +1025,7 @@ void Creature::Update(uint32 update_diff, uint32 diff)
 
                         float x, y, z;
                         GetRespawnCoord(x, y, z, nullptr, nullptr);
-                        if (GetDistance(x, y, z) > 10.0f)
+                        if (CallsForHelp() && GetDistance(x, y, z) > 10.0f)
                             CallForHelp(m_callForHelpDist);
                     }
                     else
@@ -2280,7 +2280,10 @@ void Creature::SetDeathState(DeathState s)
     if (s == JUST_DIED)
         SetScriptEscort(ObjectGuid());
     if (s == JUST_DIED || s == JUST_ALIVED)
+    {
         ClearScriptUnitStates();
+        ClearRememberedUnits();
+    }
     // a hold does not outlive the life it was set in; only a hidden one touched the visibility
     if ((s == JUST_DIED || s == JUST_ALIVED) && m_hold != HOLD_NONE)
     {

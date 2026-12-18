@@ -150,6 +150,10 @@ CreatureEventAI::CreatureEventAI(Creature* c) : BasicAI(c)
     m_bEmptyList = m_CreatureEventAIList.empty();
     m_Phase = 0;
 
+    // keep this AI through a possess or a charm
+    if (c->HasExtraFlag(CREATURE_FLAG_EXTRA_EVENTAI_AT_CONTROL))
+        SetUseAiAtControl(true);
+
     //Handle Spawned Events
     // A summon gets its AI before it enters the map, so its SPAWNED steps would land on a creature not yet in the world:
     // they wait for OnAddToWorld. A static spawn gets its AI in Creature::AddToWorld, already in the world.
@@ -937,6 +941,8 @@ void CreatureEventAI::Reset()
     m_EventDiff = 0;
     ClearSpacedQueues(true);
     EndHold();
+    // the remembered unit (a script's remember step) belongs to one fight: the slots go, except a slot set with keep
+    m_creature->ClearRememberedUnitsForReset();
     m_lootBlocked = false;
 
     if (m_bEmptyList)
@@ -1115,8 +1121,6 @@ void CreatureEventAI::SummonedCreatureDespawn(Creature* pUnit)
     if (!pUnit)
         return;
 
-    BasicAI::SummonedCreatureDespawn(pUnit);
-
     if (m_bEmptyList)
         return;
 
@@ -1280,14 +1284,15 @@ void CreatureEventAI::MoveInLineOfSight(Unit* pWho)
     if (m_creature->IsNeutralToAll())
         return;
 
-    // (the reference returns here for a creature with no sight aggro, SCRIPT_COMMAND_SET_DETECTION datalong3 1; this core has no such state)
+    // no aggro by sight, out of combat or in (a script's detection step): the OOC_LOS events above still ran
+    if (m_creature->HasNoSightAggro())
+        return;
 
     // Check this now to prevent calling expensive functions (IsInAccessablePlaceFor / IsWithinLOSInMap)
     if (m_creature->GetVictim() && !m_creature->GetMap()->IsDungeon())
         return;
 
-    // (the reference skips the height test for a creature set to sight aggro without height; this core has no such state)
-    if (!m_creature->CanFly() && m_creature->GetDistanceZ(pWho) > CREATURE_Z_ATTACK_RANGE)
+    if (!m_creature->CanFly() && !m_creature->IsSightAggroNoHeight() && m_creature->GetDistanceZ(pWho) > CREATURE_Z_ATTACK_RANGE)
         return;
 
     if (m_creature->CanInitiateAttack() && pWho->IsTargetableBy(m_creature))

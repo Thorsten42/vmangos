@@ -3274,11 +3274,11 @@ bool Map::ScriptCommand_SetDetection(TwScriptInfo const& script, WorldObject* so
         pSource->SetNoCallAssistance(script.setDetection.noCallAssistance != 0);
     if (script.setDetection.sightAggro != SET_DETECTION_SIGHT_AGGRO_KEEP)
     {
-        McmTw::Unsup_SetNoSightAggro(pSource, script.setDetection.sightAggro == SET_DETECTION_SIGHT_AGGRO_OFF);
-        McmTw::Unsup_SetSightAggroNoHeight(pSource, script.setDetection.sightAggro == SET_DETECTION_SIGHT_AGGRO_NO_HEIGHT);
+        pSource->SetNoSightAggro(script.setDetection.sightAggro == SET_DETECTION_SIGHT_AGGRO_OFF);
+        pSource->SetSightAggroNoHeight(script.setDetection.sightAggro == SET_DETECTION_SIGHT_AGGRO_NO_HEIGHT);
     }
     if (script.setDetection.callsForHelp != SET_DETECTION_CALLS_KEEP)
-        McmTw::Unsup_SetCallsForHelp(pSource, script.setDetection.callsForHelp == SET_DETECTION_CALLS_ON);
+        pSource->SetCallsForHelp(script.setDetection.callsForHelp == SET_DETECTION_CALLS_ON);
     return false;
 }
 
@@ -3493,7 +3493,7 @@ bool Map::ScriptCommand_MeleeSpell(TwScriptInfo const& script, WorldObject* sour
         return ShouldAbortScript(script);
     }
 
-    McmTw::Unsup_SetMeleeSpell(pAI, script.meleeSpell.spellId, script.meleeSpell.flags);
+    pAI->SetMeleeSpell(script.meleeSpell.spellId, script.meleeSpell.flags);
     return false;
 }
 
@@ -3517,9 +3517,9 @@ bool Map::ScriptCommand_MeleePicker(TwScriptInfo const& script, WorldObject* sou
     }
 
     if (script.meleePicker.on)
-        McmTw::Unsup_SetMeleePicker(pAI, script.meleePicker.percent, script.meleePicker.classMask, script.meleePicker.flags, script.meleePicker.on == 2);
+        pAI->SetMeleePicker(script.meleePicker.percent, script.meleePicker.classMask, script.meleePicker.flags, script.meleePicker.on == 2);
     else
-        McmTw::Unsup_ClearMeleePicker(pAI);
+        pAI->ClearMeleePicker();
     return false;
 }
 
@@ -3931,7 +3931,7 @@ bool Map::ScriptCommand_SwingCast(TwScriptInfo const& script, WorldObject* sourc
         return ShouldAbortScript(script);
     }
 
-    McmTw::Unsup_SetSwingCast(pAI, script.swingCast.spellId, script.swingCast.castFlags, script.swingCast.chance, script.swingCast.flags, uint32(script.swingCast.conditionId));
+    pAI->SetSwingCast(script.swingCast.spellId, script.swingCast.castFlags, script.swingCast.chance, script.swingCast.flags, uint32(script.swingCast.conditionId));
     return false;
 }
 
@@ -3992,7 +3992,7 @@ bool Map::ScriptCommand_ThreatPool(TwScriptInfo const& script, WorldObject* sour
     }
 
     uint32 const poolId = script.threatPool.poolId;
-    uint32 const currentPool = McmTw::Unsup_GetThreatPool(pAI);
+    uint32 const currentPool = pAI->GetThreatPool();
 
     if (script.threatPool.action == THREAT_POOL_JOIN)
     {
@@ -4005,16 +4005,16 @@ bool Map::ScriptCommand_ThreatPool(TwScriptInfo const& script, WorldObject* sour
             return ShouldAbortScript(script);
         }
 
-        McmTw::Unsup_SetThreatPool(pAI, poolId);
-        McmTw::Unsup_ThreatPoolJoin(poolId, pSource);
+        pAI->SetThreatPool(poolId);
+        ThreatPoolJoin(poolId, pSource);
         return false;
     }
 
     // leave: a creature that is not in that pool has nothing to leave (its death and a respawn leave on their own)
     if (currentPool == poolId)
     {
-        McmTw::Unsup_ThreatPoolLeave(poolId, pSource->GetObjectGuid());
-        McmTw::Unsup_SetThreatPool(pAI, 0);
+        ThreatPoolLeave(poolId, pSource->GetObjectGuid());
+        pAI->SetThreatPool(0);
     }
     return false;
 }

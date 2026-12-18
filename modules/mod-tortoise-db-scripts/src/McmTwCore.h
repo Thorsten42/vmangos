@@ -20,8 +20,6 @@ namespace McmTw
     {
         std::array<int32, SCRIPT_DATA_SLOTS> scriptData{};
         uint32 hold = 0;                // creature hold state (rows-layer copy; the core does not read it)
-        std::array<ObjectGuid, 2> remembered;   // SCRIPT_COMMAND_REMEMBER_UNIT slots, read by target type 31
-        uint32 rememberedKeep = 0;              // bit n: slot n survives a reset
         uint32 healthMark = 0;
         bool healthMarkPercent = false;
         std::array<ObjectGuidSet, MAX_SCRIPT_UNIT_LISTS> unitLists;
@@ -40,17 +38,15 @@ namespace McmTw
     template<class T> uint32 GetHealthMark(T const* c) { ObjectState const* s = StateIfAny(c); return s ? s->healthMark : 0; }
     template<class T> bool IsHealthMarkPercent(T const* c) { ObjectState const* s = StateIfAny(c); return s && s->healthMarkPercent; }
     template<class T> void SetHealthMark(T* c, uint32 mark, bool percent = false) { ObjectState& s = State(c); s.healthMark = mark; s.healthMarkPercent = percent; }
+    // SCRIPT_COMMAND_REMEMBER_UNIT slots, read by target type 31: the creature keeps them (Creature::SetRememberedUnit), so its reset, death and respawn clear them as the core does
     template<class T> void SetRememberedUnit(T* o, ObjectGuid const& g, uint32 slot, bool keep = false)
     {
         if (slot > 1) return;
-        ObjectState& s = State(o);
-        s.remembered[slot] = g;
-        if (keep) s.rememberedKeep |= (1u << slot); else s.rememberedKeep &= ~(1u << slot);
+        o->SetRememberedUnit(g, slot, keep);
     }
     template<class T> ObjectGuid GetRememberedUnit(T const* o, uint32 slot)
     {
-        ObjectState const* s = StateIfAny(o);
-        return (s && slot < 2) ? s->remembered[slot] : ObjectGuid();
+        return slot < 2 ? o->GetRememberedUnit(slot) : ObjectGuid();
     }
     template<class T> void ScriptUnitListAdd(T* c, uint32 i, ObjectGuid const& g) { if (i < MAX_SCRIPT_UNIT_LISTS) State(c).unitLists[i].insert(g); }
     template<class T> void ScriptUnitListRemove(T* c, uint32 i, ObjectGuid const& g) { if (i < MAX_SCRIPT_UNIT_LISTS) State(c).unitLists[i].erase(g); }

@@ -620,6 +620,34 @@ class Creature : public Unit
             m_detectionDistance = dist;
         }
 
+        // Sight aggro switches of a script's detection step: the two flags are bits of the first spare word of the reserved block, so the class layout is as it was.
+        // No sight aggro: CreatureEventAI::MoveInLineOfSight picks no one up by sight (the detection distance stays for the rest).
+        // No height: the 3 yard height gate of the sight aggro is left out. Both are kept through an evade and a respawn (the Creature is the same object).
+        void SetNoSightAggro(bool on) { SetMcmSightBit(0x1, on); }
+        bool HasNoSightAggro() const { return (m_mcmReserved[0] & 0x1) != 0; }
+        void SetSightAggroNoHeight(bool on) { SetMcmSightBit(0x2, on); }
+        bool IsSightAggroNoHeight() const { return (m_mcmReserved[0] & 0x2) != 0; }
+        // Calls for help (on by default): the periodic call for help of a creature in combat away from its spawn point. The bit holds the refusal.
+        bool CallsForHelp() const { return (m_mcmReserved[0] & 0x4) == 0; }
+        void SetCallsForHelp(bool callsForHelp) { SetMcmSightBit(0x4, !callsForHelp); }
+
+        // The remembered units (a script's remember step): two slots, kept in the second and third spare words of the reserved block. A slot set with keep stays
+        // through CreatureEventAI::Reset (an evade, a respawn's reset); death and respawn clear both slots and the marks.
+        ObjectGuid GetRememberedUnit(uint32 slot = 0) const { return ObjectGuid(m_mcmReserved[slot ? 2 : 1]); }
+        void SetRememberedUnit(ObjectGuid const& guid, uint32 slot = 0, bool keep = false)
+        {
+            m_mcmReserved[slot ? 2 : 1] = guid.GetRawValue();
+            SetMcmSightBit(slot ? 0x10 : 0x8, keep && !guid.IsEmpty());
+        }
+        void ClearRememberedUnitsForReset()
+        {
+            if (!(m_mcmReserved[0] & 0x8))
+                m_mcmReserved[1] = 0;
+            if (!(m_mcmReserved[0] & 0x10))
+                m_mcmReserved[2] = 0;
+        }
+        void ClearRememberedUnits() { m_mcmReserved[1] = 0; m_mcmReserved[2] = 0; m_mcmReserved[0] &= ~std::uint64_t(0x18); }
+
         // (msecs)timer used for group loot
         uint32 GetGroupLootTimer() const { return m_groupLootTimer; }
 
@@ -729,6 +757,7 @@ class Creature : public Unit
         CreatureInfo const* m_creatureInfo;
         CreatureData const* m_creatureData;
         CreatureDataAddon const* m_creatureDataAddon;
+        void SetMcmSightBit(std::uint64_t bit, bool on) { if (on) m_mcmReserved[0] |= bit; else m_mcmReserved[0] &= ~bit; }
         // MCM: one-time layout reserve, the last member (Mcm/McmReserved.h)
         MCM_RESERVED_BLOCK;
 };
