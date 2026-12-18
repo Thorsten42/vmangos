@@ -23,6 +23,7 @@ EndScriptData */
 
 #include "scriptPCH.h"
 #include "zulgurub.h"
+#include "ServerTrace.h"
 
 namespace mod_zulgurub
 {
@@ -80,6 +81,7 @@ struct boss_jeklikAI : public ScriptedAI
     uint32 Screech_Timer;
     uint32 SpawnFlyingBats_Timer;
     uint32 GlobalCooldown;
+    bool gcdHeldNoted = false;                      // lab trace: one gcd_held line per cooldown
     uint32 Diff_Add;
     bool skillStarted;
 
@@ -87,6 +89,7 @@ struct boss_jeklikAI : public ScriptedAI
 
     void Reset() override
     {
+        Diff_Add = 0;
         SpawnBats_Timer = 40000;
 
         Charge_Timer      = 10000;
@@ -214,6 +217,11 @@ struct boss_jeklikAI : public ScriptedAI
 
         if (GlobalCooldown > lastDiff)
         {
+            if (!gcdHeldNoted && ServerTrace::On())
+            {
+                gcdHeldNoted = true;
+                ServerTrace::Note(m_creature, "gcd_held", GlobalCooldown, 0);
+            }
             Diff_Add += lastDiff;
             GlobalCooldown -= lastDiff;
             return;
@@ -236,6 +244,9 @@ struct boss_jeklikAI : public ScriptedAI
                         skillStarted   = true;
                         Charge_Timer   = urand(15000, 30000);
                         GlobalCooldown = 1000;
+                        gcdHeldNoted = false;
+                        if (ServerTrace::On())
+                            ServerTrace::Note(m_creature, "gcd_set", 1000, 0);
                     }
                     else
                         Charge_Timer = 2000;
@@ -254,6 +265,9 @@ struct boss_jeklikAI : public ScriptedAI
                         skillStarted     = true;
                         SonicBurst_Timer = urand(20000, 24000);
                         GlobalCooldown   = 1000;
+                        gcdHeldNoted = false;
+                        if (ServerTrace::On())
+                            ServerTrace::Note(m_creature, "gcd_set", 1000, 0);
                     }
                 }
             }
@@ -270,6 +284,9 @@ struct boss_jeklikAI : public ScriptedAI
                         skillStarted   = true;
                         Swoop_Timer    = urand(12000, 15000);
                         GlobalCooldown = 1000;
+                        gcdHeldNoted = false;
+                        if (ServerTrace::On())
+                            ServerTrace::Note(m_creature, "gcd_set", 1000, 0);
                     }
                 }
             }
@@ -286,6 +303,9 @@ struct boss_jeklikAI : public ScriptedAI
                         skillStarted      = true;
                         PierceArmor_Timer = urand(16000, 18000);
                         GlobalCooldown    = 1000;
+                        gcdHeldNoted = false;
+                        if (ServerTrace::On())
+                            ServerTrace::Note(m_creature, "gcd_set", 1000, 0);
                     }
                 }
             }
@@ -307,6 +327,9 @@ struct boss_jeklikAI : public ScriptedAI
                         {
                             ShadowWordPain_Timer = urand(8000, 12000);
                             GlobalCooldown       = 1000;
+                            gcdHeldNoted = false;
+                            if (ServerTrace::On())
+                                ServerTrace::Note(m_creature, "gcd_set", 1000, 0);
                             skillStarted         = true;
                         }
                     }
@@ -380,6 +403,9 @@ struct boss_jeklikAI : public ScriptedAI
                         skillStarted = true;
                         Screech_Timer = 30000;
                         GlobalCooldown = 1000;
+                        gcdHeldNoted = false;
+                        if (ServerTrace::On())
+                            ServerTrace::Note(m_creature, "gcd_set", 1000, 0);
                     }
                     else
                         Charge_Timer = 1000;

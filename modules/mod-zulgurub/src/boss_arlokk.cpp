@@ -390,7 +390,7 @@ struct mob_prowlerAI : public ScriptedAI
     }
     void Reset() override
     {
-        DoCast(m_creature, 22766);
+        DoCast(m_creature, 22766, true);
         m_uiThrash_Timer = urand(5000, 9000);
         m_uiUpdateTarget_Timer = 2000;
     }
@@ -419,7 +419,7 @@ struct mob_prowlerAI : public ScriptedAI
             {
                 
                 m_creature->AI()->AttackStart(pMarkedTarget);
-DoCast(m_creature, 22766);
+DoCast(m_creature, 22766, true);
             }
             m_uiUpdateTarget_Timer = 2000;
         }

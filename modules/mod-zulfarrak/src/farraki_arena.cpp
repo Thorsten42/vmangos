@@ -120,6 +120,8 @@ namespace
         if (!hellfire)
             return;
 
+        // Ownership passes to the Spell: CastCustomSpell marks it custom and
+        // Spell::Delete() frees the SpellEntry copy, so it must not be freed or cached here.
         SpellEntry* customHellfire = new SpellEntry(*hellfire);
         customHellfire->Internal |= SPELL_INTERNAL_CUSTOM;
         customHellfire->manaCost = 0;
