@@ -75,7 +75,11 @@ void CreatureEventAIMgr::LoadCreatureEventAI_Events()
 
             temp.event_inverse_phase_mask = fields[4].GetUInt32();
             temp.event_chance = fields[5].GetUInt8();
-            temp.event_flags  = fields[6].GetUInt8();
+            // the column is an int(10) unsigned; read it whole, so a bit no flag owns is named instead of dropped silently
+            uint32 const flags = fields[6].GetUInt32();
+            if (flags & ~uint32(EFLAG_ALL))
+                sLog.Out(LOG_DBERROR, LOG_LVL_MINIMAL, "CreatureEventAI: Event %u (creature %u) has event_flags %u with bits no flag owns (0x%X), ignored.", i, creature_id, flags, flags & ~uint32(EFLAG_ALL));
+            temp.event_flags  = flags & EFLAG_ALL;
             temp.raw.param1 = fields[7].GetUInt32();
             temp.raw.param2 = fields[8].GetUInt32();
             temp.raw.param3 = fields[9].GetUInt32();
@@ -108,6 +112,96 @@ void CreatureEventAIMgr::LoadCreatureEventAI_Events()
                     temp.condition_id = 0;
                 }
             }          
+
+            // the spaced queue and the precise timers
+            if (temp.event_flags & (EFLAG_SPACED | EFLAG_SPACED_QUEUE2 | EFLAG_PRECISE))
+            {
+                if ((temp.event_flags & EFLAG_SPACED_QUEUE2) && !(temp.event_flags & EFLAG_SPACED))
+                {
+                    sLog.Out(LOG_DBERROR, LOG_LVL_MINIMAL, "CreatureEventAI: Creature %u has EFLAG_SPACED_QUEUE2 (0x40) without EFLAG_SPACED (0x20) in event %u, skipped.", temp.creature_id, i);
+                    continue;
+                }
+                if ((temp.event_flags & EFLAG_SPACED) && (temp.event_flags & EFLAG_PRECISE))
+                {
+                    sLog.Out(LOG_DBERROR, LOG_LVL_MINIMAL, "CreatureEventAI: Creature %u has both EFLAG_SPACED (0x20) and EFLAG_PRECISE (0x80) in event %u -- a precise timer is not queued, skipped.", temp.creature_id, i);
+                    continue;
+                }
+                bool const timer = temp.event_type == EVENT_T_TIMER_IN_COMBAT;
+                // precise is for types 0, 1 (timer out of combat), 27 (missing aura) and 38 (timer while alive)
+                bool const preciseType = timer || temp.event_type == EVENT_T_TIMER_OOC || temp.event_type == EVENT_T_MISSING_AURA || temp.event_type == EVENT_T_TIMER_ALIVE;
+                if ((temp.event_flags & EFLAG_PRECISE) ? !preciseType : (!timer && temp.event_type != EVENT_T_SCRIPT && temp.event_type != EVENT_T_AGGRO))
+                {
+                    sLog.Out(LOG_DBERROR, LOG_LVL_MINIMAL, "CreatureEventAI: Creature %u has EFLAG_SPACED or EFLAG_PRECISE on event type %u in event %u -- spaced is for types 0 (timer in combat), 4 (aggro) and 31 (script), precise for types 0, 1 (timer out of combat), 27 (missing aura) and 38 (timer while alive), skipped.", temp.creature_id, temp.event_type, i);
+                    continue;
+                }
+            }
+
+            // the any-victim flag means something on a kill event only. The bit is cleared and the row kept
+            if ((temp.event_flags & EFLAG_KILL_ANY_VICTIM) && temp.event_type != EVENT_T_KILL)
+            {
+                sLog.Out(LOG_DBERROR, LOG_LVL_MINIMAL, "CreatureEventAI: Creature %u has EFLAG_KILL_ANY_VICTIM (0x100) on event type %u in event %u -- it is for type 5 (kill) only. Removing EFLAG_KILL_ANY_VICTIM.", temp.creature_id, temp.event_type, i);
+                temp.event_flags &= ~EFLAG_KILL_ANY_VICTIM;
+            }
+
+            // whole seconds is for the timer types, whose drawn params are all whole seconds; else the bit is cleared and the row kept
+            if (temp.event_flags & EFLAG_WHOLE_SECONDS)
+            {
+                bool const timerType = temp.event_type == EVENT_T_TIMER_IN_COMBAT || temp.event_type == EVENT_T_TIMER_OOC || temp.event_type == EVENT_T_TIMER_ALIVE;
+                if (!timerType)
+                {
+                    sLog.Out(LOG_DBERROR, LOG_LVL_MINIMAL, "CreatureEventAI: Creature %u has EFLAG_WHOLE_SECONDS (0x200) on event type %u in event %u -- it is for types 0, 1 and 38 (the timers). Removing EFLAG_WHOLE_SECONDS.", temp.creature_id, temp.event_type, i);
+                    temp.event_flags &= ~EFLAG_WHOLE_SECONDS;
+                }
+                // only a drawn pair (min < max) is asked for whole seconds: a fixed time (min == max) is taken as it is
+                else if ((temp.timer.initialMin < temp.timer.initialMax && (temp.timer.initialMin % IN_MILLISECONDS || temp.timer.initialMax % IN_MILLISECONDS))
+                    || (temp.timer.repeatMin < temp.timer.repeatMax && (temp.timer.repeatMin % IN_MILLISECONDS || temp.timer.repeatMax % IN_MILLISECONDS)))
+                {
+                    sLog.Out(LOG_DBERROR, LOG_LVL_MINIMAL, "CreatureEventAI: Creature %u has EFLAG_WHOLE_SECONDS (0x200) in event %u with a time that is not a whole second (params %u, %u, %u, %u). Removing EFLAG_WHOLE_SECONDS.", temp.creature_id, i, temp.timer.initialMin, temp.timer.initialMax, temp.timer.repeatMin, temp.timer.repeatMax);
+                    temp.event_flags &= ~EFLAG_WHOLE_SECONDS;
+                }
+            }
+
+            // EFLAG_EVADE_EACH is for the evade event, EFLAG_TIMER_OOC_HOLD for a precise out of combat timer; else the bit is cleared and the row kept
+            if ((temp.event_flags & EFLAG_EVADE_EACH) && temp.event_type != EVENT_T_EVADE)
+            {
+                sLog.Out(LOG_DBERROR, LOG_LVL_MINIMAL, "CreatureEventAI: Creature %u has EFLAG_EVADE_EACH on event type %u. Removing flag for event %u.", temp.creature_id, temp.event_type, i);
+                temp.event_flags &= ~EFLAG_EVADE_EACH;
+            }
+            if ((temp.event_flags & EFLAG_TIMER_COMBAT_KEEP) && (temp.event_type != EVENT_T_TIMER_IN_COMBAT || (temp.event_flags & EFLAG_SPACED)))
+            {
+                sLog.Out(LOG_DBERROR, LOG_LVL_MINIMAL, "CreatureEventAI: Creature %u has EFLAG_TIMER_COMBAT_KEEP (0x1000) on event type %u or with EFLAG_SPACED in event %u -- it is for a type 0 timer that is not spaced. Removing EFLAG_TIMER_COMBAT_KEEP.", temp.creature_id, temp.event_type, i);
+                temp.event_flags &= ~EFLAG_TIMER_COMBAT_KEEP;
+            }
+            if ((temp.event_flags & EFLAG_EVADE_IDLE) && (temp.event_flags & EFLAG_EVADE_EACH))
+            {
+                sLog.Out(LOG_DBERROR, LOG_LVL_MINIMAL, "CreatureEventAI: Creature %u has EFLAG_EVADE_IDLE (0x2000) with EFLAG_EVADE_EACH (0x400) in event %u -- the idle evade runs at every update and the row would run at every one. Removing EFLAG_EVADE_IDLE.", temp.creature_id, i);
+                temp.event_flags &= ~EFLAG_EVADE_IDLE;
+            }
+            if ((temp.event_flags & EFLAG_EVADE_IDLE) && temp.event_type != EVENT_T_EVADE)
+            {
+                sLog.Out(LOG_DBERROR, LOG_LVL_MINIMAL, "CreatureEventAI: Creature %u has EFLAG_EVADE_IDLE (0x2000) on event type %u in event %u -- it is for type 7 (evade) only. Removing EFLAG_EVADE_IDLE.", temp.creature_id, temp.event_type, i);
+                temp.event_flags &= ~EFLAG_EVADE_IDLE;
+            }
+            if ((temp.event_flags & EFLAG_TIMER_COUNT_COND) && (!temp.condition_id || temp.event_type != EVENT_T_TIMER_IN_COMBAT))
+            {
+                sLog.Out(LOG_DBERROR, LOG_LVL_MINIMAL, "CreatureEventAI: Creature %u has EFLAG_TIMER_COUNT_COND (0x4000) in event %u without a condition_id or on event type %u -- it is for the timer in combat (type 0). Removing EFLAG_TIMER_COUNT_COND.", temp.creature_id, i, temp.event_type);
+                temp.event_flags &= ~EFLAG_TIMER_COUNT_COND;
+            }
+            if ((temp.event_flags & EFLAG_TIMER_OOC_HOLD) && (temp.event_type != EVENT_T_TIMER_OOC || !(temp.event_flags & EFLAG_PRECISE)))
+            {
+                sLog.Out(LOG_DBERROR, LOG_LVL_MINIMAL, "CreatureEventAI: Creature %u has EFLAG_TIMER_OOC_HOLD without EVENT_T_TIMER_OOC and EFLAG_PRECISE. Removing flag for event %u.", temp.creature_id, i);
+                temp.event_flags &= ~EFLAG_TIMER_OOC_HOLD;
+            }
+            if ((temp.event_flags & EFLAG_RETRY_KEEP_WAIT) && (!(temp.event_flags & EFLAG_PRECISE) || !(temp.event_flags & EFLAG_CHECK_RESULT)))
+            {
+                sLog.Out(LOG_DBERROR, LOG_LVL_MINIMAL, "CreatureEventAI: Creature %u has EFLAG_RETRY_KEEP_WAIT (0x8000) in event %u without EFLAG_PRECISE (0x80) and EFLAG_CHECK_RESULT (0x8). Removing EFLAG_RETRY_KEEP_WAIT.", temp.creature_id, i);
+                temp.event_flags &= ~EFLAG_RETRY_KEEP_WAIT;
+            }
+            if ((temp.event_flags & EFLAG_ONE_ACTION_PER_UPDATE) && !(temp.event_flags & EFLAG_PRECISE))
+            {
+                sLog.Out(LOG_DBERROR, LOG_LVL_MINIMAL, "CreatureEventAI: Creature %u has EFLAG_ONE_ACTION_PER_UPDATE (0x10000) in event %u without EFLAG_PRECISE (0x80). Removing EFLAG_ONE_ACTION_PER_UPDATE.", temp.creature_id, i);
+                temp.event_flags &= ~EFLAG_ONE_ACTION_PER_UPDATE;
+            }
 
             //Individual event checks
             switch (temp.event_type)

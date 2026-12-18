@@ -39,7 +39,13 @@ bool CreatureEventAIHolder::UpdateRepeatTimer(Creature* creature, uint32 repeatM
     if (repeatMin == repeatMax)
         Time = repeatMin;
     else if (repeatMax > repeatMin)
-        Time = urand(repeatMin, repeatMax);
+    {
+        // whole seconds, urand(a, b) * IN_MILLISECONDS (the loader keeps the flag only when every drawn pair's bounds are multiples of 1000)
+        if (Event.event_flags & EFLAG_WHOLE_SECONDS)
+            Time = urand(repeatMin / IN_MILLISECONDS, repeatMax / IN_MILLISECONDS) * IN_MILLISECONDS;
+        else
+            Time = urand(repeatMin, repeatMax);
+    }
     else
     {
         sLog.Out(LOG_SCRIPTS, LOG_LVL_MINIMAL, "CreatureEventAI: Creature %u using Event %u (Type = %u) has RandomMax < RandomMin. Event repeating disabled.", creature->GetEntry(), Event.event_id, Event.event_type);
@@ -109,6 +115,7 @@ CreatureEventAI::CreatureEventAI(Creature* c) : BasicAI(c)
 
 bool CreatureEventAI::ProcessEvent(CreatureEventAIHolder& pHolder, SpellCaster* pActionInvoker)
 {
+    m_LastOutcome = OUTCOME_BLOCKED;
     if (!pHolder.Enabled || pHolder.Time)
         return false;
 
@@ -425,6 +432,7 @@ bool CreatureEventAI::ProcessEvent(CreatureEventAIHolder& pHolder, SpellCaster* 
     //Return if chance for event is not met
     if (pHolder.Event.event_chance <= rnd % 100)
     {
+        m_LastOutcome = OUTCOME_CHANCE;
         if (ServerTrace::On())
             ServerTrace::EventAI(m_creature, pActionInvoker, pHolder, "chance", -1, m_Phase);
         return false;
@@ -476,10 +484,13 @@ bool CreatureEventAI::ProcessEvent(CreatureEventAIHolder& pHolder, SpellCaster* 
     {
         pHolder.Enabled = true;
         pHolder.UpdateRepeatTimer(m_creature, 0, 0);
+        m_LastOutcome = OUTCOME_ABORTED;
         if (ServerTrace::On())
             ServerTrace::EventAI(m_creature, pActionInvoker, pHolder, "aborted", traceChosen, tracePhase);
         return false;
     }
+
+    m_LastOutcome = OUTCOME_RAN;
 
     if (ServerTrace::On())
         ServerTrace::EventAI(m_creature, pActionInvoker, pHolder, "fire", traceChosen, tracePhase);
@@ -697,6 +708,12 @@ void CreatureEventAI::EnterEvadeMode()
     //Handle Evade events
     for (auto& i : m_CreatureEventAIList)
     {
+        // EFLAG_EVADE_EACH: an evade with no fight between still runs the event
+        if (i.Event.event_type == EVENT_T_EVADE && (i.Event.event_flags & EFLAG_EVADE_EACH))
+            i.Enabled = true;
+    }
+    for (auto& i : m_CreatureEventAIList)
+    {
         if (i.Event.event_type == EVENT_T_EVADE)
             ProcessEvent(i);
     }
@@ -765,12 +782,14 @@ void CreatureEventAI::JustDied(Unit* killer)
 
 void CreatureEventAI::KilledUnit(Unit* victim)
 {
-    if (m_bEmptyList || victim->GetTypeId() != TYPEID_PLAYER)
+    if (m_bEmptyList)
         return;
 
+    // a non-player victim reaches only the events with EFLAG_KILL_ANY_VICTIM
+    bool const player = victim->GetTypeId() == TYPEID_PLAYER;
     for (auto& i : m_CreatureEventAIList)
     {
-        if (i.Event.event_type == EVENT_T_KILL)
+        if (i.Event.event_type == EVENT_T_KILL && (player || (i.Event.event_flags & EFLAG_KILL_ANY_VICTIM)))
             ProcessEvent(i, victim);
     }
 }
@@ -1131,10 +1150,13 @@ void CreatureEventAI::UpdateAI(uint32 const diff)
             m_holdPausesTimers = false;
     }
 
-    if (!pauseEvents && !m_bEmptyList)
+    if (pauseEvents)
+        m_bPassEnded = false;
+    else if (!m_bEmptyList)
         UpdateEventsOn_UpdateAI(diff, Combat);
 
-    if (Combat && (!hold || (fixate && m_creature->GetVictim())))
+    // an EFLAG_ONE_ACTION_PER_UPDATE event ran (m_bPassEnded): neither the spell list nor the swing runs in this update
+    if (Combat && !m_bPassEnded && (!hold || (fixate && m_creature->GetVictim())))
     {
         if (!m_CreatureSpells.empty())
             UpdateSpellsList(diff);
@@ -1143,8 +1165,58 @@ void CreatureEventAI::UpdateAI(uint32 const diff)
     }
 }
 
+// The EFLAG_PRECISE timers (types 0, 1, 27 and 38) count down on every update. A type 0 timer counts in combat only, type 27 is tried in
+// combat only, types 1 and 38 count and fire out of combat too.
+void CreatureEventAI::UpdatePreciseEvents(uint32 const diff, bool Combat)
+{
+    for (auto& holder : m_CreatureEventAIList)
+    {
+        if (!(holder.Event.event_flags & EFLAG_PRECISE))
+            continue;
+        if (!Combat && holder.Event.event_type == EVENT_T_TIMER_IN_COMBAT)
+            continue;
+        if (!holder.Enabled)
+            continue;
+        // an event blocked by the phase mask neither counts down nor fires
+        if (holder.Event.event_inverse_phase_mask & (1 << m_Phase))
+            continue;
+        if (holder.Time > diff)
+        {
+            holder.Time -= diff;
+            continue;
+        }
+
+        uint32 const waitBeforeUpdate = holder.Time;
+        holder.Time = 0;
+        if (holder.Event.event_type == EVENT_T_MISSING_AURA && !Combat)
+            continue;
+
+        ProcessEvent(holder);
+        // an aborted action leaves the wait as it was before this update, so the retry has to wait it out
+        if ((holder.Event.event_flags & EFLAG_RETRY_KEEP_WAIT) && m_LastOutcome == OUTCOME_ABORTED)
+            holder.Time = waitBeforeUpdate;
+        // one action per update: the rest of the pass, the spell list and the swing wait for the next update
+        if ((holder.Event.event_flags & EFLAG_ONE_ACTION_PER_UPDATE) && m_LastOutcome == OUTCOME_RAN)
+        {
+            m_bPassEnded = true;
+            return;
+        }
+    }
+}
+
 void CreatureEventAI::UpdateEventsOn_UpdateAI(uint32 const diff, bool Combat)
 {
+    m_bPassEnded = false;
+    UpdatePreciseEvents(diff, Combat);
+
+    // an EFLAG_ONE_ACTION_PER_UPDATE event ran: the tick pass waits for the next update and keeps this update's time
+    if (m_bPassEnded)
+    {
+        m_EventDiff += diff;
+        m_EventUpdateTime = m_EventUpdateTime > diff ? m_EventUpdateTime - diff : 0;
+        return;
+    }
+
     //Events are only updated once every EVENT_UPDATE_TIME ms to prevent lag with large amount of events
     if (m_EventUpdateTime < diff)
     {
@@ -1153,6 +1225,10 @@ void CreatureEventAI::UpdateEventsOn_UpdateAI(uint32 const diff, bool Combat)
         //Check for time based events
         for (auto& i : m_CreatureEventAIList)
         {
+            // counted on every update by UpdatePreciseEvents
+            if (i.Event.event_flags & EFLAG_PRECISE)
+                continue;
+
             //Decrement Timers
             if (i.Time)
             {

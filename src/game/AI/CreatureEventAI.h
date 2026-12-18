@@ -98,9 +98,22 @@ enum EventFlags
     EFLAG_NOT_CASTING           = 0x04,                     //Event will not occur while creature is casting a spell
     EFLAG_CHECK_RESULT          = 0x08,                     //Event will not go on cooldown if script actions fail
     EFLAG_DEBUG_ONLY            = 0x10,                     //Event only occurs in debug build
-    EFLAG_PRECISE               = 0x80,                     //Required by EVENT_T_TIMER_ALIVE (Turtle: counts on every update; here it counts every EVENT_UPDATE_TIME)
-    // uint8 field
+    EFLAG_SPACED                = 0x20,                     //Event belongs to spaced queue 1 (the spaced queues are not run by this core: the bit is kept, the event runs as a plain one)
+    EFLAG_SPACED_QUEUE2         = 0x40,                     //With EFLAG_SPACED: queue 2
+    EFLAG_PRECISE               = 0x80,                     //Timer event that counts down on every UpdateAI call instead of the EVENT_UPDATE_TIME tick. Types 0, 1, 27 and 38 (38 needs it)
+    EFLAG_KILL_ANY_VICTIM       = 0x100,                    //EVENT_T_KILL fires for any victim (a pet, a possessed or charmed creature). Type 5 only
+    EFLAG_WHOLE_SECONDS         = 0x200,                    //a random timer draws whole seconds, urand(min / 1000, max / 1000) * 1000. Types 0, 1 and 38; every drawn param a multiple of 1000
+    EFLAG_EVADE_EACH            = 0x400,                    //EVENT_T_EVADE runs at every evade, not once per fight (the event is enabled again before each). Type 7 only
+    EFLAG_TIMER_OOC_HOLD        = 0x800,                    //a precise EVENT_T_TIMER_OOC does not count down in a fight or an evade (bit kept, not run by this core)
+    EFLAG_TIMER_COMBAT_KEEP     = 0x1000,                   //an EVENT_T_TIMER_IN_COMBAT row keeps its wait through a fight (bit kept, not run by this core)
+    EFLAG_EVADE_IDLE            = 0x2000,                   //on an EVENT_T_EVADE row: the evade idles in place (bit kept, not run by this core)
+    EFLAG_TIMER_COUNT_COND      = 0x4000,                   //a timer in combat counts down only while its condition holds (bit kept, not run by this core)
+    EFLAG_RETRY_KEEP_WAIT       = 0x8000,                   //a precise timer whose action aborts under EFLAG_CHECK_RESULT keeps the wait it had before that update instead of becoming due at once. Needs EFLAG_PRECISE and EFLAG_CHECK_RESULT
+    EFLAG_ONE_ACTION_PER_UPDATE = 0x10000,                  //a precise timer whose actions ran ends the creature's event pass for this update: no later precise timer, no 500 ms tick pass, no melee swing and no spell-list update in that update. Needs EFLAG_PRECISE
+    // uint32 field
 };
+
+#define EFLAG_ALL 0x1FFFF
 
 enum UnitInLosReaction
 {
@@ -132,7 +145,7 @@ struct CreatureEventAI_Event
 
     EventAI_Type event_type : 16;
     uint8 event_chance : 8;
-    uint8 event_flags  : 8;
+    uint32 event_flags;
 
     union
     {
@@ -394,12 +407,16 @@ class CreatureEventAI : public BasicAI
         bool   m_bEmptyList;
         bool   m_bInDamageTaken = false;                    // a rule's own damage does not start the rules again
         bool   m_bFiredByHit = false;                       // a holder's FiredByHit is set, to clear at the next update
+        enum EventOutcome { OUTCOME_BLOCKED = 0, OUTCOME_RAN, OUTCOME_ABORTED, OUTCOME_CHANCE };
+        EventOutcome m_LastOutcome = OUTCOME_BLOCKED;       // what the last ProcessEvent did: not run, ran, aborted under EFLAG_CHECK_RESULT, chance failed
+        bool   m_bPassEnded = false;                        // an EFLAG_ONE_ACTION_PER_UPDATE event ran: the rest of this update's event pass, the spell list and the swing are skipped
 
         //Variables used by Events themselves
         typedef std::vector<CreatureEventAIHolder> CreatureEventAIList;
         CreatureEventAIList m_CreatureEventAIList;          //Holder for events (stores enabled, time, and eventid)
 
         void UpdateEventsOn_UpdateAI(uint32 const diff, bool Combat);
+        void UpdatePreciseEvents(uint32 const diff, bool Combat);   // the EFLAG_PRECISE timers, counted on every update
         void UpdateEventsOn_MoveInLineOfSight(Unit* pWho);
 
         bool   m_bLeavingCombat = false;
