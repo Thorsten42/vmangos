@@ -90,7 +90,7 @@ struct boss_solniusAI : public ScriptedAI
     {
         for (auto& portalGUID : m_mSummonedPortals)
         {
-            if (GameObject* portal = m_pInstance->GetMap()->GetGameObject(portalGUID))
+            if (GameObject* portal = m_creature->GetMap()->GetGameObject(portalGUID))
             {
                 portal->Delete();
             }
@@ -121,32 +121,32 @@ struct boss_solniusAI : public ScriptedAI
         m_mSummonedPortals.clear();
         m_creature->RemoveAllAuras();
         m_creature->ClearUnitState(UNIT_STAT_CAN_NOT_MOVE);
-        if (m_pInstance)
+        // the sleep turns both off and only the wake turns them back on; an evade in the sleep ends here
+        SetCombatMovement(true);
+        m_creature->SetReactState(REACT_AGGRESSIVE);
+        // a Solnius loaded dead (his respawn pending) gets his AI too: a saved DONE stays
+        if (m_pInstance && m_creature->IsAlive())
             m_pInstance->SetData(DATA_SOLNIUS, NOT_STARTED);
     }
 
-    std::vector<Player*> GetRandomPlayers(Map::PlayerList const& playerList, int8 count)
+    // up to count different living players of the map, not in GM mode, in random order; all of them when fewer
+    std::vector<Player*> GetRandomPlayers(Map::PlayerList const& playerList, uint32 count)
     {
         randomPlayers.clear();
         for (const auto& itr : playerList)
         {
             if (Player* pPlayer = itr.getSource())
             {
-                randomPlayers.push_back(pPlayer);
+                if (pPlayer->IsAlive() && !pPlayer->IsGameMaster())
+                    randomPlayers.push_back(pPlayer);
             }
         }
 
         auto seed = std::chrono::system_clock::now().time_since_epoch().count();
         std::shuffle(randomPlayers.begin(), randomPlayers.end(), std::default_random_engine(seed));
 
-        if (randomPlayers.size() < count)
-        {
-            randomPlayers.resize(randomPlayers.size());
-        }
-        else
-        {
+        if (randomPlayers.size() > count)
             randomPlayers.resize(count);
-        }
 
         return randomPlayers;
     }
@@ -167,7 +167,7 @@ struct boss_solniusAI : public ScriptedAI
             }
         }
 
-        if (Creature* pErennius = m_pInstance->GetCreature(m_pInstance->GetData64(DATA_ERENNIUS)))
+        if (Creature* pErennius = m_pInstance ? m_pInstance->GetCreature(m_pInstance->GetData64(DATA_ERENNIUS)) : nullptr)
         {
             if (pErennius->IsAlive())
             {
@@ -192,7 +192,7 @@ struct boss_solniusAI : public ScriptedAI
         if (m_pInstance)
             m_pInstance->SetData(DATA_SOLNIUS, DONE);
 
-        if (Creature* pErennius = m_pInstance->GetCreature(m_pInstance->GetData64(DATA_ERENNIUS)))
+        if (Creature* pErennius = m_pInstance ? m_pInstance->GetCreature(m_pInstance->GetData64(DATA_ERENNIUS)) : nullptr)
         {
             if (pErennius->IsAlive() && pErennius->IsInCombat())
             {
@@ -204,6 +204,8 @@ struct boss_solniusAI : public ScriptedAI
                 pErennius->SetFactionTemplateId(7);
                 pErennius->DespawnOrUnsummon(20000);
                 pErennius->SummonGameObject(GO_ERRENIUS_CHEST, 3276.224f, 3043.9492f, 27.1176f, 6.2332f, 0, 0, 0, 0, 0);
+                // he leaves by the despawn, not by a death: his encounter ends here
+                m_pInstance->SetData(DATA_ERENNIUS, DONE);
             }
         }
     }

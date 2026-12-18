@@ -1,5 +1,6 @@
 #include "scriptPCH.h"
 #include "ScriptObjects.h"
+#include "Config/Config.h"
 
 namespace mod_zone_northwind
 {
@@ -74,6 +75,13 @@ static char const* const DARK_IRON_KEG_GOSSIP_TEXT = "<A single spark could obli
 static char const* const DARK_IRON_KEG_GOSSIP_OPTION = "Blow up the keg";
 
 static uint32 const JOUSTING_SPECTATOR_GUID = 2589385;
+
+// mod-zone-northwind.JoustIntervalSecs: the time between two shows; 0 or below keeps EVENT_INTERVAL_MS
+static uint32 GetJoustIntervalMs()
+{
+    int32 const secs = sConfig.GetIntDefault("mod-zone-northwind.JoustIntervalSecs", int32(EVENT_INTERVAL_MS / IN_MILLISECONDS));
+    return secs > 0 ? uint32(secs) * IN_MILLISECONDS : uint32(EVENT_INTERVAL_MS);
+}
 
 struct JoustPosition
 {
@@ -195,7 +203,7 @@ struct npc_duke_sherwoodAI : public ScriptedAI
 {
     npc_duke_sherwoodAI(Creature* pCreature) :
         ScriptedAI(pCreature),
-        m_eventTimer(EVENT_INTERVAL_MS),
+        m_eventTimer(GetJoustIntervalMs()),
         m_elapsed(0),
         m_step(0),
         m_variationIndex(0),
@@ -222,7 +230,7 @@ struct npc_duke_sherwoodAI : public ScriptedAI
 
         m_winnerGuid.Clear();
         m_defeatedGuid.Clear();
-        m_eventTimer = EVENT_INTERVAL_MS;
+        m_eventTimer = GetJoustIntervalMs();
         m_elapsed = 0;
         m_step = 0;
         m_variationIndex = 0;
@@ -230,6 +238,26 @@ struct npc_duke_sherwoodAI : public ScriptedAI
     }
 
     void AttackStart(Unit* /*pWho*/) override {}
+
+    void EnterEvadeMode() override
+    {
+        ScriptedAI::EnterEvadeMode();
+
+        // a shortened interval says so, so a run can tell it from the live one
+        uint32 const intervalMs = GetJoustIntervalMs();
+        if (intervalMs != uint32(EVENT_INTERVAL_MS))
+            m_creature->MonsterSay("timer scale: the joust comes every " + std::to_string(intervalMs / IN_MILLISECONDS) + " s");
+    }
+
+    void GetAIInformation(ChatHandler& reader) override
+    {
+        ScriptedAI::GetAIInformation(reader);
+
+        uint32 const intervalMs = GetJoustIntervalMs();
+        reader.PSendSysMessage("Jousting show interval=%u", intervalMs / IN_MILLISECONDS);
+        if (intervalMs != uint32(EVENT_INTERVAL_MS))
+            reader.PSendSysMessage("Jousting show timer scale: %u s, the default is %u s", intervalMs / IN_MILLISECONDS, uint32(EVENT_INTERVAL_MS / IN_MILLISECONDS));
+    }
 
     void UpdateAI(uint32 const uiDiff) override
     {
@@ -387,7 +415,7 @@ struct npc_duke_sherwoodAI : public ScriptedAI
         m_elapsed = 0;
         m_step = 0;
         m_eventActive = false;
-        m_eventTimer = EVENT_INTERVAL_MS;
+        m_eventTimer = GetJoustIntervalMs();
     }
 
     void MoveCreature(Creature* pCreature, JoustPosition const& position)

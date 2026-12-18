@@ -107,6 +107,10 @@ struct npc_frostmane_ritualistAI : public ScriptedAI
             return;
         }
 
+        // Passive, so nothing else selects a target: once its attackers are gone it must evade
+        // (and be healed) like an EventAI creature. Reset keeps it passive; the ritual is re-cast.
+        UpdateVictim();
+
         if (m_creature->IsNonMeleeSpellCasted(false))
             return;
 
