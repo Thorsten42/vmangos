@@ -1367,7 +1367,7 @@ void Unit::Kill(Unit* pVictim, SpellEntry const* spellProto, bool durabilityLoss
         }
 
         if (ZoneScript* pScript = pCreatureVictim->GetZoneScript())
-            pScript->OnCreatureDeath(pCreatureVictim);
+            pScript->OnCreatureKilled(pCreatureVictim, this);
 
         if (ServerTrace::TestOn())
             ServerTrace::NoteKill(pCreatureVictim);             // the kills of this instance (pets are left out inside)

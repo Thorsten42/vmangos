@@ -144,11 +144,6 @@ void McmGenericInstanceData::OnCreatureCreate(Creature* creature)
     sMcmTw.StartInstanceHookScripts(instance, McmTwScripts::INSTANCE_HOOK_CREATURE_CREATE, creature->GetEntry(), creature, creature);
 }
 
-void McmGenericInstanceData::OnCreatureDeath(Creature* creature)
-{
-    OnCreatureKilled(creature, nullptr);
-}
-
 void McmGenericInstanceData::OnCreatureKilled(Creature* creature, Unit* killer)
 {
     sMcmTw.StartInstanceHookScripts(instance, McmTwScripts::INSTANCE_HOOK_CREATURE_DEATH, creature->GetEntry(), creature, killer ? killer : creature);

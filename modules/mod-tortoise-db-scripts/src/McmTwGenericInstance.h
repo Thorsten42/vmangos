@@ -22,8 +22,7 @@ class McmGenericInstanceData : public ScriptedInstance
         // the hooks a C++ instance script has, as rows (instance_hook_script, ScriptMgr::StartInstanceHookScripts).
         // A loaded C++ instance keeps its own; these are McmGenericInstanceData's only.
         void OnCreatureCreate(Creature* creature) override;
-        void OnCreatureDeath(Creature* creature) override;                  // no killer known: the target is the creature
-        void OnCreatureKilled(Creature* creature, Unit* killer);   // GAP: upstream ZoneScript has no killer variant
+        void OnCreatureKilled(Creature* creature, Unit* killer) override;
         void CustomSpellCasted(uint32 spellId, Unit* caster = nullptr, Unit* target = nullptr) override;
         void OnPlayerDeath(Player* player) override;                        // event 3, source and target the dead player
         void OnGameObjectCreate(GameObject* go) override;                   // event 4, source and target the object

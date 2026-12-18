@@ -225,6 +225,8 @@ class ZoneScript
         virtual void OnCreatureEvade(Creature* /*creature*/)       {}
         virtual void OnCreatureRespawn(Creature* /*crea*/)         {}
         virtual void OnCreatureDeath(Creature* /*creature*/)       {}
+        // the death with its killer (Unit::Kill); by default the hook above, so a script overriding it is still called
+        virtual void OnCreatureKilled(Creature* creature, Unit* /*killer*/) { OnCreatureDeath(creature); }
         virtual void OnCreatureSpellHit(SpellCaster* caster, Creature* receiver, SpellEntry const* spell);
         virtual void OnCreatureSpellHit(Unit* /*caster*/, Creature* /*receiver*/, SpellEntry const*) {}
         virtual void OnPlayerEnter(Player*);
