@@ -61,6 +61,10 @@ class InstanceData : public ZoneScript
         //This is to prevent players from entering during boss encounters.
         virtual bool IsEncounterInProgress() const { return false; }
 
+        // true = a mount spell may be cast at this spot of the map although the map does not allow mounts
+        // (the instance's outdoor parts)
+        virtual bool AllowsMountAt(Unit const* /*caster*/) const { return false; }
+
         // Spells
         virtual void CustomSpellCasted (uint32 /*spellId*/, Unit* /*caster*/ = nullptr, Unit* /*target*/ = nullptr) {}
 

@@ -1006,7 +1006,7 @@ class Unit : public SpellCaster
         }
         virtual bool CanBeDisarmed() const = 0;
 
-        void AttackerStateUpdate(Unit* pVictim, WeaponAttackType attType = BASE_ATTACK, bool extra = false);
+        void AttackerStateUpdate(Unit* pVictim, WeaponAttackType attType = BASE_ATTACK, bool checkLoS = true, bool extra = false);
         void SendAttackStateUpdate(CalcDamageInfo const* damageInfo) const;
         void SendAttackStateUpdate(uint32 hitInfo, Unit const* target, SpellSchoolMask damageSchoolMask, uint32 damage, uint32 absorbDamage, int32 resist, VictimState targetState, uint32 blockedAmount) const;
         std::unique_ptr<ServerPacket const> BuildMeleeAttackStopPacket(ObjectGuid victimGuid = ObjectGuid()) const;
@@ -1040,6 +1040,7 @@ class Unit : public SpellCaster
 
         bool CanAttack(Unit const* target, bool force = false) const;
         bool IsTargetableBy(WorldObject const* pCaster, bool forAoE = false, bool checkAlive = true, bool helpful = false) const;
+        bool IsTargetable(bool forAttack, bool isAttackerPlayer, bool forAoE = false, bool checkAlive = true) const;
 
         bool CanReachWithMeleeAutoAttack(Unit const* pVictim, float flat_mod = 0.0f) const;
         bool CanReachWithMeleeAutoAttackAtPosition(Unit const* pVictim, float x, float y, float z, float flat_mod = 0.0f) const;

@@ -7,10 +7,13 @@
 #include "Log.h"
 #include "Map.h"
 #include "Player.h"
+#include "LabSelectorHook.h"
 
 #include <mutex>
 #include <unordered_map>
 
+
+MCM_CORE_API Unit* (*g_labCppSelector)(Creature*) = nullptr;     // .lab selector cpp (LabSelectorHook.h)
 
 namespace ServerTrace
 {

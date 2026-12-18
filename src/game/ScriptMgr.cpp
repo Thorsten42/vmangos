@@ -2880,6 +2880,11 @@ void ScriptMgr::CollectPossibleEventIds(std::set<uint32>& eventIds)
 
 void DoScriptText(int32 textId, WorldObject* pSource, Unit* pTarget, int32 chatTypeOverride)
 {
+    DoScriptText(textId, pSource, pTarget, chatTypeOverride, 0.0f);
+}
+
+void DoScriptText(int32 textId, WorldObject* pSource, Unit* pTarget, int32 chatTypeOverride, float rangeOverride)
+{
     if (!pSource)
     {
         sLog.Out(LOG_BASIC, LOG_LVL_ERROR, "DoScriptText entry %i, invalid Source pointer.", textId);
@@ -2961,10 +2966,10 @@ void DoScriptText(int32 textId, WorldObject* pSource, Unit* pTarget, int32 chatT
             pSource->MonsterYell(textId, languageId, pTarget);
             break;
         case CHAT_TYPE_TEXT_EMOTE:
-            pSource->MonsterTextEmote(textId, pTarget);
+            pSource->MonsterTextEmote(textId, pTarget, false, rangeOverride);
             break;
         case CHAT_TYPE_BOSS_EMOTE:
-            pSource->MonsterTextEmote(textId, pTarget, true);
+            pSource->MonsterTextEmote(textId, pTarget, true, rangeOverride);
             break;
         case CHAT_TYPE_WHISPER:
             if (pTarget && pTarget->GetTypeId() == TYPEID_PLAYER)

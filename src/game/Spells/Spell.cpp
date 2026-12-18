@@ -32,6 +32,7 @@
 #include "ObjectMgr.h"
 #include "SpellMgr.h"
 #include "Player.h"
+#include "InstanceData.h"
 #include "Pet.h"
 #include "DynamicObject.h"
 #include "Group.h"
@@ -6497,8 +6498,13 @@ SpellCastResult Spell::CheckCast(bool strict)
                     }
                 }
 
+                bool mountAllowedByInstance = false;
+                if (Map const* casterMap = m_casterUnit->GetMap())
+                    if (InstanceData const* instanceData = casterMap->GetInstanceData())
+                        mountAllowedByInstance = instanceData->AllowsMountAt(m_casterUnit);
+
                 // Ignore map check if spell have AreaId. AreaId already checked and this prevent special mount spells
-                if (!mountAllowedByScript && !sSpellMgr.GetRequiredAreaForSpell(m_spellInfo->Id) && m_casterUnit->IsPlayer() &&
+                if (!mountAllowedByScript && !mountAllowedByInstance && !sSpellMgr.GetRequiredAreaForSpell(m_spellInfo->Id) && m_casterUnit->IsPlayer() &&
                     !sMapStorage.LookupEntry<MapEntry>(m_casterUnit->GetMapId())->IsMountAllowed() && !m_IsTriggeredSpell)
                     return SPELL_FAILED_NO_MOUNTS_ALLOWED;
 

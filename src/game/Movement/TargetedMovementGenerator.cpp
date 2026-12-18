@@ -387,6 +387,21 @@ bool ChaseMovementGenerator<T>::Update(T &owner, uint32 const&  time_diff)
             }
         }
 
+        // In melee reach but without sight of the target (e.g. backed out onto a ledge):
+        // a target standing still never triggers a new path above, so the chaser would
+        // stand there without swinging or casting. Force a new path now and then.
+        m_losRepathTimer.Update(time_diff);
+        if (m_losRepathTimer.Passed())
+        {
+            m_losRepathTimer.Reset(1000);
+            if (owner.IsCreature() && !m_fOffset && !owner.HasUnitState(UNIT_STATE_ALLOW_LOS_ATTACK) &&
+                owner.CanReachWithMeleeAutoAttack(i_target.getTarget()) && !owner.IsWithinLOSInMap(i_target.getTarget()))
+            {
+                m_bRecalculateTravel = true;
+                owner.GetMotionMaster()->SetNeedAsyncUpdate();
+            }
+        }
+
         // Mobs should chase you infinitely if you stop and wait every few seconds.
         m_leashExtensionTimer.Update(time_diff);
         if (m_leashExtensionTimer.Passed())

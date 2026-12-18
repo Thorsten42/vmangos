@@ -3520,7 +3520,12 @@ void WorldObject::MonsterScriptToZone(int32 textId, ChatMsg type, uint32 languag
 
 void WorldObject::MonsterTextEmote(int32 textId, Unit const* target, bool IsBossEmote) const
 {
-    float range = sWorld.getConfig(IsBossEmote ? CONFIG_FLOAT_LISTEN_RANGE_YELL : CONFIG_FLOAT_LISTEN_RANGE_TEXTEMOTE);
+    MonsterTextEmote(textId, target, IsBossEmote, 0.0f);
+}
+
+void WorldObject::MonsterTextEmote(int32 textId, Unit const* target, bool IsBossEmote, float rangeOverride) const
+{
+    float range = rangeOverride > 0.0f ? rangeOverride : sWorld.getConfig(IsBossEmote ? CONFIG_FLOAT_LISTEN_RANGE_YELL : CONFIG_FLOAT_LISTEN_RANGE_TEXTEMOTE);
 
     MaNGOS::MonsterChatBuilder say_build(*this, IsBossEmote ? CHAT_MSG_RAID_BOSS_EMOTE : CHAT_MSG_MONSTER_EMOTE, textId, LANG_UNIVERSAL, target);
     MaNGOS::LocalizedPacketDo<MaNGOS::MonsterChatBuilder> say_do(say_build);
