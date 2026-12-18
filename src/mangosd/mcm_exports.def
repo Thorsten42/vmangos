@@ -801,6 +801,7 @@ EXPORTS
     ?AttackStart@CreatureAI@@UEAAXPEAVUnit@@@Z
     ?AttackStart@NullCreatureAI@@UEAAXPEAVUnit@@@Z
     ?AttackStart@PetAI@@UEAAXPEAVUnit@@@Z
+    ?AttackStart@ScriptedAI@@UEAAXPEAVUnit@@@Z
     ?AttackStart@ScriptedPetAI@@UEAAXPEAVUnit@@@Z
     ?AttackStart@Scripted_NoMovementAI@@UEAAXPEAVUnit@@@Z
     ?AttackStop@Unit@@QEAA_N_N@Z
@@ -1031,6 +1032,7 @@ EXPORTS
     ?CastSpell@SpellCaster@@QEAA?AW4SpellCastResult@@MMMI_NPEAVItem@@PEAVAura@@VObjectGuid@@PEBVSpellEntry@@@Z
     ?CastSpell@SpellCaster@@QEAA?AW4SpellCastResult@@MMMPEBVSpellEntry@@_NPEAVItem@@PEAVAura@@VObjectGuid@@0@Z
     ?CastSpell@SpellCaster@@QEAA?AW4SpellCastResult@@PEAV1@I_NPEAVItem@@PEAVAura@@VObjectGuid@@PEBVSpellEntry@@5@Z
+    ?CastSpell@SpellCaster@@QEAA?AW4SpellCastResult@@PEAV1@PEBVSpellEntry@@_NPEAVItem@@PEAVAura@@VObjectGuid@@112@Z
     ?CastSpell@SpellCaster@@QEAA?AW4SpellCastResult@@PEAV1@PEBVSpellEntry@@_NPEAVItem@@PEAVAura@@VObjectGuid@@11@Z
     ?CastSpellOnFarthestVictim@Creature@@QEAA_NIMM_N@Z
     ?CastSpellOnHostileCasterInRange@Creature@@QEAA_NIMM_N@Z
@@ -1133,6 +1135,7 @@ EXPORTS
     ?ClearCreatureState@Creature@@QEAAXW4CreatureStateFlag@@@Z
     ?ClearDiminishings@Unit@@QEAAXXZ
     ?ClearEnchantment@Item@@QEAAXW4EnchantmentSlot@@_N@Z
+    ?ClearHealthLink@Creature@@QEAAXXZ
     ?ClearHonorCP@HonorMgr@@QEAAXXZ
     ?ClearHonorData@HonorMgr@@QEAAXXZ
     ?ClearInCombat@Unit@@QEAAXXZ
@@ -2155,6 +2158,8 @@ EXPORTS
     ?GetHappinessState@Pet@@QEBA?AW4HappinessState@@XZ
     ?GetHealth@Unit@@QEBAIXZ
     ?GetHealthBonusFromStamina@Player@@CAMM@Z
+    ?GetHealthLinkFlags@Creature@@QEBAIXZ
+    ?GetHealthLinked@Creature@@QEBAPEAV1@XZ
     ?GetHealthPercent@Unit@@QEBAMXZ
     ?GetHeight@Map@@QEBAMMMM_NM@Z
     ?GetHeightStatic@TerrainInfo@@QEBAMMMM_NM@Z
@@ -4261,6 +4266,7 @@ EXPORTS
     ?HasGeneratedLoot@Item@@QEBA_NXZ
     ?HasGeneratedLootSecondary@Item@@QEBA_NXZ
     ?HasGroupFlag@CreatureGroup@@QEBA_NI@Z
+    ?HasHealthLink@Creature@@QEBA_NXZ
     ?HasIgnore@PlayerSocial@@QEBA_NVObjectGuid@@@Z
     ?HasImmunityFlag@Creature@@QEBA_NW4CreatureImmunityFlags@@@Z
     ?HasInArc@WorldObject@@QEBA_NMMM@Z
@@ -4342,6 +4348,9 @@ EXPORTS
     ?HaveTiles@PathInfo@@AEBA_NAEBVVector3@G3D@@@Z
     ?HealedBy@CreatureAI@@UEAAXPEAVUnit@@AEAI@Z
     ?HealthBelowPctDamaged@Unit@@QEBA_NHI@Z
+    ?HealthLinkOnDamage@Creature@@QEAAXI@Z
+    ?HealthLinkOnDeath@Creature@@QEAAXPEAVUnit@@@Z
+    ?HealthLinkOnHeal@Creature@@QEAAXI@Z
     ?Heartbeat@Aura@@QEAAXXZ
     ?Heartbeat@Player@@UEAAXXZ
     ?Heartbeat@Unit@@UEAAXXZ
@@ -5355,6 +5364,7 @@ EXPORTS
     ?MoveInLineOfSight@GuardAI@@UEAAXPEAVUnit@@@Z
     ?MoveInLineOfSight@NullCreatureAI@@UEAAXPEAVUnit@@@Z
     ?MoveInLineOfSight@PetAI@@UEAAXPEAVUnit@@@Z
+    ?MoveInLineOfSight@ScriptedAI@@UEAAXPEAVUnit@@@Z
     ?MoveInLineOfSight@ScriptedPetAI@@UEAAXPEAVUnit@@@Z
     ?MoveInLineOfSight@npc_escortAI@@UEAAXPEAVUnit@@@Z
     ?MoveItemFromInventory@Player@@QEAAXEE_N@Z
@@ -5397,6 +5407,7 @@ EXPORTS
     ?OnCreatureDeath@ZoneScript@@UEAAXPEAVCreature@@@Z
     ?OnCreatureEnterCombat@ZoneScript@@UEAAXPEAVCreature@@@Z
     ?OnCreatureEvade@ZoneScript@@UEAAXPEAVCreature@@@Z
+    ?OnCreatureKilled@ZoneScript@@UEAAXPEAVCreature@@PEAVUnit@@@Z
     ?OnCreatureRemove@ZoneScript@@UEAAXPEAVCreature@@@Z
     ?OnCreatureRespawn@ZoneScript@@UEAAXPEAVCreature@@@Z
     ?OnCreatureSpellHit@ZoneScript@@UEAAXPEAVSpellCaster@@PEAVCreature@@PEBVSpellEntry@@@Z
@@ -6067,6 +6078,7 @@ EXPORTS
     ?ScriptsStart@Map@@QEAAXAEBV?$map@IV?$multimap@IUScriptInfo@@U?$less@I@std@@V?$allocator@U?$pair@$$CBIUScriptInfo@@@std@@@3@@std@@U?$less@I@2@V?$allocator@U?$pair@$$CBIV?$multimap@IUScriptInfo@@U?$less@I@std@@V?$allocator@U?$pair@$$CBIUScriptInfo@@@std@@@3@@std@@@std@@@2@@std@@IVObjectGuid@@1@Z
     ?SelectAttackingTarget@Creature@@QEBAPEAVUnit@@W4AttackingTarget@@III@Z
     ?SelectAttackingTarget@Creature@@QEBAPEAVUnit@@W4AttackingTarget@@IPEBVSpellEntry@@I@Z
+    ?SelectAttackingTarget@Creature@@QEBAPEAVUnit@@W4AttackingTarget@@IPEBVSpellEntry@@IM@Z
     ?SelectAuraRankForLevel@SpellMgr@@QEBAPEBVSpellEntry@@PEBV2@I@Z
     ?SelectHostileTarget@Unit@@QEAA_NXZ
     ?SelectLevel@Creature@@QEAAXMM@Z
@@ -6411,6 +6423,7 @@ EXPORTS
     ?SetCastItem@Spell@@QEAAXPEAVItem@@@Z
     ?SetCastTime@Spell@@QEAAXH@Z
     ?SetCasterChaseDistance@Unit@@QEAAXM@Z
+    ?SetCasterChaseHysteresis@Unit@@QEAAXMM@Z
     ?SetCastingTarget@Creature@@QEAAXPEBVUnit@@@Z
     ?SetChannelObjectGuid@Unit@@QEAAXVObjectGuid@@@Z
     ?SetChannelingVisual@Spell@@QEAAX_N@Z
@@ -6564,6 +6577,7 @@ EXPORTS
     ?SetHordeWinSpell@BattleGround@@QEAAXI@Z
     ?SetHover@Unit@@QEAAX_N@Z
     ?SetHoverReal@Unit@@QEAAX_N@Z
+    ?SetIgnoreLOS@Spell@@QEAAX_N@Z
     ?SetInCombatState@Unit@@QEAAXIPEAV1@@Z
     ?SetInCombatWith@Unit@@QEAAXPEAV1@@Z
     ?SetInCombatWithAggressor@Unit@@QEAAXPEAV1@_N@Z
@@ -6881,6 +6895,7 @@ EXPORTS
     ?SpellBaseDamageBonusTaken@Unit@@QEBAHW4SpellSchoolMask@@@Z
     ?SpellBaseHealingBonusDone@SpellCaster@@QEAAMW4SpellSchoolMask@@@Z
     ?SpellBaseHealingBonusTaken@Unit@@QEBAHW4SpellSchoolMask@@@Z
+    ?SpellBonusWithCoeffs@SpellCaster@@QEBAMPEBVSpellEntry@@W4SpellEffectIndex@@MMMW4DamageEffectType@@_NPEBV1@PEAVSpell@@@Z
     ?SpellBonusWithCoeffs@SpellCaster@@QEBAMPEBVSpellEntry@@W4SpellEffectIndex@@MMW4DamageEffectType@@_NPEBV1@PEAVSpell@@@Z
     ?SpellCriticalDamageBonus@SpellCaster@@QEAAIPEBVSpellEntry@@IPEBVUnit@@PEAVSpell@@@Z
     ?SpellCriticalHealingBonus@SpellCaster@@QEBAMPEBVSpellEntry@@IPEBVUnit@@@Z
@@ -6940,6 +6955,7 @@ EXPORTS
     ?SummonPossessedMinion@Player@@QEAAPEAVCreature@@IIMMMMI@Z
     ?SummonedCreatureDespawn@BasicAI@@UEAAXPEAVCreature@@@Z
     ?SummonedCreatureDespawn@CreatureAI@@UEAAXPEAVCreature@@@Z
+    ?SummonedCreatureDespawn@ScriptedAI@@UEAAXPEAVCreature@@@Z
     ?SummonedCreatureJustDied@CreatureAI@@UEAAXPEAVCreature@@@Z
     ?SummonedMovementInform@CreatureAI@@UEAAXPEAVCreature@@II@Z
     ?SwapItem@Player@@QEAAXGG@Z
@@ -7078,6 +7094,7 @@ EXPORTS
     ?UpdateAI@GuardAI@@UEAAXI@Z
     ?UpdateAI@NullCreatureAI@@UEAAXI@Z
     ?UpdateAI@PetAI@@UEAAXI@Z
+    ?UpdateAI@ScriptedAI@@UEAAXI@Z
     ?UpdateAI@ScriptedPetAI@@UEAAXI@Z
     ?UpdateAI@TotemAI@@UEAAXI@Z
     ?UpdateAI@npc_escortAI@@UEAAXI@Z
@@ -7110,6 +7127,7 @@ EXPORTS
     ?UpdateBlockPercentage@Player@@QEAAXXZ
     ?UpdateCastSpeed@Unit@@QEAAXXZ
     ?UpdateCastStartPosition@Spell@@QEAAXXZ
+    ?UpdateCasterChaseHysteresis@Unit@@QEAAXPEAV1@@Z
     ?UpdateCells@Map@@QEAAXI@Z
     ?UpdateCellsAroundObject@Map@@QEAAXIIPEBVWorldObject@@@Z
     ?UpdateChannelStartPosition@Player@@QEAAXXZ
@@ -7255,6 +7273,7 @@ EXPORTS
     ?Voice@Channel@@QEAAXVObjectGuid@@0@Z
     ?WaitBeforeContinueIfNeed@Log@@SAXXZ
     ?WarnAccount@World@@QEAAXIV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@0PEBD@Z
+    ?WasPlayerPresentAtDeath@Creature@@QEBA_NPEBVPlayer@@@Z
     ?WasSentBySession@MovementInfo@@QEBA_NI@Z
     ?WaypointStart@npc_escortAI@@UEAAXI@Z
     ?WeekendHolidayIdToBgType@BattleGroundMgr@@SA?AW4BattleGroundTypeId@@W4HolidayIds@@@Z
