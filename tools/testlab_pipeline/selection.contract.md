@@ -291,7 +291,7 @@ checkout exists. If `runtime_dll_dir` is configured it is validated immediately.
    `<build_dir>/src/mangosd/mangosd.conf.dist` and
    `<source>/src/realmd/realmd.conf.dist.in` to `etc/mangosd.conf` and
    `etc/realmd.conf`, replacing DB connection lines, `DataDir`, `LogsDir`,
-   `WorldServerPort`, `BindIP = "0.0.0.0"`, `SkipCinematics = 1`,
+   `WorldServerPort`, `BindIP = "0.0.0.0"`, `SkipCinematics = 1`, `ShowHealthValues = 1` (exact health in the client; cards read exact max HP),
    `SOAP.Enabled = 0`, `SOAP.Port`, `RealmServerPort`, and adding
    `VanillaLayoutMaxBuild = 7272` to `realmd.conf`. Keep all other defaults.
    Write `<server_dir>/etc/testlab.resolved.json` with resolved non-secret values
