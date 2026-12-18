@@ -17,12 +17,18 @@
 /* ScriptData
 SDName: Ungoro_Crater
 SD%Complete: 100
-SDComment: Quest support: 4245, 4491
+SDComment: Quest support: 4245, 4291, 4491, 4642, 7636
 SDCategory: Un'Goro Crater
 EndScriptData */
 
 /* ContentData
+npc_ame01
 npc_ringo
+at_scent_larkorwi
+mob_captured_felwood_ooze
+npc_simone_seductress
+npc_simone_the_inconspicuous
+npc_precious_the_devourer
 EndContentData */
 
 #include "scriptPCH.h"
@@ -170,14 +176,14 @@ struct npc_ringoAI : public FollowerAI
     uint32 m_uiEndEventProgress;
     uint32 m_uiEndEventTimer;
 
-    Unit* pSpraggle;
+    ObjectGuid m_spraggleGuid;
 
     void Reset() override
     {
         m_uiFaintTimer = urand(30000, 60000);
         m_uiEndEventProgress = 0;
         m_uiEndEventTimer = 1000;
-        pSpraggle = nullptr;
+        m_spraggleGuid.Clear();
         m_creature->EnableMoveInLosEvent();
     }
 
@@ -201,7 +207,7 @@ struct npc_ringoAI : public FollowerAI
                         pPlayer->GroupEventHappens(QUEST_A_LITTLE_HELP, m_creature);
                 }
 
-                pSpraggle = pWho;
+                m_spraggleGuid = pWho->GetObjectGuid();
                 SetFollowComplete(true);
             }
         }
@@ -244,6 +250,7 @@ struct npc_ringoAI : public FollowerAI
     void ClearFaint()
     {
         m_creature->SetStandState(UNIT_STAND_STATE_STAND);
+        m_creature->SetFactionTemplateId(113);
 
         if (HasFollowState(STATE_FOLLOW_POSTEVENT))
             return;
@@ -265,7 +272,6 @@ struct npc_ringoAI : public FollowerAI
         }
 
         SetFollowPaused(false);
-        m_creature->SetFactionTemplateId(113);
     }
 
     void UpdateFollowerAI(const uint32 uiDiff) override
@@ -279,6 +285,7 @@ struct npc_ringoAI : public FollowerAI
             {
                 if (m_uiEndEventTimer < uiDiff)
                 {
+                    Creature* pSpraggle = m_creature->GetMap()->GetCreature(m_spraggleGuid);
                     if (!pSpraggle || !pSpraggle->IsAlive())
                     {
                         SetFollowComplete();
@@ -365,6 +372,7 @@ bool QuestAccept_npc_ringo(Player* pPlayer, Creature* pCreature, const Quest* pQ
         {
             pCreature->SetStandState(UNIT_STAND_STATE_STAND);
             pCreature->RemoveFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_IMMUNE_TO_NPC);
+            DoScriptText(SAY_RIN_START_1, pCreature, pPlayer);
             pRingoAI->StartFollow(pPlayer, FACTION_ESCORT_N_NEUTRAL_PASSIVE, pQuest);
         }
     }
@@ -397,7 +405,9 @@ bool AreaTrigger_at_scent_larkorwi(Player* pPlayer, AreaTriggerEntry const* pAt)
         }
     }
 
-    return false;
+    // handled: no quest, tavern, battleground or teleport uses these triggers, so nothing after this hook belongs
+    // to them, and their generic rows stay off a world where this script runs
+    return true;
 }
 
 enum
@@ -442,7 +452,7 @@ struct mob_captured_felwood_oozeAI : public ScriptedAI
         if (type == FOLLOW_MOTION_TYPE && !mergeDone)
         {
             if (Creature* primalOoze = m_creature->FindNearestCreature(NPC_PRIMAL_OOZE, 5.0f))
-                if (DoCastSpellIfCan(primalOoze, SPELL_MERGING_OOZES))
+                if (DoCastSpellIfCan(primalOoze, SPELL_MERGING_OOZES) == CAST_OK)
                     mergeDone = true;
         }
     }
@@ -460,7 +470,7 @@ enum
     SPELL_TEMPTRESS_KISS            = 23205,
     SPELL_SILENCE                   = 23207,
     
-    EMOTE_SILENCE                   = -1000652,
+    EMOTE_SILENCE                   = 9762,     // broadcast_text
 
     NPC_SIMONE_THE_INCONSPICUOUS    = 14527,
     NPC_SIMONE_THE_SEDUCTRESS       = 14533,
@@ -633,7 +643,8 @@ struct npc_simone_seductressAI : public ScriptedAI
             }
         }
 
-        if (pWho->GetClass() == CLASS_HUNTER && (m_hunterGuid.IsEmpty() || m_hunterGuid == pWho->GetObjectGuid())/*&& pWho->GetQuestStatus(QUEST_STAVE_OF_THE_ANCIENTS) == QUEST_STATUS_INCOMPLETE*/)
+        if (pWho->GetClass() == CLASS_HUNTER && (m_hunterGuid.IsEmpty() || m_hunterGuid == pWho->GetObjectGuid()) &&
+            pWho->IsPlayer() && pWho->ToPlayer()->GetQuestStatus(QUEST_STAVE_OF_THE_ANCIENTS) == QUEST_STATUS_INCOMPLETE)
         {
             m_hunterGuid = pWho->GetObjectGuid();
         }
@@ -687,12 +698,10 @@ struct npc_simone_seductressAI : public ScriptedAI
         {
             pPrecious->SetVisibility(VISIBILITY_OFF);
             pPrecious->ForcedDespawn();
-            pPrecious->RemoveFromWorld();
         }
         
         m_creature->SetVisibility(VISIBILITY_OFF);
         m_creature->ForcedDespawn();
-        m_creature->RemoveFromWorld();
     }
     
     void DamageTaken(Unit* /*pDealer*/, uint32& /*uiDamage*/) override
@@ -795,7 +804,7 @@ struct npc_simone_the_inconspicuousAI : public ScriptedAI
     bool m_bTransform;
 
     ObjectGuid m_playerGuid;
-    Creature* pPrecious;
+    ObjectGuid m_preciousGuid;
 
     void Reset() override
     {
@@ -807,28 +816,41 @@ struct npc_simone_the_inconspicuousAI : public ScriptedAI
         m_uiTransformEmote_Timer = 5000;
         m_bTransform             = false;
 
-        if (pPrecious = GetClosestCreatureWithEntry(m_creature, NPC_PRECIOUS, 100.0f))
-        {
+        Creature* pPrecious = GetClosestCreatureWithEntry(m_creature, NPC_PRECIOUS, 100.0f);
+        if (pPrecious)
             pPrecious->SetVisibility(VISIBILITY_ON);
-            pPrecious->GetMotionMaster()->MoveFollow(m_creature, PET_FOLLOW_DIST, PET_FOLLOW_ANGLE);
-        }
         else
+            pPrecious = m_creature->SummonCreature(NPC_PRECIOUS,
+                        m_creature->GetPositionX(), m_creature->GetPositionY(), m_creature->GetPositionZ(), m_creature->GetAngle(m_creature), TEMPSUMMON_DEAD_DESPAWN, 0);
+
+        m_preciousGuid.Clear();
+        if (pPrecious)
         {
-           pPrecious = m_creature->SummonCreature(NPC_PRECIOUS, 
-                       m_creature->GetPositionX(), m_creature->GetPositionY(), m_creature->GetPositionZ(), m_creature->GetAngle(m_creature), TEMPSUMMON_DEAD_DESPAWN, 0);
-           if (pPrecious)
-               pPrecious->GetMotionMaster()->MoveFollow(m_creature, PET_FOLLOW_DIST, PET_FOLLOW_ANGLE);
+            m_preciousGuid = pPrecious->GetObjectGuid();
+            pPrecious->GetMotionMaster()->MoveFollow(m_creature, PET_FOLLOW_DIST, PET_FOLLOW_ANGLE);
         }
     }
     
     void Transform()
     {
-        if (Player* pPlayer = m_creature->GetMap()->GetPlayer(m_playerGuid))
+        // the chooser left the map: no transform, she takes up her gossip and her walk again
+        if (!m_creature->GetMap()->GetPlayer(m_playerGuid))
+        {
+            m_playerGuid.Clear();
+            m_uiTransform_Timer      = 10000;
+            m_uiTransformEmote_Timer = 5000;
+            m_creature->SetUInt32Value(UNIT_NPC_FLAGS, UNIT_NPC_FLAG_GOSSIP);
+            m_creature->GetMotionMaster()->Initialize();
+            return;
+        }
+
         {
             Creature* pPreciousDevourer = nullptr;
             Creature* pDemon    = m_creature->SummonCreature(NPC_SIMONE_THE_SEDUCTRESS,
                                   m_creature->GetPositionX(), m_creature->GetPositionY(), m_creature->GetPositionZ(), m_creature->GetAngle(m_creature), TEMPSUMMON_DEAD_DESPAWN, 0);
-            Creature* pPrecious = GetClosestCreatureWithEntry(m_creature, NPC_PRECIOUS, 100.0f);
+            Creature* pPrecious = m_creature->GetMap()->GetCreature(m_preciousGuid);
+            if (!pPrecious || !pPrecious->IsAlive())
+                pPrecious = GetClosestCreatureWithEntry(m_creature, NPC_PRECIOUS, 100.0f);
             
             if (pDemon)
             {
@@ -916,11 +938,17 @@ bool GossipHello_npc_simone_the_inconspicuous(Player* pPlayer, Creature* pCreatu
     return true;
 }
 
-bool GossipSelect_npc_simone_the_inconspicuous(Player* pPlayer, Creature* pCreature, uint32 uiSender, uint32 uiAction )
+bool GossipSelect_npc_simone_the_inconspicuous(Player* pPlayer, Creature* pCreature, uint32 /*uiSender*/, uint32 uiAction)
 {
     pPlayer->CLOSE_GOSSIP_MENU();
-    ((npc_simone_the_inconspicuousAI*)pCreature->AI())->BeginEvent(pPlayer->GetObjectGuid());
-    pCreature->HandleEmote(EMOTE_ONESHOT_LAUGH);
+    if (uiAction != GOSSIP_ACTION_INFO_DEF)
+        return true;
+
+    if (npc_simone_the_inconspicuousAI* pSimoneAI = dynamic_cast<npc_simone_the_inconspicuousAI*>(pCreature->AI()))
+    {
+        pSimoneAI->BeginEvent(pPlayer->GetObjectGuid());
+        pCreature->HandleEmote(EMOTE_ONESHOT_LAUGH);
+    }
     return true;
 }
 
