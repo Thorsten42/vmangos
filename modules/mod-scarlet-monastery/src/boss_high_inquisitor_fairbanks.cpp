@@ -49,18 +49,16 @@ struct boss_high_inquisitor_fairbanksAI : public ScriptedAI
     uint32 Fear_Timer;
     uint32 Heal_Timer;
     uint32 Sleep_Timer;
-    uint32 Dispel_Timer;
     bool PowerWordShield;
     bool bAshbringer;
 
     void Reset() override
     {
         CurseOfBlood_Timer = 10000;
-        DispelMagic_Timer = 30000;
+        DispelMagic_Timer = 20000;                          // the first at 20 s, then every 30 s
         Fear_Timer = 40000;
         Heal_Timer = 30000;
         Sleep_Timer = 30000;
-        Dispel_Timer = 20000;
         PowerWordShield = false;
         bAshbringer = false;
     }
@@ -82,11 +80,14 @@ struct boss_high_inquisitor_fairbanksAI : public ScriptedAI
         if (!m_creature->SelectHostileTarget() || !m_creature->GetVictim())
             return;
 
-        //If we are <25% hp cast Heal
-        if (m_creature->GetHealthPercent() <= 25.0f && !m_creature->IsNonMeleeSpellCasted(false) && Heal_Timer < diff)
+        //If we are <25% hp cast Heal; the timer counts down always, a run-out timer waits for both
+        if (Heal_Timer < diff)
         {
-            DoCastSpellIfCan(m_creature, SPELL_HEAL);
-            Heal_Timer = 30000;
+            if (m_creature->GetHealthPercent() <= 25.0f && !m_creature->IsNonMeleeSpellCasted(false))
+            {
+                DoCastSpellIfCan(m_creature, SPELL_HEAL);
+                Heal_Timer = 30000;
+            }
         }
         else Heal_Timer -= diff;
 
@@ -110,15 +111,15 @@ struct boss_high_inquisitor_fairbanksAI : public ScriptedAI
         }
         else Sleep_Timer -= diff;
 
-        //PowerWordShield_Timer
+        //PowerWordShield, once: a refused cast is asked again next update
         if (!PowerWordShield && m_creature->GetHealthPercent() <= 25.0f)
         {
-            DoCastSpellIfCan(m_creature, SPELL_POWERWORDSHIELD);
-            PowerWordShield = true;
+            if (DoCastSpellIfCan(m_creature, SPELL_POWERWORDSHIELD) == CAST_OK)
+                PowerWordShield = true;
         }
 
-        //Dispel_Timer
-        if (Dispel_Timer < diff)
+        //DispelMagic_Timer
+        if (DispelMagic_Timer < diff)
         {
             if (Unit* target = m_creature->SelectAttackingTarget(ATTACKING_TARGET_RANDOM, 0))
                 DoCastSpellIfCan(target, SPELL_DISPELMAGIC);

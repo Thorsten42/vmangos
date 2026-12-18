@@ -51,7 +51,9 @@ struct boss_houndmaster_lokseyAI : public ScriptedAI
     void Aggro(Unit *who) override
     {
         DoScriptText(SAY_AGGRO, m_creature);
-        DoCastSpellIfCan(m_creature, SPELL_SUMMONSCARLETHOUND);
+        // 17164 cannot be used in combat (SPELL_ATTR_CANT_USED_IN_COMBAT), and Aggro runs in combat: cast
+        // triggered, past that refusal, so its own effect (summon pet 10979) brings the hound
+        DoCastSpellIfCan(m_creature, SPELL_SUMMONSCARLETHOUND, CF_TRIGGERED);
     }
 
     void UpdateAI(const uint32 diff) override

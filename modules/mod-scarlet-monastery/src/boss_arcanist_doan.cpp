@@ -71,10 +71,11 @@ struct boss_arcanist_doanAI : public ScriptedAI
         if (!m_creature->SelectHostileTarget() || !m_creature->GetVictim())
             return;
 
+        // Detonation, the update after the bubble: asked again until it takes
         if (bShielded && bCanDetonate)
         {
-            DoCastSpellIfCan(m_creature, SPELL_FIREAOE);
-            bCanDetonate = false;
+            if (DoCastSpellIfCan(m_creature, SPELL_FIREAOE) == CAST_OK)
+                bCanDetonate = false;
         }
 
         if (m_creature->HasAura(SPELL_ARCANEBUBBLE))
@@ -87,11 +88,14 @@ struct boss_arcanist_doanAI : public ScriptedAI
             if (m_creature->IsNonMeleeSpellCasted(false))
                 return;
 
-            DoScriptText(SAY_SPECIALAE, m_creature);
-            DoCastSpellIfCan(m_creature, SPELL_ARCANEBUBBLE);
+            // the bubble first: a refused bubble is asked again, and the line comes only with it
+            if (DoCastSpellIfCan(m_creature, SPELL_ARCANEBUBBLE) == CAST_OK)
+            {
+                DoScriptText(SAY_SPECIALAE, m_creature);
 
-            bCanDetonate = true;
-            bShielded = true;
+                bCanDetonate = true;
+                bShielded = true;
+            }
         }
 
         if (Polymorph_Timer < diff)
