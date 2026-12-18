@@ -4163,6 +4163,42 @@ void Aura::HandleAuraModIncreaseMountedSpeed(bool /*apply*/, bool Real)
     if (!Real)
         return;
 
+    // Mounts have a speed that depends on the riding skill unless a spell flag overrides it:
+    if (Player* player = GetTarget()->ToPlayer())
+    {
+        bool mountAura = GetSpellProto()->EffectApplyAuraName[0] == SPELL_AURA_MOUNTED;
+
+        if (mountAura)
+        {
+            switch (GetId())
+            {
+                default:
+                    if (GetSpellProto()->Custom & SPELL_CUSTOM_MOUNT_SPEED_100)
+                    {
+                        m_modifier.m_amount = 100;
+                        break;
+                    }
+
+                    if (GetSpellProto()->Custom & SPELL_CUSTOM_IGNORE_RIDING_SKILL_MOUNT_SPEED)
+                        break;
+
+                    uint32 skillValue = player->GetSkillValue(762);
+
+                    switch (skillValue)
+                    {
+                        case 0: m_modifier.m_amount = static_cast<int32>(ceil(player->GetLevel() / 2)); break;
+                        case 75: m_modifier.m_amount = 60; break;
+                        case 150: m_modifier.m_amount = 100; break;
+                        default:
+                            // TODO If the player logs out and logs back in, riding skill value is not loaded yet. Unmounting in order to prevent wrong speed.
+                            player->Unmount();
+                            player->RemoveSpellsCausingAura(SPELL_AURA_MOUNTED);
+                            return;
+                    }
+            }
+        }
+    }
+
     GetTarget()->UpdateSpeed(MOVE_RUN, false);
 }
 
@@ -5041,6 +5077,27 @@ void Aura::HandleAuraModIncreaseHealth(bool apply, bool Real)
     Unit* target = GetTarget();
 
     // Special case with temporary increase max/current health
+    if (GetSpellProto()->Custom & SPELL_CUSTOM_TEMPORARY_HEALTH_BONUS)
+    {
+        if (Real)
+        {
+            if (apply)
+            {
+                target->HandleStatModifier(UNIT_MOD_HEALTH, TOTAL_VALUE, m_modifier.m_amount, apply);
+                target->ModifyHealth(m_modifier.m_amount);
+            }
+            else
+            {
+                if (int32(target->GetHealth()) > m_modifier.m_amount)
+                    target->ModifyHealth(-m_modifier.m_amount);
+                else if (target->IsAlive())
+                    target->SetHealth(1);
+                target->HandleStatModifier(UNIT_MOD_HEALTH, TOTAL_VALUE, m_modifier.m_amount, apply);
+            }
+        }
+        return;
+    }
+
     switch (GetId())
     {
         case 12976:                                         // Warrior Last Stand triggered spell
@@ -8455,6 +8512,18 @@ bool _IsExclusiveSpellAura(SpellEntry const* spellproto, SpellEffectIndex eff, A
     // Improved Moonkin Form / Sanctified Retribution Aura / Blood Pact
     if (spellproto->Effect[eff] == SPELL_EFFECT_APPLY_AREA_AURA_RAID)
         return false;
+
+    if (spellproto->Custom & SPELL_CUSTOM_AURA_NON_EXCLUSIVE)
+        return false;
+
+    if (spellproto->Custom & SPELL_CUSTOM_AURA_STACKS_WITH_EXCLUSIVE)
+        return false;
+
+    if (eff == EFFECT_INDEX_0 && spellproto->Custom & SPELL_CUSTOM_AURA_EFFECT0_STACKS_WITH_EXCLUSIVE)
+        return false;
+
+    if (spellproto->Custom & SPELL_CUSTOM_AURA_EXCLUSIVE)
+        return true;
 
     // Exceptions - These stack with everything.
     switch (spellproto->Id)

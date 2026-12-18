@@ -60,6 +60,12 @@ using namespace Spells;
 
 extern pEffect SpellEffects[TOTAL_SPELL_EFFECTS];
 
+// SPELL_CUSTOM_MANA_USERS_ONLY: the unit uses mana and has some left (checked in CheckTarget, after the cap on the number of targets)
+static bool IsManaUser(Unit const* unit)
+{
+    return unit->GetPowerType() == POWER_MANA && unit->GetPowerPercent(POWER_MANA) >= 1.0f;
+}
+
 Spell::Spell(Unit* caster, SpellEntry const* info, bool triggered, ObjectGuid originalCasterGUID, SpellEntry const* triggeredBy, Unit* victim, SpellEntry const* triggeredByParent):
     m_spellInfo(info), m_triggeredBySpellInfo(triggeredBy), m_triggeredByParentSpellInfo(triggeredByParent), m_caster(caster), m_casterUnit(caster), m_IsTriggeredSpell(triggered)
 {
@@ -3326,6 +3332,16 @@ void Spell::SetTargetMap(SpellEffectIndex effIndex, uint32 targetMode, UnitList&
 
     if (m_spellScript)
         m_spellScript->OnTargetMapFilled(this, effIndex, targetMode, targetUnitMap);
+
+    // SPELL_CUSTOM_CLOSEST_TARGETS_FIRST: the closest to the caster stay, for any target mode. (A script's
+    // selectClosestTargets is handled in the case of its own target mode above.)
+    if ((m_spellInfo->Custom & SPELL_CUSTOM_CLOSEST_TARGETS_FIRST) && unMaxTargets && targetUnitMap.size() > unMaxTargets)
+    {
+        targetUnitMap.sort(TargetDistanceOrderNear(m_caster));
+        UnitList::iterator itr = targetUnitMap.begin();
+        advance(itr, unMaxTargets);
+        targetUnitMap.erase(itr, targetUnitMap.end());
+    }
 
     if (unMaxTargets && targetUnitMap.size() > unMaxTargets)
     {
@@ -7905,6 +7921,9 @@ bool Spell::CheckTarget(Unit* target, SpellEffectIndex eff)
 
     if (target->GetTypeId() != TYPEID_PLAYER && m_spellInfo->HasAttribute(SPELL_ATTR_EX3_ONLY_ON_PLAYER)
         && m_spellInfo->EffectImplicitTargetA[eff] != TARGET_UNIT_SCRIPT_NEAR_CASTER && m_spellInfo->EffectImplicitTargetA[eff] != TARGET_UNIT_CASTER)
+        return false;
+
+    if ((m_spellInfo->Custom & SPELL_CUSTOM_MANA_USERS_ONLY) && !IsManaUser(target))
         return false;
 
     if (m_spellScript)
