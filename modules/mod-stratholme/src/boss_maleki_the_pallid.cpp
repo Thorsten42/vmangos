@@ -23,6 +23,7 @@ EndScriptData */
 
 #include "scriptPCH.h"
 #include "stratholme.h"
+#include "TargetedMovementGenerator.h"
 
 namespace mod_stratholme
 {
@@ -73,6 +74,18 @@ struct boss_maleki_the_pallidAI : public ScriptedAI
     inline float GetManaPercent()
     {
         return (((float)m_creature->GetPower(POWER_MANA) / (float)m_creature->GetMaxPower(POWER_MANA)) * 100);
+    }
+
+    // MotionMaster::MoveChase stops a moving creature before it starts
+    // the new chase, so asking for it on every update would freeze Maleki at his spawn (run / stop in the same ms).
+    // Only chase when not already chasing the current victim.
+    bool IsChasing(Unit const* pTarget) const
+    {
+        MotionMaster* pMotion = m_creature->GetMotionMaster();
+        if (pMotion->empty() || pMotion->GetCurrentMovementGeneratorType() != CHASE_MOTION_TYPE)
+            return false;
+
+        return static_cast<ChaseMovementGenerator<Creature> const*>(pMotion->GetCurrent())->GetTarget() == pTarget;
     }
 
     void UpdateAI(const uint32 diff) override
@@ -147,7 +160,8 @@ struct boss_maleki_the_pallidAI : public ScriptedAI
             if ((pTarget->GetDistance2d(m_creature) > (NeedMoveCloser ? 20.0f : 40.0f)) || (GetManaPercent() < 10.0f))
             {
                 SetCombatMovement(true);
-                m_creature->GetMotionMaster()->MoveChase(pTarget);
+                if (!IsChasing(pTarget))
+                    m_creature->GetMotionMaster()->MoveChase(pTarget);
             }
             else
             {

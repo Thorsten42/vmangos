@@ -1,6 +1,5 @@
-// Aurius and the Haunting Phantoms aura, taken out of stratholme.cpp: Aurius feigns death as no row
-// command can, and the aura picks its own period and acts on its ticks. They stay in the core; the rest of
-// stratholme.cpp is mod-stratholme's and its rows' (trt A22, AM1).
+// Aurius and the Haunting Phantoms aura: Aurius feigns death as no row command can, and the aura picks its own
+// period and acts on its ticks.
 #include "scriptPCH.h"
 #include "stratholme.h"
 
@@ -30,12 +29,12 @@ struct npc_auriusAI : public ScriptedAI
 
     void Reset() override
     {
+        ui_entry = (m_creature->GetCreatureInfo()->entry);
+        bIsFakeDead = false;
         if (!m_pInstance)
             return;
-        ui_entry = (m_creature->GetCreatureInfo()->entry);
         if (ui_entry == NPC_AURIUS_1)
             m_pInstance->SetData(TYPE_EVENT_AURIUS, NOT_STARTED);
-        bIsFakeDead = false;
     }
 
     void FakeDeath()
@@ -86,13 +85,23 @@ struct npc_auriusAI : public ScriptedAI
         if ((ui_entry == NPC_AURIUS_1) && (pQuest->GetQuestId() == QUEST_THEMEDALLIONOFFAITH))
         {
             m_creature->RemoveFlag(UNIT_NPC_FLAGS, UNIT_NPC_FLAG_QUESTGIVER);
-            m_pInstance->SetData64(DATA_QUESTPLAYER, pPlayer->GetGUID());
-            m_pInstance->SetData(TYPE_EVENT_AURIUS, SPECIAL);
+            if (m_pInstance)
+            {
+                m_pInstance->SetData64(DATA_QUESTPLAYER, pPlayer->GetGUID());
+                m_pInstance->SetData(TYPE_EVENT_AURIUS, SPECIAL);
+            }
         }
     }
 
     void UpdateAI(uint32 const diff) override
     {
+        // every case below reads the instance (Reset already checked it)
+        if (!m_pInstance)
+        {
+            DoMeleeAttackIfReady();
+            return;
+        }
+
         switch (ui_entry)
         {
             case NPC_AURIUS_1:

@@ -45,7 +45,6 @@ struct boss_nerubenkanAI : public ScriptedAI
     uint32 EncasingWebs_Timer;
     uint32 PierceArmor_Timer;
     uint32 RaiseUndeadScarab_Timer;
-    uint32 CryptScarab_Timer;
 
     uint64 WebbedPlayerGuid;
     float WebbedPlayerAggro;
