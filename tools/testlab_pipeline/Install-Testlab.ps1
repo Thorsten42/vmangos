@@ -990,6 +990,7 @@ function Show-InstallPlan {
         $gateNames = New-Object System.Collections.ArrayList
         if ($Context.GateGsai) { [void]$gateNames.Add("generic_spell_ai") }
         if ($Context.GateCarry) { [void]$gateNames.Add("carry_src") }
+        if ($Context.GateFer) { [void]$gateNames.Add("flags_extra_remap") }
         if ($Context.GateLive) { [void]$gateNames.Add("live_overlay") }
         [void]$gateNames.Add("bots_rows_excluded")
         if ($Context.GateBg) { [void]$gateNames.Add("bg_safe_locs") }
@@ -1210,6 +1211,9 @@ function Invoke-Preflight {
     $gateBootWaitRaw = Get-JsonValue $gatesCfg "boot_wait" $null
     if ($null -ne $gateBootWaitRaw) { $gateBootWait = [int]$gateBootWaitRaw }
     $gateCarrySourceDb = [string](Get-JsonValue $gatesCfg "carry_source_db" "")
+    $gateFer = ConvertTo-ConfigBool -Value (Get-JsonValue $gatesCfg "flags_extra_remap" $null) -Default $true -Name "gates.flags_extra_remap"
+    $gateFerSourceDb = [string](Get-JsonValue $gatesCfg "flags_extra_source_db" "")
+    if ($gateFerSourceDb -eq "") { $gateFerSourceDb = $gateCarrySourceDb }
 
     $backupSection = Get-JsonValue $config "backup" $null
     $backupEnabled = ConvertTo-ConfigBool -Value (Get-JsonValue $backupSection "enabled" $null) -Default $true -Name "backup.enabled"
@@ -1330,6 +1334,8 @@ function Invoke-Preflight {
         GateBootMaxErrors     = $gateBootMaxErrors
         GateBootWait          = $gateBootWait
         GateCarrySourceDb     = $gateCarrySourceDb
+        GateFer               = $gateFer
+        GateFerSourceDb       = $gateFerSourceDb
         GateResults           = (New-Object System.Collections.ArrayList)
         DbToolsDir            = (Join-Path $dbRepoDir "tools\db")
         NoGates               = [bool]$NoGates
@@ -1837,6 +1843,9 @@ function Test-WorldPreflight {
         }
         "stock" { }
     }
+    if ($Context.WorldSource -ceq "dump" -and $Context.GateFerSourceDb -ne "" -and -not (Test-DatabaseExists -Context $Context -Database $Context.GateFerSourceDb)) {
+        throw ("gates.flags_extra_source_db '{0}' does not exist on the database server." -f $Context.GateFerSourceDb)
+    }
     if ($Context.GatesEnabled -and $Context.GateCarrySourceDb -ne "" -and -not (Test-DatabaseExists -Context $Context -Database $Context.GateCarrySourceDb)) {
         throw ("gates.carry_source_db '{0}' does not exist on the database server." -f $Context.GateCarrySourceDb)
     }
@@ -1850,12 +1859,12 @@ function Test-DbToolsPresent {
     }
     $needed = New-Object System.Collections.ArrayList
     if ($Context.WorldSource -ceq "pipeline") {
-        foreach ($name in @("live_overlay.py", "convert_c0.py", "widen_to_source.py", "convert_run.py", "carry_src.py", "generic_spell_ai.py")) {
+        foreach ($name in @("live_overlay.py", "convert_c0.py", "widen_to_source.py", "convert_run.py", "carry_src.py", "generic_spell_ai.py", "flags_extra_remap.py")) {
             [void]$needed.Add($name)
         }
     }
     if ($Context.GatesEnabled) {
-        foreach ($name in @("bg_safe_locs.py", "areatrigger_scripts_bound.py", "boot_gate.py", "carry_src.py", "generic_spell_ai.py")) {
+        foreach ($name in @("bg_safe_locs.py", "areatrigger_scripts_bound.py", "boot_gate.py", "carry_src.py", "generic_spell_ai.py", "flags_extra_remap.py")) {
             if (-not $needed.Contains($name)) { [void]$needed.Add($name) }
         }
     }
@@ -2154,6 +2163,8 @@ function Invoke-WorldPipeline {
     }
     Write-Host "7/8 carry_src apply (last write of the conversion) and the conversion gates"
     Invoke-DbTool -Context $Context -Tool "carry_src.py" -ToolArgs @("apply", "--source-db", $work.Vm, "--db", $work.Target) -LogName "carry-apply.log" | Out-Null
+    # creature_template.flags_extra in this core's numbering: the converter already remaps what it imports, so this changes nothing on a fresh conversion
+    Invoke-DbTool -Context $Context -Tool "flags_extra_remap.py" -ToolArgs @("apply", "--db", $work.Target, "--src", $work.Vm) -LogName "flags-extra-apply.log" | Out-Null
     if ($Context.GatesEnabled) {
         $gsaiSource = $Context.PipeLiveDb
         if ($gsaiSource -eq "") { $gsaiSource = $Context.PipeSourceDb }
@@ -2163,6 +2174,9 @@ function Invoke-WorldPipeline {
         if ($Context.GateCarry) {
             Invoke-GateTool -Context $Context -Name "carry_src check" -Tool "carry_src.py" -ToolArgs @("check", "--source-db", $work.Vm, "--db", $work.Target) -LogName "gate-carry-check.log"
             Invoke-GateTool -Context $Context -Name "carry_src origin" -Tool "carry_src.py" -ToolArgs @("origin", "--source-db", $work.SrcLive, "--db", $work.Target) -LogName "gate-carry-origin.log"
+        }
+        if ($Context.GateFer) {
+            Invoke-GateTool -Context $Context -Name "flags_extra_remap" -Tool "flags_extra_remap.py" -ToolArgs @("check", "--db", $work.Target, "--src", $work.Vm) -LogName "gate-flags-extra-remap.log"
         }
         if ($Context.GateLive) {
             if ($Context.PipeLiveDb -ne "") {
@@ -2236,9 +2250,21 @@ function Invoke-WorldDump {
         throw ("World dump loaded into '{0}' ({1} tables) has no migrations table: not a converted world dump." -f $world, $tables)
     }
     Write-Host ("World dump loaded: {0} tables in {1}." -f $tables, $world)
+    if ($Context.GateFerSourceDb -ne "") {
+        # a dump made before the flags_extra remap holds the reference numbering: remap the rows still equal to the source's
+        Invoke-DbTool -Context $Context -Tool "flags_extra_remap.py" -ToolArgs @("apply", "--db", $world, "--src", $Context.GateFerSourceDb) -LogName "flags-extra-apply.log" | Out-Null
+    }
     if ($Context.GatesEnabled) {
         if ($Context.GateGsai) {
             Invoke-GateTool -Context $Context -Name "generic_spell_ai" -Tool "generic_spell_ai.py" -ToolArgs @("check", "--db", $world) -LogName "gate-generic-spell-ai.log"
+        }
+        if ($Context.GateFer) {
+            if ($Context.GateFerSourceDb -ne "") {
+                Invoke-GateTool -Context $Context -Name "flags_extra_remap" -Tool "flags_extra_remap.py" -ToolArgs @("check", "--db", $world, "--src", $Context.GateFerSourceDb) -LogName "gate-flags-extra-remap.log"
+            } else {
+                # without the source only a bit this core does not define can be proven wrong
+                Invoke-GateTool -Context $Context -Name "flags_extra_remap" -Tool "flags_extra_remap.py" -ToolArgs @("check", "--db", $world) -LogName "gate-flags-extra-remap.log"
+            }
         }
         if ($Context.GateCarry) {
             if ($Context.GateCarrySourceDb -ne "") {

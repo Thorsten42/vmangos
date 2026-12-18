@@ -35,7 +35,7 @@
     "enabled": true,
     "boot_gate": true, "carry_src": true, "bg_safe_locs": true,
     "areatrigger_scripts_bound": true,
-    "generic_spell_ai": true, "live_overlay": true,
+    "generic_spell_ai": true, "live_overlay": true, "flags_extra_remap": true,
     "boot_max_errors": -1, "boot_wait": 300,
     "carry_source_db": ""
   },
