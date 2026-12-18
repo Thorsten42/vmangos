@@ -1,4 +1,26 @@
 # MCM ABI layout, MSVC x64 (tools/mcm/abi_dump.py). Do not edit; regenerate. strict: no change within an API major; loose: tail growth only.
+AbilityTimer size 16 loose
+  at 0 m_abilityId
+  at 4 m_minimumCooldownMs
+  at 8 m_maximumCooldownMs
+  at 12 m_currentCooldownMs
+AreaTriggerEntry size 88 loose
+  at 0 id
+  at 4 map_id
+  at 4 mapid
+  at 8 ?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@ name
+  at 40 x
+  at 44 y
+  at 48 z
+  at 52 radius
+  at 56 box_x
+  at 60 box_y
+  at 64 box_z
+  at 68 box_orientation
+  at 72 script_id
+  at 76 condition_id
+  at 80 cooldown
+  at 84 script_name
 Aura size 88 loose
   at 0 {vfptr}
   at 8 m_exclusive
@@ -67,6 +89,14 @@ vtable ChatHandler
   slot 7 ChatHandler::needReportToTarget
   slot 8 ChatHandler::GetSessionDbcLocale
   slot 9 ChatHandler::GetSessionDbLocaleIndex
+ConditionEntry size 28 loose
+  at 0 m_entry
+  at 4 ConditionType m_condition
+  at 8 m_value1
+  at 12 m_value2
+  at 16 m_value3
+  at 20 m_value4
+  at 24 m_flags
 Corpse size 672 loose
   at 0 (base class WorldObject)
   at 0 (base class Object)
@@ -486,6 +516,138 @@ vtable CreatureAI
   slot 37 CreatureAI::OnMoveInStealth
   slot 38 CreatureAI::CanBeLooted
   slot 39 CreatureAI::FillLoot
+CreatureData size 73 loose
+  at 0 ?$array@I$04 creature_id
+  at 20 WorldLocation position
+  at 40 spawntimesecsmin
+  at 44 spawntimesecsmax
+  at 48 wander_distance
+  at 52 health_percent
+  at 56 mana_percent
+  at 60 movement_type
+  at 61 spawn_flags
+  at 65 visibility_mod
+  at 69 instanciatedContinentInstanceId
+CreatureDataAddon size 30 loose
+  at 0 guid
+  at 4 display_id
+  at 8 mount_display_id
+  at 12 equipment_id
+  at 16 stand_state
+  at 17 sheath_state
+  at 18 emote_state
+  at 22 auras
+CreatureEventAI size 112 loose
+  at 0 (base class BasicAI)
+  at 0 (base class CreatureAI)
+  at 0 {vfptr}
+  at 8 m_creature
+  at 16 m_bUseAiAtControl
+  at 17 m_bMeleeAttack
+  at 18 m_bCombatMovement
+  at 20 m_uiCastingDelay
+  at 24 m_uLastAlertTime
+  at 32 ?$vector@UCreatureAISpellsEntry@@V?$allocator@UCreatureAISpellsEntry@@@std@@ m_CreatureSpells
+  at 56 m_bCanSummonGuards
+  at 64 m_Phase
+  at 68 m_EventUpdateTime
+  at 72 m_EventDiff
+  at 76 m_bEmptyList
+  at 77 m_bInDamageTaken
+  at 78 m_bFiredByHit
+  at 80 ?$vector@UCreatureEventAIHolder@@V?$allocator@UCreatureEventAIHolder@@@std@@ m_CreatureEventAIList
+  at 104 m_bLeavingCombat
+  at 105 m_lootBlocked
+  at 106 m_holdPausesTimers
+  at 107 m_holdKeepsTargetGuid
+  at 108 m_holdNoSelfEvade
+  at 109 m_holdPicks
+  at 110 m_holdQuietMelee
+  at 111 m_holdFixate
+vtable CreatureEventAI
+  slot 0 CreatureEventAI::{dtor}
+  slot 1 CreatureEventAI::GetAIInformation
+  slot 2 CreatureAI::GetData
+  slot 3 CreatureEventAI::MoveInLineOfSight
+  slot 4 CreatureEventAI::EnterCombat
+  slot 5 CreatureEventAI::EnterEvadeMode
+  slot 6 CreatureEventAI::OnCombatStop
+  slot 7 CreatureEventAI::JustReachedHome
+  slot 8 CreatureAI::HealedBy
+  slot 9 CreatureAI::DamageDeal
+  slot 10 CreatureEventAI::DamageTaken
+  slot 11 CreatureEventAI::JustDied
+  slot 12 CreatureEventAI::SummonedCreatureJustDied
+  slot 13 CreatureEventAI::GroupMemberJustDied
+  slot 14 CreatureEventAI::KilledUnit
+  slot 15 CreatureAI::OwnerKilledUnit
+  slot 16 CreatureAI::JustSummoned
+  slot 17 CreatureEventAI::JustSummoned
+  slot 18 CreatureEventAI::SummonedCreatureDespawn
+  slot 19 CreatureEventAI::SpellHit
+  slot 20 CreatureEventAI::SpellHitTarget
+  slot 21 CreatureAI::AttackedBy
+  slot 22 CreatureEventAI::JustRespawned
+  slot 23 CreatureEventAI::MovementInform
+  slot 24 CreatureAI::SummonedMovementInform
+  slot 25 CreatureEventAI::ReceiveEmote
+  slot 26 CreatureAI::OwnerAttackedBy
+  slot 27 CreatureAI::OwnerAttacked
+  slot 28 CreatureEventAI::OnScriptEventHappened
+  slot 29 CreatureAI::OnRemoveFromWorld
+  slot 30 CreatureAI::CorpseRemoved
+  slot 31 CreatureEventAI::AttackStart
+  slot 32 CreatureEventAI::UpdateAI
+  slot 33 CreatureAI::InformGuid
+  slot 34 CreatureAI::DoAction
+  slot 35 CreatureAI::DoAction
+  slot 36 CreatureAI::UpdateAI_corpse
+  slot 37 CreatureEventAI::OnMoveInStealth
+  slot 38 CreatureEventAI::CanBeLooted
+  slot 39 CreatureAI::FillLoot
+CreatureEventAIHolder size 72 loose
+  at 0 CreatureEventAI_Event Event
+  at 64 Time
+  at 68 Enabled
+  at 69 FiredByHit
+CreatureEventAI_Event size 64 loose
+  at 0 event_id
+  at 4 creature_id
+  at 8 condition_id
+  at 12 event_inverse_phase_mask
+  at 24 <unnamed-type-timer> timer
+  at 24 <unnamed-type-percent_range> percent_range
+  at 24 <unnamed-type-kill> kill
+  at 24 <unnamed-type-hit_by_spell> hit_by_spell
+  at 24 <unnamed-type-damage_taken> damage_taken
+  at 24 <unnamed-type-range> range
+  at 24 <unnamed-type-ooc_los> ooc_los
+  at 24 <unnamed-type-target_casting> target_casting
+  at 24 <unnamed-type-friendly_hp> friendly_hp
+  at 24 <unnamed-type-friendly_is_cc> friendly_is_cc
+  at 24 <unnamed-type-friendly_buff> friendly_buff
+  at 24 <unnamed-type-summoned> summoned
+  at 24 <unnamed-type-quest> quest
+  at 24 <unnamed-type-receive_emote> receive_emote
+  at 24 <unnamed-type-buffed> buffed
+  at 24 <unnamed-type-move_inform> move_inform
+  at 24 <unnamed-type-script_event> script_event
+  at 24 <unnamed-type-group_member_died> group_member_died
+  at 24 <unnamed-type-victim_rooted> victim_rooted
+  at 24 <unnamed-type-hit_by_aura> hit_by_aura
+  at 24 <unnamed-type-stealth_alert> stealth_alert
+  at 24 <unnamed-type-raw> raw
+  at 40 action
+CreatureGroup size 64 loose
+  at 0 ObjectGuid m_leaderGuid
+  at 8 ObjectGuid m_originalLeaderGuid
+  at 16 m_options
+  at 20 m_assistGuard
+  at 21 m_respawnGuard
+  at 22 m_deleted
+  at 24 m_lastReachedWaypoint
+  at 32 ?$map@VObjectGuid@@UCreatureGroupMember@@U?$less@VObjectGuid@@@std@@V?$allocator@U?$pair@$$CBVObjectGuid@@UCreatureGroupMember@@@std@@@4@ m_members
+  at 48 ?$map@IU?$pair@HH@std@@U?$less@I@2@V?$allocator@U?$pair@$$CBIU?$pair@HH@std@@@std@@@2@ m_entryLimits
 CreatureInfo size 386 strict
   at 0 entry
   at 4 ?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@ name
@@ -641,6 +803,20 @@ vtable DynamicObject
   slot 40 WorldObject::IsUnderwater
   slot 41 WorldObject::GetZoneScript
   slot 42 WorldObject::SetWorldMask
+EventMap size 32 loose
+  at 0 _time
+  at 4 _phase
+  at 8 ?$multimap@IIU?$less@I@std@@V?$allocator@U?$pair@$$CBII@std@@@2@ _eventMap
+  at 24 _lastEvent
+FactionEntry size 332 loose
+  at 0 ID
+  at 4 reputationListID
+  at 8 BaseRepRaceMask
+  at 24 BaseRepClassMask
+  at 40 BaseRepValue
+  at 56 ReputationFlags
+  at 72 team
+  at 76 name
 GameObject size 1008 loose
   at 0 (base class SpellCaster)
   at 0 (base class WorldObject)
@@ -779,6 +955,59 @@ vtable GameObjectAI
   slot 7 GameObjectAI::JustSummoned
   slot 8 GameObjectAI::SummonedCreatureJustDied
   slot 9 GameObjectAI::SummonedMovementInform
+GameObjectData size 68 loose
+  at 0 id
+  at 4 WorldLocation position
+  at 24 rotation0
+  at 28 rotation1
+  at 32 rotation2
+  at 36 rotation3
+  at 40 spawntimesecsmin
+  at 44 spawntimesecsmax
+  at 48 animprogress
+  at 52 GOState go_state
+  at 56 spawn_flags
+  at 60 visibility_mod
+  at 64 instanciatedContinentInstanceId
+GameObjectInfo size 196 loose
+  at 0 id
+  at 4 type
+  at 8 displayId
+  at 12 ?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@ name
+  at 44 ?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@ icon
+  at 76 faction
+  at 80 flags
+  at 84 size
+  at 88 <unnamed-type-door> door
+  at 88 <unnamed-type-button> button
+  at 88 <unnamed-type-questgiver> questgiver
+  at 88 <unnamed-type-chest> chest
+  at 88 <unnamed-type-_generic> _generic
+  at 88 <unnamed-type-trap> trap
+  at 88 <unnamed-type-chair> chair
+  at 88 <unnamed-type-spellFocus> spellFocus
+  at 88 <unnamed-type-text> text
+  at 88 <unnamed-type-goober> goober
+  at 88 <unnamed-type-transport> transport
+  at 88 <unnamed-type-areadamage> areadamage
+  at 88 <unnamed-type-camera> camera
+  at 88 <unnamed-type-moTransport> moTransport
+  at 88 <unnamed-type-fishnode> fishnode
+  at 88 <unnamed-type-summoningRitual> summoningRitual
+  at 88 <unnamed-type-auctionhouse> auctionhouse
+  at 88 <unnamed-type-guardpost> guardpost
+  at 88 <unnamed-type-spellcaster> spellcaster
+  at 88 <unnamed-type-meetingstone> meetingstone
+  at 88 <unnamed-type-flagstand> flagstand
+  at 88 <unnamed-type-fishinghole> fishinghole
+  at 88 <unnamed-type-flagdrop> flagdrop
+  at 88 <unnamed-type-miniGame> miniGame
+  at 88 <unnamed-type-capturePoint> capturePoint
+  at 88 <unnamed-type-auraGenerator> auraGenerator
+  at 88 <unnamed-type-raw> raw
+  at 184 MinMoneyLoot
+  at 188 MaxMoneyLoot
+  at 192 ScriptId
 Group size 352 loose
   at 0 m_Id
   at 8 ?$list@UMemberSlot@Group@@V?$allocator@UMemberSlot@Group@@@std@@ m_memberSlots
@@ -800,6 +1029,24 @@ Group size 352 loose
   at 336 m_subGroupsCounts
   at 344 Team m_groupTeam
   at 348 m_LFGAreaId
+HostileReference size 64 loose
+  at 0 (base class Reference<class Unit,class ThreatManager>)
+  at 0 {vfptr}
+  at 8 (base class LinkedListElement)
+  at 8 iNext
+  at 16 iPrev
+  at 24 iRefTo
+  at 32 iRefFrom
+  at 40 iThreat
+  at 44 iTempThreatModifyer
+  at 48 ObjectGuid iUnitGuid
+  at 56 iOnline
+  at 57 iAccessible
+vtable HostileReference
+  slot 0 HostileReference::targetObjectBuildLink
+  slot 1 HostileReference::targetObjectDestroyLink
+  slot 2 HostileReference::sourceObjectDestroyLink
+  slot 3 HostileReference::{dtor}
 InstanceData size 152 strict
   at 0 (base class ZoneScript)
   at 0 {vfptr}
@@ -887,6 +1134,74 @@ vtable Item
   slot 13 Item::SaveToDB
   slot 14 Item::LoadFromDB
   slot 15 Item::DeleteFromDB
+ItemPrototype size 541 loose
+  at 0 ItemId
+  at 4 Class
+  at 8 SubClass
+  at 12 Name1
+  at 20 Description
+  at 28 DisplayInfoID
+  at 32 Quality
+  at 36 Flags
+  at 40 BuyCount
+  at 44 BuyPrice
+  at 48 SellPrice
+  at 52 InventoryType
+  at 56 AllowableClass
+  at 60 AllowableRace
+  at 64 ItemLevel
+  at 68 RequiredLevel
+  at 72 RequiredSkill
+  at 76 RequiredSkillRank
+  at 80 RequiredSpell
+  at 84 RequiredHonorRank
+  at 88 RequiredCityRank
+  at 92 RequiredReputationFaction
+  at 96 RequiredReputationRank
+  at 100 MaxCount
+  at 104 Stackable
+  at 108 ContainerSlots
+  at 112 ItemStat
+  at 192 Delay
+  at 196 RangedModRange
+  at 200 AmmoType
+  at 204 Damage
+  at 264 Block
+  at 268 Armor
+  at 272 HolyRes
+  at 276 FireRes
+  at 280 NatureRes
+  at 284 FrostRes
+  at 288 ShadowRes
+  at 292 ArcaneRes
+  at 296 Spells
+  at 436 Bonding
+  at 440 PageText
+  at 444 LanguageID
+  at 448 PageMaterial
+  at 452 StartQuest
+  at 456 LockID
+  at 460 Material
+  at 464 Sheath
+  at 468 RandomProperty
+  at 472 ItemSet
+  at 476 MaxDurability
+  at 480 Area
+  at 484 Map
+  at 488 Duration
+  at 492 BagFamily
+  at 496 DisenchantID
+  at 500 ScriptId
+  at 504 FoodType
+  at 508 MinMoneyLoot
+  at 512 MaxMoneyLoot
+  at 516 WrappedGift
+  at 520 ExtraFlags
+  at 524 OtherTeamEntry
+  at 528 SourceQuestLevel
+  at 532 SourceQuestRaces
+  at 536 SourceQuestClasses
+  at 540 Discovered
 Map size 171584 loose
   at 0 (base class GridRefManager<class NGrid<16,class Player,struct TypeList<class Player,struct TypeList<class Creature,struct TypeList<class Corpse,struct TypeList<class Camera,class TypeNull> > > >,struct TypeList<class GameObject,struct TypeList<class Creature,struct TypeList<class DynamicObject,struct TypeList<class Corpse,class TypeNull> > > > > >)
   at 0 (base class RefManager<class GridRefManager<class NGrid<16,class Player,struct TypeList<class Player,struct TypeList<class Creature,struct TypeList<class Corpse,struct TypeList<class Camera,class TypeNull> > > >,struct TypeList<class GameObject,struct TypeList<class Creature,struct TypeList<class DynamicObject,struct TypeList<class Corpse,class TypeNull> > > > > >,class NGrid<16,class Player,struct TypeList<class Player,struct TypeList<class Creature,struct TypeList<class Corpse,struct TypeList<class Camera,class TypeNull> > > >,struct TypeList<class GameObject,struct TypeList<class Creature,struct TypeList<class DynamicObject,struct TypeList<class Corpse,class TypeNull> > > > > >)
@@ -986,6 +1301,18 @@ vtable Map
   slot 5 Map::UnloadAll
   slot 6 Map::RemoveAllObjectsInRemoveList
   slot 7 Map::CanEnter
+MapEntry size 48 loose
+  at 0 id
+  at 4 parent
+  at 8 mapType
+  at 12 linkedZone
+  at 16 maxPlayers
+  at 20 resetDelay
+  at 24 ghostEntranceMap
+  at 28 ghostEntranceX
+  at 32 ghostEntranceY
+  at 36 name
+  at 44 scriptId
 MotionMaster size 72 loose
   at 0 (base class std::stack<class MovementGenerator *,class std::deque<class MovementGenerator *,class std::allocator<class MovementGenerator *> > >)
   at 0 ?$deque@PEAVMovementGenerator@@V?$allocator@PEAVMovementGenerator@@@std@@ c
@@ -993,6 +1320,18 @@ MotionMaster size 72 loose
   at 48 m_owner
   at 56 m_expList
   at 64 m_cleanFlag
+MovementInfo size 112 loose
+  at 0 moveFlags
+  at 4 stime
+  at 8 ctime
+  at 12 Position pos
+  at 32 ObjectGuid t_guid
+  at 40 Position t_pos
+  at 56 s_pitch
+  at 60 fallTime
+  at 64 JumpInfo jump
+  at 100 splineElevation
+  at 104 sourceSessionGuid
 Object size 88 strict
   at 0 {vfptr}
   at 8 m_objectType
@@ -1705,6 +2044,102 @@ vtable Player
   slot 83 Player::CanWalk
   slot 84 Player::CanFly
   slot 85 Player::CanSwim
+PlayerCacheData size 88 loose
+  at 0 uiGuid
+  at 4 uiLevel
+  at 8 uiAccount
+  at 12 uiRace
+  at 16 uiClass
+  at 20 uiGender
+  at 24 uiZoneId
+  at 28 uiMapId
+  at 32 ?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@ sName
+  at 64 fPosX
+  at 68 fPosY
+  at 72 fPosZ
+  at 76 fOrientation
+  at 80 bInFlight
+  at 81 uiUnusedPad
+Quest size 904 loose
+  at 0 ObjectiveText
+  at 128 ReqItemId
+  at 144 ReqItemCount
+  at 160 ReqSourceId
+  at 176 ReqSourceCount
+  at 192 ReqCreatureOrGOId
+  at 208 ReqCreatureOrGOCount
+  at 224 ReqSpell
+  at 240 RewChoiceItemId
+  at 264 RewChoiceItemCount
+  at 288 RewItemId
+  at 304 RewItemCount
+  at 320 RewRepFaction
+  at 340 RewRepValue
+  at 360 DetailsEmote
+  at 376 DetailsEmoteDelay
+  at 392 OfferRewardEmote
+  at 408 OfferRewardEmoteDelay
+  at 424 ?$vector@HV?$allocator@H@std@@ prevQuests
+  at 448 ?$vector@IV?$allocator@I@std@@ prevChainQuests
+  at 472 ?$vector@IV?$allocator@I@std@@ DependentBreadcrumbQuests
+  at 496 m_reqitemscount
+  at 500 m_reqCreatureOrGOcount
+  at 504 m_rewchoiceitemscount
+  at 508 m_rewitemscount
+  at 512 m_isActive
+  at 516 QuestId
+  at 520 QuestMethod
+  at 524 ZoneOrSort
+  at 528 MinLevel
+  at 532 MaxLevel
+  at 536 QuestLevel
+  at 540 Type
+  at 544 RequiredClasses
+  at 548 RequiredRaces
+  at 552 RequiredSkill
+  at 556 RequiredSkillValue
+  at 560 RequiredCondition
+  at 564 RepObjectiveFaction
+  at 568 RepObjectiveValue
+  at 572 RequiredMinRepFaction
+  at 576 RequiredMinRepValue
+  at 580 RequiredMaxRepFaction
+  at 584 RequiredMaxRepValue
+  at 588 SuggestedPlayers
+  at 592 LimitTime
+  at 596 m_QuestFlags
+  at 600 m_SpecialFlags
+  at 604 PrevQuestId
+  at 608 NextQuestId
+  at 612 ExclusiveGroup
+  at 616 BreadcrumbForQuestId
+  at 620 NextQuestInChain
+  at 624 SrcItemId
+  at 628 SrcItemCount
+  at 632 SrcSpell
+  at 640 ?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@ Title
+  at 672 ?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@ Details
+  at 704 ?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@ Objectives
+  at 736 ?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@ OfferRewardText
+  at 768 ?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@ RequestItemsText
+  at 800 ?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@ EndText
+  at 832 RewRepSpilloverMask
+  at 836 RewXP
+  at 840 RewOrReqMoney
+  at 844 RewMoneyMaxLevel
+  at 848 RewSpell
+  at 852 RewSpellCast
+  at 856 RewMailTemplateId
+  at 860 RewMailDelaySecs
+  at 864 RewMailMoney
+  at 868 PointMapId
+  at 872 PointX
+  at 876 PointY
+  at 880 PointOpt
+  at 884 IncompleteEmote
+  at 888 CompleteEmote
+  at 892 QuestStartScript
+  at 896 QuestCompleteScript
 Script size 248 strict
   at 0 ?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@ Name
   at 32 pGossipHello
@@ -1902,6 +2337,28 @@ vtable ScriptedAI
   slot 40 ScriptedAI::Reset
   slot 41 ScriptedAI::ResetCreature
   slot 42 ScriptedAI::Aggro
+ScriptedEvent size 200 loose
+  at 0 ObjectGuid m_Source
+  at 8 ObjectGuid m_Target
+  at 16 m_Map
+  at 24 m_uiEventId
+  at 32 m_tExpireTime
+  at 40 m_bEnded
+  at 44 m_uiFailureCondition
+  at 48 m_uiFailureScript
+  at 52 m_uiSuccessCondition
+  at 56 m_uiSuccessScript
+  at 64 ?$unordered_map@IIU?$hash@I@std@@U?$equal_to@I@2@V?$allocator@U?$pair@$$CBII@std@@@2@ m_mData
+  at 128 ?$vector@UScriptedEventTarget@@V?$allocator@UScriptedEventTarget@@@std@@ m_vTargets
+  at 152 m_uiFailureCheckEvery
+  at 156 m_uiFirstFailureCheck
+  at 160 m_uiTick
+  at 164 m_bFailWhenPlayerGone
+  at 168 ObjectGuid m_EscortMarkPlayer
+  at 176 ObjectGuid m_EscortStateCreature
+  at 184 ObjectGuid m_EscortStateTarget
+  at 192 m_uiSwitchRange
+  at 196 m_bSwitchFollowerOnly
 ScriptedInstance size 184 strict
   at 0 (base class InstanceData)
   at 0 (base class ZoneScript)
@@ -3059,6 +3516,13 @@ vtable WorldObject
   slot 40 WorldObject::IsUnderwater
   slot 41 WorldObject::GetZoneScript
   slot 42 WorldObject::SetWorldMask
+WorldPacket size 48 loose
+  at 0 (base class ByteBuffer)
+  at 0 _rpos
+  at 8 _wpos
+  at 16 ?$vector@EV?$allocator@E@std@@ _storage
+  at 40 m_opcode
+  at 44 m_recvdTime
 ZoneScript size 144 strict
   at 0 {vfptr}
   at 8 m_players

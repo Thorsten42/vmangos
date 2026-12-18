@@ -11,11 +11,24 @@
 #include "Totem.h"
 #include "Group.h"
 #include "Item.h"
+#include "CreatureEventAI.h"
+#include "AbilityTimer.h"
+#include "EventMap.h"
+#include "ObjectMgr.h"
+#include "Conditions.h"
+#include "CreatureGroups.h"
+#include "Threat/ThreatManager.h"
+#include "Server/WorldPacket.h"
+#include "Objects/MovementInfo.h"
+#include "Maps/Map.h"
 
 // classes that are not in the fingerprint lists but that modules derive from or read through inline code
 #define MCM_ABI_EXTRA_LIST(X) \
     X(WorldObject) X(Item) X(DynamicObject) X(Corpse) X(Pet) X(TemporarySummon) X(Totem) X(Group) \
-    X(ThreatManager) X(MotionMaster) X(Aura) X(SpellCastTargets) X(SpellScript) X(AuraScript)
+    X(ThreatManager) X(MotionMaster) X(Aura) X(SpellCastTargets) X(SpellScript) X(AuraScript) \
+    X(CreatureEventAI) X(CreatureEventAI_Event) X(CreatureEventAIHolder) X(CreatureData) X(CreatureDataAddon) X(GameObjectInfo) X(GameObjectData) \
+    X(ItemPrototype) X(MapEntry) X(AreaTriggerEntry) X(FactionEntry) X(PlayerCacheData) X(Quest) X(CreatureGroup) X(HostileReference) \
+    X(AbilityTimer) X(EventMap) X(WorldPacket) X(MovementInfo) X(ScriptedEvent) X(ConditionEntry)
 
 // every class is named by sizeof, so it must be complete here and the compiler reports it
 #define MCM_ABI_USE(T) + sizeof(T)
