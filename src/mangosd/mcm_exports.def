@@ -435,6 +435,7 @@ EXPORTS
     ??0McmLabRollScope@@QEAA@I@Z
     ??0MotionMaster@@QEAA@PEAVUnit@@@Z
     ??0MoveSplineInit@Movement@@QEAA@AEAVUnit@@PEBD@Z
+    ??0MovementInfo@@QEAA@XZ
     ??0NullCreatureAI@@QEAA@PEAVCreature@@@Z
     ??0Object@@IEAA@XZ
     ??0ObjectAccessor@@AEAA@XZ
@@ -554,6 +555,11 @@ EXPORTS
     ??1WorldSession@@QEAA@XZ
     ??1ZoneScript@@UEAA@XZ
     ??1npc_escortAI@@UEAA@XZ
+    ??4SqlStatement@@QEAAAEAV0@AEBV0@@Z
+    ??5@YAAEAVByteBuffer@@AEAV0@AEAVObjectGuid@@@Z
+    ??5@YAAEAVByteBuffer@@AEAV0@AEBUPackedGuidReader@@@Z
+    ??6@YAAEAVByteBuffer@@AEAV0@AEBVObjectGuid@@@Z
+    ??6@YAAEAVByteBuffer@@AEAV0@AEBVPackedGuid@@@Z
     ??RFindCreatureData@@QEAA_NAEBU?$pair@$$CBIUCreatureData@@@std@@@Z
     ??RFindGOData@@QEAA_NAEBU?$pair@$$CBIUGameObjectData@@@std@@@Z
     ??_7Aura@@6B@ DATA
@@ -1687,6 +1693,7 @@ EXPORTS
     ?GetAngle@WorldObject@@QEBAMMM@Z
     ?GetAngle@WorldObject@@QEBAMPEBV1@@Z
     ?GetAnyTypeCreature@Map@@QEAAPEAVCreature@@VObjectGuid@@@Z
+    ?GetAreaFlag@TerrainInfo@@QEBAGMMMPEA_N@Z
     ?GetAreaFlag@TerrainManager@@QEBAGIMMM@Z
     ?GetAreaId@WorldObject@@QEBAIXZ
     ?GetAreaIdByAreaFlag@TerrainManager@@SAIGI@Z
@@ -2402,6 +2409,7 @@ EXPORTS
     ?GetNpcVendorItemList@ObjectMgr@@QEBAPEBUVendorItemData@@I@Z
     ?GetNpcVendorTemplateItemList@ObjectMgr@@QEBAPEBUVendorItemData@@I@Z
     ?GetNumInstances@MapManager@@QEAAIXZ
+    ?GetNumPlayers@Channel@@QEBAIXZ
     ?GetNumPlayersInInstances@MapManager@@QEAAIXZ
     ?GetNumberOfSocialsWithFlag@PlayerSocial@@QEAAIW4SocialFlag@@@Z
     ?GetOS@WorldSession@@QEBA?AW4ClientOSType@@XZ
@@ -4406,11 +4414,13 @@ EXPORTS
     ?Instance@?$Singleton@VLog@@V?$ClassLevelLockable@VLog@@Vmutex@std@@@MaNGOS@@V?$OperatorNew@VLog@@@3@V?$ObjectLifeTime@VLog@@@3@@MaNGOS@@SAAEAVLog@@XZ
     ?Instance@?$Singleton@VLog@@V?$SingleThreaded@VLog@@@MaNGOS@@V?$OperatorNew@VLog@@@3@V?$ObjectLifeTime@VLog@@@3@@MaNGOS@@SAAEAVLog@@XZ
     ?Instance@?$Singleton@VMapManager@@V?$ClassLevelLockable@VMapManager@@Vrecursive_mutex@std@@@MaNGOS@@V?$OperatorNew@VMapManager@@@3@V?$ObjectLifeTime@VMapManager@@@3@@MaNGOS@@SAAEAVMapManager@@XZ
+    ?Instance@?$Singleton@VMapPersistentStateManager@@V?$ClassLevelLockable@VMapPersistentStateManager@@Vmutex@std@@@MaNGOS@@V?$OperatorNew@VMapPersistentStateManager@@@3@V?$ObjectLifeTime@VMapPersistentStateManager@@@3@@MaNGOS@@SAAEAVMapPersistentStateManager@@XZ
     ?Instance@?$Singleton@VObjectAccessor@@V?$ClassLevelLockable@VObjectAccessor@@Vmutex@std@@@MaNGOS@@V?$OperatorNew@VObjectAccessor@@@3@V?$ObjectLifeTime@VObjectAccessor@@@3@@MaNGOS@@SAAEAVObjectAccessor@@XZ
     ?Instance@?$Singleton@VObjectMgr@@V?$SingleThreaded@VObjectMgr@@@MaNGOS@@V?$OperatorNew@VObjectMgr@@@3@V?$ObjectLifeTime@VObjectMgr@@@3@@MaNGOS@@SAAEAVObjectMgr@@XZ
     ?Instance@?$Singleton@VPoolManager@@V?$SingleThreaded@VPoolManager@@@MaNGOS@@V?$OperatorNew@VPoolManager@@@3@V?$ObjectLifeTime@VPoolManager@@@3@@MaNGOS@@SAAEAVPoolManager@@XZ
     ?Instance@?$Singleton@VScriptMgr@@V?$SingleThreaded@VScriptMgr@@@MaNGOS@@V?$OperatorNew@VScriptMgr@@@3@V?$ObjectLifeTime@VScriptMgr@@@3@@MaNGOS@@SAAEAVScriptMgr@@XZ
     ?Instance@?$Singleton@VTerrainManager@@V?$ClassLevelLockable@VTerrainManager@@Vmutex@std@@@MaNGOS@@V?$OperatorNew@VTerrainManager@@@3@V?$ObjectLifeTime@VTerrainManager@@@3@@MaNGOS@@SAAEAVTerrainManager@@XZ
+    ?Instance@?$Singleton@VWaypointManager@@V?$SingleThreaded@VWaypointManager@@@MaNGOS@@V?$OperatorNew@VWaypointManager@@@3@V?$ObjectLifeTime@VWaypointManager@@@3@@MaNGOS@@SAAEAVWaypointManager@@XZ
     ?Instance@?$Singleton@VWorld@@V?$SingleThreaded@VWorld@@@MaNGOS@@V?$OperatorNew@VWorld@@@3@V?$ObjectLifeTime@VWorld@@@3@@MaNGOS@@SAAEAVWorld@@XZ
     ?Instance@SpellMgr@@SAAEAV1@XZ
     ?Instanceable@Map@@QEBA_NXZ
@@ -5152,6 +5162,28 @@ EXPORTS
     ?MakeModerationOn@Channel@@AEAAXPEAVWorldPacket@@VObjectGuid@@@Z
     ?MakeMuted@Channel@@AEAAXPEAVWorldPacket@@@Z
     ?MakeNewAuctionHouseObject@AuctionHouseMgr@@AEAAPEAVAuctionHouseObject@@XZ
+    ?MakeNotMember@Channel@@AEAAXPEAVWorldPacket@@@Z
+    ?MakeNotModerated@Channel@@AEAAXPEAVWorldPacket@@@Z
+    ?MakeNotModerator@Channel@@AEAAXPEAVWorldPacket@@@Z
+    ?MakeNotOnPacket@Channel@@SAXPEAVWorldPacket@@AEBV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@Z
+    ?MakeNotOwner@Channel@@AEAAXPEAVWorldPacket@@@Z
+    ?MakeNotifyPacket@Channel@@AEAAXPEAVWorldPacket@@E@Z
+    ?MakeOwnerChanged@Channel@@AEAAXPEAVWorldPacket@@VObjectGuid@@@Z
+    ?MakePasswordChanged@Channel@@AEAAXPEAVWorldPacket@@VObjectGuid@@@Z
+    ?MakePlayerAlreadyMember@Channel@@AEAAXPEAVWorldPacket@@VObjectGuid@@@Z
+    ?MakePlayerBanned@Channel@@AEAAXPEAVWorldPacket@@VObjectGuid@@1@Z
+    ?MakePlayerInviteBanned@Channel@@AEAAXPEAVWorldPacket@@AEBV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@Z
+    ?MakePlayerInvited@Channel@@AEAAXPEAVWorldPacket@@AEBV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@Z
+    ?MakePlayerKicked@Channel@@AEAAXPEAVWorldPacket@@VObjectGuid@@1@Z
+    ?MakePlayerNotBanned@Channel@@AEAAXPEAVWorldPacket@@AEBV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@Z
+    ?MakePlayerNotFound@Channel@@AEAAXPEAVWorldPacket@@AEBV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@Z
+    ?MakePlayerUnbanned@Channel@@AEAAXPEAVWorldPacket@@VObjectGuid@@1@Z
+    ?MakeThrottled@Channel@@AEAAXPEAVWorldPacket@@@Z
+    ?MakeWrongFaction@Channel@@AEAAXPEAVWorldPacket@@@Z
+    ?MakeWrongPassword@Channel@@AEAAXPEAVWorldPacket@@@Z
+    ?MakeYouJoined@Channel@@AEAAXPEAVWorldPacket@@@Z
+    ?MakeYouLeft@Channel@@AEAAXPEAVWorldPacket@@@Z
+    ?Map2ZoneCoordinates@@YA_NAEAM0I@Z
     ?Maps@MapManager@@QEBAAEBV?$map@UMapID@@PEAVMap@@U?$less@UMapID@@@std@@V?$allocator@U?$pair@$$CBUMapID@@PEAVMap@@@std@@@4@@std@@XZ
     ?MarkCellsAroundObject@Map@@QEAAXPEBVWorldObject@@@Z
     ?MarkContinentUpdateFinished@MapManager@@QEAAXXZ
@@ -7313,6 +7345,7 @@ EXPORTS
     ?begin@MotionMaster@@QEAA?AV?$_Deque_iterator@V?$_Deque_val@U?$_Deque_simple_types@PEAVMovementGenerator@@@std@@@std@@@std@@XZ
     ?begin@MotionMaster@@QEBA?AV?$_Deque_const_iterator@V?$_Deque_val@U?$_Deque_simple_types@PEAVMovementGenerator@@@std@@@std@@@std@@XZ
     ?buildNGridLinkage@Map@@AEAAXPEAV?$NGrid@$0BA@VPlayer@@U?$TypeList@VPlayer@@U?$TypeList@VCreature@@U?$TypeList@VCorpse@@U?$TypeList@VCamera@@VTypeNull@@@@@@@@@@U?$TypeList@VGameObject@@U?$TypeList@VCreature@@U?$TypeList@VDynamicObject@@U?$TypeList@VCorpse@@VTypeNull@@@@@@@@@@@@@Z
+    ?calcTileLoc@dtNavMesh@@QEBAXPEBMPEAH1@Z
     ?calculate@PathInfo@@QEAA_NAEBVVector3@G3D@@V23@_N2@Z
     ?calculate@PathInfo@@QEAA_NMMM_N0@Z
     ?cancel@Spell@@QEAAXXZ
@@ -7327,15 +7360,21 @@ EXPORTS
     ?configNoReload@World@@AEAA_N_NW4eConfigUInt32Values@@PEBDI@Z
     ?contents@ByteBuffer@@QEBAPEBEXZ
     ?createFilter@PathInfo@@AEAAXXZ
+    ?createOrGetMMapManager@MMapFactory@MMAP@@SAPEAVMMapManager@2@XZ
     ?createOrGetVMapManager@VMapFactory@VMAP@@SAPEAVIVMapManager@2@XZ
     ?deleteIncludedItems@MailDraft@@AEAAX_N@Z
+    ?deleteReferences@HostileRefManager@@QEAAXXZ
     ?dist3DSqr@PathInfo@@CAMAEBVVector3@G3D@@0@Z
     ?empty@ByteBuffer@@QEBA_NXZ
     ?end@MotionMaster@@QEAA?AV?$_Deque_iterator@V?$_Deque_val@U?$_Deque_simple_types@PEAVMovementGenerator@@@std@@@std@@@std@@XZ
     ?end@MotionMaster@@QEBA?AV?$_Deque_const_iterator@V?$_Deque_val@U?$_Deque_simple_types@PEAVMovementGenerator@@@std@@@std@@@std@@XZ
     ?erase@MotionMaster@@QEAAXV?$_Deque_iterator@V?$_Deque_val@U?$_Deque_simple_types@PEAVMovementGenerator@@@std@@@std@@@std@@@Z
     ?escape_string@Database@@QEAAXAEAV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@Z
+    ?findNearestPoly@dtNavMeshQuery@@QEBAIPEBM0PEBVdtQueryFilter@@PEA_KPEAM@Z
+    ?findPath@dtNavMeshQuery@@QEBAI_K0PEBM1PEBVdtQueryFilter@@PEA_KPEAHH@Z
+    ?findPolysAroundCircle@dtNavMeshQuery@@QEBAI_KPEBMMPEBVdtQueryFilter@@PEA_K3PEAMPEAHH@Z
     ?findSmoothPath@PathInfo@@AEAAIPEBM0PEB_KIPEAMPEAHI@Z
+    ?findStraightPath@dtNavMeshQuery@@QEBAIPEBM0PEB_KHPEAMPEAEPEA_KPEAHHH@Z
     ?finish@Spell@@QEAAX_N@Z
     ?fireStatusChanged@HostileReference@@AEAAXAEAVThreatRefStatusChangeEvent@@@Z
     ?fixupCorridor@PathInfo@@CAIPEA_KIIPEB_KI@Z
@@ -7398,6 +7437,8 @@ EXPORTS
     ?handle_immediate@Spell@@QEAAXXZ
     ?hasItemFor@Loot@@QEBA_NPEBVPlayer@@@Z
     ?hasStringAbbr@ChatHandler@@KA_NPEBD0@Z
+    ?i_lock@?$HashMapHolder@VGenericTransport@@@@0Vshared_mutex@std@@A DATA
+    ?i_lock@?$HashMapHolder@VPlayer@@@@0Vshared_mutex@std@@A DATA
     ?inRange@PathInfo@@CA_NAEBVVector3@G3D@@0MM@Z
     ?inRangeYZX@PathInfo@@CA_NPEBM0MM@Z
     ?irand@@YAHHH@Z
