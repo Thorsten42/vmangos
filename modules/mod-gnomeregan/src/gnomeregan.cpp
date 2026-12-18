@@ -100,7 +100,7 @@ struct npc_blastmaster_emi_shortfuseAI : public npc_escortAI
 {
     npc_blastmaster_emi_shortfuseAI(Creature* pCreature) : npc_escortAI(pCreature)
     {
-        m_pInstance = (instance_gnomeregan*)pCreature->GetInstanceData();
+        m_pInstance = dynamic_cast<instance_gnomeregan*>(pCreature->GetInstanceData());
         // Remove Gossip-Menu in reload case for DONE enounter
         if (m_pInstance && m_pInstance->GetData(TYPE_GRUBBIS) == DONE)
             pCreature->SetUInt32Value(UNIT_NPC_FLAGS, UNIT_NPC_FLAG_NONE);
@@ -148,6 +148,8 @@ struct npc_blastmaster_emi_shortfuseAI : public npc_escortAI
             case NPC_CAVERNDEEP_BURROWER:
             case NPC_CAVERNDEEP_AMBUSHER:
             {
+                if (!m_pInstance)
+                    break;
                 if (GameObject* pDoor = m_creature->GetMap()->GetGameObject(m_pInstance->GetData64(m_uiPhase > 20 ? GO_CAVE_IN_NORTH : GO_CAVE_IN_SOUTH)))
                 {
                     float fX, fY, fZ;
@@ -161,7 +163,9 @@ struct npc_blastmaster_emi_shortfuseAI : public npc_escortAI
                 DoScriptText(SAY_GRUBBIS_SPAWN, pSummoned);
                 break;
             case NPC_CHOMPER: //chomper must be invoqued after grubbis
-                pSummoned->JoinCreatureGroup(pSummoned->FindNearestCreature(NPC_GRUBBIS, 10, true), 3, ((pSummoned->GetAngle(m_creature) - m_creature->GetOrientation()) + 2 * M_PI_F), (OPTION_FORMATION_MOVE | OPTION_AGGRO_TOGETHER));
+                // no Grubbis within 10 yd (dead or gone already): Chomper stays on his own
+                if (Creature* pGrubbis = pSummoned->FindNearestCreature(NPC_GRUBBIS, 10, true))
+                    pSummoned->JoinCreatureGroup(pGrubbis, 3, ((pSummoned->GetAngle(m_creature) - m_creature->GetOrientation()) + 2 * M_PI_F), (OPTION_FORMATION_MOVE | OPTION_AGGRO_TOGETHER));
                 break;
         }
         m_luiSummonedMobGUIDs.push_back(pSummoned->GetObjectGuid());
@@ -377,12 +381,9 @@ struct npc_blastmaster_emi_shortfuseAI : public npc_escortAI
                     case 11:                                // 15s after reached WP 11
                         DoSummonPack(2);
 
-                        // Summon first explosive charge //BCP trop tard ?
+                        // Summon first explosive charge
                         if (m_pInstance)
                             m_pInstance->SetData(TYPE_EXPLOSIVE_CHARGE, DATA_EXPLOSIVE_CHARGE_1);
-                        //TEST
-                        //m_creature->SummonGameObject(GO_EXPLOSIVE_CHARGE, -535.2656, -105.9493, -156, 0.717935, 0, 0, 0, 0, 600);//coords?//o: 0.717935
-                        //m_creature->SummonGameObject(GO_EXPLOSIVE_CHARGE, -542.357, -98.06, -155.8473, 5.578764, 0, 0, 0, 0, 600);//coords?//o: 5.578764
                         // Remove EMOTE_STATE_USESTANDING state-emote
                         m_creature->HandleEmote(EMOTE_ONESHOT_NONE);
 
@@ -578,7 +579,7 @@ CreatureAI* GetAI_npc_blastmaster_emi_shortfuse(Creature* pCreature)
 
 bool GossipHello_npc_blastmaster_emi_shortfuse(Player* pPlayer, Creature* pCreature)
 {
-    if (instance_gnomeregan* pInstance = (instance_gnomeregan*)pCreature->GetInstanceData())
+    if (instance_gnomeregan* pInstance = dynamic_cast<instance_gnomeregan*>(pCreature->GetInstanceData()))
     {
         if (pInstance->GetData(TYPE_GRUBBIS) == NOT_STARTED || pInstance->GetData(TYPE_GRUBBIS) == FAIL)
         {
@@ -593,7 +594,7 @@ bool GossipSelect_npc_blastmaster_emi_shortfuse(Player* pPlayer, Creature* pCrea
 {
     if (uiAction == GOSSIP_ACTION_INFO_DEF + 1)
     {
-        if (instance_gnomeregan* pInstance = (instance_gnomeregan*)pCreature->GetInstanceData())
+        if (instance_gnomeregan* pInstance = dynamic_cast<instance_gnomeregan*>(pCreature->GetInstanceData()))
         {
             if (pInstance->GetData(TYPE_GRUBBIS) == NOT_STARTED || pInstance->GetData(TYPE_GRUBBIS) == FAIL)
             {
@@ -614,7 +615,6 @@ bool GossipSelect_npc_blastmaster_emi_shortfuse(Player* pPlayer, Creature* pCrea
 enum
 {
     QUEST_A_FINE_MESS           = 2904,
-    TRIGGER_GNOME_EXIT          = 324,                      // Add scriptlib support for it, atm simply use hardcoded values
 
     SPELL_EXPLOSION             = 27745, //spell de Clank.
 
@@ -625,16 +625,15 @@ enum
     SAY_KERNOBEE_END            = -1780208,
 };
 
-static const float aKernobeePositions[3][3] =
+static const float aKernobeePositions[2][3] =
 {
     { -390.82f, 42.34f, -154.795f},                          // I can see the end!
     { -330.92f, -3.03f, -152.85f},                          // End position
-    { -297.32f, -7.32f, -152.85f}                           // Walk out of the door
 };
 
 struct npc_kernobeeAI : public FollowerAI
 {
-    npc_kernobeeAI(Creature* pCreature) : FollowerAI(pCreature)
+    npc_kernobeeAI(Creature* pCreature) : FollowerAI(pCreature), bombGuid(0)
     {
         QuestReset();
         Reset();
@@ -645,8 +644,19 @@ struct npc_kernobeeAI : public FollowerAI
     uint16 nextStep;
     uint64 bombGuid;
     bool canSeeEnd;
+    bool m_bTimeUp;
 
     void Reset() override {}
+
+    // The base gives up the walk (leader gone or out of range, the quest no longer incomplete) and removes
+    // him by DisappearAndDie, which never calls JustDied: the bomb goes with him
+    void OnEscortFailed(bool bDied) override
+    {
+        if (bDied)
+            return;                                         // his JustDied and step 6 remove the bomb themselves
+        if (Creature* bomb = m_creature->GetMap()->GetCreature(bombGuid))
+            bomb->DisappearAndDie();
+    }
 
     void JustRespawned() override
     {
@@ -657,19 +667,15 @@ struct npc_kernobeeAI : public FollowerAI
     void UpdateFollowerAI(const uint32 uiDiff) override
     {
         FollowerAI::UpdateFollowerAI(uiDiff);               // Do combat handling
+        // Steps 5 and 6 (the end, the timer) explode and remove the bomb if it is still there, and remove him either way
         if (nextStep == 5) //HasFollowState(STATE_FOLLOW_COMPLETE)
         {
             if (m_nextStepTimer < uiDiff)
             {
                 if (Creature* creature = m_creature->GetMap()->GetCreature(bombGuid))
-                {
                     creature->CastSpell(creature, SPELL_EXPLOSION, true);
-                    //creature->ForcedDespawn();
-                    //creature->DisappearAndDie();
-                    //m_creature->DisappearAndDie();
-                    nextStep = 6;
-                    m_nextStepTimer = 200;
-                }
+                nextStep = 6;
+                m_nextStepTimer = 200;
             }
             else
                 m_nextStepTimer -= uiDiff;
@@ -678,12 +684,16 @@ struct npc_kernobeeAI : public FollowerAI
         {
             if (m_nextStepTimer < uiDiff)
             {
+                nextStep = 0;
+                // The timer's end: FollowerAI::JustDied fails 2904 for the leader's group (DisappearAndDie
+                // below never calls JustDied); he is not dead, the base only fails the quest
+                if (m_bTimeUp)
+                    FollowerAI::JustDied(m_creature);
+                m_bTimeUp = false;                          // DisappearAndDie runs no QuestReset
                 if (Creature* creature = m_creature->GetMap()->GetCreature(bombGuid))
-                {
-                    nextStep = 0;
                     creature->DisappearAndDie();
-                    m_creature->DisappearAndDie();
-                }
+                m_creature->DisappearAndDie();
+                return;
             }
             else
                 m_nextStepTimer -= uiDiff;
@@ -713,12 +723,14 @@ struct npc_kernobeeAI : public FollowerAI
         {
             if (m_nextStepTimer < uiDiff)
             {
+                // The 5 minutes are up: the walk has failed. Step 6 fails the quest (m_bTimeUp) in the same
+                // update that removes them both; failing it here would let FollowerAI::UpdateAI's next follow
+                // check (quest not incomplete) remove him before step 6 and leave the bomb standing.
+                m_bTimeUp = true;
                 if (Creature* creature = m_creature->GetMap()->GetCreature(bombGuid))
-                {
                     creature->CastSpell(creature, SPELL_EXPLOSION, true);
-                    nextStep = 6; //skip to they both die.
-                    m_nextStepTimer = 200;
-                }
+                nextStep = 6; //skip to they both die.
+                m_nextStepTimer = 200;
             }
             else
                 m_nextStepTimer -= uiDiff;
@@ -756,8 +768,6 @@ struct npc_kernobeeAI : public FollowerAI
                     SetFollowComplete(true);
                     if (Player* pPlayer = GetLeaderForFollower())
                         pPlayer->GroupEventHappens(QUEST_A_FINE_MESS, m_creature);
-                    //m_creature->GetMotionMaster()->MovePoint(1, aKernobeePositions[2][0], aKernobeePositions[2][1], aKernobeePositions[2][2], false);
-                    //m_creature->ForcedDespawn(3000);
                 }
             }
             m_uiCheckEndposTimer = 200;
@@ -768,28 +778,16 @@ struct npc_kernobeeAI : public FollowerAI
         {
             if (m_nextStepTimer < uiDiff)
             {
+                // Step 0 before the kill: his JustDied (QuestReset) sets it too, and nothing may overwrite it after.
+                // A dead creature runs no UpdateAI, so a later step here would only sit on his corpse.
+                nextStep = 0;
                 if (Creature* crea = m_creature->GetMap()->GetCreature(bombGuid))
                 {
                     crea->CastSpell(crea, SPELL_EXPLOSION, true);
                     crea->DealDamage(m_creature, m_creature->GetHealth(), nullptr, DIRECT_DAMAGE, SPELL_SCHOOL_MASK_NORMAL, nullptr, false);
                     crea->DealDamage(crea, crea->GetHealth(), nullptr, DIRECT_DAMAGE, SPELL_SCHOOL_MASK_NORMAL, nullptr, false);
-                    nextStep = 4;
-                    m_nextStepTimer = 200;
                 }
-            }
-            else
-                m_nextStepTimer -= uiDiff;
-        }
-        if (nextStep == 4)
-        {
-            if (m_nextStepTimer < uiDiff)
-            {
-                if (Creature* crea = m_creature->GetMap()->GetCreature(bombGuid))
-                {
-                    crea->DealDamage(crea, crea->GetHealth(), nullptr, DIRECT_DAMAGE, SPELL_SCHOOL_MASK_NORMAL, nullptr, false);
-                    nextStep = 0;
-                    crea->DealDamage(m_creature, m_creature->GetHealth(), nullptr, DIRECT_DAMAGE, SPELL_SCHOOL_MASK_NORMAL, nullptr, false);
-                }
+                // The bomb gone before its fuse ran out: nothing explodes, he follows on to the end (steps 5, 6)
             }
             else
                 m_nextStepTimer -= uiDiff;
@@ -809,6 +807,7 @@ struct npc_kernobeeAI : public FollowerAI
         m_uiCheckEndposTimer = 10000;
         m_nextStepTimer = 2000;
         canSeeEnd = false;
+        m_bTimeUp = false;
         nextStep = 0;
     }
     void StartQuest(Player* pPlayer, const Quest* pQuest)
@@ -817,7 +816,9 @@ struct npc_kernobeeAI : public FollowerAI
         m_creature->SetStandState(UNIT_STAND_STATE_STAND);
         m_creature->RemoveFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_IMMUNE_TO_NPC);
         StartFollow(pPlayer, 0/*FACTION_ESCORT_N_FRIEND_PASSIVE*/, pQuest);
-        if (bombGuid = ((instance_gnomeregan*)m_creature->GetInstanceData())->GetData64(NPC_ALARM_A_BOMB_2600))
+        instance_gnomeregan* pInstance = dynamic_cast<instance_gnomeregan*>(m_creature->GetInstanceData());
+        bombGuid = pInstance ? pInstance->GetData64(NPC_ALARM_A_BOMB_2600) : 0;
+        if (bombGuid)
         {
             if (Creature* bomb = m_creature->GetMap()->GetCreature(bombGuid))
             {
