@@ -98,6 +98,11 @@ namespace ServerTrace
     // Counts the successful off -> on switches. A hook that keeps trace state of its own (ThreatManager::m_traceTop) keeps
     // the generation with it and drops that state when the generation moved: the new files never heard of it.
     extern MCM_CORE_API std::atomic<uint32> g_gen;
+    // The top the trace wrote last for a threat list, kept here (a side table keyed by the list): nothing of the trace sits in the
+    // game object. Changed = the top differs from the last one written (or the entry is older than the last off -> on switch);
+    // `old` then holds the previous top (empty = none). Forget drops the entry.
+    bool ThreatTopChanged(void const* key, ObjectGuid const& top, ObjectGuid& old);
+    void ThreatTopForget(void const* key);
     inline uint32 Generation() { return g_gen.load(std::memory_order_relaxed); }
     // the lab's world life cycle, through the sink (no sink: nothing)
     inline void OnConfig() { if (ITraceSink* s = Sink()) s->OnConfig(); }

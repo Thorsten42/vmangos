@@ -8,6 +8,9 @@
 #include "Map.h"
 #include "Player.h"
 
+#include <mutex>
+#include <unordered_map>
+
 
 namespace ServerTrace
 {
@@ -21,6 +24,37 @@ namespace ServerTrace
     void SetSink(ITraceSink* sink)
     {
         g_sink.store(sink, std::memory_order_release);
+    }
+
+    namespace
+    {
+        struct TopEntry { ObjectGuid top; uint32 gen; };
+        std::mutex g_topLock;
+        std::unordered_map<void const*, TopEntry> g_tops;
+    }
+
+    bool ThreatTopChanged(void const* key, ObjectGuid const& top, ObjectGuid& old)
+    {
+        std::lock_guard<std::mutex> g(g_topLock);
+        uint32 const gen = Generation();
+        TopEntry& e = g_tops[key];
+        if (e.gen != gen)
+        {
+            // a top written before a `.trace off` -> `.trace on` is stale: the new file never heard of it
+            e.gen = gen;
+            e.top = ObjectGuid();
+        }
+        if (e.top == top)
+            return false;
+        old = e.top;
+        e.top = top;
+        return true;
+    }
+
+    void ThreatTopForget(void const* key)
+    {
+        std::lock_guard<std::mutex> g(g_topLock);
+        g_tops.erase(key);
     }
 
     void MapTag::Set(Map const* m)

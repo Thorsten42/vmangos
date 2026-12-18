@@ -400,7 +400,7 @@ void ThreatManager::clearReferences()
         uint32 const refs = uint32(iThreatContainer.getThreatList().size() + iThreatOfflineContainer.getThreatList().size());
         if (refs)
             ServerTrace::ThreatClear(iOwner, refs);
-        m_traceTop.Clear();
+        ServerTrace::ThreatTopForget(this);
     }
     iThreatContainer.clearReferences();
     iThreatOfflineContainer.clearReferences();
@@ -529,19 +529,9 @@ void ThreatManager::setCurrentVictim(HostileReference* pHostileReference)
     // a nullptr victim writes nothing; a new top does (the old top is the guid written last)
     if (pHostileReference && ServerTrace::On())
     {
-        // a top written before a `.trace off` -> `.trace on` is stale: the new file never heard of it
-        uint32 const traceGen = ServerTrace::Generation();
-        if (m_traceGen != traceGen)
-        {
-            m_traceGen = traceGen;
-            m_traceTop.Clear();
-        }
-        if (pHostileReference->getUnitGuid() != m_traceTop)
-        {
-            ObjectGuid const oldTop = m_traceTop;
-            m_traceTop = pHostileReference->getUnitGuid();
-            ServerTrace::ThreatTop(getOwner(), m_traceTop, pHostileReference->getThreat(), oldTop);
-        }
+        ObjectGuid oldTop;
+        if (ServerTrace::ThreatTopChanged(this, pHostileReference->getUnitGuid(), oldTop))
+            ServerTrace::ThreatTop(getOwner(), pHostileReference->getUnitGuid(), pHostileReference->getThreat(), oldTop);
     }
     iCurrentVictim = pHostileReference;
 }
