@@ -349,6 +349,7 @@ values = {
     "CFG_GATE_BOOT": 1 if boolean(gates, "boot_gate", True) else 0,
     "CFG_GATE_CARRY": 1 if boolean(gates, "carry_src", True) else 0,
     "CFG_GATE_BG": 1 if boolean(gates, "bg_safe_locs", True) else 0,
+    "CFG_GATE_AT": 1 if boolean(gates, "areatrigger_scripts_bound", True) else 0,
     "CFG_GATE_GSAI": 1 if boolean(gates, "generic_spell_ai", True) else 0,
     "CFG_GATE_LIVE": 1 if boolean(gates, "live_overlay", True) else 0,
     "CFG_GATE_BOOT_MAX_ERRORS": integer(gates, "boot_max_errors", -1),
@@ -1019,6 +1020,7 @@ print_install_plan() {
         [[ "$CFG_GATE_LIVE" == "1" ]] && gate_names+=("live_overlay")
         gate_names+=("bots_rows_excluded")
         [[ "$CFG_GATE_BG" == "1" ]] && gate_names+=("bg_safe_locs")
+        [[ "$CFG_GATE_AT" == "1" ]] && gate_names+=("areatrigger_scripts_bound")
         [[ "$CFG_GATE_BOOT" == "1" ]] && gate_names+=("boot_gate")
         lines+=("self-check gates: $(join_by ', ' "${gate_names[@]}") (any FAIL stops before the start)")
     fi
@@ -1309,7 +1311,7 @@ test_db_tools_present() {
         needed+=(live_overlay.py convert_c0.py widen_to_source.py convert_run.py carry_src.py generic_spell_ai.py)
     fi
     if [[ "$GATES_ON" == "1" ]]; then
-        for name in bg_safe_locs.py boot_gate.py carry_src.py generic_spell_ai.py; do
+        for name in bg_safe_locs.py areatrigger_scripts_bound.py boot_gate.py carry_src.py generic_spell_ai.py; do
             if (( ${#needed[@]} == 0 )) || ! in_list "$name" "${needed[@]}"; then
                 needed+=("$name")
             fi
@@ -2289,6 +2291,19 @@ invoke_server_gates() {
             add_gate_result "bg_safe_locs" "FAIL" "WorldSafeLocs.dbc not found: $dbc"
         else
             invoke_gate_tool "bg_safe_locs" bg_safe_locs.py gate-bg-safe-locs.log check --db "$world" --dbc "$dbc"
+        fi
+    fi
+
+    if [[ "$CFG_GATE_AT" == "1" ]]; then
+        # FAIL = a script name registered by the C++ sources (core scripts, modules) has a scripted_areatrigger row
+        # that areatrigger_template.script_name does not carry; names bound but owned by no script are only listed (WARN).
+        local at_roots=()
+        [[ -d "$CFG_SOURCE_DIR/src/scripts" ]] && at_roots+=("$CFG_SOURCE_DIR/src/scripts")
+        [[ -d "$CFG_SOURCE_DIR/modules" ]] && at_roots+=("$CFG_SOURCE_DIR/modules")
+        if (( ${#at_roots[@]} == 0 )); then
+            add_gate_result "areatrigger_scripts_bound" "SKIP" "no C++ source folder under $CFG_SOURCE_DIR"
+        else
+            invoke_gate_tool "areatrigger_scripts_bound" areatrigger_scripts_bound.py gate-areatrigger-scripts-bound.log --db "$world" --source-roots "${at_roots[@]}"
         fi
     fi
 

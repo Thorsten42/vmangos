@@ -993,6 +993,7 @@ function Show-InstallPlan {
         if ($Context.GateLive) { [void]$gateNames.Add("live_overlay") }
         [void]$gateNames.Add("bots_rows_excluded")
         if ($Context.GateBg) { [void]$gateNames.Add("bg_safe_locs") }
+        if ($Context.GateAt) { [void]$gateNames.Add("areatrigger_scripts_bound") }
         if ($Context.GateBoot) { [void]$gateNames.Add("boot_gate") }
         [void]$lines.Add("self-check gates: " + (@($gateNames) -join ", ") + " (any FAIL stops before the start)")
     }
@@ -1199,6 +1200,7 @@ function Invoke-Preflight {
     $gateBoot = ConvertTo-ConfigBool -Value (Get-JsonValue $gatesCfg "boot_gate" $null) -Default $true -Name "gates.boot_gate"
     $gateCarry = ConvertTo-ConfigBool -Value (Get-JsonValue $gatesCfg "carry_src" $null) -Default $true -Name "gates.carry_src"
     $gateBg = ConvertTo-ConfigBool -Value (Get-JsonValue $gatesCfg "bg_safe_locs" $null) -Default $true -Name "gates.bg_safe_locs"
+    $gateAt = ConvertTo-ConfigBool -Value (Get-JsonValue $gatesCfg "areatrigger_scripts_bound" $null) -Default $true -Name "gates.areatrigger_scripts_bound"
     $gateGsai = ConvertTo-ConfigBool -Value (Get-JsonValue $gatesCfg "generic_spell_ai" $null) -Default $true -Name "gates.generic_spell_ai"
     $gateLive = ConvertTo-ConfigBool -Value (Get-JsonValue $gatesCfg "live_overlay" $null) -Default $true -Name "gates.live_overlay"
     $gateBootMaxErrors = -1
@@ -1322,6 +1324,7 @@ function Invoke-Preflight {
         GateBoot              = $gateBoot
         GateCarry             = $gateCarry
         GateBg                = $gateBg
+        GateAt                = $gateAt
         GateGsai              = $gateGsai
         GateLive              = $gateLive
         GateBootMaxErrors     = $gateBootMaxErrors
@@ -1852,7 +1855,7 @@ function Test-DbToolsPresent {
         }
     }
     if ($Context.GatesEnabled) {
-        foreach ($name in @("bg_safe_locs.py", "boot_gate.py", "carry_src.py", "generic_spell_ai.py")) {
+        foreach ($name in @("bg_safe_locs.py", "areatrigger_scripts_bound.py", "boot_gate.py", "carry_src.py", "generic_spell_ai.py")) {
             if (-not $needed.Contains($name)) { [void]$needed.Add($name) }
         }
     }
@@ -2373,6 +2376,17 @@ function Invoke-ServerGates {
             Add-GateResult -Context $Context -Name "bg_safe_locs" -Status "FAIL" -Detail ("WorldSafeLocs.dbc not found: " + $dbc)
         } else {
             Invoke-GateTool -Context $Context -Name "bg_safe_locs" -Tool "bg_safe_locs.py" -ToolArgs @("check", "--db", $world, "--dbc", $dbc) -LogName "gate-bg-safe-locs.log"
+        }
+    }
+
+    if ($Context.GateAt) {
+        # FAIL = a script name registered by the C++ sources (core scripts, modules) has a scripted_areatrigger row
+        # that areatrigger_template.script_name does not carry; names bound but owned by no script are only listed (WARN).
+        $atRoots = @((Join-Path $Context.SourceDir "src\scripts"), (Join-Path $Context.SourceDir "modules") | Where-Object { Test-Path -LiteralPath $_ -PathType Container })
+        if ($atRoots.Count -eq 0) {
+            Add-GateResult -Context $Context -Name "areatrigger_scripts_bound" -Status "SKIP" -Detail ("no C++ source folder under " + $Context.SourceDir)
+        } else {
+            Invoke-GateTool -Context $Context -Name "areatrigger_scripts_bound" -Tool "areatrigger_scripts_bound.py" -ToolArgs (@("--db", $world, "--source-roots") + $atRoots) -LogName "gate-areatrigger-scripts-bound.log"
         }
     }
 

@@ -117,7 +117,7 @@ module DLLs under `<source>/bin/modules/Release/`.
   },
   "gates": {
     "enabled": true,
-    "boot_gate": true, "carry_src": true, "bg_safe_locs": true,
+    "boot_gate": true, "carry_src": true, "bg_safe_locs": true, "areatrigger_scripts_bound": true,
     "generic_spell_ai": true, "live_overlay": true,
     "boot_max_errors": -1, "boot_wait": 300, "carry_source_db": ""
   },
@@ -224,6 +224,7 @@ gates and the summary says the install is unchecked.
 | `live_overlay` | `live_overlay.py check --cur <live_db>`, without `live_db` `--cur <work_prefix>_srclive` | pipeline |
 | `bots_rows_excluded` | no `creature_template`/`creature` rows 95000-95067 | bots off (always) |
 | `bg_safe_locs` | `bg_safe_locs.py check --dbc <data_dir>/dbc/WorldSafeLocs.dbc` | pipeline, dump (after the module SQL) |
+| `areatrigger_scripts_bound` | `areatrigger_scripts_bound.py --source-roots <source>/src/scripts <source>/modules`; FAIL when a registered area-trigger script name with a `scripted_areatrigger` row is not in `areatrigger_template.script_name` | pipeline, dump (after the module SQL) |
 | `boot_gate` | `boot_gate.py` with the generated `etc/mangosd.conf`, the staged `mangosd.exe`, the world port | after the server layout; PASS needs `World initialized.` and a `Loaded dynamic module` line per selected module; `boot_max_errors` (-1 = report only) |
 
 ### Runtime DLL rules
