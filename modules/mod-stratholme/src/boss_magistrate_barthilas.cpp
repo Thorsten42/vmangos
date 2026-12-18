@@ -73,11 +73,13 @@ struct boss_magistrate_barthilasAI : public ScriptedAI
         if (FuriousAnger_Timer < diff)
         {
             FuriousAnger_Timer = 4000;
-            if (AngerCount > 25)
-                return;
-
-            ++AngerCount;
-            m_creature->CastSpell(m_creature, SPELL_FURIOUS_ANGER, false);
+            // 26 casts at most; past them the tick only skips the cast, so Draining Blow, Crowd Pummel,
+            // Mighty Blow and the melee are not held back.
+            if (AngerCount <= 25)
+            {
+                ++AngerCount;
+                m_creature->CastSpell(m_creature, SPELL_FURIOUS_ANGER, false);
+            }
         }
         else FuriousAnger_Timer -= diff;
 

@@ -1,12 +1,12 @@
 #include "scriptPCH.h"
 #include "stratholme.h"
+#include "LabScale.h"
 
 namespace mod_stratholme
 {
 
 enum
 {
-    GO_SERVICE_ENTRANCE         = 175368,
     GO_GAUNTLET_GATE1           = 175357,
     GO_SLAUGHTER_SQUARE_GATE    = 175358,
     GO_ZIGGURAT1                = 175380,                   // baroness
@@ -16,7 +16,6 @@ enum
     GO_ZIGGURAT5                = 175796,                   // baron
     GO_PORT_GAUNTLET            = 175374,                   // port from gauntlet to slaugther
     GO_PORT_SLAUGTHER           = 175373,                   // port at slaugther
-    GO_PORT_ELDERS              = 175377,                   // port at elders square
     GO_PORT_TRAP_GATE_1         = 175351,                   // Portcullis used in the gate traps (rats trap)
     GO_PORT_TRAP_GATE_2         = 175350,                   // Scarlet side
     GO_PORT_TRAP_GATE_3         = 175355,                   // Undead side
@@ -88,11 +87,12 @@ struct instance_stratholme : public ScriptedInstance
     bool IsSilverHandDead[5];
 
     uint8 m_phaseBaron;
-    uint32 m_uiBaronRun_Timer;
+    uint32 m_uiBaronRun_Timer;  // the run's time left, kept as "the run is on" (0 = off)
+    uint32 m_uiBaronRunStart;   // WorldTimer::getMSTime() at the start: the clock counts real time
+    float m_labScale;           // the lab timer scale, read once when the run starts
     uint32 m_uiSlaugtherSquare_Timer;
     uint32 m_uiSlaugtherAboMob_Timer;
 
-    uint64 m_uiServiceEntranceGUID;
     uint64 m_uiGauntletGate1GUID;
     uint64 m_uiSlaughterSquareGateGUID;
     uint64 m_uiZiggurat1GUID;
@@ -102,7 +102,6 @@ struct instance_stratholme : public ScriptedInstance
     uint64 m_uiZiggurat5GUID;
     uint64 m_uiPortGauntletGUID;
     uint64 m_uiPortSlaugtherGUID;
-    uint64 m_uiPortElderGUID;
     uint64 m_cageYsidaGUID;
     uint64 m_ratTrapGateGUID[4];
 
@@ -117,7 +116,6 @@ struct instance_stratholme : public ScriptedInstance
     std::set<uint64> crystalsGUID;
     std::set<uint64> abomnationGUID;
     std::list<uint64> slaugtherAboGUID;
-    std::set<uint64> npc_placeEcarlateGUID;
     bool m_summoningRammstein;
 
     uint8 m_uiBlackguardCount;
@@ -138,10 +136,11 @@ struct instance_stratholme : public ScriptedInstance
 
         m_phaseBaron = 0;
         m_uiBaronRun_Timer = 0;
+        m_uiBaronRunStart = 0;
+        m_labScale = 1.0f;
         m_uiSlaugtherSquare_Timer = 0;
         m_uiSlaugtherAboMob_Timer = 0;
 
-        m_uiServiceEntranceGUID = 0;
         m_uiGauntletGate1GUID = 0;
         m_uiSlaughterSquareGateGUID = 0;
         m_uiZiggurat1GUID = 0;
@@ -151,7 +150,6 @@ struct instance_stratholme : public ScriptedInstance
         m_uiZiggurat5GUID = 0;
         m_uiPortGauntletGUID = 0;
         m_uiPortSlaugtherGUID = 0;
-        m_uiPortElderGUID = 0;
         m_cageYsidaGUID = 0;
 
         m_uiBaronGUID = 0;
@@ -165,7 +163,6 @@ struct instance_stratholme : public ScriptedInstance
         crystalsGUID.clear();
         abomnationGUID.clear();
         slaugtherAboGUID.clear();
-        npc_placeEcarlateGUID.clear();
 
         m_summoningRammstein = false;
 
@@ -265,18 +262,12 @@ struct instance_stratholme : public ScriptedInstance
                 pCreature->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_SPAWNING);
                 break;
         }
-
-        // on add tous les pnj (le tri sera fait chaque uptade) sinon on a un probleme de coodon�e (il nous donne x, y et z = 0)
-        npc_placeEcarlateGUID.insert(pCreature->GetGUID());
     }
 
     void OnGameObjectCreate(GameObject* pGo) override
     {
         switch (pGo->GetEntry())
         {
-            case GO_SERVICE_ENTRANCE:
-                m_uiServiceEntranceGUID = pGo->GetGUID();
-                break;
             case GO_GAUNTLET_GATE1:
                 //weird, but unless flag is set, client will not respond as expected. DB bug?
                 pGo->SetFlag(GAMEOBJECT_FLAGS, GO_FLAG_LOCKED);
@@ -287,7 +278,7 @@ struct instance_stratholme : public ScriptedInstance
                 break;
             case GO_ZIGGURAT1:
                 m_uiZiggurat1GUID = pGo->GetGUID();
-                if (GetData(TYPE_NERUB) == DONE)
+                if (GetData(TYPE_BARONESS) == DONE)
                     pGo->UseDoorOrButton();
                 break;
             case GO_ZIGGURAT2:
@@ -319,9 +310,6 @@ struct instance_stratholme : public ScriptedInstance
                 m_uiPortSlaugtherGUID = pGo->GetGUID();
                 if (GetData(TYPE_CRISTAL_ALL_DIE) == DONE)
                     pGo->UseDoorOrButton();
-                break;
-            case GO_PORT_ELDERS:
-                m_uiPortElderGUID = pGo->GetGUID();
                 break;
             case GO_PORT_TRAP_GATE_1:
                 m_ratTrapGateGUID[0] = pGo->GetGUID();
@@ -458,7 +446,9 @@ struct instance_stratholme : public ScriptedInstance
                     case IN_PROGRESS:
                         if (m_auiEncounter[TYPE_BARON_RUN] == IN_PROGRESS || m_auiEncounter[TYPE_BARON_RUN] == FAIL)
                             break;
-                        m_uiBaronRun_Timer = 45*MINUTE*IN_MILLISECONDS;
+                        m_labScale = LabScale::Factor();
+                        m_uiBaronRun_Timer = LabScaled(45*MINUTE*IN_MILLISECONDS, m_labScale);
+                        m_uiBaronRunStart = WorldTimer::getMSTime();
                         m_phaseBaron = 0;
                         sLog.outDebug("Instance Stratholme: Baron run in progress.");
                         if (Creature* pYsidaT = instance->GetCreature(m_uiYsidaTriggerGUID))
@@ -742,60 +732,6 @@ struct instance_stratholme : public ScriptedInstance
     }
     /** Custom functions */
 
-    bool JoueurDansPiegeRat1()
-    {
-        //float x1 = 3907.45f;
-        //float y1 = -3550.41f;
-        float x2 = 3909.34f;
-        float y2 = -3540.14f;
-        float x3 = 3930.1f;
-        float y3 = -3554.4f;
-        //float x4 = 3931.9f;
-        //float y4 = -3544.6f;
-
-        Map::PlayerList const &listeJoueur = instance->GetPlayers();
-        for (const auto& itr : listeJoueur)
-        {
-            /*
-            la zone est un paralelograme
-                        ________    vx4
-                  x2-> |        |___
-             y          /|        |  /
-             ^         / |        | /
-             |->x    /------------/
-                    ^x1             ^x3
-            */
-            if (itr.getSource()->IsAlive() && !itr.getSource()->IsGameMaster() && itr.getSource()->IsGMVisible())
-            {
-                //hauteur corect ?
-                if (itr.getSource()->GetPositionZ() < 135 && itr.getSource()->GetPositionZ() > 130)
-                    continue;
-
-                //carre central ?
-                if (itr.getSource()->GetPositionX() < x3 && itr.getSource()->GetPositionX() > x2 &&
-                        itr.getSource()->GetPositionY() < y3 && itr.getSource()->GetPositionY() > y2 + 4)
-                    continue;
-
-                return true;
-            }
-        }
-        return false;
-    }
-
-    bool JoueurDansPiegeRat2()
-    {
-        Map::PlayerList const &listeJoueur = instance->GetPlayers();
-        for (const auto& itr : listeJoueur)
-        {
-            if (itr.getSource()->IsAlive() && !itr.getSource()->IsGameMaster() && itr.getSource()->IsGMVisible() &&
-                    itr.getSource()->GetPositionX() < 3621.32 && itr.getSource()->GetPositionX() > 3603.18 &&
-                    itr.getSource()->GetPositionY() < -3335 && itr.getSource()->GetPositionY() > -3340.46 &&
-                    itr.getSource()->GetPositionZ() < 130 && itr.getSource()->GetPositionZ() > 123)
-                return true;
-        }
-        return false;
-    }
-
     void MoveAbomnationMob()
     {
         if (!slaugtherAboGUID.empty())
@@ -849,12 +785,14 @@ struct instance_stratholme : public ScriptedInstance
             // Check that the trap is not on cooldown, if so check if player/pet is in range
             if (m_uiGateTrapTimers[i][0])
             {
-                m_uiGateTrapTimers[i][0] -= uiDiff;
+                // compared before the subtraction, so a diff above the time left cannot wrap it
                 if (m_uiGateTrapTimers[i][0] <= uiDiff)
                 {
                     DEBUG_LOG("SD2: Instance Stratholme - Rat Trap reseted %u.", i);
                     m_uiGateTrapTimers[i][0] = 0;
                 }
+                else
+                    m_uiGateTrapTimers[i][0] -= uiDiff;
             }
             else
             {
@@ -902,7 +840,14 @@ struct instance_stratholme : public ScriptedInstance
 
         if (m_uiBaronRun_Timer)
         {
-            if (m_uiBaronRun_Timer <= 45*MINUTE*IN_MILLISECONDS && m_phaseBaron == 0)
+            // The time left comes from the real time since the start, not from the sum of uiDiff: Map::DoUpdate caps
+            // each diff, so a lagging map would sum less than the time that passed and give the run more than
+            // 45 minutes.
+            uint32 const runLength = LabScaled(45*MINUTE*IN_MILLISECONDS, m_labScale);
+            uint32 const elapsed = WorldTimer::getMSTimeDiff(m_uiBaronRunStart, WorldTimer::getMSTime());
+            uint32 const remaining = elapsed >= runLength ? 0 : runLength - elapsed;
+
+            if (remaining <= LabScaled(45*MINUTE*IN_MILLISECONDS, m_labScale) && m_phaseBaron == 0)
             {
                 m_phaseBaron++;
 
@@ -915,7 +860,7 @@ struct instance_stratholme : public ScriptedInstance
                         if (!player.getSource()->HasAura(SPELL_BARON_ULTIMATUM_45MIN, EFFECT_INDEX_0))
                             player.getSource()->CastSpell(player.getSource(), SPELL_BARON_ULTIMATUM_45MIN, true);
             }
-            if (m_uiBaronRun_Timer <= 10*MINUTE*IN_MILLISECONDS && m_phaseBaron == 1)
+            if (remaining <= LabScaled(10*MINUTE*IN_MILLISECONDS, m_labScale) && m_phaseBaron == 1)
             {
                 m_phaseBaron++;
 
@@ -928,7 +873,7 @@ struct instance_stratholme : public ScriptedInstance
                         if (!player.getSource()->HasAura(SPELL_BARON_ULTIMATUM_10MIN, EFFECT_INDEX_0))
                             player.getSource()->CastSpell(player.getSource(), SPELL_BARON_ULTIMATUM_10MIN, true);
             }
-            if (m_uiBaronRun_Timer <= 5*MINUTE*IN_MILLISECONDS && m_phaseBaron == 2)
+            if (remaining <= LabScaled(5*MINUTE*IN_MILLISECONDS, m_labScale) && m_phaseBaron == 2)
             {
                 m_phaseBaron++;
 
@@ -941,14 +886,14 @@ struct instance_stratholme : public ScriptedInstance
                         if (!player.getSource()->HasAura(SPELL_BARON_ULTIMATUM_5MIN, EFFECT_INDEX_0))
                             player.getSource()->CastSpell(player.getSource(), SPELL_BARON_ULTIMATUM_5MIN, true);
             }
-            if (m_uiBaronRun_Timer <= 5*MINUTE*IN_MILLISECONDS - 3000 && m_phaseBaron == 3)
+            if (remaining <= (LabScaled(5*MINUTE*IN_MILLISECONDS, m_labScale) > 3000 ? LabScaled(5*MINUTE*IN_MILLISECONDS, m_labScale) - 3000 : 0) && m_phaseBaron == 3)
             {
                 m_phaseBaron++;
 
                 if (Creature* pYsida = instance->GetCreature(m_uiYsidaGUID))
                     DoScriptText(YSIDA_YELL_5MIN, pYsida);
             }
-            if (m_uiBaronRun_Timer <= 1*MINUTE*IN_MILLISECONDS && m_phaseBaron == 4)
+            if (remaining <= LabScaled(1*MINUTE*IN_MILLISECONDS, m_labScale) && m_phaseBaron == 4)
             {
                 m_phaseBaron++;
 
@@ -958,7 +903,7 @@ struct instance_stratholme : public ScriptedInstance
                         if (!player.getSource()->HasAura(SPELL_BARON_ULTIMATUM_1MIN, EFFECT_INDEX_0))
                             player.getSource()->CastSpell(player.getSource(), SPELL_BARON_ULTIMATUM_1MIN, true);
             }
-            if (m_uiBaronRun_Timer <= uiDiff)
+            if (remaining == 0)
             {
                 m_phaseBaron = 6;
                 m_uiBaronRun_Timer = 0;
@@ -981,7 +926,7 @@ struct instance_stratholme : public ScriptedInstance
                 sLog.outDebug("Instance Stratholme: Baron run event reached end. Event has state %u.", GetData(TYPE_BARON_RUN));
             }
             else
-                m_uiBaronRun_Timer -= uiDiff;
+                m_uiBaronRun_Timer = remaining;
         }
 
         if (m_uiSlaugtherAboMob_Timer)
@@ -1013,7 +958,8 @@ struct instance_stratholme : public ScriptedInstance
                     {
                         for (uint8 i = 0; i < 5; ++i)
                         {
-                            if (Creature* pBlackGuard = pBaron->SummonCreature(NPC_BLACK_GUARD, 4032.84f + float(urand(0, 2)), -3380.567f + float(urand(0, 2)), 119.739571f, 4.7614f, TEMPSUMMON_TIMED_OR_DEAD_DESPAWN, 1800000))
+                            // dead-despawn, no 30 min out-of-combat timer (a guard gone uncounted kept the Baron's ready yell away)
+                            if (Creature* pBlackGuard = pBaron->SummonCreature(NPC_BLACK_GUARD, 4032.84f + float(urand(0, 2)), -3380.567f + float(urand(0, 2)), 119.739571f, 4.7614f, TEMPSUMMON_DEAD_DESPAWN, 0))
                             {
                                 pBlackGuard->GetMotionMaster()->MovePoint(0, 4033.34f, -3419.75f, 116.35f);
                                 pBlackGuard->SetHomePosition(4033.34f, -3419.75f, 116.35f, 4.80f);
@@ -1060,7 +1006,9 @@ struct instance_stratholme : public ScriptedInstance
     }
     void SummonRamstein()
     {
-        if (Creature* pRamstein = instance->SummonCreature(NPC_RAMSTEIN, 4032.35f, -3380.567f, 119.739571f, 4.7614f, TEMPSUMMON_TIMED_OR_DEAD_DESPAWN, 1800000))
+        // dead-despawn: TIMED_OR_DEAD 30 min would despawn a Ramstein left alive 30 min out of combat with
+        // TYPE_RAMSTEIN_EVENT DONE, so nothing would summon him again and the Baron would stay unselectable.
+        if (Creature* pRamstein = instance->SummonCreature(NPC_RAMSTEIN, 4032.35f, -3380.567f, 119.739571f, 4.7614f, TEMPSUMMON_DEAD_DESPAWN, 0))
         {
             pRamstein->GetMotionMaster()->MovePoint(0, 4033.009f, -3404.3293f, 115.3554f);
             pRamstein->SetHomePosition(4033.009f, -3404.3293f, 115.3554f, 4.788970f);

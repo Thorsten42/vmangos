@@ -85,8 +85,6 @@ struct npc_crimson_guardsmanAI : public ScriptedAI
     npc_crimson_guardsmanAI(Creature* pCreature) : ScriptedAI(pCreature)
     {
         Reset();
-        if (pCreature->GetDBTableGUIDLow() == 54070)
-            m_bIsTimmySpawner = pCreature->GetDBTableGUIDLow() == 54070;
     }
 
     bool m_bIsTimmySpawner;
@@ -99,7 +97,8 @@ struct npc_crimson_guardsmanAI : public ScriptedAI
         m_uiDisarmTimer = 6000;
         m_uiShieldBashTimer = 4000;
         m_uiShieldChargeTimer = 1000;
-        m_bIsTimmySpawner = false;
+        // Set from the spawn guid at every Reset: clearing it here would leave no Timmy after an evade.
+        m_bIsTimmySpawner = m_creature->GetDBTableGUIDLow() == 54070;
     }
 
     void JustDied(Unit* pKiller) override

@@ -81,7 +81,7 @@ SummonDef m_aSummonPoint[] =
     {3591.995f, -3085.916f, 135.664f, 3.784f}, // G7 front, left
     {3588.302f, -3081.330f, 135.664f, 3.784f}, // G7 front, right
     {3594.975f, -3083.901f, 135.664f, 3.784f}, // G7 back left
-    {3591.338f, -3078.979f, 135.664f, 3.784f}, // G7 back, right
+    {3591.338f, -3078.979f, 137.113f, 3.784f}, // G7 back, right (slab top 136.863)
 
     {3624.995f, -3091.916f, 134.122f, 3.784f}, // G8 front, left
     {3621.302f, -3087.330f, 134.122f, 3.784f}, // G8 front, right
@@ -140,7 +140,7 @@ struct boss_dathrohan_balnazzarAI : public ScriptedAI
 
     void JustDied(Unit*) override
     {
-        m_creature->MonsterSay("Damn you mortals! All my plans of revenge, all my hate... all burned to ash...");
+        m_creature->MonsterSay(6442); // broadcast_text: "Damn you mortals! All my plans of revenge, all my hate... all burned to ash..."
         
         static uint32 uiCount = sizeof(m_aSummonPoint) / sizeof(SummonDef);
 
@@ -197,7 +197,7 @@ struct boss_dathrohan_balnazzarAI : public ScriptedAI
 
     void Aggro(Unit* /*pWho*/) override
     {
-        m_creature->MonsterYell("Today you have unmade what took me years to create! For this you shall all die by my hand!");
+        m_creature->MonsterYell(6441); // broadcast_text: "Today you have unmade what took me years to create! For this you shall all die by my hand!"
     }
 
     void UpdateAI(const uint32 uiDiff) override
@@ -264,7 +264,7 @@ struct boss_dathrohan_balnazzarAI : public ScriptedAI
             {
                 if (m_uiTransform_Timer <= uiDiff)
                 {
-                    m_creature->MonsterYell("You fools think you can defeat me so easily? Face the true might of the Nathrezim!");
+                    m_creature->MonsterYell(6447); // broadcast_text: "You fools think you can defeat me so easily? Face the true might of the Nathrezim!"
                     m_uiTransform_Timer = 0;
                 }
                 else

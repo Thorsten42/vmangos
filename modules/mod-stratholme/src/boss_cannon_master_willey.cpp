@@ -136,6 +136,9 @@ struct boss_cannon_master_willeyAI : public ScriptedAI
 
     void ToggleGate(bool bOpen)
     {
+        if (!pInstance)
+            return;
+
         if (GameObject* pGo = m_creature->FindNearestGameObject(GO_WILLEY_GATE, 200.0f))
         {
             if (bOpen && pGo->GetGoState() == GO_STATE_READY)

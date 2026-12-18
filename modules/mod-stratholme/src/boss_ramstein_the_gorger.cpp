@@ -51,11 +51,12 @@ struct boss_ramstein_the_gorgerAI : public ScriptedAI
 
     void Reset() override
     {
+        Trample_Timer = 3000;
+        Knockout_Timer = 12000;
+
         if (!m_pInstance)
             return;
 
-        Trample_Timer = 3000;
-        Knockout_Timer = 12000;
         if (Engaged)
             m_pInstance->SetData(TYPE_RAMSTEIN, FAIL);
         Engaged = false;
