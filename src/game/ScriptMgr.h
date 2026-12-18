@@ -363,6 +363,9 @@ struct Script
 class ScriptMgr
 {
     public:
+#ifdef MCM_COMPAT_SCRIPTMGR_MEMBERS
+        MCM_COMPAT_SCRIPTMGR_MEMBERS
+#endif
         ScriptMgr();
         ~ScriptMgr();
 

@@ -205,6 +205,9 @@ struct GuildEventLogEntry
 
 struct MemberSlot
 {
+#ifdef MCM_COMPAT_MEMBERSLOT_MEMBERS
+        MCM_COMPAT_MEMBERSLOT_MEMBERS
+#endif
     void SetMemberStats(Player* player);
     void UpdateLogoutTime();
     void SetPNOTE(std::string pnote);

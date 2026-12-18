@@ -84,6 +84,9 @@ enum ChannelId
 class Channel
 {
     public:
+#ifdef MCM_COMPAT_CHANNEL_MEMBERS
+        MCM_COMPAT_CHANNEL_MEMBERS
+#endif
     enum ChannelFlags
     {
         CHANNEL_FLAG_NONE       = 0x00,

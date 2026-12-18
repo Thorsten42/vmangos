@@ -61,6 +61,9 @@ class QueryResult;
 class ReputationMgr
 {
     public:                                                 // constructors and global modifiers
+#ifdef MCM_COMPAT_REPUTATIONMGR_MEMBERS
+        MCM_COMPAT_REPUTATIONMGR_MEMBERS
+#endif
         explicit ReputationMgr(Player* owner) : m_player(owner) {}
         ~ReputationMgr() {}
 

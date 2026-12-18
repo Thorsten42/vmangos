@@ -213,6 +213,9 @@ class WorldSession
 {
     friend class CharacterHandler;
     public:
+#ifdef MCM_COMPAT_WORLDSESSION_MEMBERS
+        MCM_COMPAT_WORLDSESSION_MEMBERS
+#endif
         WorldSession(uint32 id, std::shared_ptr<WorldSocket> sock, AccountTypes sec, time_t mute_time, LocaleConstant locale);
         WorldSession(uint32 id, std::shared_ptr<WorldSocket> sock, AccountTypes sec, time_t mute_time, LocaleConstant locale, std::string const& /*remoteIp*/, uint32 /*binaryIp*/, SessionTransport transport)
             : WorldSession(id, std::move(sock), sec, mute_time, locale)

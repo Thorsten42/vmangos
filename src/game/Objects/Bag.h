@@ -33,6 +33,9 @@
 class Bag : public Item
 {
     public:
+#ifdef MCM_COMPAT_BAG_MEMBERS
+        MCM_COMPAT_BAG_MEMBERS
+#endif
 
         Bag();
         ~Bag() override;

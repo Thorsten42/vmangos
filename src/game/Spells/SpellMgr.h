@@ -285,6 +285,9 @@ class SpellMgr
 
     // Constructors
     public:
+#ifdef MCM_COMPAT_SPELLMGR_MEMBERS
+        MCM_COMPAT_SPELLMGR_MEMBERS
+#endif
         SpellMgr();
         ~SpellMgr() = default;
 

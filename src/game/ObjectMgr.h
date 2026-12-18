@@ -456,6 +456,9 @@ typedef std::vector<SavedVariable> SavedVariablesVector;
 
 struct PlayerCacheData
 {
+#ifdef MCM_COMPAT_PLAYERCACHEDATA_MEMBERS
+    MCM_COMPAT_PLAYERCACHEDATA_MEMBERS
+#endif
     uint32 uiGuid;
     uint32 uiLevel;
     uint32 uiAccount;
@@ -606,6 +609,9 @@ class ObjectMgr
     friend class PlayerDumpReader;
 
     public:
+#ifdef MCM_COMPAT_OBJECTMGR_MEMBERS
+        MCM_COMPAT_OBJECTMGR_MEMBERS
+#endif
         ObjectMgr();
         ~ObjectMgr();
 

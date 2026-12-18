@@ -433,6 +433,9 @@ struct _ItemSpell
 
 struct ItemPrototype
 {
+#ifdef MCM_COMPAT_ITEMPROTOTYPE_MEMBERS
+        MCM_COMPAT_ITEMPROTOTYPE_MEMBERS
+#endif
     uint32 ItemId = 0;
     uint32 Class = 0;                                       // id from ItemClass.dbc
     uint32 SubClass = 0;                                    // id from ItemSubClass.dbc

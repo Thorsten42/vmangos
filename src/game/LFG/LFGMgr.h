@@ -35,6 +35,9 @@ class WorldPacket;
 class LFGMgr
 {
     public:
+#ifdef MCM_COMPAT_LFGMGR_MEMBERS
+        MCM_COMPAT_LFGMGR_MEMBERS
+#endif
         LFGMgr() {}
         ~LFGMgr() {}
 

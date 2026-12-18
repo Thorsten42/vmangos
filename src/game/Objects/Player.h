@@ -770,6 +770,9 @@ class Player final: public Unit
     friend void Item::AddToUpdateQueueOf(Player* player);
     friend void Item::RemoveFromUpdateQueueOf(Player* player);
     public:
+#ifdef MCM_COMPAT_PLAYER_MEMBERS
+        MCM_COMPAT_PLAYER_MEMBERS
+#endif
         explicit Player (WorldSession* session);
         ~Player() override;
 

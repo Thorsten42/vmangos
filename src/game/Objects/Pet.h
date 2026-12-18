@@ -142,6 +142,9 @@ struct CharacterPetCache;
 class Pet : public Creature
 {
     public:
+#ifdef MCM_COMPAT_PET_MEMBERS
+        MCM_COMPAT_PET_MEMBERS
+#endif
         explicit Pet(PetType type = MAX_PET_TYPE);
         ~Pet() override;
 

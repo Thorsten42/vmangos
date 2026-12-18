@@ -672,6 +672,9 @@ class ThreadPool;
 class World
 {
     public:
+#ifdef MCM_COMPAT_WORLD_MEMBERS
+        MCM_COMPAT_WORLD_MEMBERS
+#endif
         static std::atomic<uint32> m_worldLoopCounter;
 
         World();

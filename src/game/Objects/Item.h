@@ -39,6 +39,9 @@ bool ItemCanGoIntoBag(ItemPrototype const* proto, ItemPrototype const* pBagProto
 class Item : public Object
 {
     public:
+#ifdef MCM_COMPAT_ITEM_MEMBERS
+        MCM_COMPAT_ITEM_MEMBERS
+#endif
         static Item* CreateItem(uint32 item, uint32 count, ObjectGuid playerGuid = ObjectGuid());
         Item* CloneItem(uint32 count, Player const* player = nullptr) const;
 

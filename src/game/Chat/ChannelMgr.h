@@ -34,6 +34,9 @@
 class ChannelMgr
 {
     public:
+#ifdef MCM_COMPAT_CHANNELMGR_MEMBERS
+        MCM_COMPAT_CHANNELMGR_MEMBERS
+#endif
         typedef std::map<std::wstring,Channel*> ChannelMap;
         ChannelMgr()
         {

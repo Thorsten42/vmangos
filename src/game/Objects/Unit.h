@@ -318,6 +318,9 @@ struct UnitHighAuraLists
 class Unit : public SpellCaster
 {
     public:
+#ifdef MCM_COMPAT_UNIT_MEMBERS
+        MCM_COMPAT_UNIT_MEMBERS
+#endif
         static Unit* GetUnit(WorldObject &obj, uint64 const& Guid);
 
         typedef std::set<Unit*> AttackerSet;
