@@ -1331,6 +1331,8 @@ ChatCommand * ChatHandler::getCommandTable()
         { "antispam",       SEC_TICKETMASTER,   true, nullptr,                                         "", AntiSpamCommandTable },
         { "gold",           SEC_BASIC_ADMIN,    true, nullptr,                                         "", goldCommandTable },
         { "wareffort",      SEC_DEVELOPER,      true, nullptr,                                         "", warEffortCommandTable },
+        { "wareffortget",   SEC_ADMINISTRATOR,  true, &ChatHandler::HandleWarEffortGetResource,        "", nullptr },
+        { "wareffortset",   SEC_ADMINISTRATOR,  true, &ChatHandler::HandleWarEffortSetResource,        "", nullptr },
         { nullptr,          0,                  false, nullptr,                                        "", nullptr }
     };
 
