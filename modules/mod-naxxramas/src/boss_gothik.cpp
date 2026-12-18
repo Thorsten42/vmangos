@@ -101,6 +101,11 @@ struct boss_gothikAI : public ScriptedAI
     bool m_bJustTeleported;
     uint32 m_uiSideHeadcount;                               // a side with this many living players or fewer makes him evade (retail 10)
 
+    void GetAIInformation(ChatHandler& reader) override
+    {
+        reader.PSendSysMessage("Naxx test knob: Gothik side headcount %u", m_uiSideHeadcount);
+    }
+
     void Reset() override
     {
         m_uiSideHeadcount = 10;
