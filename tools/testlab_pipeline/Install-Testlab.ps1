@@ -2567,21 +2567,56 @@ function Invoke-DatabasePrep {
     Invoke-CoreMigrationSync -Context $Context
     Invoke-ModuleSql -Context $Context
 
-    # Optional install step "bots-sql" (off unless bots is static/dynamic): the bots module's own world SQL, read from the
-    # configured bots_dir (data/sql/world/*_world.sql, in name order). Nothing of it is stored in this repository.
-    if ($Context.Bots -cne "off") {
-        $botsSqlDir = Join-Path $Context.BotsDir "data\sql\world"
-        if (-not (Test-Path -LiteralPath $botsSqlDir -PathType Container)) {
-            throw ("bots-sql: bots_dir has no data/sql/world folder: {0}" -f $botsSqlDir)
-        }
-        $botsFiles = @(Get-ChildItem -LiteralPath $botsSqlDir -Filter "*_world.sql" -File | Sort-Object Name)
-        foreach ($botsFile in $botsFiles) {
-            Invoke-MySql -Context $Context -Database $Context.DbNames[0] -InputFile $botsFile.FullName | Out-Null
-        }
-        Write-Host ("bots-sql: imported {0} file(s) from {1}." -f $botsFiles.Count, $botsSqlDir)
-    } else {
-        Write-Host "bots-sql: skipped (optional, bots is off)."
+    Invoke-BotsSql -Context $Context
+}
+
+function Read-BotsSqlTolerated {
+    # bots_sql_tolerated.tsv next to this script: side, file name, text the failure must contain, reason.
+    $path = Join-Path $PSScriptRoot "bots_sql_tolerated.tsv"
+    if (-not (Test-Path -LiteralPath $path -PathType Leaf)) {
+        throw ("bots-sql: tolerated-failure list not found: {0}" -f $path)
     }
+    $entries = New-Object System.Collections.ArrayList
+    foreach ($line in @(Get-Content -LiteralPath $path)) {
+        if ([string]::IsNullOrWhiteSpace($line) -or $line.StartsWith("#")) { continue }
+        $cols = $line.Split("`t")
+        if ($cols.Count -lt 4) { throw ("bots-sql: malformed line in bots_sql_tolerated.tsv: {0}" -f $line) }
+        [void]$entries.Add([pscustomobject]@{ Side = $cols[0]; File = $cols[1]; Marker = $cols[2]; Reason = $cols[3] })
+    }
+    return ,$entries.ToArray()
+}
+
+function Invoke-BotsSql {
+    # Optional install step "bots-sql" (off unless bots is static/dynamic): the bots module's own data SQL, read from
+    # the configured bots_dir (data/sql/world/*_world.sql into the world database, then data/sql/character/*_char.sql
+    # into the characters database, each in name order). Nothing of it is stored in this repository. A file named in
+    # bots_sql_tolerated.tsv may fail with the listed text (it is harmless on this core); any other failure stops.
+    param($Context)
+    if ($Context.Bots -ceq "off") {
+        Write-Host "bots-sql: skipped (optional, bots is off)."
+        return
+    }
+    $tolerated = @(Read-BotsSqlTolerated)
+    $imported = 0
+    $skipped = 0
+    foreach ($side in @(@{ Name = "world"; Dir = "world"; Pattern = "*_world.sql"; Db = $Context.DbNames[0] }, @{ Name = "character"; Dir = "character"; Pattern = "*_char.sql"; Db = $Context.DbNames[1] })) {
+        $sqlDir = Join-Path $Context.BotsDir ("data\sql\" + $side.Dir)
+        if (-not (Test-Path -LiteralPath $sqlDir -PathType Container)) {
+            throw ("bots-sql: bots_dir has no data/sql/{0} folder: {1}" -f $side.Dir, $sqlDir)
+        }
+        foreach ($file in @(Get-ChildItem -LiteralPath $sqlDir -Filter $side.Pattern -File | Sort-Object -Property Name)) {
+            $res = Invoke-MySql -Context $Context -Database $side.Db -InputFile $file.FullName -AllowFailure
+            if ($res.ExitCode -eq 0) { $imported++; continue }
+            $entry = $tolerated | Where-Object { $_.Side -ceq $side.Name -and $_.File -ceq $file.Name } | Select-Object -First 1
+            if ($null -ne $entry -and $res.Output.Contains($entry.Marker)) {
+                Write-Host ("bots-sql: tolerated failure in {0}/{1} ({2}): {3}" -f $side.Name, $file.Name, $entry.Marker, $entry.Reason)
+                $skipped++
+                continue
+            }
+            throw ("bots-sql: {0}/{1} failed and is not a tolerated failure: {2}" -f $side.Name, $file.Name, $res.Output.Trim())
+        }
+    }
+    Write-Host ("bots-sql: imported {0} file(s), {1} tolerated failure(s) (bots_sql_tolerated.tsv), from {2}." -f $imported, $skipped, (Join-Path $Context.BotsDir "data\sql"))
 }
 
 function Set-ConfigLines {
@@ -2659,6 +2694,24 @@ function Copy-ModuleConfigs {
             Copy-Item -LiteralPath $confFile.FullName -Destination (Join-Path $serverEtcModules $destName) -Force
             $copied++
             Write-Host ("Copied module config: {0} -> etc/modules/{1}" -f $confFile.Name, $destName)
+        }
+    }
+    if ($Context.Bots -cne "off") {
+        # The bots module reads aiplayerbot.conf beside mangosd.conf and tortoise_bots.conf from etc/modules; a
+        # missing file stops the world at start, so both are checked here. An edited aiplayerbot.conf is kept.
+        $aiDist = Join-Path $Context.BotsDir "ai\playerbot\aiplayerbot.conf.dist.in"
+        $aiLive = Join-Path (Join-Path $Context.ServerDir "etc") "aiplayerbot.conf"
+        if (-not (Test-Path -LiteralPath $aiLive -PathType Leaf)) {
+            if (-not (Test-Path -LiteralPath $aiDist -PathType Leaf)) {
+                throw ("bots: template not found, cannot place aiplayerbot.conf: {0}" -f $aiDist)
+            }
+            Copy-Item -LiteralPath $aiDist -Destination $aiLive -Force
+            $copied++
+            Write-Host "Copied module config: aiplayerbot.conf.dist.in -> etc/aiplayerbot.conf"
+        }
+        $botsConf = Join-Path $serverEtcModules "tortoise_bots.conf"
+        if (-not (Test-Path -LiteralPath $botsConf -PathType Leaf)) {
+            throw ("bots: etc/modules/tortoise_bots.conf is missing ({0}); the world would wait at start with nothing on screen. Check that bots_dir has conf/tortoise_bots.conf.dist." -f $botsConf)
         }
     }
     Write-Host ("Module config files copied: {0}" -f $copied)
