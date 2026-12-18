@@ -48,7 +48,9 @@ public:
         m_uiCleave_Timer = urand(3000, 6000);
         m_uiBloodFunnel_Timer = 20000;
 
-        m_guidCurrentEcho.Clear();
+        // the echo's guid outlives Reset: ScriptedAI::EnterEvadeMode calls Reset before he runs home, and
+        // JustReachedHome needs the guid to despawn the echo (rows 5008002 despawn it at home).
+        // Cleared at home, at its death and after the ignite.
     }
 
     void Aggro(Unit* /*pWho*/) override
@@ -66,35 +68,61 @@ public:
         if (!m_pInstance)
             return;
         
-        if (Creature* pEcho{ m_creature->GetMap()->GetCreature(m_guidCurrentEcho) })
+        if (Creature* pEcho{ GetLivingEcho() })
         {
             pEcho->DisappearAndDie();
         }
 
+        m_guidCurrentEcho.Clear();
+
         m_creature->MonsterSay("Already? So soon...");
     }
 
-    void IgniteEcho()
+    // the echo alive, or none: a dead or despawned echo's guid must not count, or every later
+    // threshold would take the ignite branch.
+    Creature* GetLivingEcho() const
     {
-        if (DoCastSpellIfCan(m_creature, SPELL_FIRE_NOVA) == CAST_OK)
-        {
-            m_creature->MonsterYell("BAH! USELESS MINION!");
+        if (m_guidCurrentEcho.IsEmpty())
+            return nullptr;
 
-            if (Creature* pEcho{ m_creature->GetMap()->GetCreature(m_guidCurrentEcho) })
-            {
-                m_creature->MonsterTextEmote("Commander Gerastrasz ignites his own echo.");
-                m_creature->DealDamage(pEcho, pEcho->GetHealth(), nullptr, DIRECT_DAMAGE, SPELL_SCHOOL_MASK_NORMAL, nullptr, false);
-            }
-        }
+        Creature* pEcho{ m_creature->GetMap()->GetCreature(m_guidCurrentEcho) };
+        return pEcho && pEcho->IsAlive() ? pEcho : nullptr;
+    }
+
+    // True once the echo is set alight; its guid is cleared then.
+    bool IgniteEcho(Creature* pEcho)
+    {
+        if (DoCastSpellIfCan(m_creature, SPELL_FIRE_NOVA) != CAST_OK)
+            return false;
+
+        m_creature->MonsterYell("BAH! USELESS MINION!");
+        m_creature->MonsterTextEmote("Commander Gerastrasz ignites his own echo.");
+        m_creature->DealDamage(pEcho, pEcho->GetHealth(), nullptr, DIRECT_DAMAGE, SPELL_SCHOOL_MASK_NORMAL, nullptr, false);
+
+        m_guidCurrentEcho.Clear();
+        return true;
+    }
+
+    // An echo the players kill frees the slot for the next threshold's echo.
+    void SummonedCreatureJustDied(Creature* pSummoned) override
+    {
+        if (pSummoned && pSummoned->GetObjectGuid() == m_guidCurrentEcho)
+            m_guidCurrentEcho.Clear();
     }
 
     void SummonEcho()
     {
-        if (Unit* pEcho{ m_creature->SelectAttackingTarget(ATTACKING_TARGET_RANDOM, 0) })
+        if (Unit* pTarget{ m_creature->SelectAttackingTarget(ATTACKING_TARGET_RANDOM, 0) })
         {
             m_creature->MonsterYell("I am eternal!");
 
-            m_creature->SummonCreature(NPC_ECHO_OF_GERASTRASZ, pEcho->GetPositionX(), pEcho->GetPositionY(), pEcho->GetPositionZ(), pEcho->GetOrientation(), TEMPSUMMON_CORPSE_DESPAWN);
+            // the echo goes for the attacker it is summoned at (rows 269025: attack target 0, the random
+            // hostile it stands on); its own threat list is empty at summon.
+            if (Creature* pSummoned{ m_creature->SummonCreature(NPC_ECHO_OF_GERASTRASZ, pTarget->GetPositionX(), pTarget->GetPositionY(), pTarget->GetPositionZ(), pTarget->GetOrientation(), TEMPSUMMON_CORPSE_DESPAWN) })
+            {
+                if (pSummoned->AI())
+                    pSummoned->AI()->AttackStart(pTarget);
+            }
         }
     }
 
@@ -104,7 +132,6 @@ public:
         {
             pSummoned->CastSpell(pSummoned, SPELL_TWIN_TELEPORT_VISUAL, false);
             pSummoned->MonsterTextEmote("Echo of Gerastrasz prepares to sacrifice himself and heal the Commander.");
-            pSummoned->Attack(pSummoned->SelectAttackingTarget(ATTACKING_TARGET_RANDOM, 0), true);
 
             m_guidCurrentEcho = pSummoned->GetObjectGuid();
 
@@ -119,9 +146,11 @@ public:
 
         if (m_creature->HealthBelowPct(75) && !m_bFirstEchoSummoned)
         {
-            if (m_guidCurrentEcho)
+            // Once per threshold: the living echo set alight, or a new one.
+            if (Creature* pEcho{ GetLivingEcho() })
             {
-                IgniteEcho();
+                if (IgniteEcho(pEcho))
+                    m_bFirstEchoSummoned = true;
             }
             else
             {
@@ -132,9 +161,11 @@ public:
 
         if (m_creature->HealthBelowPct(50) && !m_bSecondEchoSummoned)
         {
-            if (m_guidCurrentEcho)
+            // Once per threshold: the living echo set alight, or a new one.
+            if (Creature* pEcho{ GetLivingEcho() })
             {
-                IgniteEcho();
+                if (IgniteEcho(pEcho))
+                    m_bSecondEchoSummoned = true;
             }
             else
             {
@@ -145,9 +176,11 @@ public:
 
         if (m_creature->HealthBelowPct(25) && !m_bThirdEchoSummoned)
         {
-            if (m_guidCurrentEcho)
+            // Once per threshold: the living echo set alight, or a new one.
+            if (Creature* pEcho{ GetLivingEcho() })
             {
-                IgniteEcho();
+                if (IgniteEcho(pEcho))
+                    m_bThirdEchoSummoned = true;
             }
             else
             {
@@ -160,7 +193,7 @@ public:
         {
             if (m_uiBloodFunnel_Timer < uiDiff)
             {
-                if (Creature* pEcho{ m_creature->GetMap()->GetCreature(m_guidCurrentEcho) })
+                if (Creature* pEcho{ GetLivingEcho() })
                 {
                     pEcho->AddUnitState(UNIT_STAT_ROOT);
                     pEcho->MonsterTextEmote("Echo of Gerastrasz begins to heal the Commander.");
@@ -177,9 +210,9 @@ public:
 
         if (m_uiRainOfFire_Timer < uiDiff)
         {
-            m_creature->InterruptNonMeleeSpells(false);
-
-            if (DoCastSpellIfCan(m_creature->SelectAttackingTarget(ATTACKING_TARGET_RANDOM, 0), SPELL_RAIN_OF_FIRE) == CAST_OK)
+            // interrupt only when Rain of Fire goes off (CF_INTERRUPT_PREVIOUS, rows 5008006); a bare
+            // InterruptNonMeleeSpells would cut Cleave and Fire Nova on every failed attempt.
+            if (DoCastSpellIfCan(m_creature->SelectAttackingTarget(ATTACKING_TARGET_RANDOM, 0), SPELL_RAIN_OF_FIRE, CF_INTERRUPT_PREVIOUS) == CAST_OK)
             {
                 m_creature->MonsterYell("The sky will fall upon you, mortals!");
                 m_uiRainOfFire_Timer = urand(16000, 24000);

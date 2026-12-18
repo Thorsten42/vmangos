@@ -38,8 +38,6 @@ public:
 
     void OnPlayerEnter(Player* pPlayer) override;
 
-    void Update(uint32 uiDiff) override;
-
 private:
     ObjectGuid unknownEntity{};
 };

@@ -11,7 +11,7 @@ namespace mod_black_morass
 
 #pragma once
 
-static constexpr int32 EMOTE_FRENZY{ -1000001 };
+static constexpr int32 EMOTE_FRENZY{ -1000005 }; // EMOTE_BOSS_GENERIC_FRENZY; -1000001 is not in script_texts
 
 static constexpr uint32 SPELL_CLEAVE{ 15284 };
 static constexpr uint32 SPELL_TIME_LAPSE{ 23310 };

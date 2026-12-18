@@ -111,7 +111,7 @@ struct boss_king_gordokAI : public ScriptedAI
         // Prevent splitting King from the Observer
         if (m_uiLinkCheckTimer < uiDiff)
         {
-            if (Creature* pChorush = m_creature->GetMap()->GetCreature(pInstance->GetData64(NPC_CHORUSH)))
+            if (Creature* pChorush = pInstance ? m_creature->GetMap()->GetCreature(pInstance->GetData64(NPC_CHORUSH)) : nullptr)
             {
                 if (pChorush->IsAlive() && !pChorush->IsInCombat())
                     pChorush->AI()->AttackStart(m_creature->GetVictim());
@@ -239,7 +239,7 @@ struct boss_chorushAI : public ScriptedAI
         // Prevent splitting Observer from the King
         if (m_uiLinkCheckTimer < uiDiff)
         {
-            if (Creature* pKing = m_creature->GetMap()->GetCreature(pInstance->GetData64(NPC_KING_GORDOK)))
+            if (Creature* pKing = pInstance ? m_creature->GetMap()->GetCreature(pInstance->GetData64(NPC_KING_GORDOK)) : nullptr)
             {
                 if (!pKing->IsInCombat())
                     pKing->AI()->AttackStart(m_creature->GetVictim());

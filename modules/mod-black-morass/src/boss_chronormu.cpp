@@ -53,6 +53,10 @@ public:
 
     void EnterEvadeMode() override
     {
+        // the base evade first (combat stop, threat cleared, home, Reset); without it he never
+        // left combat or healed. The sleep pose after it, so RemoveAurasAtReset keeps it.
+        ScriptedAI::EnterEvadeMode();
+
         if (m_creature->GetFactionTemplateId() != 35)
         {
             m_creature->SetObjectScale(.75f);

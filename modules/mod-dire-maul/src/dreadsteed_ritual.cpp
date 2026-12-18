@@ -437,17 +437,18 @@ struct go_pedestal_of_immol_tharAI: public GameObjectAI
                     for (int i = 1; i <= 18; i++)
                     {
                         float angle = (i * 2 * M_PI / 18) + 0.2;
-                        x += 63.0f * cos(angle);
-                        y += 63.0f * sin(angle);
+                        // every point is 63 yd from the pedestal, so x and y are read from it afresh each time
+                        me->GetPosition(x, y, z);
+                        float const ringX = x + 63.0f * cos(angle);
+                        float const ringY = y + 63.0f * sin(angle);
 
-                        spawnPoints[i - 1].m_fX = x;
-                        spawnPoints[i - 1].m_fY = y;
+                        spawnPoints[i - 1].m_fX = ringX;
+                        spawnPoints[i - 1].m_fY = ringY;
                         spawnPoints[i - 1].m_fZ = -28; //need to check z.
-                        if (crea = me->SummonCreature(NPC_XOROTHIAN_IMP, x, y, -28, 0, TEMPSUMMON_TIMED_OR_DEAD_DESPAWN, 600000))
+                        if (crea = me->SummonCreature(NPC_XOROTHIAN_IMP, ringX, ringY, -28, 0, TEMPSUMMON_TIMED_OR_DEAD_DESPAWN, 600000))
                         {
                             crea->SetFacingToObject(me);
                             //get the angle? :(
-                            me->GetPosition(x, y, z);
                             crea->GetMotionMaster()->MovePoint(1, x, y, z, true);
                             crea->SetHomePosition(x, y, z, 0);
                             crea->GetMotionMaster()->Clear();
@@ -795,7 +796,7 @@ struct go_ritual_nodeAI: public GameObjectAI
                     {
                         if (Unit* target = instance->GetMap()->GetPlayer(instance->GetData64(DATA_DREADSTEED_RITUAL_PLAYER)))
                         {
-                            // B83: the candle-aura trap (179688) has a collision model around its own LOS origin, so
+                            // the candle-aura trap (179688) has a collision model around its own LOS origin, so
                             // its AoE fails the LOS check on every unit; the Candle itself (no model) casts instead.
                             me->CastSpell(target, spell, true);
                         }

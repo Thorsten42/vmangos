@@ -39,6 +39,7 @@ enum
     GO_FELVINE_SHARD       = 179559,
     GO_CORRUPT_VINE        = 179502,
     GO_DOOR_ALZZIN_IN      = 181496,
+    GO_CONSERVATORY_DOOR   = 176907, // the door Old Ironbark breaks (npc_ecorcefer.cpp)
 
     // DM West
     NPC_IMMOL_THAR_GARDIEN = 11466,
@@ -78,6 +79,7 @@ enum
     GO_FIXED_TRAP          = 179512,
 
     SPELL_KING_OF_GORDOK   = 22799,
+    SPELL_GORDOK_OGRE_SUIT = 22736,
 
     GO_GORDOK_TRIBUTE_0    = 179564,
     GO_GORDOK_TRIBUTE_1    = 300400,
@@ -144,6 +146,7 @@ class instance_dire_maul : public ScriptedInstance
 
         // East
         uint64 m_uiDoorAlzzinInGUID;
+        uint64 m_uiConservatoryDoorGUID;
         uint64 m_uiCrumbleWallGUID;
         uint64 m_uiCorruptVineGUID;
         std::list<uint64> m_lFelvineShardGUIDs;

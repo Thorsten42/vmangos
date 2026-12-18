@@ -21,6 +21,7 @@ void EnableCreature(Creature* pCreature)
 instance_dire_maul::instance_dire_maul(Map* pMap) : ScriptedInstance(pMap),
     // East
     m_uiDoorAlzzinInGUID(0),
+    m_uiConservatoryDoorGUID(0),
     m_uiCrumbleWallGUID(0),
     m_uiCorruptVineGUID(0),
     
@@ -112,28 +113,49 @@ void instance_dire_maul::OnObjectCreate(GameObject* pGo)
             break;
         case GO_DOOR_ALZZIN_IN  :
             m_uiDoorAlzzinInGUID   = pGo->GetGUID();
+            if (m_auiEncounter[TYPE_SPEAK_ECORCEFER] == DONE)
+                pGo->UseDoorOrButton(0);      // a reload: Ironbark's pick was made, the door stays open
+            break;
+        case GO_CONSERVATORY_DOOR:
+            m_uiConservatoryDoorGUID = pGo->GetGUID();
+            if (m_auiEncounter[TYPE_SPEAK_ECORCEFER] == DONE)
+                pGo->SetGoState(GO_STATE_ACTIVE_ALTERNATIVE);   // a reload: Ironbark broke it, as npc_ecorcefer.cpp does
             break;
         // DM West
         case GO_CRISTAL_1_EVENT :
             m_auiCristalsGUID[0]   = pGo->GetGUID();
+            if (m_auiEncounter[TYPE_CRISTAL_EVENT] == DONE)
+                pGo->UseDoorOrButton(0);      // a reload: the event was done, the crystal stays used
             break;
         case GO_CRISTAL_2_EVENT :
             m_auiCristalsGUID[1]   = pGo->GetGUID();
+            if (m_auiEncounter[TYPE_CRISTAL_EVENT] == DONE)
+                pGo->UseDoorOrButton(0);      // a reload: the event was done, the crystal stays used
             break;
         case GO_CRISTAL_3_EVENT :
             m_auiCristalsGUID[2]   = pGo->GetGUID();
+            if (m_auiEncounter[TYPE_CRISTAL_EVENT] == DONE)
+                pGo->UseDoorOrButton(0);      // a reload: the event was done, the crystal stays used
             break;
         case GO_CRISTAL_4_EVENT :
             m_auiCristalsGUID[3]   = pGo->GetGUID();
+            if (m_auiEncounter[TYPE_CRISTAL_EVENT] == DONE)
+                pGo->UseDoorOrButton(0);      // a reload: the event was done, the crystal stays used
             break;
         case GO_CRISTAL_5_EVENT :
             m_auiCristalsGUID[4]   = pGo->GetGUID();
+            if (m_auiEncounter[TYPE_CRISTAL_EVENT] == DONE)
+                pGo->UseDoorOrButton(0);      // a reload: the event was done, the crystal stays used
             break;
         case GO_FORCE_FIELD     :
             m_uiForceFieldGUID     = pGo->GetGUID();
+            if (m_auiEncounter[TYPE_CRISTAL_EVENT] == DONE)
+                pGo->UseDoorOrButton(0);      // a reload: the field stays down
             break;
         case GO_MAGIC_VORTEX    :
             m_uiMagicVortexGUID    = pGo->GetGUID();
+            if (m_auiEncounter[TYPE_CRISTAL_EVENT] == DONE)
+                pGo->UseDoorOrButton(0);      // a reload: the vortex stays down
             break;
         // DM North
         case GO_GORDOK_TRIBUTE_0:
@@ -218,6 +240,12 @@ void instance_dire_maul::OnCreatureCreate(Creature* pCreature)
             break;
         case NPC_TORTHELDRIN:
             m_uiTortheldrinGUID = pCreature->GetGUID();
+            // a reload (or a respawn): Immol'Thar was killed, so Tortheldrin is attackable again, as SetData(TYPE_IMMOL_THAR, DONE) made him
+            if (m_auiEncounter[TYPE_IMMOL_THAR] == DONE)
+            {
+                EnableCreature(pCreature);
+                pCreature->SetFactionTemporary(14, TEMPFACTION_RESTORE_RESPAWN);
+            }
             break;
         case NPC_RESTE_MANA:
         case NPC_ARCANE_ABERRATION:
@@ -337,10 +365,6 @@ void instance_dire_maul::SetData(uint32 uiType, uint32 uiData)
             m_auiEncounter[TYPE_BOSS_ZEVRIM] = uiData;
             break;
         }
-        case DATA_TENDRIS_AGGRO:
-        {
-            break;
-        }
         case TYPE_SPEAK_ECORCEFER:
         {
             if (uiData == DONE)
@@ -433,16 +457,20 @@ void instance_dire_maul::SetData(uint32 uiType, uint32 uiData)
         }
     }
 
-    if (uiData == DONE)
+    // the tribute's guard count moves on SPECIAL, so that type is saved on every write
+    // Cho'Rush's set (1, 2) is saved when it is rolled, not only at the next DONE
+    if (uiData == DONE || uiType == TYPE_GORDOK_TRIBUTE || uiType == TYPE_CHORUSH_EQUIPMENT)
     {
         OUT_SAVE_INST_DATA;
 
-        // trt B221: token k = type k (the array is by type; the legacy save began at token 0 = type 1,
-        // and left type 5 out, as it still does).
+        // token k = type k (the array is by type; the legacy save began at token 0 = type 1,
+        // and left type 5 out; this one keeps it, an older typed save has 0 there).
         strInstData = GenSaveDataByType({
             { 1, m_auiEncounter[1] }, { 2, m_auiEncounter[2] }, { 3, m_auiEncounter[3] }, { 4, m_auiEncounter[4] },
-            { 6, m_auiEncounter[6] }, { 7, m_auiEncounter[7] }, { 8, m_auiEncounter[8] }, { 9, m_auiEncounter[9] },
-            { 10, m_auiEncounter[10] }, { 11, m_auiEncounter[11] } });
+            { 5, m_auiEncounter[5] }, { 6, m_auiEncounter[6] }, { 7, m_auiEncounter[7] }, { 8, m_auiEncounter[8] }, { 9, m_auiEncounter[9] },
+            { 10, m_auiEncounter[10] }, { 11, m_auiEncounter[11] } },
+            // the script's own values after the mark: the guards still alive, and whether the tribute chest is out
+            { uint64(m_uiGuardAliveCount), uint64(m_bIsGordokTributeRespawned ? 1 : 0) });
 
         SaveToDB();
         OUT_SAVE_INST_DATA_COMPLETE;
@@ -496,12 +524,12 @@ void instance_dire_maul::Load(const char* chrIn)
 
     OUT_LOAD_INST_DATA(chrIn);
 
-    // trt B221: a marked string is read by type; an unmarked one is the legacy layout, by position.
+    // a marked string is read by type; an unmarked one is the legacy layout, by position.
     std::vector<uint32> t;
     std::vector<uint64> tail;
     if (LoadSaveDataByType(chrIn, t, tail))
     {
-        for (uint32 type : { 1, 2, 3, 4, 6, 7, 8, 9, 10, 11 })
+        for (uint32 type : { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11 })
             m_auiEncounter[type] = type < t.size() ? t[type] : 0;
     }
     else
@@ -510,6 +538,13 @@ void instance_dire_maul::Load(const char* chrIn)
         loadStream >> m_auiEncounter[1] >> m_auiEncounter[2] >> m_auiEncounter[3] >> m_auiEncounter[4]
                    >> m_auiEncounter[6] >> m_auiEncounter[7] >> m_auiEncounter[8] >> m_auiEncounter[9]
                    >> m_auiEncounter[10] >> m_auiEncounter[11];
+    }
+
+    // an old save has no tail; it keeps the constructor's six guards and no chest out
+    if (tail.size() >= 2 && tail[0] <= 6)
+    {
+        m_uiGuardAliveCount = uint32(tail[0]);
+        m_bIsGordokTributeRespawned = tail[1] != 0;
     }
 
     for (uint32 & i : m_auiEncounter)
@@ -524,7 +559,9 @@ uint32 instance_dire_maul::GetData(uint32 uiType)
     if (uiType == DATA_TANNIN_LOOTED)
         return m_bIsTanninLooted;
 
-    ASSERT(uiType < INSTANCE_DIRE_MAUL_MAX_ENCOUNTER);
+    // an unknown type (a GM's .debug instancedata, a type-34 condition) reads 0, as the other modules' GetData do
+    if (uiType >= INSTANCE_DIRE_MAUL_MAX_ENCOUNTER)
+        return 0;
     return m_auiEncounter[uiType];
 }
 
@@ -542,6 +579,8 @@ uint64 instance_dire_maul::GetData64(uint32 uiType)
             return m_uiImmolTharGUID;
         case NPC_TORTHELDRIN:
             return m_uiTortheldrinGUID;
+        case GO_CONSERVATORY_DOOR:
+            return m_uiConservatoryDoorGUID;
         case GO_FORCE_FIELD:
             return m_uiForceFieldGUID;
         case GO_MAGIC_VORTEX:
@@ -763,7 +802,12 @@ struct npc_residual_montruosityAI : public ScriptedAI
 
     void JustDied(Unit* pKiller) override
     {
-        DoCastSpellIfCan(m_creature, SPELL_SUMMON_MANABURSTS);
+        // The caster is dead here: only a triggered cast passes Spell::CheckCast's dead-caster check.
+        // 22939 is an Arcane (school 6) positive self spell, and Reset()'s Arcane immunity makes CheckCast refuse it
+        // (SPELL_FAILED_TARGET_AURASTATE, IsImmuneToSpell): lifted for the cast, put back after it (the cast is instant).
+        m_creature->ApplySpellImmune(0, IMMUNITY_SCHOOL, SPELL_SCHOOL_MASK_ARCANE, false);
+        DoCastSpellIfCan(m_creature, SPELL_SUMMON_MANABURSTS, CF_TRIGGERED);
+        m_creature->ApplySpellImmune(0, IMMUNITY_SCHOOL, SPELL_SCHOOL_MASK_ARCANE, true);
     }
 
     void UpdateFormationSpeed()
@@ -1287,7 +1331,7 @@ struct boss_guardsAI : public ScriptedAI
     void JustDied(Unit* /*pKiller*/) override
     {
         // Guards no longer drop loot after contributing to the Tribute
-        if (pInstance->GetData(TYPE_GORDOK_TRIBUTE) == DONE)
+        if (pInstance && pInstance->GetData(TYPE_GORDOK_TRIBUTE) == DONE)
         {
             m_creature->MonsterSay(66103, 0, 0);
             m_creature->SetLootRecipient(nullptr);
@@ -1461,7 +1505,7 @@ struct go_fixed_trap : public GameObjectAI
 
     void UpdateAI(uint32 const diff) override
     {
-       if (Creature* pSlipkik = me->GetMap()->GetCreature(pInstance->GetData64(NPC_GUARD_SLIPKIK)))
+       if (Creature* pSlipkik = pInstance ? me->GetMap()->GetCreature(pInstance->GetData64(NPC_GUARD_SLIPKIK)) : nullptr)
         {
             if (me->IsWithinDist(pSlipkik, 2.0f)) 
             {
@@ -1529,7 +1573,8 @@ struct boss_kromcrushAI : public ScriptedAI
 
     void goToFengus()
     {
-        pInstance->SetData(TYPE_GORDOK_OGRE_SUIT, DONE);
+        if (pInstance)
+            pInstance->SetData(TYPE_GORDOK_OGRE_SUIT, DONE);
         DoScriptText(SAY_GO_FURGUS, m_creature);
         DoCastSpellIfCan(m_creature, SPELL_ENRAGE);
         m_creature->SetWalk(false);
@@ -1569,7 +1614,7 @@ struct boss_kromcrushAI : public ScriptedAI
     void JustDied(Unit* /*pKiller*/) override
     {
         // Kromcrush no longer drops loot after contributing to the Tribute
-        if (pInstance->GetData(TYPE_GORDOK_TRIBUTE) == DONE)
+        if (pInstance && pInstance->GetData(TYPE_GORDOK_TRIBUTE) == DONE)
         {
             m_creature->MonsterSay(66103, 0, 0);
             m_creature->SetLootRecipient(nullptr);
@@ -1580,7 +1625,7 @@ struct boss_kromcrushAI : public ScriptedAI
     {
         ScriptedAI::EnterEvadeMode();
 
-        if (pInstance->GetData(TYPE_GORDOK_OGRE_SUIT) == DONE)
+        if (pInstance && pInstance->GetData(TYPE_GORDOK_OGRE_SUIT) == DONE)
         {
             m_creature->GetMotionMaster()->Clear();
             m_creature->AI()->MovementInform(POINT_MOTION_TYPE, 4);
@@ -1664,7 +1709,9 @@ bool GossipHello_boss_kromcrush(Player* pPlayer, Creature * pCreature)
         if (pInstance->GetData(TYPE_GORDOK_TRIBUTE) == DONE)
             menuItem = 2;
 
-        pPlayer->ADD_GOSSIP_ITEM(GOSSIP_ICON_CHAT, sKromcrushGossips[menuItem].m_chItem, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF);
+        // The walk is offered only to the Gordok Ogre Suit (22736, the transform effect); the King path after the tribute stays open.
+        if (menuItem == 2 || pPlayer->HasAura(SPELL_GORDOK_OGRE_SUIT, EFFECT_INDEX_0))
+            pPlayer->ADD_GOSSIP_ITEM(GOSSIP_ICON_CHAT, sKromcrushGossips[menuItem].m_chItem, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF);
         pPlayer->SEND_GOSSIP_MENU(sKromcrushGossips[menuItem].m_uiMenu, pCreature->GetObjectGuid());
 
         return true;
@@ -1685,14 +1732,15 @@ bool GossipSelect_boss_kromcrush(Player* pPlayer, Creature* pCreature, uint32 ui
         switch (uiAction)
         {
             case GOSSIP_ACTION_INFO_DEF:
-                pPlayer->ADD_GOSSIP_ITEM(GOSSIP_ICON_CHAT, sKromcrushGossips[menuItem].m_chItem, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 1);
+                if (menuItem == 3 || pPlayer->HasAura(SPELL_GORDOK_OGRE_SUIT, EFFECT_INDEX_0))
+                    pPlayer->ADD_GOSSIP_ITEM(GOSSIP_ICON_CHAT, sKromcrushGossips[menuItem].m_chItem, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 1);
                 pPlayer->SEND_GOSSIP_MENU(sKromcrushGossips[menuItem].m_uiMenu, pCreature->GetObjectGuid());
                 break;
             case GOSSIP_ACTION_INFO_DEF + 1:
                 pPlayer->CLOSE_GOSSIP_MENU();
                 if (menuItem == 3)
                     pCreature->SetFlag(UNIT_NPC_FLAGS, UNIT_NPC_FLAG_QUESTGIVER);
-                else
+                else if (pPlayer->HasAura(SPELL_GORDOK_OGRE_SUIT, EFFECT_INDEX_0))
                 {
                     if (boss_kromcrushAI* pKromcrushAI = dynamic_cast<boss_kromcrushAI*>(pCreature->AI()))
                         pKromcrushAI->goToFengus();
@@ -1975,12 +2023,6 @@ struct boss_alzzin_the_wildshaperAI : ScriptedAI
             m_bCastThorns = true;
     }
 
-    void SummonedCreatureJustDied(Creature* pSummoned) override
-    {
-        if (!m_bSummoned)
-            pSummoned->DespawnOrUnsummon(1);
-    }
-
     void MovementInform(uint32 movementType, uint32 pointId) override
     {
         if (movementType != POINT_MOTION_TYPE)
@@ -2231,8 +2273,8 @@ struct boss_ferraAI : public ScriptedAI
             if (pWho->IsPlayer() && m_creature->IsWithinDistInMap(pWho, 80.0f) && m_creature->IsWithinLOSInMap(pWho)
                 && pWho->IsTargetableBy(m_creature))
             {
-                // don't aggro people through the floor, ever!
-                if ((m_creature->GetPositionZ() - pWho->GetPositionZ()) < 10.0f)
+                // don't aggro people through the floor or the ceiling, ever! (absolute height difference)
+                if (fabs(m_creature->GetPositionZ() - pWho->GetPositionZ()) < 10.0f)
                     m_creature->AI()->AttackStart(pWho);
             }
         }              
@@ -2305,6 +2347,9 @@ struct boss_magister_kalendrisAI:public ScriptedAI
 
     void Reset() override
     {
+        // he starts in melee, as the King's AI and the rows do
+        m_bInMeele = true;
+        SetCombatMovement(true);
         m_bShadowformUsed = false;
         m_uiShadowWordPainTimer     = urand(5000, 10000);
         m_uiMindFlayTimer           = urand(10000, 20000);

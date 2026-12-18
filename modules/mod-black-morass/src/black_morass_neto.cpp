@@ -5,9 +5,8 @@
  * absent permission of Nolin.
  */
 
-// Neto, the Logistical Officer, taken out of black_morass_trash.cpp: the gossip that takes a group
-// into the Black Morass and its show stand on map 1, outside the dungeon. AM1 kept it in the core
-// (trt A20); AM2 moved it into mod-black-morass, so the module's switch now covers map 1's Neto too.
+// Neto, the Logistical Officer: the gossip that takes a group into the Black Morass and its show stand on map 1,
+// outside the dungeon. The module's switch covers map 1's Neto too.
 // The constants are copied from black_morass_trash.hpp, the module's own.
 #include "scriptPCH.h"
 
@@ -26,16 +25,13 @@ namespace nsLogisticalOfficer
 
 	static constexpr uint32 GOB_GHOST_GATE{ 180322 };
 	static constexpr uint32 GOB_SAND_WALL{ 2010865 };
-	static constexpr uint32 GOB_PORTAL_GROUND_LEFT{ 5000099 };
-	static constexpr uint32 GOB_PORTAL_GROUND_RIGHT{ 5000101 };
 	static constexpr uint32 GOB_PORTAL_WATERFALL{ 2002582 };
 	static constexpr uint32 GOB_PORTAL_AZSHARA_BUILDING{ 2002578 };
-	static constexpr uint32 GOB_PORTAL_NAXX_ZIG{ 2002588 };
 	static constexpr uint32 GOB_PORTAL_THUNDERBLUFF{ 2002587 };
 	static constexpr uint32 GOB_PORTAL_STORMWIND{ 2002585 };
 	static constexpr uint32 GOB_PORTAL_ORG{ 2002583 };
 	static constexpr uint32 GOB_PORTAL_SUMMON{ 2010853 };
-	static constexpr uint32 GOB_PORTAL_UC{ 2002588 };
+	static constexpr uint32 GOB_PORTAL_UC{ 2002588 }; // MagePortal_UnderCity (the unused GOB_PORTAL_NAXX_ZIG shared this id)
 
 	enum class Phase : uint8
 	{
@@ -66,16 +62,18 @@ private:
     int currentSummonChoice{};
 
     uint32 m_uiUpdate_Timer{};
+    uint32 m_uiVisibility_Timer{}; // map 269 only
 
     uint32 m_uiSummonCreatureEntry{};
 
-    GameObject* pPortalLeft{};
-    GameObject* pPortalRight{};
-    GameObject* pPortal{};
-
-    Map* m_Map{};
+    ObjectGuid m_portalGuid{}; // the guest's portal: a guid, the GO despawns itself after 10 s
 
     nsLogisticalOfficer::Phase phase{};
+
+    GameObject* GetPortal() const
+    {
+        return m_portalGuid.IsEmpty() ? nullptr : m_creature->GetMap()->GetGameObject(m_portalGuid);
+    }
 
 public:
     void Reset() override
@@ -87,18 +85,11 @@ public:
         currentSummonChoice = 0;
 
         m_uiUpdate_Timer = 1000;
+        m_uiVisibility_Timer = 0;
 
         m_uiSummonCreatureEntry = 0;
 
-        m_Map = m_creature->GetMap();
-
-        if (m_Map)
-        {
-            pPortalLeft = m_Map->GetGameObject(nsLogisticalOfficer::GOB_PORTAL_GROUND_LEFT);
-            pPortalRight = m_Map->GetGameObject(nsLogisticalOfficer::GOB_PORTAL_GROUND_RIGHT);
-        }
-
-        pPortal = nullptr;
+        m_portalGuid.Clear();
 
         phase = nsLogisticalOfficer::Phase::ONE;
     }
@@ -107,6 +98,15 @@ public:
     {
         if (m_creature->GetMapId() == 269)
         {
+            // the sand-wall search once a second (the first update at once), not every update.
+            if (m_uiVisibility_Timer > uiDiff)
+            {
+                m_uiVisibility_Timer -= uiDiff;
+                return;
+            }
+
+            m_uiVisibility_Timer = 1000;
+
             if (m_creature->FindNearestGameObject(nsLogisticalOfficer::GOB_SAND_WALL, 50.f))
             {
                 m_creature->SetVisibility(VISIBILITY_ON);
@@ -319,8 +319,12 @@ public:
 
                 case nsLogisticalOfficer::Phase::FIVE:
                 {
+                    m_portalGuid.Clear();
+
                     if (Creature * pSummon{ m_creature->FindNearestCreature(m_uiSummonCreatureEntry, 25.f, true) })
                     {
+                        GameObject* pPortal{};
+
                         switch (summonChoice)
                         {
                         case 1:
@@ -374,6 +378,7 @@ public:
 
                         if (pPortal)
                         {
+                            m_portalGuid = pPortal->GetObjectGuid();
                             m_creature->SetFacingToObject(pPortal);
                         }
                     }
@@ -412,7 +417,10 @@ public:
                         }
                         }
 
-                        m_creature->SetFacingToObject(pPortal);
+                        if (GameObject * pPortal{ GetPortal() })
+                        {
+                            m_creature->SetFacingToObject(pPortal);
+                        }
                     }
 
                     phase = nsLogisticalOfficer::Phase::SEVEN;
@@ -425,7 +433,7 @@ public:
                 {
                     if (Creature * pSummon{ m_creature->FindNearestCreature(m_uiSummonCreatureEntry, 30.f, true) })
                     {
-                        if (pPortal)
+                        if (GameObject * pPortal{ GetPortal() })
                         {
                             if (summonChoice == 3 || summonChoice == 4)
                             {
@@ -464,7 +472,12 @@ public:
                     }
                     else
                     {
-                        pPortal->AddObjectToRemoveList();
+                        if (GameObject * pPortal{ GetPortal() })
+                        {
+                            pPortal->AddObjectToRemoveList();
+                        }
+
+                        m_portalGuid.Clear();
                         phase = nsLogisticalOfficer::Phase::ONE;
                     }
 

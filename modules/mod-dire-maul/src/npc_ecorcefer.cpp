@@ -11,7 +11,8 @@ namespace mod_dire_maul
 
 enum
 {
-    GO_DOOR = 176907,
+    // the door is GO_CONSERVATORY_DOOR (dire_maul.h)
+    DOOR_WAIT_MS = 20000,   // how long he may take to walk to the door before it is opened without him
     NPC_IRONBARK_THE_REDEEMED = 14241,
 };
 struct npc_ecorceferAI : public ScriptedAI
@@ -24,10 +25,12 @@ struct npc_ecorceferAI : public ScriptedAI
     uint32 m_uiCheckDoorTimer;
     bool m_bHasBrokenDoor;
     bool m_bIsZevrimDead;
+    uint32 m_uiDoorWaitTimer;
 
     void Reset() override
     {
         m_uiCheckDoorTimer = 0;
+        m_uiDoorWaitTimer  = DOOR_WAIT_MS;
         m_bHasBrokenDoor   = false;
         m_bIsZevrimDead    = false;
     }
@@ -42,7 +45,7 @@ struct npc_ecorceferAI : public ScriptedAI
                 if (m_creature->GetEntry() == NPC_OLD_IRONBARK)
                 {
                     m_creature->UpdateEntry(NPC_IRONBARK_THE_REDEEMED);
-                    m_creature->MonsterYell("At last... Freed from his curse grasp!",0,0);
+                    m_creature->MonsterYell(9104, 0, 0);   // broadcast_text: "At last... Freed from his cursed grasp!"
                 }
                 m_bIsZevrimDead = true;
             }
@@ -55,10 +58,20 @@ struct npc_ecorceferAI : public ScriptedAI
         {
             if (!m_bHasBrokenDoor)
             {
-                if (GameObject* pGo = m_creature->FindNearestGameObject(GO_DOOR, 10.0f))
+                GameObject* pGo = m_creature->FindNearestGameObject(GO_CONSERVATORY_DOOR, 10.0f);
+                // a failed path left the door shut for good (the pick is already spent);
+                // after DOOR_WAIT_MS it is opened by the guid the instance holds
+                if (!pGo)
+                {
+                    if (m_uiDoorWaitTimer > 250)
+                        m_uiDoorWaitTimer -= 250;
+                    else if (instance_dire_maul* pInstance = (instance_dire_maul*) m_creature->GetInstanceData())
+                        pGo = m_creature->GetMap()->GetGameObject(pInstance->GetData64(GO_CONSERVATORY_DOOR));
+                }
+                if (pGo)
                 {
                     pGo->SetGoState(GO_STATE_ACTIVE_ALTERNATIVE);
-                    m_creature->MonsterSay("My strength wanes, mortal. I have done as promised, the way is clear. I now return to whence I came", 0, 0);
+                    m_creature->MonsterSay(9100, 0, 0);   // broadcast_text: "My strength wanes, mortal. ... I now return to whence I came."
                     m_creature->HandleEmoteCommand(EMOTE_ONESHOT_ATTACKUNARMED);
                     m_bHasBrokenDoor = true;
                     m_creature->DoKillUnit();

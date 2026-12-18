@@ -13,6 +13,9 @@ namespace mod_dire_maul
 
 enum
 {
+    // his five menus' npc_texts are 6877-6881; the entry + n the menus sent (14354-14358) are not in the world
+    NPC_TEXT_MENU_BASE = 6877,
+
     TEXT_1 = 9349,
     TEXT_2 = 9353,
     TEXT_3 = 9357,
@@ -87,23 +90,23 @@ struct npc_pusillinAI : public ScriptedAI
         {
             case 0:
                 player->ADD_GOSSIP_ITEM(0, "Game ? Are you crazy ?", GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 1);
-                player->SEND_GOSSIP_MENU(ME->GetEntry(), ME->GetGUID());
+                player->SEND_GOSSIP_MENU(NPC_TEXT_MENU_BASE, ME->GetGUID());
                 break;
             case 1:
                 player->ADD_GOSSIP_ITEM(0, "Why you little...", GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 1);
-                player->SEND_GOSSIP_MENU(ME->GetEntry() + 1, ME->GetGUID());
+                player->SEND_GOSSIP_MENU(NPC_TEXT_MENU_BASE + 1, ME->GetGUID());
                 break;
             case 2:
                 player->ADD_GOSSIP_ITEM(0, "Mark my words, I will catch you, imp. And when I do!", GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 1);
-                player->SEND_GOSSIP_MENU(ME->GetEntry() + 2, ME->GetGUID());
+                player->SEND_GOSSIP_MENU(NPC_TEXT_MENU_BASE + 2, ME->GetGUID());
                 break;
             case 3:
                 player->ADD_GOSSIP_ITEM(0, "DIE!", GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 1);
-                player->SEND_GOSSIP_MENU(ME->GetEntry() + 3, ME->GetGUID());
+                player->SEND_GOSSIP_MENU(NPC_TEXT_MENU_BASE + 3, ME->GetGUID());
                 break;
             case 4:
                 player->ADD_GOSSIP_ITEM(0, "Prepare to meet your maker.", GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 1);
-                player->SEND_GOSSIP_MENU(ME->GetEntry() + 4, ME->GetGUID());
+                player->SEND_GOSSIP_MENU(NPC_TEXT_MENU_BASE + 4, ME->GetGUID());
                 break;
         }
     
