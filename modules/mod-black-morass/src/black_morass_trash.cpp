@@ -19,6 +19,10 @@ class npc_frostbitten_bronze_soldierAI : public ScriptedAI
 public:
     explicit npc_frostbitten_bronze_soldierAI(Creature* pCreature) : ScriptedAI(pCreature)
     {
+        // Faction 7 searches for nobody, so the core sets UNIT_STAT_NO_SEARCH_FOR_OTHERS and never calls
+        // MoveInLineOfSight; the plea needs it.
+        m_creature->EnableMoveInLosEvent();
+
         npc_frostbitten_bronze_soldierAI::Reset();
     }
 
@@ -553,22 +557,25 @@ public:
             {
                 pDragonSpawn1->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_IMMUNE_TO_NPC);
 
-                m_lDragonSpawns.push_back(pDragonSpawn1->GetGUIDLow());
+                m_lDragonSpawns.push_back(pDragonSpawn1->GetObjectGuid());
             }
 
             if (Creature * pDragonSpawn2{ m_creature->SummonCreature(nsInfiniteTimeripper::NPC_DRAGONSPAWN, -1414.38f, 6896.57f, -138.07f, 0.46f, TEMPSUMMON_MANUAL_DESPAWN) })
             {
                 pDragonSpawn2->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_IMMUNE_TO_NPC);
 
-                m_lDragonSpawns.push_back(pDragonSpawn2->GetGUIDLow());
+                m_lDragonSpawns.push_back(pDragonSpawn2->GetObjectGuid());
             }
 
             m_bDoOnce = true;
         }
 
-        // if (!m_creature->SelectHostileTarget() || !m_creature->GetVictim())
-        //     return;
+        // The aura and the guards above run in and out of combat; the threat check below lets him
+        // change target, leave combat and evade (Reset).
+        if (!m_creature->SelectHostileTarget() || !m_creature->GetVictim())
+            return;
 
+        // No melee by design.
         // DoMeleeAttackIfReady();
     }
 };
@@ -1073,6 +1080,7 @@ private:
 
     uint32 m_uiVeil_Timer{};
     uint32 m_uiInstanity_Timer{};
+    uint32 m_uiForceField_Timer{};
 
 public:
     void Reset() override
@@ -1085,6 +1093,7 @@ public:
 
         m_uiVeil_Timer = 5000;
         m_uiInstanity_Timer = 15000;
+        m_uiForceField_Timer = 1000;
     }
 
     void EnterCombat(Unit*) override
@@ -1117,9 +1126,19 @@ public:
 
     void UpdateAI(const uint32 uiDiff) override
     {
-        if (GameObject * pForceField{ m_creature->FindNearestGameObject(3000513, 100.f) }) // TODO: Stop spam
+        // the force-field search runs once a second, not every update.
+        if (m_uiForceField_Timer < uiDiff)
         {
-            pForceField->AddObjectToRemoveList();
+            if (GameObject * pForceField{ m_creature->FindNearestGameObject(3000513, 100.f) })
+            {
+                pForceField->AddObjectToRemoveList();
+            }
+
+            m_uiForceField_Timer = 1000;
+        }
+        else
+        {
+            m_uiForceField_Timer -= uiDiff;
         }
 
         if (!m_creature->SelectHostileTarget() || !m_creature->GetVictim())
@@ -1151,12 +1170,21 @@ public:
         {
             for (uint8 i{}; i < 5; ++i)
             {
+                // the ground near the victim, not under the Harbinger: a plain +-8 yd offset can land in a
+                // navmesh pocket cut off from the victim; a navmesh random point is connected to him.
+                Unit* pVictim{ m_creature->GetVictim() };
+                float fX{}, fY{}, fZ{};
+                if (!pVictim->GetRandomPoint(pVictim->GetPositionX(), pVictim->GetPositionY(), pVictim->GetPositionZ(), 8.f, fX, fY, fZ))
+                {
+                    fX = pVictim->GetPositionX() + frand(-8.f, 8.f);
+                    fY = pVictim->GetPositionY() + frand(-8.f, 8.f);
+                    fZ = m_creature->GetMap()->GetHeight(fX, fY, pVictim->GetPositionZ());
+                    if (fZ <= INVALID_HEIGHT)
+                        fZ = pVictim->GetPositionZ();
+                }
+
                 if (Creature * pLarvae{ m_creature->SummonCreature(nsBossHarbringer::NPC_LARVAE,
-                    m_creature->GetVictim()->GetPositionX() + frand(-8.f, 8.f),
-                    m_creature->GetVictim()->GetPositionY() + frand(-8.f, 8.f),
-                    m_creature->GetMap()->GetHeight(m_creature->GetPositionX(),
-                    m_creature->GetPositionY(), m_creature->GetPositionZ()),
-                    0, TEMPSUMMON_TIMED_OR_DEAD_DESPAWN, 1000) })
+                    fX, fY, fZ, 0, TEMPSUMMON_TIMED_OR_DEAD_DESPAWN, 1000) })
                 {
                     pLarvae->AI()->AttackStart(m_creature->GetVictim());
                     pLarvae->AddThreat(m_creature->GetVictim(), 100.f);
@@ -1239,6 +1267,10 @@ private:
 public:
     void Reset() override
     {
+        // undo the under-25 % cast speed on reset (evade, respawn).
+        if (m_bEnrageActive)
+            m_creature->ApplyCastTimePercentMod(25.f, false);
+
         m_bShadeSummoned = false;
         m_bEnrageActive = false;
 
@@ -1394,7 +1426,7 @@ public:
 
 private:
 
-    uint32 m_uiScream_Timer{};
+    // no Screams of the Past (7074) timer: the rows have none.
     uint32 m_uiPlague_Timer{};
     uint32 m_uiDeathDecay_Timer{};
     uint32 m_uiDeathCoil_Timer{};
@@ -1409,7 +1441,6 @@ private:
 public:
     void Reset() override
     {
-        m_uiScream_Timer = 13000;
         m_uiPlague_Timer = 15000;
         m_uiDeathDecay_Timer = 8000;
         m_uiDeathCoil_Timer = 5000;
@@ -1426,24 +1457,6 @@ public:
     {
         if (!m_creature->SelectHostileTarget() || !m_creature->GetVictim())
             return;
-
-        if (m_uiScream_Timer < uiDiff)
-        {
-            Map::PlayerList const& playerList{ m_creature->GetMap()->GetPlayers() };
-            for (const auto& itr : playerList)
-            {
-                if (Player * pPlayer{ itr.getSource() })
-                {
-                    pPlayer->AddAura(nsShade::SPELL_SCREAMS);
-                }
-            }
-
-            m_uiScream_Timer = 13000;
-        }
-        else
-        {
-            m_uiScream_Timer = 1000;
-        }
 
         switch (m_creature->GetEntry())
         {
@@ -1702,11 +1715,28 @@ private:
 
                     if (Player * pPlayer{ pTarget->GetCharmerOrOwnerPlayerOrPlayerItself() })
                     {
-                        DoAfterTime(m_creature, 15.5 * IN_MILLISECONDS, [creature = m_creature, player = pPlayer, originalscale = fOriginalscale, this]()
+                        // the meal by guid, found among the players on Rotmaw's map when the 15.5 s are up: a
+                        // raw Player* would dangle if he logged out or left the map meanwhile. The map's player
+                        // list (inline), not Map::GetPlayer: no new mangosd import for the Windows dll.
+                        // The event lives in Rotmaw's own m_Events, so `this` goes with him.
+                        DoAfterTime(m_creature, 15.5 * IN_MILLISECONDS, [creature = m_creature, playerGuid = pPlayer->GetObjectGuid(), originalscale = fOriginalscale, this]()
                             {
-                                DoCastSpellIfCan(player, nsRotmaw::SPELL_KNOCKBACK);
+                                Player* player{};
+                                for (const auto& itr : creature->GetMap()->GetPlayers())
+                                {
+                                    if (itr.getSource() && itr.getSource()->GetObjectGuid() == playerGuid)
+                                    {
+                                        player = itr.getSource();
+                                        break;
+                                    }
+                                }
 
-                                player->SetTransformScale(originalscale);
+                                if (player)
+                                {
+                                    DoCastSpellIfCan(player, nsRotmaw::SPELL_KNOCKBACK);
+
+                                    player->SetTransformScale(originalscale);
+                                }
 
                                 m_creature->SetRooted(false);
                                 m_creature->ClearUnitState(UNIT_STAT_ROOT);
@@ -1736,7 +1766,7 @@ private:
                 m_uiMortalWound_Timer = 14000;
             }
         }
-        else
+        else if (!m_bIsConsuming) // no countdown while consuming (it would wrap below zero)
         {
             m_uiMortalWound_Timer -= uiDiff;
         }
@@ -2011,7 +2041,7 @@ public:
 
         if (!m_bEnraged && m_uiEnrage_Timer < uiDiff)
         {
-            DoCastSpellIfCan(m_creature->GetVictim(), nsAntnormi::SPELL_ENRAGE);
+            DoCastSpellIfCan(m_creature, nsAntnormi::SPELL_ENRAGE); // her own enrage, as under 20 %
 
             m_creature->PlayDirectMusic(30248); // TODO: Replace
 

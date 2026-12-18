@@ -101,7 +101,6 @@ namespace nsBossChronar
 	static constexpr uint32 SPELL_SWEEPING_SLAM { 12887 };
 	static constexpr uint32 SPELL_REFLECTION { 22067 };
 	static constexpr uint32 SPELL_ENRAGE { 28131 };
-	static constexpr uint32 SPELL_TELEPORT{ 26638 };
 }
 
 namespace nsBossHarbringer
@@ -121,7 +120,6 @@ namespace nsBossEpochronos
 	static constexpr uint32 SPELL_SWOOP { 23919 };
 	static constexpr uint32 SPELL_ARCANE_BLAST { 24857 };
 	static constexpr uint32 SPELL_BANISH { 18647 };
-	static constexpr uint32 SPELL_TELEPORT{ 26638 };
 
 	static constexpr uint32 NPC_LICH_KING { 65117 };
 	static constexpr uint32 NPC_KAELTHAS { 65118 };
@@ -130,7 +128,6 @@ namespace nsBossEpochronos
 
 namespace nsShade
 {
-	static constexpr uint32 SPELL_SCREAMS{ 7074 };
 	static constexpr uint32 SPELL_DEATHCOIL{ 28412 };
 	static constexpr uint32 SPELL_DEATHNDECAY{ 11433 };
 	static constexpr uint32 SPELL_CONE_OF_FIRE{ 19630 };
@@ -156,7 +153,6 @@ namespace nsRotmaw
 	static constexpr uint32 SPELL_SUNDER{ 25051 };
 	static constexpr uint32 SPELL_KNOCKBACK{ 10689 };
 	static constexpr uint32 SPELL_ROT{ 7102 };
-	static constexpr uint32 SPELL_TAIL_SWEEP{ 15847 };
 }
 
 namespace nsMosshear
@@ -183,38 +179,6 @@ namespace nsAntnormi
 	static constexpr uint32 SPELL_COWERING_ROAR{ 16096 };
 	static constexpr uint32 SPELL_SHADOW_SHOCK{ 17234 };
 	static constexpr uint32 SPELL_ENRAGE{ 28131 };
-}
-
-namespace nsInjuredDefender
-{
-	static constexpr uint32 SPELL_TELEPORT{ 26638 };
-
-	static constexpr uint32 NPC_DEFENDER{ 65001 };
-	static constexpr uint32 NPC_DRAGONSPAWN{ 65100 };
-
-	enum class Phase : uint8
-	{
-		ONE,
-		TWO,
-		THREE,
-		FOUR
-	};
-}
-
-namespace nsTemporalBronzeDisc
-{
-	static constexpr uint32 NPC_LARGE_TIME_RIFT{ 91001 };
-
-	static constexpr uint32 SPELL_TELEPORT{ 26638 };
-	static constexpr uint32 SPELL_ARCANE_CHANNELING{ 23017 };
-	static constexpr uint32 SPELL_ARCANE_EXPLOSION{ 22460 };
-
-	struct cotDataStruct
-	{
-		time_t m_itemTimer{};
-	};
-
-	static cotDataStruct cotData{};
 }
 
 } // namespace mod_black_morass
