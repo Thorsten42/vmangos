@@ -356,6 +356,7 @@ struct CreatureEventAI_Event
 };
 
 //Event_Map
+static_assert(sizeof(CreatureEventAI_Event) == 72, "CreatureEventAI_Event is part of the module ABI");
 typedef std::vector<CreatureEventAI_Event> CreatureEventAI_Event_Vec;
 typedef std::unordered_map<uint32, CreatureEventAI_Event_Vec > CreatureEventAI_Event_Map;
 

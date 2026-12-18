@@ -329,6 +329,7 @@ Creature size 6216 loose
   at 5896 m_lootGroupRecipientId
   at 5900 m_corpseDecayTimer
   at 5904 CreatureHold m_hold
+  at 5905 m_creationEventsDone
   at 5908 m_scriptUnitStates
   at 5912 ObjectGuid m_scriptEscortGuid
   at 5920 m_scriptEscortNoPull
@@ -537,7 +538,7 @@ CreatureDataAddon size 30 loose
   at 17 sheath_state
   at 18 emote_state
   at 22 auras
-CreatureEventAI size 224 strict
+CreatureEventAI size 296 strict
   at 0 (base class BasicAI)
   at 0 (base class CreatureAI)
   at 0 {vfptr}
@@ -554,22 +555,43 @@ CreatureEventAI size 224 strict
   at 72 m_EventDiff
   at 76 m_bEmptyList
   at 77 m_bInDamageTaken
-  at 78 m_bFiredByHit
-  at 80 EventOutcome m_LastOutcome
-  at 88 m_SpacedQueues
-  at 184 m_SpacedClock
-  at 188 m_bSpacedPopped
-  at 189 m_bHasSpaced
-  at 190 m_bPassEnded
-  at 192 ?$vector@UCreatureEventAIHolder@@V?$allocator@UCreatureEventAIHolder@@@std@@ m_CreatureEventAIList
-  at 216 m_bLeavingCombat
-  at 217 m_lootBlocked
-  at 218 m_holdPausesTimers
-  at 219 m_holdKeepsTargetGuid
-  at 220 m_holdNoSelfEvade
-  at 221 m_holdPicks
-  at 222 m_holdQuietMelee
-  at 223 m_holdFixate
+  at 78 m_bInDamageDeal
+  at 79 m_bFiredByHit
+  at 80 m_bLeavingCombat
+  at 81 m_holdPausesTimers
+  at 82 m_holdKeepsTargetGuid
+  at 83 m_holdNoSelfEvade
+  at 84 m_holdPicks
+  at 85 m_holdQuietMelee
+  at 86 m_holdFixate
+  at 87 m_lootBlocked
+  at 88 m_meleeSpell
+  at 92 m_meleeSpellFlags
+  at 96 m_swingSpell
+  at 100 m_swingCastFlags
+  at 104 m_swingChance
+  at 108 m_swingFlags
+  at 112 m_swingCondition
+  at 116 m_threatPool
+  at 120 m_meleePicker
+  at 124 m_pickerPercent
+  at 128 m_pickerClassMask
+  at 132 m_pickerFlags
+  at 136 m_pickerReachOnly
+  at 137 m_bSpawnedPending
+  at 144 ?$vector@UCreatureEventAIHolder@@V?$allocator@UCreatureEventAIHolder@@@std@@ m_CreatureEventAIList
+  at 168 m_AttackDistance
+  at 172 m_AttackAngle
+  at 176 m_bKeepOocHold
+  at 177 m_bFightSinceSpawn
+  at 178 m_bEvadeIdle
+  at 184 m_SpacedQueues
+  at 280 m_SpacedClock
+  at 284 m_bSpacedPopped
+  at 285 m_bPassEnded
+  at 286 m_bHasSpaced
+  at 287 m_bHasChain
+  at 288 EventOutcome m_LastOutcome
 vtable CreatureEventAI
   slot 0 CreatureEventAI::{dtor}
   slot 1 CreatureEventAI::GetAIInformation
@@ -611,15 +633,18 @@ vtable CreatureEventAI
   slot 37 CreatureEventAI::OnMoveInStealth
   slot 38 CreatureEventAI::CanBeLooted
   slot 39 CreatureAI::FillLoot
-CreatureEventAIHolder size 96 strict
+CreatureEventAIHolder size 104 strict
   at 0 CreatureEventAI_Event Event
   at 72 Time
   at 76 Enabled
-  at 77 FiredByHit
-  at 78 Due
-  at 80 ObjectGuid RetryInvoker
-  at 88 RetryPending
-  at 92 AbortRetryMs
+  at 80 BiggestHit
+  at 84 FiredByHit
+  at 85 Armed
+  at 86 Due
+  at 88 ObjectGuid RetryInvoker
+  at 96 RetryPending
+  at 97 TraceHeld
+  at 100 AbortRetryMs
 CreatureEventAI_Event size 72 strict
   at 0 event_id
   at 4 creature_id
@@ -630,7 +655,9 @@ CreatureEventAI_Event size 72 strict
   at 28 <unnamed-type-percent_range> percent_range
   at 28 <unnamed-type-kill> kill
   at 28 <unnamed-type-hit_by_spell> hit_by_spell
+  at 28 <unnamed-type-spell_hit_target> spell_hit_target
   at 28 <unnamed-type-damage_taken> damage_taken
+  at 28 <unnamed-type-damage_dealt> damage_dealt
   at 28 <unnamed-type-range> range
   at 28 <unnamed-type-ooc_los> ooc_los
   at 28 <unnamed-type-target_casting> target_casting
@@ -642,7 +669,7 @@ CreatureEventAI_Event size 72 strict
   at 28 <unnamed-type-receive_emote> receive_emote
   at 28 <unnamed-type-buffed> buffed
   at 28 <unnamed-type-move_inform> move_inform
-  at 28 <unnamed-type-script_event> script_event
+  at 28 <unnamed-type-map_event> map_event
   at 28 <unnamed-type-group_member_died> group_member_died
   at 28 <unnamed-type-victim_rooted> victim_rooted
   at 28 <unnamed-type-hit_by_aura> hit_by_aura
@@ -1520,6 +1547,7 @@ Pet size 6440 loose
   at 5896 m_lootGroupRecipientId
   at 5900 m_corpseDecayTimer
   at 5904 CreatureHold m_hold
+  at 5905 m_creationEventsDone
   at 5908 m_scriptUnitStates
   at 5912 ObjectGuid m_scriptEscortGuid
   at 5920 m_scriptEscortNoPull
@@ -2805,6 +2833,7 @@ TemporarySummon size 6248 loose
   at 5896 m_lootGroupRecipientId
   at 5900 m_corpseDecayTimer
   at 5904 CreatureHold m_hold
+  at 5905 m_creationEventsDone
   at 5908 m_scriptUnitStates
   at 5912 ObjectGuid m_scriptEscortGuid
   at 5920 m_scriptEscortNoPull
@@ -3099,6 +3128,7 @@ Totem size 6224 loose
   at 5896 m_lootGroupRecipientId
   at 5900 m_corpseDecayTimer
   at 5904 CreatureHold m_hold
+  at 5905 m_creationEventsDone
   at 5908 m_scriptUnitStates
   at 5912 ObjectGuid m_scriptEscortGuid
   at 5920 m_scriptEscortNoPull

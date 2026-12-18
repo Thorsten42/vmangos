@@ -4,3 +4,6 @@
 CreatureEventAI 70 EventAI flags width and spaced queue, equal to the reference core
 CreatureEventAIHolder 70 EventAI flags width and spaced queue, equal to the reference core
 CreatureEventAI_Event 70 EventAI flags width and spaced queue, equal to the reference core
+CreatureEventAI 71 EventAI members of the reference core: damage record, chained timers, spawned state, melee spell, swing cast, threat pool, picker
+CreatureEventAIHolder 71 EventAI members of the reference core: BiggestHit, Armed, TraceHeld
+CreatureEventAI_Event 71 EventAI union members named as in the reference core: map_event, spell_hit_target, damage_dealt
