@@ -180,7 +180,32 @@ SpellCastResult CreatureAI::DoCastSpellIfCan(Unit* pTarget, uint32 uiSpell, uint
 
 SpellCastResult CreatureAI::DoCastSpellIfCanImpl(Unit* pTarget, uint32 uiSpell, uint32 uiCastFlags)
 {
-    return m_creature->TryToCast(pTarget, uiSpell, uiCastFlags, 100);
+    if (!pTarget)
+        return SPELL_FAILED_BAD_IMPLICIT_TARGETS;
+
+    // Allowed to cast only if not casting (unless we interrupt ourself) or if spell is triggered
+    if (m_creature->IsNonMeleeSpellCasted(false) && !(uiCastFlags & (CF_TRIGGERED | CF_INTERRUPT_PREVIOUS)))
+        return SPELL_FAILED_SPELL_IN_PROGRESS;
+
+    SpellEntry const* pSpell = sSpellMgr.GetSpellEntry(uiSpell);
+    if (!pSpell)
+        return m_creature->TryToCast(pTarget, uiSpell, uiCastFlags, 100); // logs the unknown spell
+
+    if ((uiCastFlags & CF_AURA_NOT_PRESENT) && pTarget->HasAura(uiSpell))
+        return SPELL_FAILED_AURA_BOUNCED;
+
+    // The AI's own checks (overridable by module AIs) run before the creature's cast path, unless the cast is forced.
+    if (!(uiCastFlags & CF_FORCE_CAST))
+    {
+        SpellCastResult const castResult = CanCastSpell(pTarget, pSpell, (uiCastFlags & CF_TRIGGERED) != 0);
+        if (castResult != SPELL_CAST_OK)
+            return castResult;
+    }
+
+    if ((uiCastFlags & CF_MAIN_RANGED_SPELL) && m_creature->IsMoving())
+        m_creature->StopMoving();
+
+    return m_creature->TryToCast(pTarget, pSpell, uiCastFlags, 100);
 }
 
 void CreatureAI::SetSpellsList(uint32 entry)
