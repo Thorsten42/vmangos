@@ -1,0 +1,12 @@
+# Bots module data SQL that fails on this core and is tolerated by the optional bots install step.
+# Columns (tab separated): side, file name, text the failure must contain, why it is harmless.
+# A file that fails with other text, or any file not listed here, stops the install.
+# A listed file is applied statement by statement up to the failing one (the mysql client stops there); what it
+# would have done after that point is exactly what the reason column says is not needed on this core.
+character	20261018120000_char.sql	playerBytes	Repairs the appearance of old rows through c.playerBytes; this core stores the appearance in separate columns (skin, face, hair_style, hair_color, facial_hair) and no module code reads playerBytes.
+character	20261108120000_char.sql	Module	Cleans the Tortoise updater table (migrations.Module); this core's migrations table has no Module column and no such table content to clean.
+world	20261108120000_world.sql	Module	Cleans the Tortoise updater table (migrations.Module); this core's migrations table has no Module column and no such table content to clean.
+world	20260918120000_world.sql	health_min	Inserts recruiter NPCs (95000..95067) using creature_template.health_min; these NPCs stay excluded from this core and no module code reads them.
+world	20260928100000_world.sql	health_min	Recruiter NPC inserts (95000..95067), same reason: the recruiter NPCs stay excluded.
+world	20261005090000_world.sql	health_min	Recruiter NPC inserts (95000..95067), same reason: the recruiter NPCs stay excluded.
+world	20261013090000_world.sql	health_min	Recruiter NPC inserts (95000..95067), same reason: the recruiter NPCs stay excluded.

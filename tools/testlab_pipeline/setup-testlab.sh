@@ -2214,24 +2214,55 @@ invoke_module_sql() {
 }
 
 invoke_bots_sql() {
-    # Optional install step (off unless bots is static/dynamic): the bots module's own world SQL, read from the
-    # configured bots_dir (data/sql/world/*_world.sql, in name order). Nothing of it is stored in this repository.
+    # Optional install step (off unless bots is static/dynamic): the bots module's own data SQL, read from the
+    # configured bots_dir (data/sql/world/*_world.sql into the world database, then data/sql/character/*_char.sql
+    # into the characters database, each in name order). Nothing of it is stored in this repository. A file named in
+    # bots_sql_tolerated.tsv (next to this script) may fail with the listed text (it is harmless on this core);
+    # any other failure stops the install.
     if [[ "$CFG_BOTS" == "off" ]]; then
         note "bots-sql: skipped (optional, bots is off)."
         return 0
     fi
-    local sql_dir="$CFG_BOTS_DIR/data/sql/world"
-    if [[ ! -d "$sql_dir" ]]; then
-        die "bots-sql: bots_dir has no data/sql/world folder: $sql_dir"
+    local list="$SCRIPT_DIR/bots_sql_tolerated.tsv"
+    if [[ ! -f "$list" ]]; then
+        die "bots-sql: tolerated-failure list not found: $list"
     fi
-    local files=() file count=0
-    mapfile -t files < <(find "$sql_dir" -maxdepth 1 -type f -name '*_world.sql' | LC_ALL=C sort)
-    for file in ${files[@]+"${files[@]}"}; do
-        [[ -n "$file" ]] || continue
-        mysql_file "$DB_WORLD" "$file"
-        count=$((count + 1))
+    local side dir pattern db sql_dir files=() file base out count=0 skipped=0 line l_side l_file l_marker l_reason
+    for side in world character; do
+        if [[ "$side" == "world" ]]; then
+            dir="world"; pattern='*_world.sql'; db="$DB_WORLD"
+        else
+            dir="character"; pattern='*_char.sql'; db="$DB_CHARACTERS"
+        fi
+        sql_dir="$CFG_BOTS_DIR/data/sql/$dir"
+        if [[ ! -d "$sql_dir" ]]; then
+            die "bots-sql: bots_dir has no data/sql/$dir folder: $sql_dir"
+        fi
+        mapfile -t files < <(find "$sql_dir" -maxdepth 1 -type f -name "$pattern" | LC_ALL=C sort)
+        for file in ${files[@]+"${files[@]}"}; do
+            [[ -n "$file" ]] || continue
+            base="$(basename "$file")"
+            if out="$(mysql_run "$db" < "$file" 2>&1)"; then
+                count=$((count + 1))
+                continue
+            fi
+            local tolerated=0
+            while IFS=$'\t' read -r l_side l_file l_marker l_reason; do
+                [[ -n "$l_side" && "${l_side:0:1}" != "#" ]] || continue
+                if [[ "$l_side" == "$side" && "$l_file" == "$base" && "$out" == *"$l_marker"* ]]; then
+                    note "bots-sql: tolerated failure in $side/$base ($l_marker): $l_reason"
+                    tolerated=1
+                    break
+                fi
+            done < "$list"
+            if (( tolerated == 0 )); then
+                printf '%s\n' "$out" | redact_stream >&2
+                die "bots-sql: $side/$base failed and is not a tolerated failure"
+            fi
+            skipped=$((skipped + 1))
+        done
     done
-    note "bots-sql: imported $count file(s) from $sql_dir."
+    note "bots-sql: imported $count file(s), $skipped tolerated failure(s) (bots_sql_tolerated.tsv), from $CFG_BOTS_DIR/data/sql."
 }
 
 show_gate_table() {
@@ -2938,6 +2969,16 @@ layout_server() {
     fi
     if [[ "$CFG_BOTS" != "off" ]]; then
         stage_module_configs "TortoiseBots" "$CFG_BOTS_DIR"
+        # The bots module reads aiplayerbot.conf beside mangosd.conf and tortoise_bots.conf from etc/modules; a
+        # missing file stops the world at start, so both are checked here. An edited aiplayerbot.conf is kept.
+        local ai_dist="$CFG_BOTS_DIR/ai/playerbot/aiplayerbot.conf.dist.in"
+        local ai_live="$CFG_SERVER_DIR/etc/aiplayerbot.conf"
+        if [[ ! -f "$ai_live" ]]; then
+            [[ -f "$ai_dist" ]] || die "bots: template not found, cannot place aiplayerbot.conf: $ai_dist"
+            cp -f "$ai_dist" "$ai_live" || die "Failed to place aiplayerbot.conf from $ai_dist"
+            note "Staged TortoiseBots config: etc/aiplayerbot.conf"
+        fi
+        [[ -f "$CFG_SERVER_DIR/etc/modules/tortoise_bots.conf" ]] || die "bots: etc/modules/tortoise_bots.conf is missing; the world would wait at start with nothing on screen. Check that bots_dir has conf/tortoise_bots.conf.dist."
     fi
 
     note "Note: Windows runtime DLLs (libeay32.dll, libmySQL.dll) are not staged on Linux."
