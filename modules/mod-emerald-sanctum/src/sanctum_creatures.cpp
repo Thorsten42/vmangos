@@ -322,7 +322,8 @@ struct erenniusAI : public ScriptedAI
 		m_uiCastedCurseOfErennius = false;
 		m_killSayTimer = 0;
 
-		if (m_pInstance)
+		// an Erennius loaded dead or despawned (his respawn pending) gets his AI too: a saved DONE stays
+		if (m_pInstance && m_creature->IsAlive())
 			m_pInstance->SetData(DATA_ERENNIUS, NOT_STARTED);
 	}
 
@@ -348,7 +349,7 @@ struct erenniusAI : public ScriptedAI
 		if (m_creature->CantPathToVictim())
 			m_creature->CastSpell(m_creature->GetVictim(), SPELL_SUMMON_PLAYER, true);
 
-		if (Creature* pSolnius = m_pInstance->GetCreature(m_pInstance->GetData64(DATA_SOLNIUS)))
+		if (Creature* pSolnius = m_pInstance ? m_pInstance->GetCreature(m_pInstance->GetData64(DATA_SOLNIUS)) : nullptr)
 		{
 			if (pSolnius->IsAlive() && pSolnius->IsInCombat())
 			{
