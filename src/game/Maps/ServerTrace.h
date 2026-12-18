@@ -101,7 +101,7 @@ namespace ServerTrace
     inline uint32 Generation() { return g_gen.load(std::memory_order_relaxed); }
     // the lab's world life cycle, through the sink (no sink: nothing)
     inline void OnConfig() { if (ITraceSink* s = Sink()) s->OnConfig(); }
-    inline thread_local bool t_stepFailed = false;
+    extern thread_local bool t_stepFailed;                       // the running script step failed (set in ScriptCommands, read by Map)
     inline Ref MakeRef(WorldObject const* o) { ITraceSink* s = Sink(); return s ? s->MakeRef(o) : Ref{}; }
     inline uint8 TableOf(char const* n) { ITraceSink* s = Sink(); return s ? s->TableOf(n) : 0; }
     inline void Step(Map* map, Ref const& who, Ref const& whom, ScriptInfo const& script, char const* result, bool queue) { if (ITraceSink* s = Sink()) s->Step(map, who, whom, script, result, queue); }

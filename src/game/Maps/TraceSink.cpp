@@ -16,6 +16,8 @@ namespace ServerTrace
     MCM_CORE_API std::atomic<uint32> g_gen{ 0 };
     MCM_CORE_API std::atomic<bool> g_test{ false };
 
+    thread_local bool t_stepFailed = false;
+
     void SetSink(ITraceSink* sink)
     {
         g_sink.store(sink, std::memory_order_release);
