@@ -21,7 +21,6 @@ template<class... A> inline Unsupported Unsup_SetXYSpeed(A&&...) { NoteInertUse(
 template<class... A> inline Unsupported Unsup_SetScriptRegenState(A&&...) { NoteInertUse("SetScriptRegenState"); return {}; }
 template<class... A> inline Unsupported Unsup_SetSavedVariableMemoryOnly(A&&...) { NoteInertUse("SetSavedVariableMemoryOnly"); return {}; }
 template<class... A> inline Unsupported Unsup_SetMoveArrivalScript(A&&...) { NoteInertUse("SetMoveArrivalScript"); return {}; }
-template<class... A> inline Unsupported Unsup_SetCasterChaseHysteresis(A&&...) { NoteInertUse("SetCasterChaseHysteresis"); return {}; }
 template<class... A> inline Unsupported Unsup_RecordLootLedger(A&&...) { NoteInertUse("RecordLootLedger"); return {}; }
 template<class... A> inline Unsupported Unsup_IsPlayerInQueue(A&&...) { NoteInertUse("IsPlayerInQueue"); return {}; }
 template<class... A> inline Unsupported Unsup_IsLeavingCombat(A&&...) { NoteInertUse("IsLeavingCombat"); return {}; }

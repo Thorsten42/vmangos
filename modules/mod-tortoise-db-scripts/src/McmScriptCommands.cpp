@@ -3683,7 +3683,7 @@ bool Map::ScriptCommand_SetCombatGeometry(TwScriptInfo const& script, WorldObjec
     {
         case COMBAT_GEOMETRY_CASTER_CHASE:
         {
-            McmTw::Unsup_SetCasterChaseHysteresis(pSource, script.x, script.y);
+            pSource->SetCasterChaseHysteresis(script.x, script.y);
             break;
         }
         case COMBAT_GEOMETRY_MELEE_Z_REACH:
