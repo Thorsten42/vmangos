@@ -633,30 +633,37 @@ function Invoke-CoreMigrationSync {
     if (-not (Test-Path -LiteralPath $migrationsDir -PathType Container)) {
         return
     }
-    $worldDb = $Context.DbNames[0]
-    $existingResult = Invoke-MySql -Context $Context -Database $worldDb -Sql "SELECT id FROM migrations;"
-    $existing = @{}
-    foreach ($line in @($existingResult.StdOut -split "`r?`n")) {
-        $id = $line.Trim()
-        if ($id -ne "") {
-            $existing[$id] = $true
+    # world -> <prefix>, characters -> <prefix>_characters (DbNames order: world, characters, logon, logs).
+    # Files are <14-digit id>_<suffix>.sql; each is applied in id order when its id is not in that database's migrations
+    # table, and must record its id there. A characters database without a migrations table is an error, not a skip.
+    foreach ($target in @(@{ Suffix = "world"; Db = $Context.DbNames[0] }, @{ Suffix = "characters"; Db = $Context.DbNames[1] })) {
+        $db = $target.Db
+        $files = @(Get-ChildItem -LiteralPath $migrationsDir -Filter ("*_" + $target.Suffix + ".sql") -File | Sort-Object Name)
+        if ($files.Count -eq 0) { continue }
+        $existingResult = Invoke-MySql -Context $Context -Database $db -Sql "SELECT id FROM migrations;"
+        $existing = @{}
+        foreach ($line in @($existingResult.StdOut -split "`r?`n")) {
+            $id = $line.Trim()
+            if ($id -ne "") {
+                $existing[$id] = $true
+            }
         }
-    }
-    foreach ($file in @(Get-ChildItem -LiteralPath $migrationsDir -Filter "*_world.sql" -File | Sort-Object Name)) {
-        if ($file.Name -notmatch '^([0-9]{14})_world\.sql$') {
-            continue
+        foreach ($file in $files) {
+            if ($file.Name -notmatch ('^([0-9]{14})_' + $target.Suffix + '\.sql$')) {
+                continue
+            }
+            $ts = $Matches[1]
+            if ($existing.ContainsKey($ts)) {
+                continue
+            }
+            Write-Host ("Applying core migration {0} to {1}..." -f $file.Name, $db)
+            Invoke-MySql -Context $Context -Database $db -InputFile $file.FullName | Out-Null
+            $verify = Invoke-MySql -Context $Context -Database $db -Sql ("SELECT COUNT(*) FROM migrations WHERE id='" + (ConvertTo-SqlString $ts) + "';")
+            if ([int]($verify.StdOut.Trim()) -eq 0) {
+                throw ("Core migration {0} did not record id {1} in the migrations table of {2}." -f $file.Name, $ts, $db)
+            }
+            $existing[$ts] = $true
         }
-        $ts = $Matches[1]
-        if ($existing.ContainsKey($ts)) {
-            continue
-        }
-        Write-Host ("Applying core migration {0}..." -f $file.Name)
-        Invoke-MySql -Context $Context -Database $worldDb -InputFile $file.FullName | Out-Null
-        $verify = Invoke-MySql -Context $Context -Database $worldDb -Sql ("SELECT COUNT(*) FROM migrations WHERE id='" + (ConvertTo-SqlString $ts) + "';")
-        if ([int]($verify.StdOut.Trim()) -eq 0) {
-            throw ("Core migration {0} did not record id {1} in the migrations table." -f $file.Name, $ts)
-        }
-        $existing[$ts] = $true
     }
 }
 
@@ -2707,9 +2714,15 @@ function Invoke-ServerLayout {
     $sourceModulesRelease = Join-Path $Context.SourceDir "bin\modules\Release"
 
     foreach ($exeName in @("mangosd.exe", "realmd.exe")) {
-        $sourceExe = Join-Path $sourceRelease $exeName
-        if (-not (Test-Path -LiteralPath $sourceExe -PathType Leaf)) {
-            throw ("Core executable not found (build first, or omit -NoBuild): {0}" -f $sourceExe)
+        $tried = @(
+            (Join-Path $sourceRelease $exeName),
+            (Join-Path (Join-Path $Context.BuildDir "bin\Release") $exeName),
+            (Join-Path (Join-Path $Context.BuildDir "bin") $exeName),
+            (Join-Path (Join-Path $Context.BuildDir ("src\" + [IO.Path]::GetFileNameWithoutExtension($exeName) + "\Release")) $exeName)
+        )
+        $sourceExe = $tried | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -First 1
+        if (-not $sourceExe) {
+            throw ("Core executable {0} not found (build first, or omit -NoBuild). Tried: {1}" -f $exeName, ($tried -join "; "))
         }
         Copy-Item -LiteralPath $sourceExe -Destination $serverBin -Force
     }
@@ -2754,9 +2767,15 @@ function Invoke-ServerLayout {
 
     Copy-ModuleConfigs -Context $Context
 
-    $mangosdTemplate = Join-Path $Context.BuildDir "src\mangosd\mangosd.conf.dist"
-    if (-not (Test-Path -LiteralPath $mangosdTemplate -PathType Leaf)) {
-        throw ("mangosd config template not found in build tree: {0} (run CMake configure without -NoBuild)." -f $mangosdTemplate)
+    $templateTried = @(
+        (Join-Path $Context.BuildDir "src\mangosd\mangosd.conf.dist"),
+        (Join-Path $Context.BuildDir "bin\Release\mangosd.conf.dist"),
+        (Join-Path $Context.SourceDir "bin\Release\mangosd.conf.dist"),
+        (Join-Path $Context.SourceDir "src\mangosd\mangosd.conf.dist")
+    )
+    $mangosdTemplate = $templateTried | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -First 1
+    if (-not $mangosdTemplate) {
+        throw ("mangosd config template not found (run CMake configure without -NoBuild). Tried: {0}" -f ($templateTried -join "; "))
     }
     $realmdTemplate = Join-Path $Context.SourceDir "src\realmd\realmd.conf.dist.in"
     if (-not (Test-Path -LiteralPath $realmdTemplate -PathType Leaf)) {

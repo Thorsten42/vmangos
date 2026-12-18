@@ -96,6 +96,11 @@ Parameters:
   reported as deferred until after the clone (unless `runtime_dll_dir` is configured, which
   is validated immediately).
 - `-NoExtract`, `-NoBuild`, `-NoDb`, `-NoStart` — skip the named stage for partial runs.
+  With `-NoBuild` the core executables are looked up in `<source.dir>/bin/Release`, then `<build_dir>/bin/Release`,
+  `<build_dir>/bin`, `<build_dir>/src/<name>/Release`; the `mangosd.conf.dist` template in `<build_dir>/src/mangosd`,
+  `<build_dir>/bin/Release`, `<source.dir>/bin/Release`, `<source.dir>/src/mangosd`. A miss names every path tried.
+  Core migrations (`sql/migrations/*_world.sql` and `*_characters.sql`) are applied in id order to the world and
+  `<prefix>_characters` databases, each recorded in that database's `migrations` table (checked after every file).
   With `extract.enabled` true and `-NoExtract`, preflight does not require `client_dir/Data`
   and extraction still ensures/verifies the `5875/` data-layout links when `data_dir` exists.
 - `-NoGates` — skip the self-check gates (the summary marks the install unchecked).
