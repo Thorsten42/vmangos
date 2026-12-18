@@ -18,7 +18,7 @@
 SDName: Swamp_of_Sorrows
 SD%Complete: 100
 SDComment: Quest support: 1393
-SDCategory: Swap of Sorrows
+SDCategory: Swamp of Sorrows
 EndScriptData */
 
 /* ContentData
@@ -117,12 +117,16 @@ struct npc_galen_goodwardAI : public npc_escortAI
         }
     }
 
+    // Overrides the base's UpdateEscortAI without calling it: the base's pull of the nearest hostile onto a
+    // passive escortee and its spell list never run. Galen needs neither (the Lost Ones attack on their own,
+    // and he has no spell list).
     void UpdateEscortAI(const uint32 uiDiff) override
     {
-
         if (m_uiPeriodicSay < uiDiff)
         {
-            if (HasEscortState(STATE_ESCORT_NONE))
+            // STATE_ESCORT_NONE is 0, so HasEscortState(STATE_ESCORT_NONE) is never true: an idle Galen
+            // is one who is not escorting.
+            if (!HasEscortState(STATE_ESCORT_ESCORTING))
                 DoScriptText(SAY_PERIODIC, m_creature);
             m_uiPeriodicSay = 6000;
         }
@@ -144,8 +148,7 @@ bool QuestAccept_npc_galen_goodward(Player* pPlayer, Creature* pCreature, const 
         if (npc_galen_goodwardAI* pEscortAI = dynamic_cast<npc_galen_goodwardAI*>(pCreature->AI()))
         {
             pEscortAI->Start(false, pPlayer->GetGUID(), pQuest);
-            //pCreature->setFaction(FACTION_ESCORT_N_NEUTRAL_ACTIVE);
-            pCreature->SetFactionTemporary(495, TEMPFACTION_RESTORE_RESPAWN);//231 //250
+            pCreature->SetFactionTemporary(495, TEMPFACTION_RESTORE_RESPAWN);
             DoScriptText(SAY_QUEST_ACCEPTED, pCreature);
         }
     }
