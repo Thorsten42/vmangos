@@ -12,25 +12,17 @@ struct instance_stormwrought_ruins : public ScriptedInstance
         Initialize();
     }
 
-    uint64 m_uiIghalforGUID;
-    uint64 m_uiNetherAltarGUID;
-    uint64 m_uiSecretDoorGUID;
+    ObjectGuid m_netherAltarGuid;
+    ObjectGuid m_secretDoorGuid;
     bool m_abSecretDoorSwitches[4];
 
     void Initialize() override
     {
-        m_uiIghalforGUID = 0;
-        m_uiNetherAltarGUID = 0;
-        m_uiSecretDoorGUID = 0;
+        m_netherAltarGuid.Clear();
+        m_secretDoorGuid.Clear();
 
         for (bool& bSwitch : m_abSecretDoorSwitches)
             bSwitch = false;
-    }
-
-    void OnCreatureCreate(Creature* pCreature) override
-    {
-        if (pCreature->GetEntry() == NPC_IGHALFOR)
-            m_uiIghalforGUID = pCreature->GetGUID();
     }
 
     void OnObjectCreate(GameObject* pGo) override
@@ -38,10 +30,10 @@ struct instance_stormwrought_ruins : public ScriptedInstance
         switch (pGo->GetDBTableGUIDLow())
         {
             case GO_SECRET_DOOR_GUID:
-                m_uiSecretDoorGUID = pGo->GetGUID();
+                m_secretDoorGuid = pGo->GetObjectGuid();
                 break;
             case GO_NETHER_ALTAR_GUID:
-                m_uiNetherAltarGUID = pGo->GetGUID();
+                m_netherAltarGuid = pGo->GetObjectGuid();
                 break;
         }
     }
@@ -69,8 +61,10 @@ struct instance_stormwrought_ruins : public ScriptedInstance
 
         if (m_abSecretDoorSwitches[0] && m_abSecretDoorSwitches[1] && m_abSecretDoorSwitches[2] && m_abSecretDoorSwitches[3])
         {
-            if (GameObject* pDoor = instance->GetGameObject(m_uiSecretDoorGUID))
-                if (pDoor->GetGoState() != GO_STATE_ACTIVE)
+            // The door opens from READY (1) to ALTERNATIVE (2), never to ACTIVE (0): test "still shut", so a
+            // lever clicked again can never toggle an open door back (UseDoorOrButton closes what is not READY).
+            if (GameObject* pDoor = instance->GetGameObject(m_secretDoorGuid))
+                if (pDoor->GetGoState() == GO_STATE_READY)
                     pDoor->UseDoorOrButton(0, true);
         }
     }
@@ -85,13 +79,8 @@ struct instance_stormwrought_ruins : public ScriptedInstance
 
     uint64 GetData64(uint32 uiType) override
     {
-        switch (uiType)
-        {
-            case DATA_IGHALFOR_GUID:
-                return m_uiIghalforGUID;
-            case DATA_NETHER_ALTAR_GUID:
-                return m_uiNetherAltarGUID;
-        }
+        if (uiType == DATA_NETHER_ALTAR_GUID)
+            return m_netherAltarGuid.GetRawValue();
 
         return 0;
     }
@@ -114,7 +103,8 @@ bool GOHello_go_stormwrought_secret_door(Player* /*pPlayer*/, GameObject* pGo)
         case GO_SECRET_SWITCH_2_GUID:
         case GO_SECRET_SWITCH_3_GUID:
         case GO_SECRET_SWITCH_4_GUID:
-            if (pGo->GetGoState() != GO_STATE_ACTIVE)
+            // A lever goes from READY (1) to ALTERNATIVE (2) as the door does: only a lever still READY moves.
+            if (pGo->GetGoState() == GO_STATE_READY)
                 pGo->UseDoorOrButton(0, true);
             pInstance->SetData(DATA_SECRET_DOOR_ACTIVATED, pGo->GetDBTableGUIDLow());
             return true;
