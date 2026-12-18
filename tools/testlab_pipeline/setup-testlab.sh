@@ -2635,6 +2635,7 @@ if mode == "world":
     lines = set_key(lines, "WorldServerPort", "WorldServerPort = " + world_port)
     lines = set_key(lines, "BindIP", "BindIP = " + q("0.0.0.0"))
     lines = set_key(lines, "SkipCinematics", "SkipCinematics = 1")
+    lines = set_key(lines, "ShowHealthValues", "ShowHealthValues = 1")
     lines = set_key(lines, "SOAP.Enabled", "SOAP.Enabled = 0")
     lines = set_key(lines, "SOAP.Port", "SOAP.Port = " + soap_port)
 elif mode == "realm":

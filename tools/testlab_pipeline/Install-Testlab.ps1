@@ -2746,6 +2746,7 @@ function Invoke-ServerLayout {
     $mangosdLines = @(Set-ConfigLines -Lines $mangosdLines -Key "WorldServerPort" -Value ([string]$Context.WorldPort))
     $mangosdLines = @(Set-ConfigLines -Lines $mangosdLines -Key "BindIP" -Value '"0.0.0.0"')
     $mangosdLines = @(Set-ConfigLines -Lines $mangosdLines -Key "SkipCinematics" -Value "1")
+    $mangosdLines = @(Set-ConfigLines -Lines $mangosdLines -Key "ShowHealthValues" -Value "1")
     $mangosdLines = @(Set-ConfigLines -Lines $mangosdLines -Key "SOAP.Enabled" -Value "0")
     $mangosdLines = @(Set-ConfigLines -Lines $mangosdLines -Key "SOAP.Port" -Value ([string]$Context.SoapPort))
     Write-Utf8Lines -Path (Join-Path $serverEtc "mangosd.conf") -Lines $mangosdLines

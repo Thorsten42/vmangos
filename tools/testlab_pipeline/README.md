@@ -146,7 +146,7 @@ Windows installer flow:
    runtime DLLs next to the executables, copies selected modules' `conf/*.conf.dist` files
    into `etc/modules/<name>.conf` (the core's `LoadModulesConfigs()` reads
    `etc/modules/`), generates `etc/mangosd.conf` and `etc/realmd.conf` from the
-   build/source templates with the configured DB/DataDir/LogsDir/ports/BindIP/SkipCinematics/
+   build/source templates with the configured DB/DataDir/LogsDir/ports/BindIP/SkipCinematics/ShowHealthValues/
    SOAP values and `VanillaLayoutMaxBuild = 7272`, and writes `etc/testlab.resolved.json`
    without secrets. Module DLLs of modules no longer selected are removed from `bin/modules/`.
    Then the **self-check gates** (`bots_rows_excluded`, `bg_safe_locs`, `areatrigger_scripts_bound`, `boot_gate`; the
