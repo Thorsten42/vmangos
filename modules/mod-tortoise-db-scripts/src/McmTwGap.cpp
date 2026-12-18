@@ -87,8 +87,8 @@ namespace McmTw
     }
     bool isFacing(WorldObject const* o, Position const& p)
     {
-        // WorldObject::isFacing of the TW core with its default tolerance (pi / 6)
-        constexpr float tolerance = M_PI_F / 6.0f;
+        // WorldObject::isFacing of the TW core with its default tolerance (pi / 2)
+        constexpr float tolerance = M_PI_F / 2.0f;
         float const required = atan2(p.y - o->GetPositionY(), p.x - o->GetPositionX());
         float minAngle = required - tolerance;
         if (minAngle < 0)
