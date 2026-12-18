@@ -255,7 +255,7 @@ struct spell_rift_feedback : public SpellScript
         if (!spell->m_casterUnit || !target || spell->m_casterUnit == target || target->HasAura(51196))
             return false;
 
-        target->DealDamage(target, 12000, nullptr, DOT, SPELL_SCHOOL_MASK_ARCANE, spell->m_spellInfo, false, nullptr, false);
+        target->DealDamageWithoutThreat(target, 12000, nullptr, DOT, SPELL_SCHOOL_MASK_ARCANE, spell->m_spellInfo, false, nullptr, false);
         return false;
     }
 };
@@ -268,7 +268,7 @@ struct spell_overflowing_hatred : public SpellScript
         if (!spell->m_casterUnit || !target || spell->m_casterUnit == target || target->GetEntry() == 59974)
             return false;
 
-        target->DealDamage(target, 6000, nullptr, DOT, SPELL_SCHOOL_MASK_FIRE, spell->m_spellInfo, false, nullptr, false);
+        target->DealDamageWithoutThreat(target, 6000, nullptr, DOT, SPELL_SCHOOL_MASK_FIRE, spell->m_spellInfo, false, nullptr, false);
         return false;
     }
 };
