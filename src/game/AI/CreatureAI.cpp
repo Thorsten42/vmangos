@@ -47,8 +47,8 @@ bool McmSpellListTurtleTiming() { return g_spellListTurtleTiming; }
 
 CreatureAI::CreatureAI(Creature* creature) :
     m_creature(creature), m_bUseAiAtControl(false),
-    m_bMeleeAttack(!creature->HasStaticFlag(CREATURE_STATIC_FLAG_NO_MELEE)),
-    m_bCombatMovement(!creature->HasStaticFlag(CREATURE_STATIC_FLAG_SESSILE)),
+    m_bMeleeAttack(true),
+    m_bCombatMovement(true),
     m_uiCastingDelay(g_spellListTurtleTiming ? CREATURE_CASTING_DELAY : 0), m_uLastAlertTime(0)
 {
     SetSpellsList(creature->GetCreatureInfo()->spell_list_id);
@@ -64,8 +64,8 @@ void CreatureAI::JustRespawned()
     SetSpellsList(m_creature->GetCreatureInfo()->spell_list_id);
 
     // Reset combat movement and melee attack.
-    m_bCombatMovement = !m_creature->HasStaticFlag(CREATURE_STATIC_FLAG_SESSILE);
-    m_bMeleeAttack = !m_creature->HasStaticFlag(CREATURE_STATIC_FLAG_NO_MELEE);
+    m_bCombatMovement = true;
+    m_bMeleeAttack = true;
 }
 
 void CreatureAI::AttackedBy(Unit* attacker)
@@ -474,8 +474,8 @@ void CreatureAI::OnCombatStop()
     SetSpellsList(m_creature->GetCreatureInfo()->spell_list_id);
 
     // Reset combat movement and melee attack.
-    m_bCombatMovement = !m_creature->HasStaticFlag(CREATURE_STATIC_FLAG_SESSILE);
-    m_bMeleeAttack = !m_creature->HasStaticFlag(CREATURE_STATIC_FLAG_NO_MELEE);
+    m_bCombatMovement = true;
+    m_bMeleeAttack = true;
 }
 
 void CreatureAI::EnterEvadeMode()
