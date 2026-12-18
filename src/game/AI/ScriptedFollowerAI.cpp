@@ -49,6 +49,10 @@ bool FollowerAI::AssistPlayerInCombat(Unit* pWho)
     if (!pWho->GetVictim()->GetCharmerOrOwnerPlayerOrPlayerItself())
         return false;
 
+    // Creatures that are immune to players cannot initiate combat against players.
+    if (m_creature->HasFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_IMMUNE_TO_PLAYER) && pWho->IsCharmerOrOwnerPlayerOrPlayerItself())
+        return false;
+
     //never attack friendly
     if (m_creature->IsFriendlyTo(pWho))
         return false;
@@ -75,7 +79,7 @@ bool FollowerAI::AssistPlayerInCombat(Unit* pWho)
 
 void FollowerAI::MoveInLineOfSight(Unit* pWho)
 {
-    if (pWho->IsTargetableBy(m_creature) && pWho->IsInAccessablePlaceFor(m_creature))
+    if (pWho->IsTargetable(true, m_creature->IsCharmerOrOwnerPlayerOrPlayerItself()) && pWho->IsInAccessablePlaceFor(m_creature))
     {
         // AssistPlayerInCombat can start, so return if true
         if (HasFollowState(STATE_FOLLOW_INPROGRESS) && AssistPlayerInCombat(pWho))
@@ -84,8 +88,9 @@ void FollowerAI::MoveInLineOfSight(Unit* pWho)
         if (!m_creature->CanInitiateAttack())
             return;
 
-       // if (!m_creature->canFly() && m_creature->GetDistanceZ(pWho) > CREATURE_Z_ATTACK_RANGE)
-         //   return;
+        // Creatures that are immune to players cannot initiate combat against players.
+        if (m_creature->HasFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_IMMUNE_TO_PLAYER) && pWho->IsCharmerOrOwnerPlayerOrPlayerItself())
+            return;
 
         if (m_creature->IsHostileTo(pWho))
         {
