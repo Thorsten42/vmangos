@@ -1,6 +1,6 @@
 #include "scriptPCH.h"
 
-// Its spell and aura scripts are in upper_karazhan_halls_spells.cpp, in this module (trt A17, AM2).
+// Its spell and aura scripts are in upper_karazhan_halls_spells.cpp, in this module.
 
 namespace mod_upper_karazhan_halls
 {
@@ -23,6 +23,7 @@ enum
     NPC_DRAENEI_RIFTWALKER    = 59977,
     NPC_DRAENEI_NETHERWALKER  = 59978,
     NPC_SHADOW_LOST_DRAENEI   = 59979,
+    NPC_SANV_TASDAL           = 59981,
 };
 
 struct boss_sanv_tasdalAI : public ScriptedAI
@@ -76,6 +77,11 @@ struct boss_sanv_tasdalAI : public ScriptedAI
         m_riftPortals.clear();
     }
 
+    void JustDied(Unit* /*pKiller*/) override
+    {
+        DespawnRiftPortals();
+    }
+
     void UpdateAI(const uint32 uiDiff) override
     {
         if (!m_creature->SelectHostileTarget() || !m_creature->GetVictim())
@@ -85,7 +91,6 @@ struct boss_sanv_tasdalAI : public ScriptedAI
         {
             m_phase = 1;
             SummonRiftPortals();
-            m_creature->MonsterYell("DEBUG: Phase 2");
             return;
         }
 
@@ -96,7 +101,6 @@ struct boss_sanv_tasdalAI : public ScriptedAI
             m_riftFeedbackTimer = 60000;
             m_creature->InterruptNonMeleeSpells(false);
             m_creature->CastSpell(m_creature, SPELL_OPENING_THE_RIFT, false);
-            m_creature->MonsterYell("DEBUG: Phase 3");
             return;
         }
 
@@ -105,7 +109,6 @@ struct boss_sanv_tasdalAI : public ScriptedAI
             m_phase = 3;
             m_creature->CastSpell(m_creature, SPELL_LEADER_OF_THE_TRIBE, true);
             m_creature->CastSpell(m_creature, SPELL_ENRAGE, true);
-            m_creature->MonsterYell("DEBUG: Phase 4");
             return;
         }
 
@@ -224,6 +227,13 @@ struct npc_rift_portalAI : public ScriptedAI
 
     }
 
+    // Sanv Tas'dal's death takes the portals away, but a portal may still update in that tick: it calls no draenei
+    // once no living Sanv Tas'dal is near.
+    bool SanvAlive() const
+    {
+        return m_creature->FindNearestCreature(NPC_SANV_TASDAL, 300.0f, true) != nullptr;
+    }
+
     void UpdateAI(const uint32 uiDiff) override
     {
         if (m_riftLostDraeneiTimer <= uiDiff)
@@ -242,9 +252,10 @@ struct npc_rift_portalAI : public ScriptedAI
                     break;
             }
 
-            if (Creature* pSummon = m_creature->SummonCreature(entry, 0, 0, 0, 0, TEMPSUMMON_TIMED_OR_CORPSE_DESPAWN, 30000))
-                if (Player* pPlayer = pSummon->FindNearestHostilePlayer(50.0f))
-                    pSummon->AI()->AttackStart(pPlayer);
+            if (SanvAlive())
+                if (Creature* pSummon = m_creature->SummonCreature(entry, 0, 0, 0, 0, TEMPSUMMON_TIMED_OR_CORPSE_DESPAWN, 30000))
+                    if (Player* pPlayer = pSummon->FindNearestHostilePlayer(50.0f))
+                        pSummon->AI()->AttackStart(pPlayer);
 
             m_riftLostDraeneiTimer = 7000;
         }
@@ -264,9 +275,10 @@ struct npc_rift_portalAI : public ScriptedAI
                     break;
             }
 
-            if (Creature* pSummon = m_creature->SummonCreature(entry, 0, 0, 0, 0, TEMPSUMMON_TIMED_OR_CORPSE_DESPAWN, 30000))
-                if (Player* pPlayer = pSummon->FindNearestHostilePlayer(50.0f))
-                    pSummon->AI()->AttackStart(pPlayer);
+            if (SanvAlive())
+                if (Creature* pSummon = m_creature->SummonCreature(entry, 0, 0, 0, 0, TEMPSUMMON_TIMED_OR_CORPSE_DESPAWN, 30000))
+                    if (Player* pPlayer = pSummon->FindNearestHostilePlayer(50.0f))
+                        pSummon->AI()->AttackStart(pPlayer);
 
             m_riftDraeneiRiftguardTimer = urand(30000, 50000);
         }

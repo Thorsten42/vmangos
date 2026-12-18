@@ -1,6 +1,6 @@
 #include "scriptPCH.h"
 
-// Its spell and aura scripts are in upper_karazhan_halls_spells.cpp, in this module (trt A17, AM2).
+// Its spell and aura scripts are in upper_karazhan_halls_spells.cpp, in this module.
 
 namespace mod_upper_karazhan_halls
 {
@@ -24,19 +24,17 @@ struct boss_keeper_gnarlmoonAI : public ScriptedAI
 
     bool m_firstIntermission;
     bool m_secondIntermission;
-    uint32 m_deadOwlCount;
+    ObjectGuidSet m_intermissionOwls;
 
     void Reset() override
     {
         m_firstIntermission = false;
         m_secondIntermission = false;
-        m_deadOwlCount = 0;
+        m_intermissionOwls.clear();
     }
 
     void EnterCombat(Unit* pVictim) override
     {
-        m_creature->MonsterYell("DEBUG: Enter Combat");
-
         std::list<Player*> players;
         m_creature->GetAlivePlayerListInRange(m_creature, players, 100.0f);
 
@@ -52,36 +50,52 @@ struct boss_keeper_gnarlmoonAI : public ScriptedAI
 
     void BeginIntermission()
     {
-        m_creature->MonsterYell("DEBUG: Begin Intermission");
+        // Owls still up from the first intermission stay counted: it ends when none of his owls is left.
         m_creature->CastSpell(m_creature, SPELL_WORGEN_DIMENSION, true);
-        m_deadOwlCount = 0;
-        
+
         if (Creature* pOwl = m_creature->SummonCreature(NPC_BLUE_OWL, -11123.232f, -1849.593f, 165.766f, 5.375f, TEMPSUMMON_TIMED_OR_CORPSE_DESPAWN, 60000))
+        {
             pOwl->SetInCombatWithZone();
+            m_intermissionOwls.insert(pOwl->GetObjectGuid());
+        }
         if (Creature* pOwl = m_creature->SummonCreature(NPC_BLUE_OWL, -11094.944f, -1827.316f, 165.766f, 5.375f, TEMPSUMMON_TIMED_OR_CORPSE_DESPAWN, 60000))
+        {
             pOwl->SetInCombatWithZone();
+            m_intermissionOwls.insert(pOwl->GetObjectGuid());
+        }
         if (Creature* pOwl = m_creature->SummonCreature(NPC_RED_OWL, -11101.063f, -1877.609f, 165.766f, 2.194f, TEMPSUMMON_TIMED_OR_CORPSE_DESPAWN, 60000))
+        {
             pOwl->SetInCombatWithZone();
+            m_intermissionOwls.insert(pOwl->GetObjectGuid());
+        }
         if (Creature* pOwl = m_creature->SummonCreature(NPC_RED_OWL, -11073.061f, -1855.183f, 165.765f, 2.194f, TEMPSUMMON_TIMED_OR_CORPSE_DESPAWN, 60000))
+        {
             pOwl->SetInCombatWithZone();
+            m_intermissionOwls.insert(pOwl->GetObjectGuid());
+        }
 
     }
 
     void EndIntermission()
     {
-        m_creature->MonsterYell("DEBUG: End Intermission");
         m_creature->RemoveAurasDueToSpell(SPELL_WORGEN_DIMENSION);
+    }
+
+    // The intermission ends when no owl is left alive: one that dies and one that times out count alike.
+    void OwlGone(Creature* pSummon)
+    {
+        if (m_intermissionOwls.erase(pSummon->GetObjectGuid()) && m_intermissionOwls.empty())
+            EndIntermission();
     }
 
     void SummonedCreatureJustDied(Creature* pSummon) override
     {
-        if (pSummon->GetEntry() == NPC_BLUE_OWL || pSummon->GetEntry() == NPC_RED_OWL)
-        {
-            m_creature->MonsterYell("DEBUG: Owl Died");
+        OwlGone(pSummon);
+    }
 
-            if (++m_deadOwlCount >= 4)
-                EndIntermission();
-        }
+    void SummonedCreatureDespawn(Creature* pSummon) override
+    {
+        OwlGone(pSummon);
     }
 
     void UpdateAI(const uint32 uiDiff) override

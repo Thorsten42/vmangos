@@ -1,6 +1,6 @@
 #include "scriptPCH.h"
 
-// Its spell and aura scripts are in upper_karazhan_halls_spells.cpp, in this module (trt A17, AM2).
+// Its spell and aura scripts are in upper_karazhan_halls_spells.cpp, in this module.
 
 namespace mod_upper_karazhan_halls
 {
@@ -78,14 +78,19 @@ struct boss_incantagosAI : public ScriptedAI
     {
         m_creature->RemoveAurasDueToSpell(SPELL_DRACONIC_LEY_CHARGE);
 
+        // Phase 2 (under 40 %) is kept whatever the Ley-Seekers do.
         if (m_leyWatchers.empty())
         {
-            DoScriptText(SAY_PHASE_1, m_creature);
-            m_phase = 1;
+            if (m_phase < 2)
+            {
+                DoScriptText(SAY_PHASE_1, m_creature);
+                m_phase = 1;
+            }
             return;
         }
 
-        m_phase = 0;
+        if (m_phase < 2)
+            m_phase = 0;
         if (SpellAuraHolder* pAura = m_creature->AddAura(SPELL_DRACONIC_LEY_CHARGE))
             pAura->SetStackAmount(m_leyWatchers.size());
     }

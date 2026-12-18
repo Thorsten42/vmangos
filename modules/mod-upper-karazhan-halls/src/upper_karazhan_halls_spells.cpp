@@ -1,6 +1,5 @@
-// The Upper Karazhan Halls' spell and aura scripts, taken out of its seven boss files: a spell's hook,
-// not a creature's AI. They sat in the core under AM1 (trt A17); the module holds them since AM2,
-// Arcane Bomb (spell_arcane_bomb, from src/scripts/spells/spell_special.cpp) with them.
+// The Upper Karazhan Halls' spell and aura scripts: a spell's hook, not a creature's AI. Arcane Bomb (spell_arcane_bomb)
+// is here too.
 #include "scriptPCH.h"
 
 namespace mod_upper_karazhan_halls
@@ -52,28 +51,20 @@ struct spell_arcane_overload : public AuraScript
 // spell_special.cpp
 struct spell_arcane_bomb : public SpellScript
 {
-    // The core has no OnEffectDamageCalculate hook (Tortoise adds the distance bonus to the spell's calculated damage), so the school damage effect is
-    // skipped on the caster and the distance bonus is dealt as its own damage of the spell's school right before the effect's base damage.
-    bool OnEffectExecute(Spell* spell, SpellEffectIndex effIdx) const override
+    void OnEffectDamageCalculate(Spell* spell, SpellEffectIndex /*effIdx*/, float& damage) const override
     {
-        if (spell->m_spellInfo->Effect[effIdx] != SPELL_EFFECT_SCHOOL_DAMAGE)
-            return true;
-
         Unit* target = spell->GetUnitTarget();
         if (!target)
-            return true;
+            return;
 
         if (spell->m_casterUnit == target)
-            return false;
-
-        if (!spell->m_casterUnit)
-            return true;
+        {
+            damage = 0;
+            return;
+        }
 
         float const distance = spell->m_caster->GetDistance3dToCenter(target);
-        float const bonus = std::max(0.0f, std::min(7000.0f, 7000.0f - (distance - 1.0f) * 6900.0f / 99.0f));
-        if (bonus >= 1.0f)
-            spell->m_casterUnit->DealDamage(target, uint32(bonus), nullptr, SPELL_DIRECT_DAMAGE, spell->m_spellInfo->GetSpellSchoolMask(), spell->m_spellInfo, false, spell);
-        return true;
+        damage += std::max(0.0f, std::min(7000.0f, 7000.0f - (distance - 1.0f) * 6900.0f / 99.0f));
     }
 };
 
@@ -161,7 +152,7 @@ struct spell_flock_of_ravens : public SpellScript
             if (Creature* raven = spell->m_casterUnit->SummonCreature(spell->m_spellInfo->EffectMiscValue[effIdx], x, y, z, player->GetOrientation(), TEMPSUMMON_TIMED_OR_CORPSE_DESPAWN, 30000))
             {
                 // AttackStart adds no threat: with every player on the raven's list at 0 the next victim pick
-                // took another player within 60 ms (B271, a17h4c i2-20261021-123307). Its own player holds it.
+                // could take another player within 60 ms. Its own player holds it.
                 raven->AddThreat(player, 100000.0f);
                 raven->AI()->AttackStart(player);
             }

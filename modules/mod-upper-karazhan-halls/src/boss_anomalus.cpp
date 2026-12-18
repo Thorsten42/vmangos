@@ -1,6 +1,6 @@
 #include "scriptPCH.h"
 
-// Its spell and aura scripts are in upper_karazhan_halls_spells.cpp, in this module (trt A17, AM2).
+// Its spell and aura scripts are in upper_karazhan_halls_spells.cpp, in this module.
 
 namespace mod_upper_karazhan_halls
 {
