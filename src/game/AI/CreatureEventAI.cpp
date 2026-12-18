@@ -34,6 +34,7 @@
 #include "Utilities/Random.h"
 #include "Mcm/McmLab.h"
 #include "ServerTrace.h"
+#include "Mcm/McmHookCall.h"
 
 bool CreatureEventAIHolder::UpdateRepeatTimer(Creature* creature, uint32 repeatMin, uint32 repeatMax)
 {
@@ -864,14 +865,19 @@ void CreatureEventAI::AttackStart(Unit* pVictim)
         }
     }
 
-    if (hold == HOLD_SOFT && m_holdQuietMelee && m_bMeleeAttack)
+    // The attack itself is this class's own, not CreatureAI::AttackStart: no REACT_PASSIVE refusal (a passive creature that is asked attacks),
+    // and the chase keeps the script's distance and angle.
+    // COMBAT_HOLD 0x20 under the soft hold: no melee, so a new victim gets no attack-start and the swing state stays clear
+    bool const melee = m_bMeleeAttack && !(hold == HOLD_SOFT && m_holdQuietMelee);
+    if (m_creature->Attack(pVictim, melee))
     {
-        m_bMeleeAttack = false;
-        BasicAI::AttackStart(pVictim);
-        m_bMeleeAttack = true;
-        return;
+        m_creature->AddThreat(pVictim);
+        m_creature->SetInCombatWith(pVictim);
+        pVictim->SetInCombatWith(m_creature);
+
+        if (m_bCombatMovement)
+            m_creature->GetMotionMaster()->MoveChase(pVictim, m_AttackDistance, m_AttackAngle);
     }
-    BasicAI::AttackStart(pVictim);
 }
 
 void CreatureEventAI::Reset()
@@ -1169,10 +1175,10 @@ bool CreatureEventAI::AssistEscortPlayer(Unit* pWho)
     return false;
 }
 
+// The sight aggro is this class's own (the reference body), not BasicAI::MoveInLineOfSight.
 void CreatureEventAI::MoveInLineOfSight(Unit* pWho)
 {
-    // a hold in a fight picks no one up and fires no OOC_LOS rows
-    if (IsHoldBlindInCombat())
+    if (!pWho)
         return;
 
     if (m_creature->HasScriptEscort() && pWho->IsTargetableBy(m_creature) && pWho->IsInAccessablePlaceFor(m_creature) && AssistEscortPlayer(pWho))
@@ -1181,11 +1187,71 @@ void CreatureEventAI::MoveInLineOfSight(Unit* pWho)
     if (IsHeldAtControl())                                  // a charmed one aggroes no one by sight
         return;
 
-    // Check for OOC LOS Event
-    if (!m_creature->GetVictim() && !m_bEmptyList)
-        UpdateEventsOn_MoveInLineOfSight(pWho);
+    // a module may refuse the unit (the hardcore immunity), as BasicAI asks
+    if (McmHookWanted(MCM_HOOK_CREATURE_CAN_AGGRO))
+    {
+        McmHookCreatureCanAggro mcmHook;
+        McmHookInit(mcmHook, MCM_HOOK_CREATURE_CAN_AGGRO);
+        mcmHook.creature = m_creature;
+        mcmHook.target = pWho;
+        mcmHook.stage = 0;
+        McmFireHook(mcmHook);
+        if (mcmHook.result)
+            return;
+    }
 
-    BasicAI::MoveInLineOfSight(pWho);
+    // a stopped hold has no victim, so the out-of-combat branch below would fire EVENT_T_OOC_LOS and summon guards mid-fight;
+    // the creature is in combat and picks no one up (AttackStart is refused too).
+    // The same for a hidden or soft hold in combat whose victim is gone (IsHoldBlindInCombat).
+    if (IsHoldBlindInCombat())
+        return;
+
+    // Check for OOC LOS Event
+    if (!m_creature->GetVictim())
+    {
+        if (!m_bEmptyList)
+            UpdateEventsOn_MoveInLineOfSight(pWho);
+
+        if (m_bCanSummonGuards && pWho->IsPlayer() && m_creature->IsWithinDistInMap(pWho, m_creature->GetDetectionRange()) &&
+            m_creature->IsHostileTo(pWho) && pWho->IsTargetableBy(m_creature) && m_creature->IsWithinLOSInMap(pWho))
+        {
+            SummonGuard(pWho);
+        }
+    }
+
+    if (m_creature->IsNeutralToAll())
+        return;
+
+    // (the reference returns here for a creature with no sight aggro, SCRIPT_COMMAND_SET_DETECTION datalong3 1; this core has no such state)
+
+    // Check this now to prevent calling expensive functions (IsInAccessablePlaceFor / IsWithinLOSInMap)
+    if (m_creature->GetVictim() && !m_creature->GetMap()->IsDungeon())
+        return;
+
+    // (the reference skips the height test for a creature set to sight aggro without height; this core has no such state)
+    if (!m_creature->CanFly() && m_creature->GetDistanceZ(pWho) > CREATURE_Z_ATTACK_RANGE)
+        return;
+
+    if (m_creature->CanInitiateAttack() && pWho->IsTargetableBy(m_creature))
+    {
+        float const attackRadius = m_creature->GetAttackDistance(pWho);
+        if (m_creature->IsWithinDistInMap(pWho, attackRadius, true, SizeFactor::None) && m_creature->IsHostileTo(pWho))
+        {
+            if (!m_creature->GetVictim())
+            {
+                if (m_creature->IsWithinLOSInMap(pWho) && pWho->IsInAccessablePlaceFor(m_creature))
+                    AttackStart(pWho);
+            }
+            else if (m_creature->GetMap()->IsDungeon())
+            {
+                if (m_creature->IsWithinLOSInMap(pWho) && pWho->IsInAccessablePlaceFor(m_creature) && !RefusesByAttackFilter(pWho))
+                {
+                    m_creature->AddThreat(pWho);
+                    pWho->SetInCombatWith(m_creature);
+                }
+            }
+        }
+    }
 }
 
 void CreatureEventAI::UpdateEventsOn_MoveInLineOfSight(Unit* pWho)

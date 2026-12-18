@@ -501,8 +501,8 @@ class CreatureEventAI : public BasicAI
         //Variables used by Events themselves
         typedef std::vector<CreatureEventAIHolder> CreatureEventAIList;
         CreatureEventAIList m_CreatureEventAIList;          //Holder for events (stores enabled, time, and eventid)
-        float  m_AttackDistance = 0.0f;                     // Distance to attack from (not used by this core)
-        float  m_AttackAngle = 0.0f;                        // Angle of attack (not used by this core)
+        float  m_AttackDistance = 0.0f;                     // Distance to attack from (the chase of AttackStart)
+        float  m_AttackAngle = 0.0f;                        // Angle of attack (the chase of AttackStart)
         bool m_bKeepOocHold = false;                        // set around the Reset of JustReachedHome: an EFLAG_TIMER_OOC_HOLD timer keeps its wait
         bool m_bFightSinceSpawn = false;                    // a fight has begun since the spawn, respawn or death: an EFLAG_TIMER_COMBAT_KEEP timer keeps its wait from now on
         bool m_bEvadeIdle = false;                          // the creature has an EVENT_T_EVADE row with EFLAG_EVADE_IDLE
