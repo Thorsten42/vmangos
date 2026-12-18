@@ -115,6 +115,7 @@ struct npc_niby_the_almightyAI : public ScriptedAI
 {
     npc_niby_the_almightyAI(Creature* pCreature) : ScriptedAI(pCreature)
     {
+        m_bEventStarted = false;
         Reset();
     }
 
@@ -125,9 +126,18 @@ struct npc_niby_the_almightyAI : public ScriptedAI
 
     void Reset() override
     {
+        // An evade during the show leaves it running: it ends as it always
+        // does, at home with his quest giver flag back.
+        if (m_bEventStarted)
+            return;
+
         m_uiSummonTimer = 500;
         m_uiSpeech = 0;
+    }
 
+    // A death ends the show: he respawns with his own flags and a fresh Reset.
+    void JustDied(Unit* /*pKiller*/) override
+    {
         m_bEventStarted = false;
     }
 
@@ -569,12 +579,13 @@ struct npc_areiAI : public npc_escortAI
             switch (dialogueStep)
             {
                 case 1:
-                    if (DoCastSpellIfCan(m_creature->GetVictim(), SPELL_WITHER_STRIKE) == CAST_OK)
-                    {
-                        if (Player* pPlayer = GetPlayerForEscort())
-                            DoScriptText(SAY_ASHENVALE, m_creature, pPlayer);
-                        m_dialogueTimer = 3000;
-                    }
+                    // The last summon is gone, so she has no victim most of the time:
+                    // the line does not wait on the cast. The next line follows at the
+                    // next update, so the dialogue ends before her last point's wait runs out.
+                    if (Unit* pVictim = m_creature->GetVictim())
+                        DoCastSpellIfCan(pVictim, SPELL_WITHER_STRIKE);
+                    if (Player* pPlayer = GetPlayerForEscort())
+                        DoScriptText(SAY_ASHENVALE, m_creature, pPlayer);
                     break;
                 case 2:
                     DoScriptText(SAY_TRANSFORM, m_creature);
@@ -616,14 +627,27 @@ struct npc_areiAI : public npc_escortAI
         }
     }
 
+    // A summon that dies or despawns alive (its 60 s out of a fight) is gone.
+    // Each counts once: a dead summon also despawns later.
+    void SummonGone(Creature* pSummoned)
+    {
+        ObjectGuid guid = pSummoned->GetObjectGuid();
+        if (std::find(m_lSummonsGuids.begin(), m_lSummonsGuids.end(), guid) == m_lSummonsGuids.end())
+            return;
+
+        m_lSummonsGuids.remove(guid);
+        if (m_lSummonsGuids.empty())
+            dialogueStep = 1;
+    }
+
     void SummonedCreatureJustDied(Creature* pSummoned) override
     {
-        if (pSummoned->GetEntry() == NPC_IRONTREE_STOMPER || pSummoned->GetEntry() == NPC_IRONTREE_WANDERER)
-        {
-            m_lSummonsGuids.remove(pSummoned->GetObjectGuid());
-            if (m_lSummonsGuids.empty())
-                dialogueStep = 1;
-        }
+        SummonGone(pSummoned);
+    }
+
+    void SummonedCreatureDespawn(Creature* pSummoned) override
+    {
+        SummonGone(pSummoned);
     }
 
     void WaypointReached(uint32 uiPointId) override
@@ -753,13 +777,13 @@ public:
         if (GameObject* cleansed = me->SummonGameObject(cleansedEntry, me->GetPositionX(), me->GetPositionY(), me->GetPositionZ(), 0.0, 0.0, 0.0, 0.0, 0.0, CLEANSED_PLANT_RESPAWN_TIMER))
         {
             cleansedGuid = cleansed->GetObjectGuid();
-            cleansed->SetSpawnedByDefault(true);
         }
 
         if (const GameObjectData* data = me->GetGOData())
             me->SetRespawnDelay(data->ComputeRespawnDelay(data->GetRandomRespawnTime()));
 
         me->Despawn();
+        me->SaveRespawnTime();
         me->DestroyForNearbyPlayers();
     }
 };
