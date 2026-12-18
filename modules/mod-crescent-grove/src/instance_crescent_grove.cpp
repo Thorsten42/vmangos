@@ -26,7 +26,8 @@ struct instance_crescent_grove : public ScriptedInstance
 
     void OnCreatureEnterCombat(Creature* pCreature) override
     {
-        if (pCreature->IsAlive() && !pCreature->IsInCombat())
+        // The core flags the creature in combat before this hook runs, so an IsInCombat() test here would never let the zone pull through.
+        if (pCreature->IsAlive())
             pCreature->SetInCombatWithZone();
 
         switch (pCreature->GetEntry())
