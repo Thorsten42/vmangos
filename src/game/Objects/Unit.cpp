@@ -1053,6 +1053,15 @@ uint32 Unit::DealDamage(Unit* pVictim, uint32 damage, CleanDamage const* cleanDa
 
 void Unit::Kill(Unit* pVictim, SpellEntry const* spellProto, bool durabilityLoss)
 {
+    // Prevent killing a unit twice (and giving the reward twice). The twin emperors (15275, 15276) are the exception:
+    // one twin has to die from a script because they share a pool, and the script stops here when its health is 0 and it is not dead.
+    if (!pVictim->GetHealth() && (pVictim->GetEntry() != 15275 && pVictim->GetEntry() != 15276))
+        return;
+
+    // Prevent killing Spirit of Redemption twice
+    if (pVictim->HasAura(27827))
+        return;
+
     // find player: owner of controlled `this` or `this` itself maybe
     // for loot will be sued only if pGroupTap == nullptr
     Player* pPlayerTap = GetCharmerOrOwnerPlayerOrPlayerItself();
@@ -1063,7 +1072,8 @@ void Unit::Kill(Unit* pVictim, SpellEntry const* spellProto, bool durabilityLoss
     // in creature kill case group/player tap stored for pCreatureVictim
     if (pCreatureVictim)
     {
-        bool tapAllowed = pCreatureVictim->IsLootAllowedDueToDamageOrigin();
+        // in a dungeon the tap is kept whatever the damage origin was
+        bool tapAllowed = pCreatureVictim->IsLootAllowedDueToDamageOrigin() || pCreatureVictim->GetMap()->IsDungeon();
         // MCM: a module may decide the tap by the damage origin (MCM_HOOK_CREATURE_KILL_TAP, Mcm/McmHooks.h)
         if (McmHookWanted(MCM_HOOK_CREATURE_KILL_TAP))
         {
@@ -1344,6 +1354,8 @@ void Unit::Kill(Unit* pVictim, SpellEntry const* spellProto, bool durabilityLoss
 
         if (pCreatureVictim->AI())
             pCreatureVictim->AI()->JustDied(this);
+
+        pCreatureVictim->HealthLinkOnDeath(this);           // drops the link; DEATH_KILLS kills the other side
 
         if (CreatureGroup* group = pCreatureVictim->GetCreatureGroup())
             group->OnMemberDied(pCreatureVictim);
@@ -4683,6 +4695,10 @@ bool Unit::Attack(Unit* victim, bool meleeAttack)
     if (IsPlayer() && IsMounted())
         return false;
 
+    // a creature that does not acquire targets does not attack
+    if (IsCreature() && !static_cast<Creature*>(this)->CanHaveTarget())
+        return false;
+
     // nobody can attack GM in GM-mode
     if (victim->IsPlayer())
     {
@@ -4726,6 +4742,8 @@ bool Unit::Attack(Unit* victim, bool meleeAttack)
 
     m_attacking = victim;
     m_attacking->_addAttacker(this);
+
+    UpdateCasterChaseHysteresis(victim);    // the far-distance hysteresis, set before the AI makes the chase
 
     if (Creature* pCreature = ToCreature()) // && !((Creature*)this)->GetLinkGroup())
     {
@@ -11430,6 +11448,39 @@ Unit* Unit::SelectNearestTarget(float dist) const
     cell.Visit(p, grid_unit_searcher, *GetMap(), *this, dist);
 
     return target;
+}
+
+// SCRIPT_COMMAND_SET_COMBAT_GEOMETRY mode 0. With no far distance this is SetCasterChaseDistance(near); with one, the chase distance itself is
+// chosen by UpdateCasterChaseHysteresis at each attack start, and starts out as the near one.
+void Unit::SetCasterChaseHysteresis(float nearDist, float farDist)
+{
+    std::uint32_t nearBits, farBits;
+    std::memcpy(&nearBits, &nearDist, sizeof(nearBits));
+    std::memcpy(&farBits, &farDist, sizeof(farBits));
+    m_mcmReserved[0] = std::uint64_t(nearBits) | (std::uint64_t(farBits) << 32);
+    m_casterChaseDistance = nearDist;
+}
+
+// A victim within the near distance makes the chase distance the far one (no new chase until the victim is beyond it), a victim beyond the far one
+// makes it the near one (the caster closes in), anything between leaves it as it was. Called where the victim is set (Unit::Attack).
+void Unit::UpdateCasterChaseHysteresis(Unit* victim)
+{
+    if (!m_mcmReserved[0] || !victim)
+        return;
+
+    std::uint32_t const nearBits = std::uint32_t(m_mcmReserved[0]);
+    std::uint32_t const farBits = std::uint32_t(m_mcmReserved[0] >> 32);
+    float nearDist, farDist;
+    std::memcpy(&nearDist, &nearBits, sizeof(nearDist));
+    std::memcpy(&farDist, &farBits, sizeof(farDist));
+    if (!(farDist > 0.0f))
+        return;
+
+    float const dist = GetDistance3dToCenter(victim);
+    if (dist <= nearDist)
+        m_casterChaseDistance = farDist;
+    else if (dist > farDist)
+        m_casterChaseDistance = nearDist;
 }
 
 float Unit::GetMaxChaseDistance(Unit const* victim) const

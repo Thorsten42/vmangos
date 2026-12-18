@@ -307,11 +307,128 @@ void Creature::AddToWorld()
         m_zoneScript->OnCreatureCreate(this);
 }
 
+// The shared health of a script's link: the fraction is of the other's max health, x = uint32(d / maxA * maxB).
+Creature* Creature::GetHealthLinked() const
+{
+    if (!HasHealthLink())
+        return nullptr;
+    Map* pMap = FindMap();
+    return pMap ? pMap->GetCreature(ObjectGuid(m_mcmReserved[3])) : nullptr;
+}
+
+// Drops both sides: this one's and, when it still points here, the other's.
+void Creature::ClearHealthLink()
+{
+    if (!HasHealthLink())
+        return;
+
+    Creature* pOther = GetHealthLinked();
+    m_mcmReserved[3] = 0;
+    m_mcmReserved[0] &= ~std::uint64_t(0x3E0);
+
+    if (pOther && pOther->m_mcmReserved[3] == GetObjectGuid().GetRawValue())
+    {
+        pOther->m_mcmReserved[3] = 0;
+        pOther->m_mcmReserved[0] &= ~std::uint64_t(0x3E0);
+    }
+}
+
+// A hit of `damage` on this side, as DamageTaken sees it (before any health clamp).
+void Creature::HealthLinkOnDamage(uint32 damage)
+{
+    if (!HasHealthLink() || !IsAlive())
+        return;
+
+    Creature* pOther = GetHealthLinked();
+    if (!pOther)
+    {
+        ClearHealthLink();                                  // the other side is gone
+        return;
+    }
+    if (!pOther->IsAlive())
+        return;
+
+    uint32 const flags = GetHealthLinkFlags();
+
+    // A lethal hit on one side leaves the other at 1 health, instead of sharing
+    if ((flags & HEALTH_LINK_LETHAL_TO_ONE) && damage >= GetHealth())
+    {
+        pOther->SetHealth(1);
+        return;
+    }
+
+    if (!(flags & HEALTH_LINK_SHARE_DAMAGE))
+        return;
+
+    uint32 const maxHere = GetMaxHealth();
+    if (!maxHere)
+        return;
+
+    uint32 const share = uint32(float(damage) / float(maxHere) * float(pOther->GetMaxHealth()));
+    uint32 const health = pOther->GetHealth();
+
+    // min(x, health - 1) with the floor of 1, or min(x, health), which can leave 0 health without a death
+    uint32 loss;
+    if (flags & HEALTH_LINK_FLOOR_ONE)
+        loss = health > 1 ? std::min(share, health - 1) : 0;
+    else
+        loss = std::min(share, health);
+
+    pOther->SetHealth(health - loss);
+    // the floored form counts the clamped loss, the other the full share
+    pOther->CountDamageTaken((flags & HEALTH_LINK_FLOOR_ONE) ? loss : share, true);
+}
+
+// A heal of `amount` on this side, as HealedBy sees it: the other side gets its fraction, capped at its max health.
+void Creature::HealthLinkOnHeal(uint32 amount)
+{
+    if (!HasHealthLink() || !(GetHealthLinkFlags() & HEALTH_LINK_SHARE_HEAL) || !IsAlive())
+        return;
+
+    Creature* pOther = GetHealthLinked();
+    if (!pOther)
+    {
+        ClearHealthLink();
+        return;
+    }
+    if (!pOther->IsAlive())
+        return;
+
+    uint32 const maxHere = GetMaxHealth();
+    if (!maxHere)
+        return;
+
+    uint32 const maxOther = pOther->GetMaxHealth();
+    uint32 const share = uint32(float(amount) / float(maxHere) * float(maxOther));
+    pOther->SetHealth(std::min<uint64>(uint64(pOther->GetHealth()) + share, maxOther));
+}
+
+// This side has died (after its JustDied): the link is dropped at the first death, so the second death kills nothing. With DEATH_KILLS the killer kills the other.
+void Creature::HealthLinkOnDeath(Unit* killer)
+{
+    if (!HasHealthLink())
+        return;
+
+    Creature* pOther = GetHealthLinked();
+    uint32 const flags = GetHealthLinkFlags();
+    ClearHealthLink();
+
+    if (!pOther || !(flags & HEALTH_LINK_DEATH_KILLS) || !pOther->IsAlive())
+        return;
+
+    // Unit::Kill does nothing for a victim at 0 health that is not dead
+    if (!pOther->GetHealth())
+        pOther->SetHealth(1);
+
+    (killer ? killer : static_cast<Unit*>(this))->Kill(pOther, nullptr);
+}
+
 void Creature::RemoveFromWorld()
 {
     // Remove the creature from the accessor
     if (IsInWorld())
     {
+        ClearHealthLink();                                  // a despawned side links nothing
         if (ServerTrace::On())
             ServerTrace::Despawn(this);                     // a boss that leaves the map ends its pull
         if (GetUInt32Value(UNIT_CREATED_BY_SPELL))
@@ -2277,6 +2394,8 @@ void Creature::SetDeathState(DeathState s)
         ServerTrace::Died(this);
 
     // what a script set does not outlive the creature's life
+    if (s == JUST_ALIVED)
+        ClearHealthLink();                                  // a new life starts unlinked
     if (s == JUST_DIED)
         SetScriptEscort(ObjectGuid());
     if (s == JUST_DIED || s == JUST_ALIVED)
@@ -3697,6 +3816,9 @@ void Creature::RemoveAurasAtReset()
 
 void Creature::OnLeaveCombat()
 {
+    if (IsAlive())
+        ClearHealthLink();                                  // evade drops the link (a death does it in HealthLinkOnDeath)
+
     UpdateCombatState(false);
     UpdateCombatWithZoneState(false);
 

@@ -1032,6 +1032,11 @@ int32 SpellCaster::DealHeal(Unit* pVictim, uint32 addhealth, SpellEntry const* s
     if (pVictim->AI() && pUnit)
         pVictim->AI()->HealedBy(pUnit, addhealth);
 
+    // the linked side gets its share of the heal as the AI left it
+    if (Creature* pVictimCreature = pVictim->ToCreature())
+        if (pVictimCreature->HasHealthLink())
+            pVictimCreature->HealthLinkOnHeal(addhealth);
+
     if (pUnit)
     {
         ScriptRegistry<UnitScript>::ForEachEnabledHook(UNITHOOK_ON_HEAL, [&](UnitScript* script)
@@ -1804,8 +1809,14 @@ void SpellCaster::DealDamageMods(Unit* victim, uint32& damage, uint32* absorb)
 
     //Script Event damage taken
     if (Creature* pCreature = victim->ToCreature())
+    {
         if (pCreature->AI() && pUnit)
             pCreature->AI()->DamageTaken(pUnit, damage);
+
+        // the linked side takes its share of the hit as the AI left it; a unit's hit only (a trap or a gameobject shares nothing)
+        if (pUnit && pCreature->HasHealthLink())
+            pCreature->HealthLinkOnDamage(damage);
+    }
 
     if (absorb && originalDamage > damage)
         *absorb += (originalDamage - damage);

@@ -1448,6 +1448,10 @@ class Unit : public SpellCaster
         float GetMaxChaseDistance(Unit const* target) const;
         bool HasDistanceCasterMovement() const { return (m_casterChaseDistance > 0.0f); }
         void SetCasterChaseDistance(float dist) { m_casterChaseDistance = dist; }
+        // SCRIPT_COMMAND_SET_COMBAT_GEOMETRY mode 0: near (the chase closes in to it) and far (0 = none) distance. The two floats live in the first spare word
+        // of the reserved block. With a far distance the live chase distance is chosen at each attack start / victim change by UpdateCasterChaseHysteresis.
+        void SetCasterChaseHysteresis(float nearDist, float farDist);
+        void UpdateCasterChaseHysteresis(Unit* victim);
 
         Movement::MoveSpline* movespline;
         // Serialize access to the movespline to prevent thread race conditions in async

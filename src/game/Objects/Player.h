@@ -342,6 +342,7 @@ enum PlayerFlags
     PLAYER_FLAGS_PARTIAL_PLAY_TIME      = 0x00001000,       // played long time
     PLAYER_FLAGS_NO_PLAY_TIME           = 0x00002000,       // played too long time
 #endif
+    PLAYER_FLAGS_SANCTUARY              = 0x00010000,       // player entered sanctuary (set by scripts only)
 };
 
 enum PlayerBytesOffsets
