@@ -185,15 +185,15 @@ bool npc_janela_stouthammer::GossipHello(Player* player, Creature* creature)
         return false;
     }
 
+    if (creature->IsQuestGiver())
+    {
+        player->PrepareQuestMenu(creature->GetObjectGuid());
+    }
+
     if (trigger->EventState() == Silithus::EventState::FINISHED)
     {
         player->PlayerTalkClass->SendGossipMenu(GOSSIP_TEXT_THANKS_FOR_ASSIST, creature->GetGUID());
         return true;
-    }
-
-    if (creature->IsQuestGiver())
-    {
-        player->PrepareQuestMenu(creature->GetObjectGuid());
     }
 
     if (player->GetQuestStatus(Silithus::Quests::QUEST_FIELD_DUTY))
