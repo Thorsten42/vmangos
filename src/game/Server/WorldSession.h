@@ -272,6 +272,12 @@ class WorldSession
 
         // Is the user engaged in a log out process?
         bool IsLogingOut() const { return m_logoutTime || m_playerLogout; }
+        bool isLogingOut() const { return IsLogingOut(); }
+
+        // A headless session has no socket and is driven by a module; a network session has a socket.
+        bool IsHeadless() const { return m_headless; }
+        bool HasNetworkTransport() const { return !m_headless && m_socket != nullptr; }
+        void MarkHeadless() { m_headless = true; }
 
         // Engage the logout process for the user
         void LogoutRequest(time_t requestTime)
@@ -891,6 +897,7 @@ class WorldSession
         bool m_inQueue;                                     // session wait in auth.queue
         bool m_playerLoading;                               // code processed in LoginPlayer
         bool m_playerLogout;                                // code processed in LogoutPlayer
+        bool m_headless = false;                            // driven by a module, no socket
         bool m_playerRecentlyLogout;
         bool m_playerSave;
         uint32 m_exhaustionState;

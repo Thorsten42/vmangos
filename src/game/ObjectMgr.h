@@ -658,6 +658,14 @@ class ObjectMgr
         // They live apart from the loaded ones, which the maps read without a lock.
         uint32 AddRuntimeGameObjectTemplate(std::unique_ptr<GameObjectInfo> pInfo);
         GameObjectInfo const* GetRuntimeGameObjectTemplate(uint32 id) const;
+        uint32 GetMaxGameObjectInfoEntry() const
+        {
+            uint32 maxEntry = 0;
+            for (auto const& itr : m_gameObjectInfoMap)
+                if (itr.first > maxEntry)
+                    maxEntry = itr.first;
+            return maxEntry;
+        }
         GameObjectInfoMap const& GetGameObjectInfoMap() const
         {
             return m_gameObjectInfoMap;

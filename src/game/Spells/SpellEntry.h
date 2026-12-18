@@ -1252,6 +1252,8 @@ class SpellEntry
         int32 GetMaxDuration() const;
         int32 CalculateDuration(WorldObject const* caster = nullptr, Unit const* target = nullptr, AuraScript* auraScript = nullptr) const;
         uint32 GetCastTime(SpellCaster const* caster, Spell* spell = nullptr) const;
+        uint32 GetCastTime(WorldObject const* caster, Spell* spell = nullptr) const;
+        uint32 GetCastTime(std::nullptr_t, Spell* spell = nullptr) const { return GetCastTime(static_cast<SpellCaster const*>(nullptr), spell); }
         uint32 GetCastTimeForBonus(DamageEffectType damagetype) const;
         uint16 GetAuraMaxTicks() const;
         uint32 GetRank() const;

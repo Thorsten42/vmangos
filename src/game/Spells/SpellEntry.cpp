@@ -454,6 +454,11 @@ WeaponAttackType SpellEntry::GetWeaponAttackType() const
     }
 }
 
+uint32 SpellEntry::GetCastTime(WorldObject const* caster, Spell* spell) const
+{
+    return GetCastTime(caster ? caster->ToSpellCaster() : nullptr, spell);
+}
+
 uint32 SpellEntry::GetCastTime(SpellCaster const* caster, Spell* spell) const
 {
     if (spell)

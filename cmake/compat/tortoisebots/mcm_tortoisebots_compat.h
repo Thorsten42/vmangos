@@ -49,6 +49,14 @@
 #define SPELL_ATTR_ON_NEXT_SWING_2              SPELL_ATTR_ON_NEXT_SWING
 #define SPELL_ATTR_EX2_AUTOREPEAT_FLAG          SPELL_ATTR_EX2_AUTO_REPEAT
 
+// ---- role names of the module's group-finder vocabulary, on top of the core's role enums ----
+typedef LfgRoles        ClassRoles;
+typedef LfgRolePriority RolesPriority;
+constexpr LfgRoles LFG_ROLE_NONE   = PLAYER_ROLE_NONE;
+constexpr LfgRoles LFG_ROLE_TANK   = PLAYER_ROLE_TANK;
+constexpr LfgRoles LFG_ROLE_HEALER = PLAYER_ROLE_HEALER;
+constexpr LfgRoles LFG_ROLE_DPS    = PLAYER_ROLE_DAMAGE;
+
 // ---- names the module's own shim defines for itself, while the core already owns them.
 // The core headers above are already read, so only the module's later text is renamed;
 // the module's definitions then sit beside the core's instead of redefining them.
