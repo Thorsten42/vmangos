@@ -9286,6 +9286,25 @@ void Unit::ProcSkillsAndReactives(bool isVictim, Unit* pTarget, uint32 procFlag,
             }
             else //For attacker
             {
+                // Kill Command on critting victim
+                if ((procExtra & PROC_EX_CRITICAL_HIT) && pTarget)
+                {
+                    if (IsPlayer() && GetClass() == CLASS_HUNTER)
+                    {
+                        ModifyAuraState(AURA_STATE_CRIT, true);
+                        StartReactiveTimer(REACTIVE_CRIT, pTarget->GetObjectGuid());
+                    }
+                    // the hunter's pet critically hit
+                    else if (Unit* owner = GetOwner())
+                    {
+                        if (owner->IsPlayer() && owner->GetClass() == CLASS_HUNTER)
+                        {
+                            owner->ModifyAuraState(AURA_STATE_PET_CRIT, true);
+                            owner->StartReactiveTimer(REACTIVE_PET_CRIT, pTarget->GetObjectGuid());
+                        }
+                    }
+                }
+
                 // Overpower on victim dodge
                 if (procExtra & PROC_EX_DODGE && IsPlayer() && GetClass() == CLASS_WARRIOR)
                 {
@@ -9928,7 +9947,16 @@ void Unit::UpdateReactives(uint32 p_time)
                     if (HasAuraState(AURA_STATE_BERSERKING))
                         ModifyAuraState(AURA_STATE_BERSERKING, false);
                     break;
+#else
+                case REACTIVE_CRIT:
+                    if (GetClass() == CLASS_HUNTER && HasAuraState(AURA_STATE_CRIT))
+                        ModifyAuraState(AURA_STATE_CRIT, false);
+                    break;
 #endif
+                case REACTIVE_PET_CRIT:
+                    if (GetClass() == CLASS_HUNTER && HasAuraState(AURA_STATE_PET_CRIT))
+                        ModifyAuraState(AURA_STATE_PET_CRIT, false);
+                    break;
                 case REACTIVE_DEFENSE:
                     if (HasAuraState(AURA_STATE_DEFENSE))
                         ModifyAuraState(AURA_STATE_DEFENSE, false);

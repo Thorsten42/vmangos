@@ -760,7 +760,9 @@ enum ReactiveType
     //REACTIVE_HUNTER_CRIT  = 4,
     REACTIVE_ROGUE_DODGE = 4,                               // the unused slot 4: the attacker's target dodged; nothing in the core starts it,
                                                             // a module does (with AURA_STATE_TARGET_DODGED); its end clears that aura state
-    REACTIVE_OVERPOWER = 5
+    REACTIVE_OVERPOWER = 5,
+    REACTIVE_PET_CRIT = 0                                   // the caster's pet critically hit: stored in the otherwise unused slot 0 so the
+                                                            // reactive arrays keep their size (MAX_REACTIVE stays 6)
 };
 
 #define MAX_REACTIVE 6
