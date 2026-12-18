@@ -508,6 +508,7 @@ enum SelectFlags
     SELECT_FLAG_NOT_PLAYER          = 0x800,
     SELECT_FLAG_POWER_NOT_MANA      = 0x1000,               // Used in some dungeon encounters
     SELECT_FLAG_NO_PET              = 0x2000,
+    SELECT_FLAG_PLAIN_DISTANCE      = 0x4000,               // ATTACKING_TARGET_FARTHEST only: the plain distance orders the pick and no dead / flag / friendly test applies; the other flags still do
 };
 
 #define MAX_SELECT_FLAG_MASK (SELECT_FLAG_IN_LOS | SELECT_FLAG_PLAYER | SELECT_FLAG_POWER_MANA | SELECT_FLAG_POWER_RAGE | SELECT_FLAG_POWER_ENERGY | SELECT_FLAG_IN_MELEE_RANGE | SELECT_FLAG_NOT_IN_MELEE_RANGE | SELECT_FLAG_NO_TOTEM | SELECT_FLAG_PLAYER_NOT_GM | SELECT_FLAG_PET | SELECT_FLAG_NOT_PLAYER | SELECT_FLAG_POWER_NOT_MANA | SELECT_FLAG_NO_PET)

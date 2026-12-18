@@ -3040,6 +3040,9 @@ bool Creature::MeetsSelectAttackingRequirement(Unit const* pTarget, SpellEntry c
         if ((selectFlags & SELECT_FLAG_NO_TOTEM) && pTarget->ToCreature() && pTarget->ToCreature()->IsTotem())
             return false;
 
+        if ((selectFlags & SELECT_FLAG_NO_PET) && pTarget->ToCreature() && pTarget->ToCreature()->IsPet())
+            return false;
+
         if ((selectFlags & SELECT_FLAG_POWER_MANA) && pTarget->GetPowerType() != POWER_MANA)
             return false;
 
@@ -3070,6 +3073,10 @@ bool Creature::MeetsSelectAttackingRequirement(Unit const* pTarget, SpellEntry c
         if ((selectFlags & SELECT_FLAG_NOT_PLAYER) && pTarget->GetTypeId() == TYPEID_PLAYER)
             return false;
     }
+
+    // the pick by plain distance leaves the unit's own state out
+    if (selectFlags & SELECT_FLAG_PLAIN_DISTANCE)
+        return true;
 
     // It makes more sense to check IsValidAttackTarget, but will break Kel'Thuzad script.
     // He is immune to players in first phase, but picks random targets from threat list for summons to attack.
@@ -3279,7 +3286,7 @@ Unit* Creature::SelectAttackingTarget(AttackingTarget target, uint32 position, S
                 pTarget = (*itr)->getTarget();
                 if (pTarget && MeetsSelectAttackingRequirement(pTarget, pSpellInfo, selectFlags))
                 {
-                    combatDistance = GetCombatDistance(pTarget);
+                    combatDistance = (selectFlags & SELECT_FLAG_PLAIN_DISTANCE) ? GetDistance(pTarget) : GetCombatDistance(pTarget);
                     if (combatDistance > distance)
                     {
                         distance = combatDistance;
