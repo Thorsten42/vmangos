@@ -17,13 +17,20 @@
 /* ScriptData
 SDName: Desolace
 SD%Complete: 100
-SDComment: Quest support: 5381
+SDComment: Quest support: 1440, 5381, 5821, 5943, 6027, 6132 (and 6134 through the Ghost-o-Plasm magnet)
 SDCategory: Desolace
 EndScriptData */
 
 /* ContentData
 go_hand_of_iruxos_crystal
-
+npc_melizza_brimbuzzle
+npc_dalinda_malem
+go_serpent_statue
+go_ghost_magnet
+npc_magrami_spetre
+npc_cork_gizelton
+npc_rigger_gizelton
+npc_caravan_vendor
 EndContentData */
 
 #include "scriptPCH.h"
@@ -39,15 +46,74 @@ namespace mod_zone_desolace
 
 enum
 {
-    DEMON_SPIRIT  = 11876
+    DEMON_SPIRIT        = 11876,
+    QUEST_HAND_OF_IRUXOS = 5381
 };
+
+// The crystal is in use while its spirit lives: one spirit at a time, and only for a player who still needs 5381.
+struct go_hand_of_iruxos_crystalAI : public GameObjectAI
+{
+    go_hand_of_iruxos_crystalAI(GameObject* pGo) : GameObjectAI(pGo)
+    {
+        m_uiSpiritGuid = 0;
+        m_uiCheckTimer = 0;
+    }
+
+    uint64 m_uiSpiritGuid;
+    uint32 m_uiCheckTimer;
+
+    bool IsInUse() const
+    {
+        return me->HasFlag(GAMEOBJECT_FLAGS, GO_FLAG_IN_USE);
+    }
+
+    void SetInUse(Creature* pSpirit)
+    {
+        m_uiSpiritGuid = pSpirit->GetGUID();
+        m_uiCheckTimer = 1000;
+        me->SetFlag(GAMEOBJECT_FLAGS, GO_FLAG_IN_USE);
+    }
+
+    void UpdateAI(uint32 const uiDiff) override
+    {
+        if (!m_uiSpiritGuid)
+            return;
+
+        if (m_uiCheckTimer > uiDiff)
+        {
+            m_uiCheckTimer -= uiDiff;
+            return;
+        }
+        m_uiCheckTimer = 1000;
+
+        // free again once the spirit is dead or gone (killed, or despawned out of combat)
+        Creature* pSpirit = me->GetMap()->GetCreature(m_uiSpiritGuid);
+        if (pSpirit && pSpirit->IsAlive())
+            return;
+
+        m_uiSpiritGuid = 0;
+        me->RemoveFlag(GAMEOBJECT_FLAGS, GO_FLAG_IN_USE);
+    }
+};
+
+GameObjectAI* GetAI_go_hand_of_iruxos_crystal(GameObject* pGo)
+{
+    return new go_hand_of_iruxos_crystalAI(pGo);
+}
 
 bool GOHello_go_hand_of_iruxos_crystal(Player* pPlayer, GameObject* pGO)
 {
-    if (pGO->GetGoType() == GAMEOBJECT_TYPE_GOOBER)
+    go_hand_of_iruxos_crystalAI* pCrystalAI = dynamic_cast<go_hand_of_iruxos_crystalAI*>(pGO->AI());
+    if (!pCrystalAI || pGO->GetGoType() != GAMEOBJECT_TYPE_GOOBER)
+        return true;
+
+    if (pPlayer->GetQuestStatus(QUEST_HAND_OF_IRUXOS) != QUEST_STATUS_INCOMPLETE || pCrystalAI->IsInUse())
+        return true;
+
+    if (Creature* pCreature = pPlayer->SummonCreature(DEMON_SPIRIT, -346.84f, 1765.13f, 138.39f, 5.91f, TEMPSUMMON_TIMED_DESPAWN_OUT_OF_COMBAT, 15000))
     {
-        if (Creature* pCreature = pPlayer->SummonCreature(DEMON_SPIRIT, -346.84f, 1765.13f, 138.39f, 5.91f, TEMPSUMMON_TIMED_DESPAWN_OUT_OF_COMBAT, 15000))
-            pCreature->AI()->AttackStart(pPlayer);
+        pCreature->AI()->AttackStart(pPlayer);
+        pCrystalAI->SetInUse(pCreature);
     }
 
     return true;
@@ -339,7 +405,9 @@ struct go_serpent_statueAI: public GameObjectAI
     }
     bool CheckCanStartEvent()
     {
-        return !state && !me->GetMap()->GetCreature(guid_kragaru);
+        // a dead Kragaru (his corpse lingers up to 310 s) no longer holds the statue
+        Creature* pKragaru = me->GetMap()->GetCreature(guid_kragaru);
+        return !state && (!pKragaru || !pKragaru->IsAlive());
     }
 
     void SetInUse(Creature* kragaru)
@@ -910,6 +978,27 @@ struct npc_cork_gizeltonAI : npc_escortAI
         }
     }
 
+    // An ambusher that despawns alive (30 s out of combat) counts as gone too, else the caravan waits at the ambush for good.
+    // A dead one was already counted in SummonedCreatureJustDied.
+    void SummonedCreatureDespawn(Creature* pSummoned) override
+    {
+        switch (pSummoned->GetEntry())
+        {
+            case NPC_RIGGER_GIZELTON:
+            case NPC_CARAVAN_KODO:
+                break;
+            default:
+                if (!pSummoned->IsAlive() || !m_uiEnemiesCount)
+                    break;
+
+                --m_uiEnemiesCount;
+
+                if (!m_uiEnemiesCount)
+                    SetEscortPaused(false);
+                break;
+        }
+    }
+
     void ResumePath(Player* pPlayer)
     {
         m_bWaitingForPlayer = false;
@@ -1163,6 +1252,7 @@ void AddSC_desolace()
 
     newscript = new Script;
     newscript->Name = "go_hand_of_iruxos_crystal";
+    newscript->GOGetAI = &GetAI_go_hand_of_iruxos_crystal;
     newscript->pGOHello = &GOHello_go_hand_of_iruxos_crystal;
     newscript->RegisterSelf();
 
