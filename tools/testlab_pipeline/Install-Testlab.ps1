@@ -2693,22 +2693,39 @@ function Invoke-ServerLayout {
     $serverBinModules = Join-Path $serverBin "modules"
     $serverEtc = Join-Path $Context.ServerDir "etc"
     $serverLogs = Join-Path $Context.ServerDir "logs"
-    $sourceRelease = Join-Path $Context.SourceDir "bin\Release"
-    $sourceModulesRelease = Join-Path $Context.SourceDir "bin\modules\Release"
+    # Build output first, then the source tree's own bin (an in-tree build puts both in one place).
+    $exeDirs = @(
+        (Join-Path $Context.BuildDir "bin\Release"),
+        (Join-Path $Context.BuildDir "bin"),
+        (Join-Path $Context.SourceDir "bin\Release")
+    )
+    $moduleDirs = @(
+        (Join-Path $Context.BuildDir "bin\modules\Release"),
+        (Join-Path $Context.BuildDir "bin\modules"),
+        (Join-Path $Context.SourceDir "bin\modules\Release")
+    )
 
     foreach ($exeName in @("mangosd.exe", "realmd.exe")) {
-        $sourceExe = Join-Path $sourceRelease $exeName
-        if (-not (Test-Path -LiteralPath $sourceExe -PathType Leaf)) {
-            throw ("Core executable not found (build first, or omit -NoBuild): {0}" -f $sourceExe)
+        $sourceExe = $null
+        foreach ($exeDir in $exeDirs) {
+            $candidateExe = Join-Path $exeDir $exeName
+            if (Test-Path -LiteralPath $candidateExe -PathType Leaf) { $sourceExe = $candidateExe; break }
+        }
+        if ($null -eq $sourceExe) {
+            throw ("Core executable {0} not found (build first, or omit -NoBuild). Searched: {1}" -f $exeName, ($exeDirs -join "; "))
         }
         Copy-Item -LiteralPath $sourceExe -Destination $serverBin -Force
     }
 
     $moduleDlls = New-Object System.Collections.ArrayList
     foreach ($moduleName in @($Context.SelectedModules)) {
-        $moduleDll = Join-Path $sourceModulesRelease ($moduleName + ".dll")
-        if (-not (Test-Path -LiteralPath $moduleDll -PathType Leaf)) {
-            throw ("Selected module DLL not found (build first, or omit -NoBuild): {0}" -f $moduleDll)
+        $moduleDll = $null
+        foreach ($moduleDir in $moduleDirs) {
+            $candidateDll = Join-Path $moduleDir ($moduleName + ".dll")
+            if (Test-Path -LiteralPath $candidateDll -PathType Leaf) { $moduleDll = $candidateDll; break }
+        }
+        if ($null -eq $moduleDll) {
+            throw ("Selected module DLL {0}.dll not found (build first, or omit -NoBuild). Searched: {1}" -f $moduleName, ($moduleDirs -join "; "))
         }
         [void]$moduleDlls.Add($moduleDll)
     }
