@@ -1115,8 +1115,6 @@ void CreatureEventAI::SummonedCreatureDespawn(Creature* pUnit)
     if (!pUnit)
         return;
 
-    BasicAI::SummonedCreatureDespawn(pUnit);
-
     if (m_bEmptyList)
         return;
 
