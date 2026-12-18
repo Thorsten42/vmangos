@@ -754,6 +754,7 @@ EXPORTS
     ?AllLootRemovedFromCorpse@Creature@@QEAAXXZ
     ?AllowPacket@WorldSession@@QEAA_NG@Z
     ?AllowedForPlayer@LootItem@@QEBA_NPEBVPlayer@@PEBVWorldObject@@@Z
+    ?AllowsMountAt@InstanceData@@UEBA_NPEBVUnit@@@Z
     ?Ambush@ScriptedAI@@QEAAXPEAVUnit@@I@Z
     ?Announce@Channel@@QEAAXVObjectGuid@@@Z
     ?AnnounceBothFactionsChannel@ChannelMgr@@SAXAEBV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@VObjectGuid@@PEBD@Z
@@ -791,6 +792,7 @@ EXPORTS
     ?ApplyStatBuffMod@Player@@QEAAXW4Stats@@M_N@Z
     ?ApplyStatPercentBuffMod@Player@@QEAAXW4Stats@@M_N@Z
     ?ApplyTotalThreatModifier@Unit@@QEAAMMW4SpellSchoolMask@@@Z
+    ?AreCreationEventsDone@Creature@@QEBA_NXZ
     ?AreaExploredOrEventHappens@Player@@QEAAXI@Z
     ?AssignInternalSpellFlags@SpellMgr@@QEAAXXZ
     ?AssistPlayerInCombat@FollowerAI@@AEAA_NPEAVUnit@@@Z
@@ -807,7 +809,7 @@ EXPORTS
     ?AttackedBy@PetAI@@UEAAXPEAVUnit@@@Z
     ?AttackedBy@ScriptedPetAI@@UEAAXPEAVUnit@@@Z
     ?AttackedBy@Unit@@QEAAXPEAV1@@Z
-    ?AttackerStateUpdate@Unit@@QEAAXPEAV1@W4WeaponAttackType@@_N@Z
+    ?AttackerStateUpdate@Unit@@QEAAXPEAV1@W4WeaponAttackType@@_N2@Z
     ?AutoReSummonPet@Player@@QEAAXXZ
     ?AutoStoreLoot@Player@@QEAAXAEAULoot@@_NEE@Z
     ?AutoUnequipItemFromSlot@Player@@QEAAXI@Z
@@ -908,6 +910,7 @@ EXPORTS
     ?CallAssistance@Creature@@QEAAXXZ
     ?CallForHelp@Creature@@QEAAXM@Z
     ?CallNearestGuard@Creature@@QEBAXPEAVUnit@@@Z
+    ?CallsForHelp@Creature@@QEBA_NXZ
     ?CanAddQuest@Player@@QEBA_NPEBVQuest@@_N@Z
     ?CanAggroWhenOpening@GameObject@@QEBA_NXZ
     ?CanAssistPlayers@Creature@@QEBA_NXZ
@@ -931,6 +934,7 @@ EXPORTS
     ?CanBeUnload@MapPersistentState@@MEBA_NXZ
     ?CanBeginBattle@BattleGround@@UEAA_NXZ
     ?CanBlock@Player@@QEBA_NXZ
+    ?CanCastSpell@CreatureAI@@UEAA?AW4SpellCastResult@@PEAVUnit@@PEBVSpellEntry@@_N2@Z
     ?CanChangeEquipStateInCombat@ItemPrototype@@QEBA_NXZ
     ?CanCompleteQuest@Player@@QEBA_NI@Z
     ?CanCompleteRepeatableQuest@Player@@QEBA_NPEBVQuest@@@Z
@@ -1137,6 +1141,8 @@ EXPORTS
     ?ClearMenu@QuestMenu@@QEAAXXZ
     ?ClearMenus@PlayerMenu@@QEAAXXZ
     ?ClearQuestShareInfo@Player@@QEAAXXZ
+    ?ClearRememberedUnits@Creature@@QEAAXXZ
+    ?ClearRememberedUnitsForReset@Creature@@QEAAXXZ
     ?ClearRespawnTimes@MapPersistentState@@IEAAXXZ
     ?ClearResurrectRequestData@Player@@QEAAXXZ
     ?ClearScheduledStandUp@Player@@QEAAXXZ
@@ -1362,6 +1368,7 @@ EXPORTS
     ?DoResetThreat@Unit@@QEAAXXZ
     ?DoRespawnGameObject@ScriptedInstance@@QEAAX_KI@Z
     ?DoScriptText@@YAXHPEAVWorldObject@@PEAVUnit@@H@Z
+    ?DoScriptText@@YAXHPEAVWorldObject@@PEAVUnit@@HM@Z
     ?DoSpawnCreature@ScriptedAI@@QEAAPEAVCreature@@IMII@Z
     ?DoSpawnCreature@ScriptedAI@@QEAAPEAVCreature@@IMMMMII@Z
     ?DoSpellHitOnUnit@Spell@@IEAAXPEAVUnit@@I@Z
@@ -3758,6 +3765,7 @@ EXPORTS
     ?HandleNpcInfoCommand@ChatHandler@@IEAA_NPEAD@Z
     ?HandleNpcMoveCommand@ChatHandler@@IEAA_NPEAD@Z
     ?HandleNpcMoveHelperCommand@ChatHandler@@IEAA_NPEAD_N@Z
+    ?HandleNpcNearCommand@ChatHandler@@IEAA_NPEAD@Z
     ?HandleNpcPlayEmoteCommand@ChatHandler@@IEAA_NPEAD@Z
     ?HandleNpcSayCommand@ChatHandler@@IEAA_NPEAD@Z
     ?HandleNpcSetDisplayIdCommand@ChatHandler@@IEAA_NPEAD@Z
@@ -4280,6 +4288,7 @@ EXPORTS
     ?HasMorePowerfulSpellActive@Unit@@QEBA_NPEBVSpellEntry@@@Z
     ?HasMovementFlag@MovementInfo@@QEBA_NH@Z
     ?HasMovementFlag@Player@@QEBA_NW4MovementFlags@@@Z
+    ?HasNoSightAggro@Creature@@QEBA_NXZ
     ?HasPendingMovementChange@Unit@@QEBA_NW4MovementChangeType@@@Z
     ?HasPendingMovementChange@Unit@@QEBA_NXZ
     ?HasPendingSplineDone@Unit@@QEBA_NXZ
@@ -4748,6 +4757,7 @@ EXPORTS
     ?IsSet@Config@@QEBA_NPEBD@Z
     ?IsShapeShifted@Unit@@QEBA_NXZ
     ?IsShutdowning@World@@QEBA_NXZ
+    ?IsSightAggroNoHeight@Creature@@QEBA_NXZ
     ?IsSingleTarget@SpellAuraHolder@@QEBA_NXZ
     ?IsSittingDown@Unit@@QEBA_NXZ
     ?IsSkillBonusSpell@SpellMgr@@QEBA_NI@Z
@@ -4780,6 +4790,7 @@ EXPORTS
     ?IsTappedBy@Creature@@QEBA_NPEBVPlayer@@@Z
     ?IsTargetSecondaryThreatFocus@SpellAuraHolder@@QEBA_NXZ
     ?IsTargetValidForItemUse@Item@@QEAA_NPEAVUnit@@@Z
+    ?IsTargetable@Unit@@QEBA_N_N000@Z
     ?IsTargetableBy@Unit@@QEBA_NPEBVWorldObject@@_N11@Z
     ?IsTavernAreaTrigger@ObjectMgr@@QEBA_NI@Z
     ?IsTaxi@Unit@@QEBA_NXZ
@@ -5313,6 +5324,7 @@ EXPORTS
     ?MonsterScriptToZone@WorldObject@@QEBAXHW4ChatMsg@@IPEBVUnit@@@Z
     ?MonsterSendTextToZone@WorldObject@@QEBAXPEBDW4ChatMsg@@W4Language@@PEAVUnit@@0@Z
     ?MonsterTextEmote@WorldObject@@QEBAXHPEBVUnit@@_N@Z
+    ?MonsterTextEmote@WorldObject@@QEBAXHPEBVUnit@@_NM@Z
     ?MonsterTextEmote@WorldObject@@QEBAXPEBDPEBVUnit@@_N@Z
     ?MonsterWhisper@WorldObject@@QEBAXHPEBVUnit@@_N@Z
     ?MonsterWhisper@WorldObject@@QEBAXPEBDPEBVUnit@@_N@Z
@@ -5374,6 +5386,7 @@ EXPORTS
     ?NextCheck@GameEventMgr@@QEBAIG@Z
     ?NextDelayedOperation@Database@@QEAA_NAEAPEAVSqlOperation@@@Z
     ?OfflineReadyCheck@Group@@QEAAXXZ
+    ?OnAddToWorld@CreatureAI@@UEAAXXZ
     ?OnAddonMessage@ScriptMgr@@QEAA_NPEAVPlayer@@AEBV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@Z
     ?OnAreaTrigger@ScriptMgr@@QEAA_NPEAVPlayer@@PEBUAreaTriggerEntry@@@Z
     ?OnAuraDummy@ScriptMgr@@QEAA_NPEBVAura@@_N@Z
@@ -6442,6 +6455,7 @@ EXPORTS
     ?SetCreateMana@Unit@@IEAAXI@Z
     ?SetCreateResistance@Unit@@IEAAXW4SpellSchools@@H@Z
     ?SetCreateStat@Unit@@IEAAXW4Stats@@M@Z
+    ?SetCreationEventsDone@Creature@@QEAAXXZ
     ?SetCreatorGuid@Unit@@QEAAXVObjectGuid@@@Z
     ?SetCreatureGroup@Creature@@QEAAXPEAVCreatureGroup@@@Z
     ?SetCreatureReactState@Creature@@QEAAXW4ReactStates@@@Z
@@ -7389,6 +7403,7 @@ EXPORTS
     ?frand@@YAMMM@Z
     ?from@ByteBuffer@@SA?AV1@$$QEAV?$vector@EV?$allocator@E@std@@@std@@@Z
     ?g_gen@ServerTrace@@3U?$atomic@I@std@@A DATA
+    ?g_labCppSelector@@3P6APEAVUnit@@PEAVCreature@@@ZEA DATA
     ?g_on@ServerTrace@@3U?$atomic@_N@std@@A DATA
     ?g_sink@ServerTrace@@3U?$atomic@PEAUITraceSink@ServerTrace@@@std@@A DATA
     ?g_test@ServerTrace@@3U?$atomic@_N@std@@A DATA
@@ -7454,6 +7469,7 @@ EXPORTS
     ?isBGGroup@Group@@QEBA_NXZ
     ?isCellMarked@Map@@QEAA_NI@Z
     ?isInLineOfSight@Map@@QEBA_NMMMMMM_N0@Z
+    ?isOnThreatList@ThreatManager@@QEAA_NPEAVUnit@@@Z
     ?isOneHandedWeapon@Item@@QEBA_NXZ
     ?isOnline@HostileReference@@QEBA_NXZ
     ?isRaidGroup@Group@@QEBA_NXZ
