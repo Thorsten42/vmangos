@@ -1035,6 +1035,15 @@ bool ChatHandler::HandleNpcAddCommand(char* args)
     if (!ExtractUint32KeyFromLink(&args, "Hcreature_entry", id))
         return false;
 
+    // Forbid manually spawning creatures that break scripts when duplicated.
+    switch (id)
+    {
+        case 1842: // Highlord Taelan Fordring
+            SendSysMessage("You are not allowed to manually spawn that creature. Talk to a developer.");
+            SetSentErrorMessage(true);
+            return false;
+    }
+
     CreatureInfo const* cinfo = sObjectMgr.GetCreatureTemplate(id);
     if (!cinfo)
     {
