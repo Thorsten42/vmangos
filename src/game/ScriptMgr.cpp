@@ -1347,7 +1347,7 @@ bool ScriptMgr::CheckScriptTargets(uint32 targetType, uint32 targetParam1, uint3
         case TARGET_T_HOSTILE_NEAREST:
         case TARGET_T_HOSTILE_FARTHEST:
         {
-            if (targetParam1& ~MAX_SELECT_FLAG_MASK)
+            if (targetParam1 & ~(MAX_SELECT_FLAG_MASK | (targetType == TARGET_T_HOSTILE_FARTHEST ? SELECT_FLAG_PLAIN_DISTANCE : 0)))
             {
                 sLog.Out(LOG_DBERROR, LOG_LVL_MINIMAL, "Table `%s` has unknown select flag target_param1 = %u with target_type = %u for id %u.", tableName, targetParam1, targetType, tableEntry);
                 return false;

@@ -851,7 +851,8 @@ namespace McmTw
 // Shifted up by one bit: 0x400-0x40000 (roaming .. ignore pathfinding), 0x800000 (running), 0x1000000 (allow incomplete path),
 // 0x4000000-0x10000000 (no search / no broadcast / AI uses move in LOS).
 // 0x2000000 (allow melee attacks without LoS) lands on UNIT_STATE_ALLOW_LOS_ATTACK (0x40000000).
-// No counterpart here: 0x80000 (pending visibility update), 0x400000 (fly allowed), 0x20000000 (cant rotate): dropped.
+// 0x20000000 (cant rotate) lands on UNIT_STATE_CANT_ROTATE (0x80000000).
+// No counterpart here: 0x80000 (pending visibility update), 0x400000 (fly allowed): dropped.
 uint32 TwUnitState(uint32 mask)
 {
     uint32 out = mask & 0x3FFu;
@@ -861,6 +862,8 @@ uint32 TwUnitState(uint32 mask)
     if (mask & 0x2000000u)
         out |= UNIT_STATE_ALLOW_LOS_ATTACK;
     out |= (mask & 0x1C000000u) << 1;            // no search, no broadcast, AI uses move in LOS
+    if (mask & 0x20000000u)
+        out |= UNIT_STATE_CANT_ROTATE;
     return out;
 }
 }

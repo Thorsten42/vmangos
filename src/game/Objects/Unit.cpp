@@ -332,7 +332,10 @@ void Unit::Update(uint32 update_diff, uint32 p_time)
         SetAttackTimer(RANGED_ATTACK, (update_diff >= ranged_att ? 0 : ranged_att - update_diff));
 
     if (IsAlive())
+    {
         ModifyAuraState(AURA_STATE_HEALTHLESS_20_PERCENT, GetHealth() < GetMaxHealth() * 0.20f);
+        ModifyAuraState(AURA_STATE_HEALTHLESS_35_PERCENT, GetHealth() < GetMaxHealth() * 0.35f);
+    }
 
     CheckPendingMovementChanges();
     UpdateSplineMovement(p_time);
@@ -1367,7 +1370,7 @@ void Unit::Kill(Unit* pVictim, SpellEntry const* spellProto, bool durabilityLoss
         }
 
         if (ZoneScript* pScript = pCreatureVictim->GetZoneScript())
-            pScript->OnCreatureDeath(pCreatureVictim);
+            pScript->OnCreatureKilled(pCreatureVictim, this);
 
         if (ServerTrace::TestOn())
             ServerTrace::NoteKill(pCreatureVictim);             // the kills of this instance (pets are left out inside)
@@ -7672,6 +7675,7 @@ void Unit::SetDeathState(DeathState s)
         // Powers are cleared on death.
         SetPower(GetPowerType(), 0);
 
+        ModifyAuraState(AURA_STATE_HEALTHLESS_35_PERCENT, false);
         ModifyAuraState(AURA_STATE_HEALTHLESS_20_PERCENT, false);
         ModifyAuraState(AURA_STATE_HEALTHLESS_15_PERCENT, false);
         ModifyAuraState(AURA_STATE_HEALTHLESS_10_PERCENT, false);
@@ -7895,7 +7899,7 @@ bool Unit::SelectHostileTarget()
     if (target)
     {
         // Nostalrius : Fix sheep/fear bug
-        if (!HasUnitState(UNIT_STATE_STUNNED | UNIT_STATE_PENDING_STUNNED | UNIT_STATE_FEIGN_DEATH | UNIT_STATE_CONFUSED | UNIT_STATE_FLEEING) && (!HasAuraType(SPELL_AURA_MOD_FEAR) || HasAuraType(SPELL_AURA_PREVENTS_FLEEING)) && !HasAuraType(SPELL_AURA_MOD_CONFUSE))
+        if (!HasUnitState(UNIT_STATE_STUNNED | UNIT_STATE_PENDING_STUNNED | UNIT_STATE_FEIGN_DEATH | UNIT_STATE_CONFUSED | UNIT_STATE_FLEEING | UNIT_STATE_CANT_ROTATE) && (!HasAuraType(SPELL_AURA_MOD_FEAR) || HasAuraType(SPELL_AURA_PREVENTS_FLEEING)) && !HasAuraType(SPELL_AURA_MOD_CONFUSE))
         {
             SetInFront(target);
             ((Creature*)this)->AI()->AttackStart(target);

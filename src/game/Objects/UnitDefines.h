@@ -377,6 +377,7 @@ enum UnitState
     UNIT_STATE_NO_BROADCAST_TO_OTHERS = 0x10000000, // ScheduleAINotify will not be called
     UNIT_STATE_AI_USES_MOVE_IN_LOS    = 0x20000000, // AI overrides MoveInLineOfSight so always search for others
     UNIT_STATE_ALLOW_LOS_ATTACK       = 0x40000000, // allow melee attacks without LoS
+    UNIT_STATE_CANT_ROTATE            = 0x80000000, // the unit does not turn to face its target or the target of its cast
 
     // masks (only for check)
 
@@ -473,6 +474,8 @@ static char const* UnitStateToString(uint32 state)
             return "AI Uses Move in LoS";
         case UNIT_STATE_ALLOW_LOS_ATTACK:
             return "Allow LoS Attack";
+        case UNIT_STATE_CANT_ROTATE:
+            return "Cant Rotate";
     }
     return "UNKNOWN";
 }

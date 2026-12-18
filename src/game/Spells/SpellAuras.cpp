@@ -262,6 +262,37 @@ pAuraHandler AuraHandler[TOTAL_AURAS] =
     &Aura::HandleNoImmediateEffect,                         //193 SPELL_AURA_SPLIT_DAMAGE_GROUP_PCT          no effect in this core
     &Aura::HandleNoImmediateEffect,                         //194 SPELL_AURA_MOD_AOE_DAMAGE_PERCENT_TAKEN    no effect in this core
     &Aura::HandleNoImmediateEffect,                         //195 SPELL_AURA_MOD_HONOR_GAIN                  implemented in Player::RewardHonorOnDeath
+    &Aura::HandleNoImmediateEffect,                         //196 SPELL_AURA_ENABLE_FLYING
+    &Aura::HandleNoImmediateEffect,                         //197 SPELL_AURA_MOD_PERIODIC_DAMAGE_PERCENT_TAKEN
+    &Aura::HandleNoImmediateEffect,                         //198 SPELL_AURA_MOD_CRIT_DAMAGE_BONUS_TAKEN
+    &Aura::HandleNoImmediateEffect,                         //199 SPELL_AURA_MOD_SPELL_HEALING_OF_ARMOR_PERCENT
+    &Aura::HandleNoImmediateEffect,                         //200 SPELL_AURA_TRANSFER_TOTEM_THREAT
+    &Aura::HandleNoImmediateEffect,                         //201 SPELL_AURA_TRIGGER_AURA_ON_TOTEMS
+    &Aura::HandleNoImmediateEffect,                         //202 SPELL_AURA_MOD_PET_STAT_PERCENT_OF_OWNER
+    &Aura::HandleNoImmediateEffect,                         //203 SPELL_AURA_MOD_PET_ARMOR_PERCENT_OF_OWNER
+    &Aura::HandleNoImmediateEffect,                         //204 SPELL_AURA_MOD_PET_RESISTANCE_PERCENT_OF_OWNER
+    &Aura::HandleNoImmediateEffect,                         //205 SPELL_AURA_MOD_PET_ATTACK_POWER_PERCENT_OF_OWNER
+    &Aura::HandleNoImmediateEffect,                         //206 SPELL_AURA_MOD_PET_SPELL_DAMAGE_PERCENT_OF_OWNER
+    &Aura::HandleNoImmediateEffect,                         //207 SPELL_AURA_MOD_ATTACK_AND_SPELL_RANGE
+    &Aura::HandleNoImmediateEffect,                         //208 SPELL_AURA_MOD_REAGENT_CONSUMPTION_CHANCE
+    &Aura::HandleNoImmediateEffect,                         //209 SPELL_AURA_MOD_MECHANIC_DURATION
+    &Aura::HandleNoImmediateEffect,                         //210 SPELL_AURA_MOD_SELF_RESURRECTION_RECOVERY
+    &Aura::HandleNoImmediateEffect,                         //211 SPELL_AURA_MOD_PET_SPELL_CRIT_PERCENT_OF_OWNER
+    &Aura::HandleNoImmediateEffect,                         //212 SPELL_AURA_MOD_IGNORE_TARGET_ARMOR
+    &Aura::HandleNoImmediateEffect,                         //213 SPELL_AURA_MOD_SPELL_DAMAGE_OF_INTELLECT_PERCENT
+    &Aura::HandleNoImmediateEffect,                         //214 SPELL_AURA_MOD_MANA_GAIN_PERCENT
+    &Aura::HandleNoImmediateEffect,                         //215 SPELL_AURA_MOD_PET_SPELL_HIT_PERCENT_OF_OWNER
+    &Aura::HandleNoImmediateEffect,                         //216 SPELL_AURA_MOD_PET_MELEE_HIT_PERCENT_OF_OWNER
+    &Aura::HandleNoImmediateEffect,                         //217 SPELL_AURA_MOD_ENERGY_REGEN_TIME
+    &Aura::HandleNoImmediateEffect,                         //218 SPELL_AURA_PERIODIC_TRIGGER_SPELL2
+    &Aura::HandleNoImmediateEffect,                         //219 SPELL_AURA_219
+    &Aura::HandleNoImmediateEffect,                         //220 SPELL_AURA_MOD_DAMAGE_TAKEN_FROM_CASTER_PET
+    &Aura::HandleNoImmediateEffect,                         //221 SPELL_AURA_MOD_ATTACK_POWER_AREA
+    &Aura::HandleNoImmediateEffect,                         //222 SPELL_AURA_MOD_ATTACK_POWER_PERCENT_AREA
+    &Aura::HandleNoImmediateEffect,                         //223 SPELL_AURA_MOD_ITEM_PROC_CHANCE
+    &Aura::HandleNoImmediateEffect,                         //224 SPELL_AURA_MOD_BLOCK_DAMAGE_PERCENT
+    &Aura::HandleNoImmediateEffect,                         //225 SPELL_AURA_MOD_GATHERING_ITEM_CHANCE
+    &Aura::HandleNoImmediateEffect,                         //226 SPELL_AURA_MOD_RAGE_FROM_DAMAGE_DEALT
 };
 
 static AuraType const frozenAuraTypes[] = { SPELL_AURA_MOD_ROOT, SPELL_AURA_MOD_STUN, SPELL_AURA_NONE };
@@ -2725,6 +2756,7 @@ void Aura::HandleAuraModShapeshift(bool apply, bool Real)
 
         ShapeshiftForm const oldForm = target->GetShapeshiftForm();
         target->SetShapeshiftForm(form);
+        target->ModifyAuraState(AURA_STATE_SHAPESHIFTED, true);
         NotifyAuraScriptsAfterShapeshift(target, oldForm, form);
     }
     else
@@ -2737,6 +2769,7 @@ void Aura::HandleAuraModShapeshift(bool apply, bool Real)
 
         ShapeshiftForm const oldForm = target->GetShapeshiftForm();
         target->SetShapeshiftForm(FORM_NONE);
+        target->ModifyAuraState(AURA_STATE_SHAPESHIFTED, false);
         NotifyAuraScriptsAfterShapeshift(target, oldForm, FORM_NONE);
     }
 
