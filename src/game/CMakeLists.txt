@@ -230,6 +230,7 @@ set (game_SRCS
     Server/Packets/Taxi.cpp
     Server/Packets/Trade.cpp
     Server/Packets/Warden.cpp
+    Server/HeadlessSessionMgr.cpp
     Server/WorldSession.cpp
     Server/WorldSocket.cpp
     Server/WorldSocketMgr.cpp
@@ -489,6 +490,7 @@ set (game_SRCS
     Server/Packets/Trade.h
     Server/Packets/Warden.h
     Server/WorldPacket.h
+    Server/HeadlessSessionMgr.h
     Server/WorldSession.h
     Server/WorldSocket.h
     Server/WorldSocketMgr.h

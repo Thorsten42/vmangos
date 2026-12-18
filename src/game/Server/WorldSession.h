@@ -278,6 +278,7 @@ class WorldSession
         bool IsHeadless() const { return m_headless; }
         bool HasNetworkTransport() const { return !m_headless && m_socket != nullptr; }
         void MarkHeadless() { m_headless = true; }
+        void MarkHeadlessStopped() { m_headlessStopped = true; }
 
         // Engage the logout process for the user
         void LogoutRequest(time_t requestTime)
@@ -345,6 +346,7 @@ class WorldSession
         bool Update(PacketFilter& updater);
         void QueuePacket(std::unique_ptr<ClientPacket const> packet);
         void QueueBinaryPacket(std::unique_ptr<WorldPacket> const& binaryPacket);
+        void QueuePacket(WorldPacket* packet);                  // takes ownership; defined for the module overlay
         bool CanProcessPackets() const; // Returns true iif we can process packets (ie logged in Player, not a bot, etc ...
         void ProcessPackets(PacketFilter& updater);
         bool AllowPacket(uint16 opcode);
@@ -508,12 +510,17 @@ class WorldSession
 
         // Movement
         void HandleMoveRootAck(WorldPackets::Movement::MoveRootAck const& packet);
-        void HandleMoveKnockBackAck(WorldPackets::Movement::MoveKnockBackAck const& packet);
-        void HandleMoveTeleportAckOpcode(WorldPackets::Movement::MoveTeleportAck const& packet);
-        void HandleForceSpeedChangeAckOpcodes(WorldPackets::Movement::MoveSpeedAck const& packet);
+        void HandleMoveKnockBackAck(WorldPackets::Movement::MoveKnockBackAck const& packet);
+        void HandleMoveKnockBackAck(WorldPacket const& packet);
+        void HandleMoveTeleportAckOpcode(WorldPackets::Movement::MoveTeleportAck const& packet);
+        void HandleMoveTeleportAckOpcode(WorldPacket const& packet);
+        void HandleForceSpeedChangeAckOpcodes(WorldPackets::Movement::MoveSpeedAck const& packet);
+        void HandleForceSpeedChangeAckOpcodes(WorldPacket const& packet);
         void HandleMoveWorldportAckOpcode(NullClientPacket const& packet);
+        void HandleMoveWorldportAckOpcode();                    // defined for the module overlay
         void HandleMoveWorldportAck();                // for server-side calls
-        void HandleMovementOpcodes(WorldPackets::Movement::MovementPacket const& packet);
+        void HandleMovementOpcodes(WorldPackets::Movement::MovementPacket const& packet);
+        void HandleMovementOpcodes(WorldPacket const& packet);
         void HandleSetActiveMoverOpcode(WorldPackets::Misc::SetActiveMover const& packet);
         void HandleMoveNotActiveMoverOpcode(WorldPackets::Movement::MoveNotActiveMover const& packet);
         void HandleMoveTimeSkippedOpcode(WorldPackets::Movement::MoveTimeSkipped const& packet);
@@ -521,7 +528,8 @@ class WorldSession
         void HandleMoveSplineDoneOpcode(WorldPackets::Movement::MoveSplineDone const& packet);
         void HandleMoveSetRawPosition(WorldPackets::Misc::MoveSetRawPosition const& packet);
         void HandleWorldTeleportOpcode(WorldPackets::Misc::WorldTeleport const& packet);
-        void HandleMountSpecialAnimOpcode(NullClientPacket const& packet);
+        void HandleMountSpecialAnimOpcode(NullClientPacket const& packet);
+        void HandleMountSpecialAnimOpcode(WorldPacket const& packet);
         void HandleTeleportToUnitOpcode(WorldPackets::Misc::TeleportToUnit const& packet);
 
         void HandleInspectOpcode(WorldPackets::Misc::Inspect const& packet);
@@ -532,17 +540,23 @@ class WorldSession
 
         void HandlePingOpcode(WorldPacket& recvPacket);
         void HandleAuthSessionOpcode(WorldPacket& recvPacket);
-        void HandleRepopRequestOpcode(NullClientPacket const& packet);
-        void HandleAutostoreLootItemOpcode(WorldPackets::Loot::AutoStoreLootItem const& packet);
-        void HandleLootMoneyOpcode(NullClientPacket const& packet);
-        void HandleLootOpcode(WorldPackets::Loot::LootUnit const& packet);
-        void HandleLootReleaseOpcode(WorldPackets::Loot::LootRelease const& packet);
+        void HandleRepopRequestOpcode(NullClientPacket const& packet);
+        void HandleRepopRequestOpcode(WorldPacket const& packet);
+        void HandleAutostoreLootItemOpcode(WorldPackets::Loot::AutoStoreLootItem const& packet);
+        void HandleAutostoreLootItemOpcode(WorldPacket const& packet);
+        void HandleLootMoneyOpcode(NullClientPacket const& packet);
+        void HandleLootMoneyOpcode(WorldPacket const& packet);
+        void HandleLootOpcode(WorldPackets::Loot::LootUnit const& packet);
+        void HandleLootOpcode(WorldPacket const& packet);
+        void HandleLootReleaseOpcode(WorldPackets::Loot::LootRelease const& packet);
+        void HandleLootReleaseOpcode(WorldPacket const& packet);
         void HandleLootMasterGiveOpcode(WorldPackets::Loot::LootMasterGive const& packet);
         void HandleWhoOpcode(WorldPackets::Misc::Who const& packet);
         void HandleLFGOpcode(NullClientPacket const& packet);
         void HandleLogoutRequestOpcode(NullClientPacket const& packet);
         void HandlePlayerLogoutOpcode(NullClientPacket const& packet);
-        void HandleLogoutCancelOpcode(NullClientPacket const& packet);
+        void HandleLogoutCancelOpcode(NullClientPacket const& packet);
+        void HandleLogoutCancelOpcode(WorldPacket const& packet);
         void HandleGMTicketGetTicketOpcode(NullClientPacket const& packet);
         void HandleGMTicketCreateOpcode(WorldPackets::GmTicket::GmTicketCreate const& packet);
         void HandleGMTicketSystemStatusOpcode(NullClientPacket const& packet);
@@ -568,7 +582,8 @@ class WorldSession
         void HandleSetAmmoOpcode(WorldPackets::Item::SetAmmo const& packet);
         void HandleItemNameQueryOpcode(WorldPackets::Query::ItemNameQuery const& packet);
 
-        void HandleAreaTriggerOpcode(WorldPackets::Misc::AreaTrigger const& packet);
+        void HandleAreaTriggerOpcode(WorldPackets::Misc::AreaTrigger const& packet);
+        void HandleAreaTriggerOpcode(WorldPacket const& packet);
         void HandleSetFactionAtWarOpcode(WorldPackets::Misc::SetFactionAtWar const& packet);
 #if SUPPORTED_CLIENT_BUILD > CLIENT_BUILD_1_9_4
         void HandleSetWatchedFactionOpcode(WorldPackets::Misc::SetWatchedFaction const& packet);
@@ -579,7 +594,8 @@ class WorldSession
         void HandleRequestAccountData(WorldPackets::Misc::RequestAccountData const& packet);
         void HandleSetActionButtonOpcode(WorldPackets::Misc::SetActionButton const& packet);
 
-        void HandleGameObjectUseOpcode(WorldPackets::Misc::GameObjectUse const& packet);
+        void HandleGameObjectUseOpcode(WorldPackets::Misc::GameObjectUse const& packet);
+        void HandleGameObjectUseOpcode(WorldPacket const& packet);
         void HandleMeetingStoneJoinOpcode(WorldPackets::Misc::MeetingStoneJoin const& packet);
         void HandleMeetingStoneLeaveOpcode(NullClientPacket const& packet);
         void HandleMeetingStoneInfoOpcode(NullClientPacket const& packet);
@@ -590,49 +606,69 @@ class WorldSession
         void HandleGameObjectQueryOpcode(WorldPackets::Query::QueryGameObject const& packet);
 
         void HandleRequestRaidInfoOpcode(NullClientPacket const& packet);
-        void HandleGroupInviteOpcode(WorldPackets::Group::GroupInvite const& packet);
-        void HandleGroupAcceptOpcode(NullClientPacket const& packet);
+        void HandleGroupInviteOpcode(WorldPackets::Group::GroupInvite const& packet);
+        void HandleGroupInviteOpcode(WorldPacket const& packet);
+        void HandleGroupAcceptOpcode(NullClientPacket const& packet);
+        void HandleGroupAcceptOpcode(WorldPacket const& packet);
         void HandleGroupDeclineOpcode(NullClientPacket const& packet);
-        void HandleGroupUninviteOpcode(WorldPackets::Group::GroupUninvite const& packet);
+        void HandleGroupUninviteOpcode(WorldPackets::Group::GroupUninvite const& packet);
+        void HandleGroupUninviteOpcode(WorldPacket const& packet);
         void HandleGroupUninviteGuidOpcode(WorldPackets::Group::GroupUninviteGuid const& packet);
-        void HandleGroupSetLeaderOpcode(WorldPackets::Group::GroupSetLeader const& packet);
-        void HandleGroupDisbandOpcode(NullClientPacket const& packet);
-        void HandleLootMethodOpcode(WorldPackets::Group::LootMethod const& packet);
+        void HandleGroupSetLeaderOpcode(WorldPackets::Group::GroupSetLeader const& packet);
+        void HandleGroupSetLeaderOpcode(WorldPacket const& packet);
+        void HandleGroupDisbandOpcode(NullClientPacket const& packet);
+        void HandleGroupDisbandOpcode(WorldPacket const& packet);
+        void HandleLootMethodOpcode(WorldPackets::Group::LootMethod const& packet);
+        void HandleLootMethodOpcode(WorldPacket const& packet);
         void HandleLootRoll(WorldPackets::Loot::LootRoll const& packet);
 #if SUPPORTED_CLIENT_BUILD > CLIENT_BUILD_1_4_2
         void HandleRequestPartyMemberStatsOpcode(WorldPackets::Group::RequestPartyMemberStats const& packet);
 #endif
 #if SUPPORTED_CLIENT_BUILD > CLIENT_BUILD_1_10_2
         void HandleRaidTargetUpdateOpcode(WorldPackets::Group::RaidTargetUpdate const& packet);
-        void HandleRaidReadyCheckOpcode(WorldPackets::Group::RaidReadyCheckFromClient const& packet);
+        void HandleRaidReadyCheckOpcode(WorldPackets::Group::RaidReadyCheckFromClient const& packet);
+        void HandleRaidReadyCheckOpcode(WorldPacket const& packet);
 #endif
         void HandleGroupRaidConvertOpcode(NullClientPacket const& packet);
         void HandleGroupChangeSubGroupOpcode(WorldPackets::Group::GroupChangeSubGroup const& packet);
         void HandleGroupSwapSubGroupOpcode(WorldPackets::Group::GroupSwapSubGroup const& packet);
         void HandleGroupAssistantLeaderOpcode(WorldPackets::Group::GroupAssistantLeader const& packet);
 
-        void HandlePetitionBuyOpcode(WorldPackets::Petition::PetitionBuy const& packet);
+        void HandlePetitionBuyOpcode(WorldPackets::Petition::PetitionBuy const& packet);
+        void HandlePetitionBuyOpcode(WorldPacket const& packet);
         void HandlePetitionShowSignOpcode(WorldPackets::Petition::PetitionShowSignatures const& packet);
         void HandlePetitionQueryOpcode(WorldPackets::Petition::QueryPetition const& packet);
         void HandlePetitionRenameOpcode(WorldPackets::Petition::PetitionRename const& packet);
-        void HandlePetitionSignOpcode(WorldPackets::Petition::PetitionSign const& packet);
-        void HandlePetitionDeclineOpcode(WorldPackets::Petition::PetitionDecline const& packet);
-        void HandleOfferPetitionOpcode(WorldPackets::Petition::OfferPetition const& packet);
-        void HandleTurnInPetitionOpcode(WorldPackets::Petition::TurnInPetition const& packet);
+        void HandlePetitionSignOpcode(WorldPackets::Petition::PetitionSign const& packet);
+        void HandlePetitionSignOpcode(WorldPacket const& packet);
+        void HandlePetitionDeclineOpcode(WorldPackets::Petition::PetitionDecline const& packet);
+        void HandlePetitionDeclineOpcode(WorldPacket const& packet);
+        void HandleOfferPetitionOpcode(WorldPackets::Petition::OfferPetition const& packet);
+        void HandleOfferPetitionOpcode(WorldPacket const& packet);
+        void HandleTurnInPetitionOpcode(WorldPackets::Petition::TurnInPetition const& packet);
+        void HandleTurnInPetitionOpcode(WorldPacket const& packet);
 
         void HandleGuildQueryOpcode(WorldPackets::Guild::GuildQuery const& packet);
         void HandleGuildCreateOpcode(WorldPackets::Guild::GuildCreate const& packet);
-        void HandleGuildInviteOpcode(WorldPackets::Guild::GuildInvite const& packet);
-        void HandleGuildRemoveOpcode(WorldPackets::Guild::GuildRemove const& packet);
-        void HandleGuildAcceptOpcode(NullClientPacket const& packet);
-        void HandleGuildDeclineOpcode(NullClientPacket const& packet);
+        void HandleGuildInviteOpcode(WorldPackets::Guild::GuildInvite const& packet);
+        void HandleGuildInviteOpcode(WorldPacket const& packet);
+        void HandleGuildRemoveOpcode(WorldPackets::Guild::GuildRemove const& packet);
+        void HandleGuildRemoveOpcode(WorldPacket const& packet);
+        void HandleGuildAcceptOpcode(NullClientPacket const& packet);
+        void HandleGuildAcceptOpcode(WorldPacket const& packet);
+        void HandleGuildDeclineOpcode(NullClientPacket const& packet);
+        void HandleGuildDeclineOpcode(WorldPacket const& packet);
         void HandleGuildInfoOpcode(NullClientPacket const& packet);
         void HandleGuildRosterOpcode(NullClientPacket const& packet);
-        void HandleGuildPromoteOpcode(WorldPackets::Guild::GuildPromote const& packet);
-        void HandleGuildDemoteOpcode(WorldPackets::Guild::GuildDemote const& packet);
-        void HandleGuildLeaveOpcode(NullClientPacket const& packet);
+        void HandleGuildPromoteOpcode(WorldPackets::Guild::GuildPromote const& packet);
+        void HandleGuildPromoteOpcode(WorldPacket const& packet);
+        void HandleGuildDemoteOpcode(WorldPackets::Guild::GuildDemote const& packet);
+        void HandleGuildDemoteOpcode(WorldPacket const& packet);
+        void HandleGuildLeaveOpcode(NullClientPacket const& packet);
+        void HandleGuildLeaveOpcode(WorldPacket const& packet);
         void HandleGuildDisbandOpcode(NullClientPacket const& packet);
-        void HandleGuildLeaderOpcode(WorldPackets::Guild::GuildLeader const& packet);
+        void HandleGuildLeaderOpcode(WorldPackets::Guild::GuildLeader const& packet);
+        void HandleGuildLeaderOpcode(WorldPacket const& packet);
         void HandleGuildMOTDOpcode(WorldPackets::Guild::GuildMOTD const& packet);
         void HandleGuildSetPublicNoteOpcode(WorldPackets::Guild::GuildSetPublicNote const& packet);
         void HandleGuildSetOfficerNoteOpcode(WorldPackets::Guild::GuildSetOfficerNote const& packet);
@@ -657,8 +693,10 @@ class WorldSession
         void HandleTrainerListOpcode(WorldPackets::Npc::TrainerList const& packet);
         void HandleTrainerBuySpellOpcode(WorldPackets::Npc::TrainerBuySpell const& packet);
         void HandlePetitionShowListOpcode(WorldPackets::Petition::PetitionShow const& packet);
-        void HandleGossipHelloOpcode(WorldPackets::Npc::GossipHello const& packet);
-        void HandleGossipSelectOptionOpcode(WorldPackets::Npc::GossipSelectOption const& packet);
+        void HandleGossipHelloOpcode(WorldPackets::Npc::GossipHello const& packet);
+        void HandleGossipHelloOpcode(WorldPacket const& packet);
+        void HandleGossipSelectOptionOpcode(WorldPackets::Npc::GossipSelectOption const& packet);
+        void HandleGossipSelectOptionOpcode(WorldPacket const& packet);
         void HandleSpiritHealerActivateOpcode(WorldPackets::Npc::SpiritHealerActivate const& packet);
         void HandleNpcTextQueryOpcode(WorldPackets::Npc::NpcTextQuery const& packet);
         void HandleBinderActivateOpcode(WorldPackets::Npc::BinderActivate const& packet);
@@ -669,57 +707,78 @@ class WorldSession
         void HandleStableRevivePet(NullClientPacket const& packet);
         void HandleStableSwapPet(WorldPackets::Npc::StableSwapPet const& packet);
 
-        void HandleDuelAcceptedOpcode(WorldPackets::Duel::DuelAccepted const& packet);
-        void HandleDuelCancelledOpcode(WorldPackets::Duel::DuelCancelled const& packet);
+        void HandleDuelAcceptedOpcode(WorldPackets::Duel::DuelAccepted const& packet);
+        void HandleDuelAcceptedOpcode(WorldPacket const& packet);
+        void HandleDuelCancelledOpcode(WorldPackets::Duel::DuelCancelled const& packet);
+        void HandleDuelCancelledOpcode(WorldPacket const& packet);
 
-        void HandleAcceptTradeOpcode(WorldPackets::Trade::AcceptTrade const& packet);
-        void HandleBeginTradeOpcode(NullClientPacket const& packet);
+        void HandleAcceptTradeOpcode(WorldPackets::Trade::AcceptTrade const& packet);
+        void HandleAcceptTradeOpcode(WorldPacket const& packet);
+        void HandleBeginTradeOpcode(NullClientPacket const& packet);
+        void HandleBeginTradeOpcode(WorldPacket const& packet);
         void HandleBusyTradeOpcode(NullClientPacket const& packet);
-        void HandleCancelTradeOpcode(NullClientPacket const& packet);
-        void HandleClearTradeItemOpcode(WorldPackets::Trade::ClearTradeItem const& packet);
+        void HandleCancelTradeOpcode(NullClientPacket const& packet);
+        void HandleCancelTradeOpcode(WorldPacket const& packet);
+        void HandleClearTradeItemOpcode(WorldPackets::Trade::ClearTradeItem const& packet);
+        void HandleClearTradeItemOpcode(WorldPacket const& packet);
         void HandleIgnoreTradeOpcode(NullClientPacket const& packet);
-        void HandleInitiateTradeOpcode(WorldPackets::Trade::InitiateTrade const& packet);
-        void HandleSetTradeGoldOpcode(WorldPackets::Trade::SetTradeGold const& packet);
-        void HandleSetTradeItemOpcode(WorldPackets::Trade::SetTradeItem const& packet);
+        void HandleInitiateTradeOpcode(WorldPackets::Trade::InitiateTrade const& packet);
+        void HandleInitiateTradeOpcode(WorldPacket const& packet);
+        void HandleSetTradeGoldOpcode(WorldPackets::Trade::SetTradeGold const& packet);
+        void HandleSetTradeGoldOpcode(WorldPacket const& packet);
+        void HandleSetTradeItemOpcode(WorldPackets::Trade::SetTradeItem const& packet);
+        void HandleSetTradeItemOpcode(WorldPacket const& packet);
         void HandleUnacceptTradeOpcode(NullClientPacket const& packet);
 
         void HandleAuctionHelloOpcode(WorldPackets::AuctionHouse::AuctionHello const& packet);
         void HandleAuctionListItems(WorldPackets::AuctionHouse::AuctionListItems const& packet);
         void HandleAuctionListBidderItems(WorldPackets::AuctionHouse::AuctionListBidderItem const& packet);
-        void HandleAuctionSellItem(WorldPackets::AuctionHouse::AuctionSellItem const& packet);
-        void HandleAuctionRemoveItem(WorldPackets::AuctionHouse::AuctionRemoveItem const& packet);
+        void HandleAuctionSellItem(WorldPackets::AuctionHouse::AuctionSellItem const& packet);
+        void HandleAuctionSellItem(WorldPacket const& packet);
+        void HandleAuctionRemoveItem(WorldPackets::AuctionHouse::AuctionRemoveItem const& packet);
+        void HandleAuctionRemoveItem(WorldPacket const& packet);
         void HandleAuctionListOwnerItems(WorldPackets::AuctionHouse::AuctionListOwnerItems const& packet);
-        void HandleAuctionPlaceBid(WorldPackets::AuctionHouse::AuctionPlaceBid const& packet);
+        void HandleAuctionPlaceBid(WorldPackets::AuctionHouse::AuctionPlaceBid const& packet);
+        void HandleAuctionPlaceBid(WorldPacket const& packet);
 
         void HandleGetMailList(WorldPackets::Mail::GetMailList const& packet);
         void HandleSendMail(WorldPackets::Mail::SendMail const& packet);
         class AsyncMailSendRequest;
         void HandleSendMailRequest(AsyncMailSendRequest* req);
         void HandleSendMailCallback(AsyncMailSendRequest* req);
-        void HandleMailTakeMoney(WorldPackets::Mail::MailTakeMoney const& packet);
-        void HandleMailTakeItem(WorldPackets::Mail::MailTakeItem const& packet);
+        void HandleMailTakeMoney(WorldPackets::Mail::MailTakeMoney const& packet);
+        void HandleMailTakeMoney(WorldPacket const& packet);
+        void HandleMailTakeItem(WorldPackets::Mail::MailTakeItem const& packet);
+        void HandleMailTakeItem(WorldPacket const& packet);
         void HandleMailMarkAsRead(WorldPackets::Mail::MailMarkAsRead const& packet);
         void HandleMailReturnToSender(WorldPackets::Mail::MailReturnToSender const& packet);
-        void HandleMailDelete(WorldPackets::Mail::MailDelete const& packet);
+        void HandleMailDelete(WorldPackets::Mail::MailDelete const& packet);
+        void HandleMailDelete(WorldPacket const& packet);
         void HandleItemTextQuery(WorldPackets::Misc::ItemTextQuery const& packet);
         void HandleMailCreateTextItem(WorldPackets::Mail::MailCreateTextItem const& packet);
-        void HandleQueryNextMailTime(NullClientPacket const& packet);
+        void HandleQueryNextMailTime(NullClientPacket const& packet);
+        void HandleQueryNextMailTime(WorldPacket const& packet);
         void HandleCancelChanneling(WorldPackets::Spell::CancelChanneling const& packet);
 
-        void HandleSplitItemOpcode(WorldPackets::Item::SplitItem const& packet);
+        void HandleSplitItemOpcode(WorldPackets::Item::SplitItem const& packet);
+        void HandleSplitItemOpcode(WorldPacket const& packet);
         void HandleSwapInvItemOpcode(WorldPackets::Item::SwapInvItem const& packet);
         void HandleDestroyItemOpcode(WorldPackets::Item::DestroyItem const& packet);
-        void HandleAutoEquipItemOpcode(WorldPackets::Item::AutoEquipItem const& packet);
+        void HandleAutoEquipItemOpcode(WorldPackets::Item::AutoEquipItem const& packet);
+        void HandleAutoEquipItemOpcode(WorldPacket const& packet);
         void HandleItemQuerySingleOpcode(WorldPackets::Item::QueryItem const& packet);
-        void HandleSellItemOpcode(WorldPackets::Item::SellItem const& packet);
+        void HandleSellItemOpcode(WorldPackets::Item::SellItem const& packet);
+        void HandleSellItemOpcode(WorldPacket const& packet);
         void HandleBuyItemInSlotOpcode(WorldPackets::Item::BuyItemInSlot const& packet);
         void HandleBuyItemOpcode(WorldPackets::Item::BuyItem const& packet);
         void HandleListInventoryOpcode(WorldPackets::Item::ListInventory const& packet);
-        void HandleAutoStoreBagItemOpcode(WorldPackets::Item::AutoStoreBagItem const& packet);
+        void HandleAutoStoreBagItemOpcode(WorldPackets::Item::AutoStoreBagItem const& packet);
+        void HandleAutoStoreBagItemOpcode(WorldPacket const& packet);
         void HandleReadItemOpcode(WorldPackets::Item::ReadItem const& packet);
         void HandleAutoEquipItemSlotOpcode(WorldPackets::Item::AutoEquipItemSlot const& packet);
         void HandleSwapItem(WorldPackets::Item::SwapItem const& packet);
-        void HandleBuybackItem(WorldPackets::Item::BuybackItem const& packet);
+        void HandleBuybackItem(WorldPackets::Item::BuybackItem const& packet);
+        void HandleBuybackItem(WorldPacket const& packet);
         void HandleAutoBankItemOpcode(WorldPackets::Item::AutoBankItem const& packet);
         void HandleAutoStoreBankItemOpcode(WorldPackets::Item::AutoStoreBankItem const& packet);
         void HandleWrapItemOpcode(WorldPackets::Item::WrapItem const& packet);
@@ -729,8 +788,10 @@ class WorldSession
         void HandleSetSheathedOpcode(WorldPackets::Combat::SetSheathed const& packet);
 
         void HandleUseItemOpcode(WorldPackets::Spell::UseItem const& packet);
-        void HandleOpenItemOpcode(WorldPackets::Spell::OpenItem const& packet);
-        void HandleCastSpellOpcode(WorldPackets::Spell::CastSpell const& packet);
+        void HandleOpenItemOpcode(WorldPackets::Spell::OpenItem const& packet);
+        void HandleOpenItemOpcode(WorldPacket const& packet);
+        void HandleCastSpellOpcode(WorldPackets::Spell::CastSpell const& packet);
+        void HandleCastSpellOpcode(WorldPacket const& packet);
         void HandleCancelCastOpcode(WorldPackets::Spell::CancelCast const& packet);
         void HandleCancelAuraOpcode(WorldPackets::Spell::CancelAura const& packet);
         void HandleCancelGrowthAuraOpcode(NullClientPacket const& packet);
@@ -742,7 +803,8 @@ class WorldSession
 
         void HandleQuestgiverStatusQueryOpcode(WorldPackets::Quest::QuestgiverStatusQuery const& packet);
         void HandleQuestgiverHelloOpcode(WorldPackets::Quest::QuestgiverHello const& packet);
-        void HandleQuestgiverAcceptQuestOpcode(WorldPackets::Quest::QuestgiverAcceptQuest const& packet);
+        void HandleQuestgiverAcceptQuestOpcode(WorldPackets::Quest::QuestgiverAcceptQuest const& packet);
+        void HandleQuestgiverAcceptQuestOpcode(WorldPacket const& packet);
         void HandleQuestgiverQueryQuestOpcode(WorldPackets::Quest::QuestgiverQueryQuest const& packet);
         void HandleQuestgiverChooseRewardOpcode(WorldPackets::Quest::QuestgiverChooseReward const& packet);
         void HandleQuestgiverRequestRewardOpcode(WorldPackets::Quest::QuestgiverRequestReward const& packet);
@@ -750,10 +812,12 @@ class WorldSession
         void HandleQuestgiverCancel(NullClientPacket const& packet);
         void HandleQuestLogSwapQuest(WorldPackets::Quest::QuestLogSwapQuest const& packet);
         void HandleQuestLogRemoveQuest(WorldPackets::Quest::QuestLogRemoveQuest const& packet);
-        void HandleQuestConfirmAccept(WorldPackets::Quest::QuestConfirmAccept const& packet);
+        void HandleQuestConfirmAccept(WorldPackets::Quest::QuestConfirmAccept const& packet);
+        void HandleQuestConfirmAccept(WorldPacket const& packet);
         void HandleQuestgiverCompleteQuest(WorldPackets::Quest::QuestgiverCompleteQuest const& packet);
         void HandleQuestgiverQuestAutoLaunch(NullClientPacket const& packet);
-        void HandlePushQuestToParty(WorldPackets::Quest::PushQuestToParty const& packet);
+        void HandlePushQuestToParty(WorldPackets::Quest::PushQuestToParty const& packet);
+        void HandlePushQuestToParty(WorldPacket const& packet);
         void HandleQuestPushResult(WorldPackets::Quest::QuestPushResult const& packet);
 
         bool SanitizeChatMessage(std::string& msg, uint32 lang, uint32 msgType);
@@ -763,14 +827,18 @@ class WorldSession
         void SendWrongFactionNotice();
         void SendChatRestrictedNotice();
         void HandleChatMessageOpcode(WorldPackets::Chat::ChatMessage const& packet);
-        void HandleTextEmoteOpcode(WorldPackets::Misc::TextEmote const& packet);
+        void HandleTextEmoteOpcode(WorldPackets::Misc::TextEmote const& packet);
+        void HandleTextEmoteOpcode(WorldPacket const& packet);
         void HandleChatIgnoredOpcode(WorldPackets::Misc::ChatIgnored const& packet);
         uint32 ChatCooldown();
 
-        void HandleReclaimCorpseOpcode(WorldPackets::Misc::ReclaimCorpse const& packet);
+        void HandleReclaimCorpseOpcode(WorldPackets::Misc::ReclaimCorpse const& packet);
+        void HandleReclaimCorpseOpcode(WorldPacket const& packet);
         void HandleCorpseQueryOpcode(NullClientPacket const& packet);
-        void HandleResurrectResponseOpcode(WorldPackets::Misc::ResurrectResponse const& packet);
-        void HandleSummonResponseOpcode(WorldPackets::Misc::SummonResponse const& packet);
+        void HandleResurrectResponseOpcode(WorldPackets::Misc::ResurrectResponse const& packet);
+        void HandleResurrectResponseOpcode(WorldPacket const& packet);
+        void HandleSummonResponseOpcode(WorldPackets::Misc::SummonResponse const& packet);
+        void HandleSummonResponseOpcode(WorldPacket const& packet);
 
         void HandleJoinChannelOpcode(WorldPackets::Channel::JoinChannel const& packet);
         void HandleLeaveChannelOpcode(WorldPackets::Channel::LeaveChannel const& packet);
@@ -799,10 +867,12 @@ class WorldSession
         void HandleTutorialResetOpcode(NullClientPacket const& packet);
 
         //Pet
-        void HandlePetAction(WorldPackets::Pet::PetAction const& packet);
+        void HandlePetAction(WorldPackets::Pet::PetAction const& packet);
+        void HandlePetAction(WorldPacket const& packet);
         void HandlePetNameQueryOpcode(WorldPackets::Pet::QueryPetName const& packet);
         void HandlePetSetAction(WorldPackets::Pet::PetSetAction const& packet);
-        void HandlePetAbandon(WorldPackets::Pet::PetAbandon const& packet);
+        void HandlePetAbandon(WorldPackets::Pet::PetAbandon const& packet);
+        void HandlePetAbandon(WorldPacket const& packet);
         void HandlePetRename(WorldPackets::Pet::PetRename const& packet);
         void HandlePetCancelAuraOpcode(WorldPackets::Pet::PetCancelAura const& packet);
         void HandleRequestPetInfoOpcode(NullClientPacket const& packet);
@@ -827,27 +897,33 @@ class WorldSession
         void RequestBgJoinQueue(ObjectGuid battlemaster, uint32 instanceId, uint32 mapId, bool joinAsGroup);
         void HandleBattleGroundPlayerPositionsOpcode(NullClientPacket const& packet);
         void HandlePVPLogDataOpcode(NullClientPacket const& packet);
-        void HandleBattlefieldStatusOpcode(NullClientPacket const& packet);
-        void HandleBattleFieldPortOpcode(WorldPackets::Battleground::BattleFieldPort const& packet);
+        void HandleBattlefieldStatusOpcode(NullClientPacket const& packet);
+        void HandleBattlefieldStatusOpcode(WorldPacket const& packet);
+        void HandleBattleFieldPortOpcode(WorldPackets::Battleground::BattleFieldPort const& packet);
+        void HandleBattleFieldPortOpcode(WorldPacket const& packet);
         void HandleBattlefieldListOpcode(WorldPackets::Battleground::BattlefieldListRequest const& packet);
 #if SUPPORTED_CLIENT_BUILD > CLIENT_BUILD_1_4_2
-        void HandleLeaveBattlefieldOpcode(WorldPackets::Battleground::LeaveBattlefield const& packet);
+        void HandleLeaveBattlefieldOpcode(WorldPackets::Battleground::LeaveBattlefield const& packet);
+        void HandleLeaveBattlefieldOpcode(WorldPacket const& packet);
 #endif
 
 #if SUPPORTED_CLIENT_BUILD > CLIENT_BUILD_1_5_1
         void HandleWardenDataOpcode(WorldPackets::Warden::WardenData const& packet);
 #endif
         void HandleMinimapPingOpcode(WorldPackets::Group::MinimapPing const& packet);
-        void HandleRandomRollOpcode(WorldPackets::Group::RandomRoll const& packet);
+        void HandleRandomRollOpcode(WorldPackets::Group::RandomRoll const& packet);
+        void HandleRandomRollOpcode(WorldPacket const& packet);
         void HandleFarSightOpcode(WorldPackets::Misc::FarSight const& packet);
         void HandleWhoisOpcode(WorldPackets::Query::Whois const& packet);
-        void HandleResetInstancesOpcode(NullClientPacket const& packet);
+        void HandleResetInstancesOpcode(NullClientPacket const& packet);
+        void HandleResetInstancesOpcode(WorldPacket const& packet);
 
 #if SUPPORTED_CLIENT_BUILD > CLIENT_BUILD_1_4_2
         void HandleAreaSpiritHealerQueryOpcode(WorldPackets::Battleground::AreaSpiritHealerQuery const& packet);
         void HandleAreaSpiritHealerQueueOpcode(WorldPackets::Battleground::AreaSpiritHealerQueue const& packet);
 #endif
-        void HandleSelfResOpcode(NullClientPacket const& packet);
+        void HandleSelfResOpcode(NullClientPacket const& packet);
+        void HandleSelfResOpcode(WorldPacket const& packet);
 
     private:
         // private trade method
@@ -898,6 +974,7 @@ class WorldSession
         bool m_playerLoading;                               // code processed in LoginPlayer
         bool m_playerLogout;                                // code processed in LogoutPlayer
         bool m_headless = false;                            // driven by a module, no socket
+        bool m_headlessStopped = false;                     // the module has ended this headless session
         bool m_playerRecentlyLogout;
         bool m_playerSave;
         uint32 m_exhaustionState;

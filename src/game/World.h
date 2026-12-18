@@ -36,6 +36,7 @@
 #include "Multithreading/Messager.h"
 #include "LFGQueue.h"
 #include "LockedQueue.h"
+#include "HeadlessSessionMgr.h"
 
 #include <atomic>
 #include <map>
@@ -682,6 +683,13 @@ class World
         WorldSession* FindSession(uint32 accountId) const;
         void AddSession(WorldSession* session);
         bool RemoveSession(uint32 accountId);
+        // Sessions a module drives without a network socket
+        HeadlessSessionStartResult StartHeadlessSession(uint32 accountId, ObjectGuid characterGuid, LocaleConstant locale, std::string const& tag)
+        {
+            return m_headlessSessionMgr.Start(accountId, characterGuid, locale, tag);
+        }
+        bool StopHeadlessSession(ObjectGuid characterGuid, bool save = true) { return m_headlessSessionMgr.Stop(characterGuid, save); }
+        HeadlessSessionState GetHeadlessSessionState(ObjectGuid characterGuid) const { return m_headlessSessionMgr.GetState(characterGuid); }
         // Get the number of current active sessions
         void UpdateMaxSessionCounters();
         uint32 GetActiveAndQueuedSessionCount() const { return m_sessions.size(); }
@@ -935,6 +943,7 @@ class World
         IntervalTimer m_timers[WUPDATE_COUNT];
 
         SessionMap m_sessions; // Sessions by accountId
+        HeadlessSessionMgr m_headlessSessionMgr;
         SessionSet m_disconnectedSessions;
         std::map<uint32 /*accountId*/, AccountPlayHistory> m_accountsPlayHistory;
         bool CanSkipQueue(WorldSession const* session);

@@ -577,10 +577,12 @@ bool WorldSession::Update(PacketFilter& updater)
         ///- If necessary, log the player out
         bool const forceConnection = !sWorld.IsStopped() && sPlayerBotMgr.ForceAccountConnection(this);
 
-        if ((!m_socket || (ShouldLogOut(currTime) && !m_playerLoading)) && !forceConnection && m_bot == nullptr)
+        bool const keptAlive = m_bot != nullptr || (m_headless && !m_headlessStopped);
+
+        if ((!m_socket || (ShouldLogOut(currTime) && !m_playerLoading)) && !forceConnection && !keptAlive)
             LogoutPlayer(true);
 
-        if (!m_socket && !forceConnection && this->m_bot == nullptr)
+        if (!m_socket && !forceConnection && !keptAlive)
             return false;                                       //Will remove this session from the world session map
     }
     else // Async map based update
@@ -599,7 +601,7 @@ bool WorldSession::Update(PacketFilter& updater)
 
 bool WorldSession::CanProcessPackets() const
 {
-    return ((m_socket && !m_socket->IsClosing()) || (_player && (m_bot || sPlayerBotMgr.IsChatBot(_player->GetGUIDLow()))));
+    return ((m_socket && !m_socket->IsClosing()) || (_player && (m_bot || m_headless || sPlayerBotMgr.IsChatBot(_player->GetGUIDLow()))));
 }
 
 void WorldSession::ProcessPackets(PacketFilter& updater)

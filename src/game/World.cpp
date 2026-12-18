@@ -2087,6 +2087,7 @@ void World::Update(uint32 diff)
         uint32 updateSessionsTime = WorldTimer::getMSTime();
         UpdateSessions(diff);
         if (ServerTrace::TestOn()) ServerTrace::TestTick(diff); // the scenes of .trace scene, between the sessions and the maps
+        m_headlessSessionMgr.Update();
         updateSessionsTime = WorldTimer::getMSTimeDiffToNow(updateSessionsTime);
         if (getConfig(CONFIG_UINT32_PERFLOG_SLOW_SESSIONS_UPDATE) && updateSessionsTime > getConfig(CONFIG_UINT32_PERFLOG_SLOW_SESSIONS_UPDATE))
             sLog.Out(LOG_PERFORMANCE, LOG_LVL_MINIMAL, "Update sessions: %ums", updateSessionsTime);
