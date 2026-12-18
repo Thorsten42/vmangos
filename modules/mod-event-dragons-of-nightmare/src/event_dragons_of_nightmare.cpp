@@ -5,6 +5,7 @@
 #include "scriptPCH.h"
 #include "ScriptedPetAI.h"
 #include "event_dragons_of_nightmare.h"
+#include "ServerTrace.h"
 #include "HardcodedEvents.h"
 
 namespace mod_event_dragons_of_nightmare
@@ -153,6 +154,14 @@ struct npc_dream_fogAI : ScriptedPetAI
     }
 
     void AttackedBy(Unit*) override {}
+
+    // Trace only: whom the fog starts to chase and how far it is from that unit (centi-yards).
+    void AttackStart(Unit* pWho) override
+    {
+        if (ServerTrace::On() && pWho)
+            ServerTrace::Note(m_creature, "fog_attack", pWho->IsPlayer() ? pWho->GetGUIDLow() : 0u, uint32(std::min(m_creature->GetDistance(pWho) * 100.0f, 9999999.0f)));
+        ScriptedPetAI::AttackStart(pWho);
+    }
 
     Unit* GetNextTarget() const
     {

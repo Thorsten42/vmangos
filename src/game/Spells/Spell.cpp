@@ -8224,6 +8224,20 @@ public:
         if (!i_originalCaster || !i_castingObject)
             return;
 
+        // Trace only: for Dream Fog's Sleep (24778) one note per candidate unit, naming the test that dropped it (reason) or 0 when kept.
+        Creature* const traceCaster = (ServerTrace::On() && i_spell.m_spellInfo->Id == 24778 && i_originalCaster) ? i_originalCaster->ToCreature() : nullptr;
+
+        auto const traceDrop = [&](Unit* u, uint32 reason)
+        {
+            if (!traceCaster || !u->IsPlayer())
+                return;
+            float const dx = u->GetPositionX() - i_spell.m_targets.m_destX;
+            float const dy = u->GetPositionY() - i_spell.m_targets.m_destY;
+            float const dz = u->GetPositionZ() - i_spell.m_targets.m_destZ;
+            uint32 const centi = uint32(std::min(sqrtf(dx * dx + dy * dy + dz * dz) * 100.0f, 999999.0f));
+            ServerTrace::Note(traceCaster, "fog_aoe", u->GetGUIDLow(), reason * 1000000u + centi);
+        };
+
         for (typename GridRefManager<T>::iterator itr = m.begin(); itr != m.end(); ++itr)
         {
             // The template is only defined for Player and Creature maps. If it is extended
@@ -8234,17 +8248,26 @@ public:
             // there are still more spells which can be casted on dead, but
             // they are no AOE and don't have such a nice SPELL_ATTR flag
             if (!unit->IsInMap(i_originalCaster))
+            {
+                traceDrop(unit, 1);
                 continue;
+            }
 
             if (i_TargetType != SPELL_TARGETS_ALL)
             {
                 bool const forAttack = i_TargetType == SPELL_TARGETS_HOSTILE || i_TargetType == SPELL_TARGETS_NOT_FRIENDLY || i_TargetType == SPELL_TARGETS_AOE_DAMAGE;
                 if (!unit->IsTargetableBy(i_originalCaster, true, false, !forAttack) || !i_spell.m_spellInfo->CanTargetAliveState(unit->IsAlive()))
+                {
+                    traceDrop(unit, 2);
                     continue;
+                }
             }
 
             if (unit->IsCreature() && static_cast<Creature*>(unit)->IsImmuneToAoe())
+            {
+                traceDrop(unit, 3);
                 continue;
+            }
 
             switch (i_TargetType)
             {
@@ -8293,7 +8316,10 @@ public:
                 case SPELL_TARGETS_AOE_DAMAGE:
                 {
                     if (i_originalCaster->IsFriendlyTo(unit))
+                    {
+                        traceDrop(unit, 4);
                         continue;
+                    }
 
                     Unit* casterUnit = i_originalCaster->ToUnit();
                     if (!casterUnit && i_originalCaster->ToGameObject())
@@ -8302,11 +8328,17 @@ public:
                     if (casterUnit)
                     {
                         if (!casterUnit->IsValidAttackTarget(unit))
+                        {
+                            traceDrop(unit, 5);
                             continue;
+                        }
 
                         // Negative AoE from non flagged players cannot target other players
                         if (!casterUnit->CanAttackWithoutEnablingPvP(unit))
+                        {
+                            traceDrop(unit, 6);
                             continue;
+                        }
                     }
                     else if (GameObject* gobj = i_originalCaster->ToGameObject())
                     {
@@ -8361,11 +8393,18 @@ public:
             }
 
             if (!inRange)
+            {
+                traceDrop(unit, 7);
                 continue;
+            }
 
             if (!i_spell.m_spellInfo->HasAttribute(SPELL_ATTR_EX2_IGNORE_LINE_OF_SIGHT) && !i_originalCaster->IsWithinLOSInMap(unit))
+            {
+                traceDrop(unit, 8);
                 continue;
+            }
 
+            traceDrop(unit, 0);
             i_data->push_back(unit);
         }
     }

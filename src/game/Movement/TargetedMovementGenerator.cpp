@@ -30,6 +30,7 @@
 #include "TemporarySummon.h"
 #include "GameObjectAI.h"
 #include "Geometry.h"
+#include "ServerTrace.h"
 #include "Utilities/Random.h"
 
 //-----------------------------------------------//
@@ -98,6 +99,21 @@ void ChaseMovementGenerator<T>::_setTargetLocation(T &owner)
     bool losChecked = false;
     bool losResult = false;
 
+    // Trace only: Dream Fog's (15224) chase decisions, one note per call with where it ended (distance to the target in centi-yards).
+    auto const traceFog = [&](char const* word, float destX, float destY, float destZ)
+    {
+        if (!ServerTrace::On() || !owner.IsCreature() || owner.GetEntry() != 15224)
+            return;
+        Unit* const tgt = i_target.getTarget();
+        float const dx = destX - tgt->GetPositionX();
+        float const dy = destY - tgt->GetPositionY();
+        float const dz = destZ - tgt->GetPositionZ();
+        float const toTarget = sqrtf(dx * dx + dy * dy + dz * dz);
+        uint32 const tgtLow = tgt->IsPlayer() ? tgt->GetGUIDLow() : 0u;
+        // b: yards x100 from the end point to the target; the offset the chase was started with is in a's high bits
+        ServerTrace::Note(static_cast<Unit&>(owner).ToCreature(), word, tgtLow | (uint32(std::min(m_fOffset, 255.0f)) << 24), uint32(std::min(toTarget * 100.0f, 9999999.0f)));
+    };
+
     GenericTransport* transport = owner.GetTransport();
 
     m_bTargetOnTransport = i_target.getTarget()->GetTransport();
@@ -137,6 +153,7 @@ void ChaseMovementGenerator<T>::_setTargetLocation(T &owner)
         // This function takes on a random angle.
         if (!i_target->GetRandomAttackPoint(&owner, x, y, z))
         {
+            traceFog("fog_nopoint", owner.GetPositionX(), owner.GetPositionY(), owner.GetPositionZ());
             m_bReachable = false;
             return;
         }
@@ -187,7 +204,10 @@ void ChaseMovementGenerator<T>::_setTargetLocation(T &owner)
     m_bReachable = pathType & (PATHFIND_NORMAL | PATHFIND_DEST_FORCED);
 
     if (pathType == PATHFIND_NOPATH)
+    {
+        traceFog("fog_nopath", owner.GetPositionX(), owner.GetPositionY(), owner.GetPositionZ());
         return;
+    }
 
     if (owner.IsPet())
     {
@@ -207,6 +227,7 @@ void ChaseMovementGenerator<T>::_setTargetLocation(T &owner)
     if (!transport && owner.HasDistanceCasterMovement() &&
         path.UpdateForCaster(i_target.getTarget(), owner.GetMinChaseDistance()))
     {
+        traceFog("fog_caster", owner.GetPositionX(), owner.GetPositionY(), owner.GetPositionZ());
         if (!owner.movespline->Finalized())
             owner.StopMoving();
         return;
@@ -222,6 +243,7 @@ void ChaseMovementGenerator<T>::_setTargetLocation(T &owner)
             losResult = owner.IsWithinLOSInMap(i_target.getTarget());
         if (losResult)
         {
+            traceFog("fog_stay", owner.GetPositionX(), owner.GetPositionY(), owner.GetPositionZ());
             if (!owner.movespline->Finalized())
                 owner.StopMoving();
             return;
@@ -240,6 +262,11 @@ void ChaseMovementGenerator<T>::_setTargetLocation(T &owner)
 
     init.Launch();
     m_checkDistanceTimer.Reset(500);
+
+    {
+        G3D::Vector3 const fd = owner.movespline->FinalDestination();
+        traceFog(m_bReachable ? "fog_go" : "fog_go_unreach", fd.x, fd.y, fd.z);
+    }
 
     // Fly-hack
     if (Player* player = i_target->ToPlayer())
