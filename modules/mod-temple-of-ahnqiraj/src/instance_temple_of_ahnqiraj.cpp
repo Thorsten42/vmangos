@@ -166,6 +166,11 @@ void instance_temple_of_ahnqiraj::Initialize()
     m_twinsDeadDialogue.InitializeDialogueHelper(this);
 }
 
+bool instance_temple_of_ahnqiraj::AllowsMountAt(Unit const* caster) const
+{
+    return caster->GetTerrain()->IsOutdoors(caster->GetPositionX(), caster->GetPositionY(), caster->GetPositionZ());
+}
+
 bool instance_temple_of_ahnqiraj::IsEncounterInProgress() const
 {
     for (uint32 i : m_auiEncounter)
