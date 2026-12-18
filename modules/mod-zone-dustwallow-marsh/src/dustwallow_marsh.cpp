@@ -17,14 +17,19 @@
 /* ScriptData
 SDName: Dustwallow_Marsh
 SD%Complete: 95
-SDComment: Quest support: 558, 1324. Vendor Nat Pagle
+SDComment: Quest support: 558, 1222, 1265, 1270, 1324, 1957
 SDCategory: Dustwallow Marsh
 EndScriptData */
 
 /* ContentData
 npc_lady_jaina_proudmoore
-npc_cassa_crimsonwing
-npc_balon_jacken
+npc_archmage_tervosh
+at_sentry_point
+npc_stinky_ignatz
+npc_tabetha
+npc_emberstrife
+go_unforged_seal
+npc_balos_jacken
 EndContentData */
 
 #include "scriptPCH.h"
@@ -56,7 +61,6 @@ enum
     MDQP_PREPARE_TO_ARRIVE = 0, // Very rare. It occurs when a new player arrives during MDQP_TELEPORT_BACK in previous event.
     MDQP_ARRIVE = 1, // Tervosh arrives.
     MDQP_GUARDS_SALUTE = 2, // All Sentry Point guards withing 10 yards start facing Tervosh and use EMOTE_ONESHOT_SALUTE emote
-    MDQP_GUARDS_RESTORE_MOVEMENT = 3, // Currently unused, core does this automatically.
     MDQP_WAITING = 4, // Wait for despawn
     MDQP_TELEPORT_BACK = 5  // Tervosh despawn during this phase
 };
@@ -71,6 +75,8 @@ struct npc_archmage_tervoshAI : public ScriptedAI
     uint32 m_eventPhase;
     // guards salute timer
     uint32 m_nextPhaseDelayTimer;
+    // his own fight flees once at 15 %, as his creature_ai_events row does without this script
+    bool m_fled;
 
     npc_archmage_tervoshAI(Creature* pCreature) : ScriptedAI(pCreature)
     {
@@ -85,6 +91,7 @@ struct npc_archmage_tervoshAI : public ScriptedAI
     void Reset() override
     {
         m_eventStarted = false;
+        m_fled = false;
         m_eventPhase = MDQP_ARRIVE;
         m_nextPhaseDelayTimer = 1000; // delay for the visual effect of the arrival
         m_despawnDelayTimer = TERVOSH_SPAWN_DURATION;
@@ -178,7 +185,14 @@ struct npc_archmage_tervoshAI : public ScriptedAI
             }
         }
         else
+        {
+            if (!m_fled && m_creature->IsInCombat() && !m_creature->IsNonMeleeSpellCasted(false, false, true) && m_creature->GetHealthPercent() <= 15.0f)
+            {
+                m_fled = true;
+                m_creature->DoFlee();
+            }
             ScriptedAI::UpdateAI(uiDiff);
+        }
     }
 };
 
@@ -198,9 +212,10 @@ bool QuestRewarded_npc_archmage_tervosh(Player* pPlayer, Creature* pCreature, Qu
             // i am pretty sure that, this bug existed on retail, so handle this case, by making cast triggered/instant.
             pCreature->CastSpell(pPlayer, SPELL_PROUDMOORES_DEFENSE, true);
         }
+        return true;
     }
 
-    return true;
+    return false;
 }
 
 CreatureAI* GetAI_npc_archmage_tervosh(Creature* pCreature)
@@ -219,8 +234,19 @@ bool AreaTrigger_at_sentry_point(Player* pPlayer, AreaTriggerEntry const* /*pAt*
     pPlayer->CompleteQuest(QUEST_MISSING_DIPLO_PT14);
     pPlayer->SendQuestCompleteEvent(QUEST_MISSING_DIPLO_PT14);
 
-    // Check if Tervosh has already arrived.
-    Creature* tervosh = GetClosestCreatureWithEntry(pPlayer, NPC_TERVOSH, 15.0f); // check better distance should be shorter as possible
+    // Check if Tervosh has already arrived. He stands at his summon point, up to 33 yd from where a player
+    // enters the trigger, so the search looks within 15 yd of that point; one still in the event wins over one leaving.
+    Creature* tervosh = nullptr;
+    std::list<Creature*> tervoshList;
+    GetCreatureListWithEntryInGrid(tervoshList, pPlayer, NPC_TERVOSH, 50.0f);
+    for (Creature* pCandidate : tervoshList)
+    {
+        if (!pCandidate->IsAlive() || pCandidate->GetDistance3dToCenter(tervoshSpawnPoint) > 15.0f)
+            continue;
+        npc_archmage_tervoshAI* pCandidateAI = dynamic_cast<npc_archmage_tervoshAI*>(pCandidate->AI());
+        if (!tervosh || (pCandidateAI && pCandidateAI->getCurrentPhase() != MDQP_TELEPORT_BACK))
+            tervosh = pCandidate;
+    }
     // Tervosh is not here, summon him.
     if (!tervosh)
     {
@@ -314,15 +340,17 @@ struct npc_lady_jaina_proudmooreAI : public ScriptedAI
         {
             if (!urand(0, 4) && !m_creature->GetGuardianCountWithEntry(NPC_SUMMONED_WATER_ELEMENTAL))
             {
-                if (DoCastSpellIfCan(m_creature, SPELL_JAINA_WATER_ELEMENTAL) == CAST_OK)
-                    m_uiSpecialTimer = urand(10, 20)*IN_MILLISECONDS;
+                // a failed cast waits for the next turn too, it does not retry on every update
+                DoCastSpellIfCan(m_creature, SPELL_JAINA_WATER_ELEMENTAL);
+                m_uiSpecialTimer = urand(10, 20)*IN_MILLISECONDS;
             }
             else
             {
+                m_uiSpecialTimer = urand(10, 30)*IN_MILLISECONDS;
                 if (DoCastSpellIfCan(m_creature->GetVictim(), SPELL_JAINA_TELEPORT) == CAST_OK)
-                { 
-                    m_uiSpecialTimer = urand(10, 30)*IN_MILLISECONDS;
-
+                {
+                    // The teleport puts its target at (-4018.1, -4525.24, 12), the foot of her tower (spell_target_position);
+                    // a Jaina more than 40 yd from there drops him, else she would chase him down and evade.
                     if (m_creature->GetDistance2d(-4018.1f, -4525.24f) > 40.0f)
                     {
                         // If we don't remove target from threat list after teleporting,
@@ -390,7 +418,13 @@ bool GossipHello_npc_lady_jaina_proudmoore(Player* pPlayer, Creature* pCreature)
     if (pPlayer->GetQuestStatus(QUEST_MISSING_DIPLO_PT17) == QUEST_STATUS_COMPLETE)
         pPlayer->SEND_GOSSIP_MENU(3158, pCreature->GetGUID()); // Hendel is in our custody now...
     else if (pPlayer->GetQuestStatus(QUEST_MISSING_DIPLO_PT16) == QUEST_STATUS_COMPLETE)
-        pPlayer->SendPreparedQuest(pCreature->GetGUID());
+    {
+        // the quest window alone would drop the autograph option
+        if (pPlayer->GetQuestStatus(QUEST_JAINAS_AUTOGRAPH) == QUEST_STATUS_INCOMPLETE)
+            pPlayer->SEND_GOSSIP_MENU(3157, pCreature->GetGUID());
+        else
+            pPlayer->SendPreparedQuest(pCreature->GetGUID());
+    }
     else
         pPlayer->SEND_GOSSIP_MENU(3157, pCreature->GetGUID()); // I welcome you to Theramore...
 
@@ -403,37 +437,6 @@ bool GossipSelect_npc_lady_jaina_proudmoore(Player* pPlayer, Creature* pCreature
     {
         pPlayer->SEND_GOSSIP_MENU(7012, pCreature->GetGUID());
         pPlayer->CastSpell(pPlayer, SPELL_JAINAS_AUTOGRAPH, false);
-    }
-    return true;
-}
-
-/*######
-## npc_cassa_crimsonwing
-######*/
-
-enum
-{
-    QUEST_SURVEY_ALCAZ          = 11142,
-    SPELL_ALCAZ_SURVEY          = 42295
-};
-
-#define GOSSIP_RIDE             "<Ride the gryphons to Survey Alcaz Island>"
-
-bool GossipHello_npc_cassa_crimsonwing(Player* pPlayer, Creature* pCreature)
-{
-    if (pPlayer->GetQuestStatus(QUEST_SURVEY_ALCAZ) == QUEST_STATUS_INCOMPLETE)
-        pPlayer->ADD_GOSSIP_ITEM(GOSSIP_ICON_CHAT, GOSSIP_RIDE, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 1);
-
-    pPlayer->SEND_GOSSIP_MENU(pPlayer->GetGossipTextId(pCreature), pCreature->GetGUID());
-    return true;
-}
-
-bool GossipSelect_npc_cassa_crimsonwing(Player* pPlayer, Creature* pCreature, uint32 uiSender, uint32 uiAction)
-{
-    if (uiAction == GOSSIP_ACTION_INFO_DEF + 1)
-    {
-        pPlayer->CLOSE_GOSSIP_MENU();
-        pPlayer->CastSpell(pPlayer, SPELL_ALCAZ_SURVEY, false);
     }
     return true;
 }
@@ -562,10 +565,16 @@ bool QuestAccept_npc_stinky_ignatz(Player* pPlayer, Creature* pCreature, const Q
 {
     if (pQuest->GetQuestId() == QUEST_STINKYS_ESCAPE_A || pQuest->GetQuestId() == QUEST_STINKYS_ESCAPE_H)
     {
-        pCreature->SetFactionTemplateId(113);
-        pCreature->SetStandState(UNIT_STAND_STATE_STAND);
         if (npc_stinky_ignatzAI* pEscortAI = dynamic_cast<npc_stinky_ignatzAI*>(pCreature->AI()))
+        {
+            // Start refuses in combat or during an escort; only a started escort changes him
             pEscortAI->Start(false, pPlayer->GetGUID(), pQuest);
+            if (pEscortAI->HasEscortState(STATE_ESCORT_ESCORTING))
+            {
+                pCreature->SetFactionTemplateId(113);
+                pCreature->SetStandState(UNIT_STAND_STATE_STAND);
+            }
+        }
     }
     return true;
 }
@@ -583,7 +592,9 @@ enum
 {
     GO_MANA_RIFT = 103680,
 
-    NPC_MANA_SURGE = 6550
+    NPC_MANA_SURGE = 6550,
+
+    QUEST_MANA_SURGES = 1957
 };
 
 static const float ManaSurgesSpawnPoint[3] =
@@ -601,6 +612,7 @@ struct npc_tabethaAI : ScriptedAI
     uint32  m_uiNotInteractibleTimer;
     uint32  m_uiManaSurgeSpawnTimer;
     uint32  m_uiManaSurgesEventTimer;
+    uint32  m_uiPlayerCheckTimer;
     uint8   m_uiWaveCount;
     uint8   m_uiManaSurgesCount;
 
@@ -612,6 +624,7 @@ struct npc_tabethaAI : ScriptedAI
         m_uiNotInteractibleTimer = 0;
         m_uiManaSurgeSpawnTimer = urand(1000, 5000);
         m_uiManaSurgesEventTimer = 10 * MINUTE*IN_MILLISECONDS + 100;
+        m_uiPlayerCheckTimer = 1000;
         m_uiWaveCount = 1;
         m_uiManaSurgesCount = 0;
 
@@ -619,17 +632,28 @@ struct npc_tabethaAI : ScriptedAI
         m_uiManaRiftRespawned = false;
     }
 
+    // every accept gives the event its full ten minutes again
     void StartManaSurges()
     {
-        if (!m_uiManaSurgesInProcess)
-        {
-            m_uiManaSurgesInProcess = true;
-        }
+        m_uiManaSurgesInProcess = true;
+        m_uiManaSurgesEventTimer = 10 * MINUTE*IN_MILLISECONDS + 100;
+        m_uiPlayerCheckTimer = 1000;
+    }
+
+    // a player on the quest (alive or dead, any faction) within 75 yd keeps the event going
+    bool HasManaSurgesPlayerNearby() const
+    {
+        for (auto const& ref : m_creature->GetMap()->GetPlayers())
+            if (Player* pPlayer = ref.getSource())
+                if (pPlayer->IsCurrentQuest(QUEST_MANA_SURGES, 1) && m_creature->IsWithinDistInMap(pPlayer, 75.0f))
+                    return true;
+        return false;
     }
 
     void SummonedCreatureJustDied(Creature* pSummoned) override
     {
-        if (pSummoned && pSummoned->GetEntry() == NPC_MANA_SURGE)
+        // a surge left from an ended event (beyond the 75 yd despawn) can die after the reset: the count stays at 0
+        if (pSummoned && pSummoned->GetEntry() == NPC_MANA_SURGE && m_uiManaSurgesCount)
             --m_uiManaSurgesCount;
     }
 
@@ -643,7 +667,7 @@ struct npc_tabethaAI : ScriptedAI
                     ManaSurgesSpawnPoint[0] + frand(-3, 3),
                     ManaSurgesSpawnPoint[1] + frand(-3, 3),
                     ManaSurgesSpawnPoint[2],
-                    frand(0, 10),
+                    frand(0.0f, 2 * M_PI_F),
                     TEMPSUMMON_TIMED_OR_DEAD_DESPAWN,
                     10 * MINUTE*IN_MILLISECONDS))
             {
@@ -666,6 +690,9 @@ struct npc_tabethaAI : ScriptedAI
 
     void UpdateAI(const uint32 uiDiff) override
     {
+        // she picks her target as any creature does: with no one left to fight she evades at once
+        m_creature->SelectHostileTarget();
+
         // Prevent Tabetha from getting stuck in uninteractible state.
         if (m_uiNotInteractibleTimer >= 60000)
         {
@@ -682,6 +709,20 @@ struct npc_tabethaAI : ScriptedAI
 
         if (!m_uiManaSurgesInProcess)
             return;
+
+        // the event ends once no player on the quest is within 75 yd
+        if (m_uiPlayerCheckTimer < uiDiff)
+        {
+            m_uiPlayerCheckTimer = 1000;
+            if (!HasManaSurgesPlayerNearby())
+            {
+                DespawnManaSurges();
+                Reset();
+                return;
+            }
+        }
+        else
+            m_uiPlayerCheckTimer -= uiDiff;
 
         // respawn Mana Rift
         if (!m_uiManaRiftRespawned)
@@ -743,11 +784,6 @@ CreatureAI* GetAI_npc_tabetha(Creature* pCreature)
     return new npc_tabethaAI(pCreature);
 }
 
-enum
-{
-    QUEST_MANA_SURGES = 1957
-};
-
 bool QuestAccept_npc_tabetha(Player* pPlayer, Creature* pCreature, Quest const *pQuest)
 {
     if (pPlayer && pCreature && pQuest->GetQuestId() == QUEST_MANA_SURGES)
@@ -768,7 +804,6 @@ bool QuestAccept_npc_tabetha(Player* pPlayer, Creature* pCreature, Quest const *
 enum Emberstrife
 {
     EMOTE_GENERIC_FRENZY_KILL = 7797,
-    EMOTE_GENERIC_IS_WEAKENED = -1531011,
 
     SPELL_FRENZY = 8269,
     SPELL_CLEAVE = 19983,
@@ -854,13 +889,6 @@ struct go_unforged_sealAI : GameObjectAI
 
     uint32 m_uiDespawnTimer;
 
-    bool OnUse(Unit* /*pCaster*/) override
-    {
-        me->Delete();
-
-        return true;
-    }
-
     void UpdateAI(uint32 const uiDiff) override
     {
         if (m_uiDespawnTimer < uiDiff)
@@ -908,19 +936,25 @@ struct npc_balos_jackenAI : public ScriptedAI
     void UpdateAI(const uint32 diff)
     {
         if (m_creature->GetFactionTemplateId() == 35) {
-            resetFactionTimer -= diff;
-            if (resetFactionTimer < diff) {
+            if (resetFactionTimer <= diff) {
                 m_creature->DisappearAndDie();
                 m_creature->Respawn();
             }
+            else
+                resetFactionTimer -= diff;
+            return;
         }
 
-        if (m_creature->GetHealthPercent() <= 20.0f && m_creature->GetFactionTemplateId() != 35) {
+        if (!m_creature->SelectHostileTarget() || !m_creature->GetVictim())
+            return;
+
+        if (m_creature->GetHealthPercent() <= 20.0f) {
             m_creature->MonsterSay(SAY_EVADE_BALOS_JACKEN, LANG_COMMON);
             m_creature->SetFactionTemplateId(35);
             if (m_creature->GetVictim())
                 m_creature->GetVictim()->CombatStop(true);
             m_creature->CombatStop(true);
+            m_creature->DeleteThreatList();
             m_creature->UpdateCombatState(false);
 
             float fRetX, fRetY, fRetZ, o;
