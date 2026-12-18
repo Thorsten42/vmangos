@@ -47,6 +47,12 @@ class Config
     std::string GetFilename() const;
     bool GetValueHelper(char const* name, std::string& result) const;
 
+    // Settings of one file read on its own (a module keeps its own Config object for its own conf file).
+    // The file has no sections: its settings are kept as a flat list, shown as one section.
+    bool SetSource(char const* file) { return LoadFromFile(file ? file : ""); }
+    void GetRootSections(std::vector<std::string>& out) const { out.emplace_back("Settings"); }
+    void GetKeys(char const* section, std::vector<std::string>& out) const;
+
  private:
     friend class MaNGOS::Singleton<Config, Lock>;
 

@@ -244,6 +244,13 @@ bool Config::GetValueHelper(char const* name, std::string &result) const
     return true;
 }
 
+void Config::GetKeys(char const* /*section*/, std::vector<std::string>& out) const
+{
+    std::shared_lock<nonstd::shared_mutex> guard(m_configLock);
+    for (auto const& entry : m_configMap)
+        out.push_back(entry.first);
+}
+
 bool Config::IsSet(char const* name) const
 {
     std::string val; // we are not interested in the value

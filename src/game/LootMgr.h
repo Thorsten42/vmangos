@@ -340,6 +340,7 @@ struct Loot
     void NotifyMoneyRemoved();
     void AddLooter(ObjectGuid guid) { m_playersLooting.insert(guid); }
     void RemoveLooter(ObjectGuid guid) { m_playersLooting.erase(guid); }
+    std::set<ObjectGuid> const& GetLootingPlayers() const { return m_playersLooting; }
     bool HasPlayersLooting() const { return !m_playersLooting.empty(); }
 
     void GenerateMoneyLoot(uint32 minAmount, uint32 maxAmount);

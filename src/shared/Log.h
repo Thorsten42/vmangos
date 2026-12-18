@@ -183,6 +183,8 @@ class Log : public MaNGOS::Singleton<Log, MaNGOS::ClassLevelLockable<Log, std::m
         template <typename... Args> void outError(char const* format, Args... args) { Out(LOG_BASIC, LOG_LVL_ERROR, format, args...); }
         void outErrorDb(char const* text) { Out(LOG_BASIC, LOG_LVL_ERROR, "%s", text); }
         template <typename... Args> void outErrorDb(char const* format, Args... args) { Out(LOG_BASIC, LOG_LVL_ERROR, format, args...); }
+        void outDetail(char const* text) { Out(LOG_BASIC, LOG_LVL_DETAIL, "%s", text); }
+        template <typename... Args> void outDetail(char const* format, Args... args) { Out(LOG_BASIC, LOG_LVL_DETAIL, format, args...); }
         void outDebug(char const* text) { Out(LOG_BASIC, LOG_LVL_DEBUG, "%s", text); }
         template <typename... Args> void outDebug(char const* format, Args... args) { Out(LOG_BASIC, LOG_LVL_DEBUG, format, args...); }
 
