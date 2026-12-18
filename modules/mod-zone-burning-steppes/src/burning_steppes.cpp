@@ -474,12 +474,12 @@ struct npc_klinfranAI : public ScriptedAI
                 m_uiTransformEmote_Timer = 5000;
                 m_bTransform             = false;
                 m_uiDespawn_Timer        = 0;
+                m_hunterGuid.Clear();
                 break;
             case NPC_KLINFRAN_THE_CRAZED:
                 if (!m_uiDespawn_Timer)
                     m_uiDespawn_Timer = 20*MINUTE*IN_MILLISECONDS;
 
-                m_hunterGuid.Clear();
                 m_uiDemonic_Frenzy_Timer = 5000;
                 break;
         }
