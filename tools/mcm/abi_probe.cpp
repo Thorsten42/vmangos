@@ -22,13 +22,13 @@
 #include "Objects/MovementInfo.h"
 #include "Maps/Map.h"
 
+// LOOSE data structs fed from our DB schema are listed here (tail growth allowed); the strict engine/DBC structs are in
+// MCM_ABI_STRICT_LIST, the rule is next to it in abi_layout.h.
 // classes that are not in the fingerprint lists but that modules derive from or read through inline code
 #define MCM_ABI_EXTRA_LIST(X) \
     X(WorldObject) X(Item) X(DynamicObject) X(Corpse) X(Pet) X(TemporarySummon) X(Totem) X(Group) \
     X(ThreatManager) X(MotionMaster) X(Aura) X(SpellCastTargets) X(SpellScript) X(AuraScript) \
-    X(CreatureEventAI) X(CreatureEventAI_Event) X(CreatureEventAIHolder) X(CreatureData) X(CreatureDataAddon) X(GameObjectInfo) X(GameObjectData) \
-    X(ItemPrototype) X(MapEntry) X(AreaTriggerEntry) X(FactionEntry) X(PlayerCacheData) X(Quest) X(CreatureGroup) X(HostileReference) \
-    X(AbilityTimer) X(EventMap) X(WorldPacket) X(MovementInfo) X(ScriptedEvent) X(ConditionEntry)
+    X(CreatureData) X(CreatureDataAddon) X(GameObjectInfo) X(GameObjectData) X(ItemPrototype) X(Quest) X(ConditionEntry)
 
 // every class is named by sizeof, so it must be complete here and the compiler reports it
 #define MCM_ABI_USE(T) + sizeof(T)

@@ -31,6 +31,16 @@
 #include "Spells/Spell.h"
 #include "Spells/SpellAuras.h"
 #include "Chat.h"
+#include "AI/CreatureEventAI.h"
+#include "AI/AbilityTimer.h"
+#include "Utilities/EventMap.h"
+#include "ObjectMgr.h"
+#include "CreatureGroups.h"
+#include "Threat/ThreatManager.h"
+#include "Server/WorldPacket.h"
+#include "Objects/MovementInfo.h"
+#include "Maps/Map.h"
+#include "Database/DBCStructure.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -82,11 +92,19 @@ namespace mcm_abi_detail
     }
 }
 
+// Strict or loose (the rule): STRICT = the DBC-style entries (AreaTriggerEntry, MapEntry, FactionEntry) and the runtime/engine structs
+// that no database column feeds (the EventAI classes, EventMap, WorldPacket, CreatureGroup, HostileReference, MovementInfo,
+// AbilityTimer, ScriptedEvent, PlayerCacheData): any size change is a break and is part of the runtime hash. LOOSE (tail growth
+// allowed, offline dump only, MCM_ABI_EXTRA_LIST in tools/mcm/abi_probe.cpp) = the template/data structs fed from our DB schema
+// where a parity port may add a column: Quest, ItemPrototype, GameObjectInfo, GameObjectData, CreatureData, CreatureDataAddon,
+// ConditionEntry. Until the mcm-api-1.0 tag a baseline correction is a MINOR with a regenerated dump and an all-modules rebuild.
 // Names the classes in the order they are hashed; the order is part of the contract.
 #define MCM_ABI_STRICT_LIST(X) \
     X(ObjectGuid) X(Object) X(WorldObject) X(Unit) X(ZoneScript) X(InstanceData) X(ScriptedInstance) \
     X(CreatureAI) X(ScriptedAI) X(GameObjectAI) X(SpellScript) X(AuraScript) X(Script) X(ScriptInfo) \
-    X(ChatHandler) X(SpellEntry) X(CreatureInfo)
+    X(ChatHandler) X(SpellEntry) X(CreatureInfo) \
+    X(AreaTriggerEntry) X(MapEntry) X(FactionEntry) X(CreatureEventAI) X(CreatureEventAI_Event) X(CreatureEventAIHolder) \
+    X(EventMap) X(WorldPacket) X(CreatureGroup) X(HostileReference) X(MovementInfo) X(AbilityTimer) X(ScriptedEvent) X(PlayerCacheData)
 #define MCM_ABI_LOOSE_LIST(X) \
     X(Map) X(Creature) X(Player) X(GameObject) X(Spell) X(Aura) X(SpellAuraHolder) X(ScriptMgr)
 
