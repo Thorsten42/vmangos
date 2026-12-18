@@ -1,8 +1,5 @@
-// What rows replace in Blackrock Depths, taken out of blackrock_depths.cpp: the braziers, Kharan's
-// gossip, the portrait, the kegs and Hurley, the relic coffer doors and Doomgrip, Argelmach and the
-// Shadowforge bridge go to mod-blackrock-depths with the bosses and the arena (trt A12, AM1).
-// Grimstone and the Ring of Law, the Grim Guzzler's chain and the jail break stay in the core with
-// the instance.
+// What rows replace in Blackrock Depths: the braziers, Kharan's gossip, the portrait, the kegs and Hurley, the relic
+// coffer doors and Doomgrip, Argelmach and the Shadowforge bridge.
 #include "scriptPCH.h"
 #include "blackrock_depths.h"
 
@@ -18,6 +15,10 @@ bool GOHello_go_shadowforge_brazier(Player* pPlayer, GameObject* pGo)
 {
     if (ScriptedInstance* pInstance = (ScriptedInstance*)pGo->GetInstanceData())
     {
+        // once the Lyceum is done a brazier does nothing
+        if (pInstance->GetData(TYPE_LYCEUM) == DONE)
+            return false;
+
         if (pInstance->GetData(TYPE_LYCEUM) == IN_PROGRESS)
             pInstance->SetData(TYPE_LYCEUM, DONE);
         else
@@ -103,9 +104,10 @@ bool GossipSelect_npc_kharan_mighthammer(Player* pPlayer, Creature* pCreature, u
             break;
         case GOSSIP_ACTION_INFO_DEF+9:
             pPlayer->CLOSE_GOSSIP_MENU();
-            if (pPlayer->GetTeam() == HORDE)
+            // the credit goes to the quest the player holds, not to his team's
+            if (pPlayer->GetQuestStatus(QUEST_4001) == QUEST_STATUS_INCOMPLETE)
                 pPlayer->AreaExploredOrEventHappens(QUEST_4001);
-            else
+            if (pPlayer->GetQuestStatus(QUEST_4342) == QUEST_STATUS_INCOMPLETE)
                 pPlayer->AreaExploredOrEventHappens(QUEST_4342);
             break;
     }
@@ -329,8 +331,11 @@ bool GOHello_go_relic_coffer_door(Player* pPlayer, GameObject* pGo)
     if (!pInstance)
         return true;
 
-    if (pInstance->GetData(TYPE_RELIC_COFFER) != IN_PROGRESS || pInstance->GetData(TYPE_RELIC_COFFER) != DONE)
-        pInstance->SetData(TYPE_RELIC_COFFER, IN_PROGRESS);
+    // with the coffers done a door does nothing: no 13th count, no second Doomgrip
+    if (pInstance->GetData(TYPE_RELIC_COFFER) == DONE)
+        return false;
+
+    pInstance->SetData(TYPE_RELIC_COFFER, IN_PROGRESS);
 
     pInstance->SetData(TYPE_RELIC_COFFER, SPECIAL);
 
@@ -412,7 +417,7 @@ struct npc_watchman_doomgripAI : public ScriptedAI
         {
             if (BoireLaPotionDeSoins_Timer < diff)
             {
-                DoCastSpellIfCan(m_creature->GetVictim(), SPELL_BOIRE_LA_POTION_DE_SOINS);
+                DoCastSpellIfCan(m_creature, SPELL_BOIRE_LA_POTION_DE_SOINS);   // on himself, not on his victim
                 BoireLaPotionDeSoins_Timer = 15000;
             }
             else BoireLaPotionDeSoins_Timer -= diff;
@@ -546,7 +551,8 @@ bool AreaTrigger_at_shadowforge_bridge(Player* pPlayer, AreaTriggerEntry const* 
         if (Creature* pMasterGuard = pPlayer->SummonCreature(NPC_ANVILRAGE_GUARDMAN, aGuardSpawnPositions[0][0], aGuardSpawnPositions[0][1], aGuardSpawnPositions[0][2], aGuardSpawnPositions[0][3], TEMPSUMMON_DEAD_DESPAWN, 0))
         {
             pMasterGuard->SetWalk(false);
-            pMasterGuard->GetMotionMaster()->MoveWaypoint();
+            // no MoveWaypoint() here: no creature_movement / creature_movement_template path exists for 8891;
+            // the MovePoint below does the move.
             DoScriptText(SAY_GUARD_AGGRO, pMasterGuard);
             float fX, fY, fZ;
             pPlayer->GetContactPoint(pMasterGuard, fX, fY, fZ);

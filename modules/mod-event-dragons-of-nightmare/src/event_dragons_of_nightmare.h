@@ -110,6 +110,7 @@ struct npc_spirit_shadeAI : ScriptedAI
 
     uint32 m_uiDelay;
     ObjectGuid m_lethonGuid;
+    bool m_offered;
 
     void Reset() override;
     void EnterCombat(Unit*) override {}

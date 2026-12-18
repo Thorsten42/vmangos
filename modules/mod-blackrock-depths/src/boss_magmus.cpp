@@ -54,7 +54,7 @@ struct boss_magmusAI : public ScriptedAI
         m_uiFieryBurst_Timer = 5000;
         m_uiWarStomp_Timer = 0;
 
-        if (Engaged)
+        if (Engaged && m_pInstance)
             m_pInstance->SetData(TYPE_IRON_HALL, FAIL);
 
         Engaged = false;

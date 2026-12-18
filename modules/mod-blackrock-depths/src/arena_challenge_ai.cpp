@@ -455,7 +455,7 @@ struct npc_malgen_longspearAI : public ScriptedAI
         
         if (m_uiFrostTrapTimer)
         {
-            if (m_uiFrostTrapTimer < diff)
+            if (m_uiFrostTrapTimer <= diff)
             {
                 m_creature->RemoveAurasDueToSpell(SPELL_MALGEN_LONGSPEAR_FEIGN_DEATH);
                 

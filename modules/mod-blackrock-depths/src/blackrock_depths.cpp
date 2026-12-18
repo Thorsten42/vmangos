@@ -296,7 +296,8 @@ struct npc_grimstoneAI : public npc_escortAI
                 if (RingBossGUID)
                 {
                     Creature *boss = m_creature->GetMap()->GetCreature(RingBossGUID);
-                    if (boss && !boss->IsAlive() && boss->IsDead())
+                    // a boss gone from the map (despawned) ends the event like a dead one
+                    if (!boss || (!boss->IsAlive() && boss->IsDead()))
                     {
                         RingBossGUID = 0;
                         Event_Timer = 5000;
@@ -1415,7 +1416,7 @@ bool GossipHello_npc_dughal_stormwing(Player* pPlayer, Creature* pCreature)
 {
     ScriptedInstance * pInstance = static_cast<ScriptedInstance*>(pPlayer->GetInstanceData());
 
-    if (pPlayer->GetQuestStatus(QUEST_JAIL_BREAK) == QUEST_STATUS_INCOMPLETE && pInstance->GetData(TYPE_QUEST_JAIL_BREAK) == IN_PROGRESS)
+    if (pInstance && pPlayer->GetQuestStatus(QUEST_JAIL_BREAK) == QUEST_STATUS_INCOMPLETE && pInstance->GetData(TYPE_QUEST_JAIL_BREAK) == IN_PROGRESS)
         pPlayer->ADD_GOSSIP_ITEM(GOSSIP_ICON_CHAT, GOSSIP_DUGHAL, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 1);
 
     pPlayer->SEND_GOSSIP_MENU(2846, pCreature->GetObjectGuid());
@@ -1714,7 +1715,7 @@ struct npc_marshal_windsorAI : npc_escortAI
                 break;
             case 14:
                 if (!m_pInstance->GetData(GO_JAIL_DOOR_SUPPLY))
-                    m_pInstance->DoUseDoorOrButton(m_pInstance->GetData64(GO_JAIL_DOOR_SUPPLY));
+                    m_pInstance->DoOpenDoor(m_pInstance->GetData64(GO_JAIL_DOOR_SUPPLY));   // opens a shut door only: a restart finds it open
                 break;
             case 16:
                 DoScriptText(SAY_WINDSOR_9, m_creature);
@@ -1892,7 +1893,7 @@ bool GossipHello_npc_tobias_seecher(Player* pPlayer, Creature* pCreature)
 {
     auto pInstance = static_cast<ScriptedInstance*>(pPlayer->GetInstanceData());
 
-    if (pPlayer->GetQuestStatus(QUEST_JAIL_BREAK) == QUEST_STATUS_INCOMPLETE && pInstance->GetData(TYPE_QUEST_JAIL_BREAK) == IN_PROGRESS)
+    if (pInstance && pPlayer->GetQuestStatus(QUEST_JAIL_BREAK) == QUEST_STATUS_INCOMPLETE && pInstance->GetData(TYPE_QUEST_JAIL_BREAK) == IN_PROGRESS)
         pPlayer->ADD_GOSSIP_ITEM(GOSSIP_ICON_CHAT, GOSSIP_TOBIAS, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 1);
 
     pPlayer->SEND_GOSSIP_MENU(2847, pCreature->GetObjectGuid());

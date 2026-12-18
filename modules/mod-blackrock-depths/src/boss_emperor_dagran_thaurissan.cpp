@@ -51,14 +51,12 @@ struct boss_emperor_dagran_thaurissanAI : public ScriptedAI
 
     uint32 m_uiHandOfThaurissan_Timer;
     uint32 m_uiAvatarOfFlame_Timer;
-    uint32 m_uiIronfoeTimer;
     uint32 m_uiCallForHelp_Timer;
 
     void Reset() override
     {
         m_uiHandOfThaurissan_Timer = urand(5000, 7500);
         m_uiAvatarOfFlame_Timer = 18000;
-        m_uiIronfoeTimer = 9000;
         m_uiCallForHelp_Timer = 8000;
     }
 
@@ -95,9 +93,10 @@ struct boss_emperor_dagran_thaurissanAI : public ScriptedAI
 
         if (m_uiHandOfThaurissan_Timer < uiDiff)
         {
-            if (m_creature->SelectAttackingTarget(ATTACKING_TARGET_RANDOM, 1, nullptr, SELECT_FLAG_PLAYER))
+            // the Hand goes on the second player picked, not on the victim
+            if (Unit* pHandTarget = m_creature->SelectAttackingTarget(ATTACKING_TARGET_RANDOM, 1, nullptr, SELECT_FLAG_PLAYER))
             {
-                if (DoCastSpellIfCan(m_creature->GetVictim(), SPELL_HANDOFTHAURISSAN) == CAST_OK)
+                if (DoCastSpellIfCan(pHandTarget, SPELL_HANDOFTHAURISSAN) == CAST_OK)
                     m_uiHandOfThaurissan_Timer = urand(10000, 15000);
             }
         }
@@ -217,7 +216,7 @@ struct boss_moira_bronzebeardAI : public ScriptedAI
         //healTimer
         if (m_uiHeal_Timer < uiDiff)
         {
-            if (Creature* pEmperor = m_pInstance->instance->GetCreature(m_pInstance->GetData64(DATA_EMPEROR)))
+            if (Creature* pEmperor = m_pInstance ? m_pInstance->instance->GetCreature(m_pInstance->GetData64(DATA_EMPEROR)) : nullptr)
             {
                 if (pEmperor->IsAlive() && pEmperor->GetHealthPercent() != 100.0f)
                     DoCastSpellIfCan(pEmperor, SPELL_HEAL);

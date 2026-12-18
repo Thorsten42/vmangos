@@ -70,8 +70,16 @@ void boss_lethonAI::SpellHitTarget(Unit* pTarget, const SpellEntry* pSpell)
 
 void boss_lethonAI::SummonedMovementInform(Creature* pSummoned, uint32 uiMotionType, uint32 /*uiPointId*/)
 {
-    if (pSummoned->GetEntry() == NPC_SPIRIT_SHADE && uiMotionType == FOLLOW_MOTION_TYPE)
-        pSummoned->CastSpell(m_creature, SPELL_DARK_OFFERING, true);
+    if (pSummoned->GetEntry() != NPC_SPIRIT_SHADE || uiMotionType != FOLLOW_MOTION_TYPE)
+        return;
+
+    // A finished follow informs at every update until the shade despawns: offer only once.
+    auto pShadeAI = static_cast<npc_spirit_shadeAI*>(pSummoned->AI());
+    if (!pShadeAI || pShadeAI->m_offered)
+        return;
+
+    pShadeAI->m_offered = true;
+    pSummoned->CastSpell(m_creature, SPELL_DARK_OFFERING, true);
 }
 
 bool boss_lethonAI::DoSpecialAbility()
@@ -98,6 +106,7 @@ npc_spirit_shadeAI::npc_spirit_shadeAI(Creature* pCreature) : ScriptedAI(pCreatu
 void npc_spirit_shadeAI::Reset()
 {
     m_uiDelay = 2500;
+    m_offered = false;
 
     m_creature->SetVisibility(VISIBILITY_OFF);
 }
@@ -119,7 +128,10 @@ void npc_spirit_shadeAI::UpdateAI(const uint32 uiDiff)
             if (Creature* pLethon = m_creature->GetMap()->GetCreature(m_lethonGuid))
             {
                 if (pLethon->IsWithinDistInMap(m_creature, 5.0f))
+                {
+                    m_offered = true;
                     m_creature->CastSpell(pLethon, SPELL_DARK_OFFERING, true);
+                }
                 else
                     m_creature->GetMotionMaster()->MoveFollow(pLethon, 0.0f, 0.0f);
             }                

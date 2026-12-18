@@ -201,6 +201,9 @@ struct boss_doomrelAI : public ScriptedAI
                     pDwarf->Respawn();
 
                 pDwarf->SetFactionTemplateId(FACTION_NEUTRAL);
+                // the template's IMMUNE_TO_PLAYER (all seven have it) comes back with the neutral faction,
+                // also for a dwarf still alive (the respawn only restores one that died)
+                pDwarf->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_IMMUNE_TO_PLAYER);
             }
         }
     }

@@ -36,7 +36,7 @@ struct instance_blackrock_depths : ScriptedInstance
 
     uint32 m_auiEncounter[MAX_ENCOUNTER];
 
-    // trt B221: the SetData type each saved position of m_auiEncounter holds (the save string is by type).
+    // the SetData type each saved position of m_auiEncounter holds (the save string is by type).
     static constexpr uint32 SAVED_POSITIONS = 20;
     static constexpr uint32 kSavedType[SAVED_POSITIONS] =
     {
@@ -670,7 +670,7 @@ struct instance_blackrock_depths : ScriptedInstance
 
     void CustomSpellCasted(uint32 spellId, Unit* caster, Unit* target) override
     {
-        sLog.outString("Spell %u caste par '%s' sur '%s'", spellId, caster->GetName(), (target) ? target->GetName() : "<Personne>");
+        sLog.outDebug("Spell %u caste par '%s' sur '%s'", spellId, caster->GetName(), (target) ? target->GetName() : "<Personne>");
         switch (spellId)
         {
             // BRD : Invocation de Theldren
@@ -689,38 +689,6 @@ struct instance_blackrock_depths : ScriptedInstance
             }
             default:
                 break;
-        }
-    }
-
-    void DoSummonCreatureAndAttack(uint32 entry, Unit* who, uint32 num)
-    {
-        float posx = 586.0f;
-        float posy = -152.0f;
-        float posz = -52.0f;
-        switch (num)
-        {
-            case 0:
-                posx = 598.0f;
-                posy = -153.0f;
-                break;
-            case 1:
-                posx = 577.0f;
-                posy = -162.0f;
-                break;
-            case 2:
-                posx = 583.0f;
-                posy = -158.0f;
-                break;
-            case 3:
-                posx = 593.0f;
-                posy = -154.0f;
-                break;
-        }
-        if (Creature* crea = instance->SummonCreature(entry, posx, posy, posz, 4.8f))
-        {
-            crea->SetInCombatWithZone();
-            crea->AI()->AttackStart(who);
-            crea->SetFactionTemplateId(16);
         }
     }
 
@@ -808,6 +776,15 @@ struct instance_blackrock_depths : ScriptedInstance
                 m_auiEncounter[TYPE_TOMB_OF_SEVEN] = uiData;
                 break;
             case TYPE_LYCEUM:
+                // the Lyceum has no FAIL. The only writer is the base EventAI of the Tomb dwarves
+                // (creature_ai_scripts 903401 ... 904008, command 37 type 4 value 2 on reaching home), who mean the
+                // Tomb (the rows write type 3); it fails the Tomb, as the rows do, not the Lyceum.
+                if (uiData == FAIL)
+                {
+                    if (GetData(TYPE_TOMB_OF_SEVEN) == IN_PROGRESS)
+                        SetData(TYPE_TOMB_OF_SEVEN, FAIL);
+                    break;
+                }
                 if (uiData == IN_PROGRESS && GetData(TYPE_LYCEUM) == DONE)
                     uiData = DONE;
                 if (uiData == DONE)
@@ -878,7 +855,8 @@ struct instance_blackrock_depths : ScriptedInstance
                             {
                                 pCreature->SetFactionTemplateId(14);
                                 Unit* pVictim = pCreature->GetVictim();
-                                if (pCreature->AI())
+                                // a crony with no victim (Ribbly killed by a non-unit) has nobody to attack
+                                if (pVictim && pCreature->AI())
                                     pCreature->AI()->AttackStart(pVictim);
                             }
                         }
@@ -983,16 +961,20 @@ struct instance_blackrock_depths : ScriptedInstance
                 break;
        }
 
-        if (uiData == DONE)
+        // Thunderbrew and the Relic coffers reach DONE through an IN_PROGRESS call, and their counts
+        // move on it, so those two types are saved on every write
+        if (uiData == DONE || uiType == TYPE_THUNDERBREW || uiType == TYPE_RELIC_COFFER)
         {
             OUT_SAVE_INST_DATA;
 
-            // trt B221: token k = type k. Positions 0-10 are their types; 11-19 hold types 31, 30, 32, 33,
-            // 34, 38, 39, 40, 41 (kSavedType). Position 20 (Flamelash, 43) is not saved, as before.
+            // token k = type k. Positions 0-10 are their types; 11-19 hold types 31, 30, 32, 33,
+            // 34, 38, 39, 40, 41 (kSavedType). Position 20 (Flamelash, 43) is not saved.
             std::vector<std::pair<uint32, uint32>> typeValue;
             for (uint32 i = 0; i < SAVED_POSITIONS; ++i)
                 typeValue.emplace_back(kSavedType[i], m_auiEncounter[i]);
-            strInstData = GenSaveDataByType(typeValue);
+            // the script's own values after the mark: the kegs and coffer doors used so far
+            strInstData = GenSaveDataByType(typeValue,
+                { uint64(m_uiThunderbrewCount), uint64(m_uiRelicCofferDoorCount) });
 
             SaveToDB();
             OUT_SAVE_INST_DATA_COMPLETE;
@@ -1206,7 +1188,7 @@ struct instance_blackrock_depths : ScriptedInstance
         {
             for (uint8 i = 0; i < DWARF_RUNES_MAX; i++)
             {
-                if (m_uiSpiritTimer[i] < uiDiff)
+                if (m_uiSpiritTimer[i] <= uiDiff)
                 {
                     if (Creature* pFlamelash = GetCreature(m_uiFlamelashGUID))
                     {
@@ -1248,13 +1230,20 @@ struct instance_blackrock_depths : ScriptedInstance
 
         OUT_LOAD_INST_DATA(in);
 
-        // trt B221: a marked string is read by type; an unmarked one is the legacy layout, by position.
+        // a marked string is read by type; an unmarked one is the legacy layout, by position.
         std::vector<uint32> t;
         std::vector<uint64> tail;
         if (LoadSaveDataByType(in, t, tail))
         {
             for (uint32 i = 0; i < SAVED_POSITIONS; ++i)
                 m_auiEncounter[i] = kSavedType[i] < t.size() ? t[kSavedType[i]] : 0;
+
+            // a save without the tail leaves the counts at 0
+            if (tail.size() >= 2 && tail[0] <= 3 && tail[1] <= 12)
+            {
+                m_uiThunderbrewCount = uint32(tail[0]);
+                m_uiRelicCofferDoorCount = uint32(tail[1]);
+            }
         }
         else
         {
