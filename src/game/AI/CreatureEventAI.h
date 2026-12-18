@@ -417,7 +417,7 @@ class CreatureEventAI : public BasicAI
 
         void JustRespawned() override;
         // Called by Creature::AddToWorld (no virtual: the vtable of every AI stays as it is). A summon's SPAWNED rules wait for it.
-        void OnAddToWorld();
+        void OnAddToWorld() override;
         bool IsCreationSpawnedEvent(CreatureEventAIHolder const& holder) const; // a SPAWNED rule that runs at creation
         void Reset();
         bool CanBeLooted() const override { return !m_lootBlocked; }

@@ -507,16 +507,18 @@ vtable CreatureAI
   slot 27 CreatureAI::OwnerAttacked
   slot 28 CreatureAI::OnScriptEventHappened
   slot 29 CreatureAI::OnRemoveFromWorld
-  slot 30 CreatureAI::CorpseRemoved
-  slot 31 CreatureAI::AttackStart
-  slot 32 CreatureAI::UpdateAI
-  slot 33 CreatureAI::InformGuid
-  slot 34 CreatureAI::DoAction
+  slot 30 CreatureAI::OnAddToWorld
+  slot 31 CreatureAI::CorpseRemoved
+  slot 32 CreatureAI::AttackStart
+  slot 33 CreatureAI::UpdateAI
+  slot 34 CreatureAI::InformGuid
   slot 35 CreatureAI::DoAction
-  slot 36 CreatureAI::UpdateAI_corpse
-  slot 37 CreatureAI::OnMoveInStealth
-  slot 38 CreatureAI::CanBeLooted
-  slot 39 CreatureAI::FillLoot
+  slot 36 CreatureAI::DoAction
+  slot 37 CreatureAI::UpdateAI_corpse
+  slot 38 CreatureAI::OnMoveInStealth
+  slot 39 CreatureAI::CanBeLooted
+  slot 40 CreatureAI::FillLoot
+  slot 41 CreatureAI::CanCastSpell
 CreatureData size 73 loose
   at 0 ?$array@I$04 creature_id
   at 20 WorldLocation position
@@ -623,16 +625,18 @@ vtable CreatureEventAI
   slot 27 CreatureAI::OwnerAttacked
   slot 28 CreatureEventAI::OnScriptEventHappened
   slot 29 CreatureAI::OnRemoveFromWorld
-  slot 30 CreatureAI::CorpseRemoved
-  slot 31 CreatureEventAI::AttackStart
-  slot 32 CreatureEventAI::UpdateAI
-  slot 33 CreatureAI::InformGuid
-  slot 34 CreatureAI::DoAction
+  slot 30 CreatureEventAI::OnAddToWorld
+  slot 31 CreatureAI::CorpseRemoved
+  slot 32 CreatureEventAI::AttackStart
+  slot 33 CreatureEventAI::UpdateAI
+  slot 34 CreatureAI::InformGuid
   slot 35 CreatureAI::DoAction
-  slot 36 CreatureAI::UpdateAI_corpse
-  slot 37 CreatureEventAI::OnMoveInStealth
-  slot 38 CreatureEventAI::CanBeLooted
-  slot 39 CreatureAI::FillLoot
+  slot 36 CreatureAI::DoAction
+  slot 37 CreatureAI::UpdateAI_corpse
+  slot 38 CreatureEventAI::OnMoveInStealth
+  slot 39 CreatureEventAI::CanBeLooted
+  slot 40 CreatureAI::FillLoot
+  slot 41 CreatureAI::CanCastSpell
 CreatureEventAIHolder size 104 strict
   at 0 CreatureEventAI_Event Event
   at 72 Time
@@ -2363,19 +2367,21 @@ vtable ScriptedAI
   slot 27 CreatureAI::OwnerAttacked
   slot 28 CreatureAI::OnScriptEventHappened
   slot 29 CreatureAI::OnRemoveFromWorld
-  slot 30 CreatureAI::CorpseRemoved
-  slot 31 CreatureAI::AttackStart
-  slot 32 BasicAI::UpdateAI
-  slot 33 CreatureAI::InformGuid
-  slot 34 CreatureAI::DoAction
+  slot 30 CreatureAI::OnAddToWorld
+  slot 31 CreatureAI::CorpseRemoved
+  slot 32 CreatureAI::AttackStart
+  slot 33 BasicAI::UpdateAI
+  slot 34 CreatureAI::InformGuid
   slot 35 CreatureAI::DoAction
-  slot 36 CreatureAI::UpdateAI_corpse
-  slot 37 CreatureAI::OnMoveInStealth
-  slot 38 CreatureAI::CanBeLooted
-  slot 39 CreatureAI::FillLoot
-  slot 40 ScriptedAI::Reset
-  slot 41 ScriptedAI::ResetCreature
-  slot 42 ScriptedAI::Aggro
+  slot 36 CreatureAI::DoAction
+  slot 37 CreatureAI::UpdateAI_corpse
+  slot 38 CreatureAI::OnMoveInStealth
+  slot 39 CreatureAI::CanBeLooted
+  slot 40 CreatureAI::FillLoot
+  slot 41 CreatureAI::CanCastSpell
+  slot 42 ScriptedAI::Reset
+  slot 43 ScriptedAI::ResetCreature
+  slot 44 ScriptedAI::Aggro
 ScriptedEvent size 200 strict
   at 0 ObjectGuid m_Source
   at 8 ObjectGuid m_Target

@@ -21,6 +21,7 @@
 
 #include "CreatureAI.h"
 #include "Creature.h"
+#include "Spells/Spell.h"
 #include "DBCStores.h"
 #include "Totem.h"
 #include "ObjectMgr.h"
@@ -87,6 +88,84 @@ void CreatureAI::AttackStart(Unit* pVictim)
         if (m_bCombatMovement)
             m_creature->GetMotionMaster()->MoveChase(pVictim);
     }
+}
+
+SpellCastResult CreatureAI::CanCastSpell(Unit* pTarget, SpellEntry const* pSpell, bool isTriggered, bool bCanIgnoreLOS /*= false*/)
+{
+    if (!pTarget)
+        return SPELL_FAILED_UNKNOWN;
+
+    // If not triggered, we check
+    if (!isTriggered)
+    {
+        // State does not allow
+        if (m_creature->HasUnitState(UNIT_STATE_CAN_NOT_REACT_OR_LOST_CONTROL))
+            return SPELL_FAILED_STUNNED;
+
+        if (pSpell->PreventionType == SPELL_PREVENTION_TYPE_SILENCE && m_creature->HasFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_SILENCED))
+            return SPELL_FAILED_SILENCED;
+
+        if (pSpell->PreventionType == SPELL_PREVENTION_TYPE_PACIFY && m_creature->HasFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_PACIFIED))
+            return SPELL_FAILED_PACIFIED;
+
+        // Check for power (also done by Spell::CheckCast())
+        if (m_creature->GetPower((Powers)pSpell->powerType) < Spell::CalculatePowerCost(pSpell, m_creature))
+            return SPELL_FAILED_NO_POWER;
+    }
+
+    if (!bCanIgnoreLOS)
+    {
+        if (pSpell->Custom & SPELL_CUSTOM_BEHIND_TARGET && pTarget->HasInArc(m_creature))
+            return SPELL_FAILED_UNKNOWN;
+    }
+
+    // If the spell requires the target having a specific power type
+    if (!pSpell->IsAreaOfEffectSpell() && !pSpell->IsTargetPowerTypeValid(pTarget->GetPowerType()))
+        return SPELL_FAILED_UNKNOWN;
+
+    // Mind control abilities can't be used with just 1 attacker or mob will reset.
+    if ((m_creature->GetThreatManager().getThreatList().size() == 1) && pSpell->IsCharmSpell())
+        return SPELL_FAILED_UNKNOWN;
+
+    // If the unit is disarmed and the skill requires a weapon, it cannot be cast
+    if (m_creature->HasWeapon() && !m_creature->CanUseEquippedWeapon(BASE_ATTACK))
+    {
+        for (uint32 effect : pSpell->Effect)
+        {
+            if (effect == SPELL_EFFECT_WEAPON_DAMAGE || effect == SPELL_EFFECT_WEAPON_DAMAGE_NOSCHOOL)
+                return SPELL_FAILED_UNKNOWN;
+        }
+    }
+
+    if (pSpell->rangeIndex == SPELL_RANGE_IDX_SELF_ONLY)
+        return SPELL_CAST_OK;
+
+    if (!bCanIgnoreLOS)
+    {
+        if (!(pSpell->AttributesEx2 & SPELL_ATTR_EX2_IGNORE_LINE_OF_SIGHT) && !m_creature->IsWithinLOSInMap(pTarget))
+            return SPELL_FAILED_LINE_OF_SIGHT;
+    }
+
+    if (SpellRangeEntry const* pSpellRange = sSpellRangeStore.LookupEntry(pSpell->rangeIndex))
+    {
+        if (pTarget != m_creature)
+        {
+            // pTarget is out of range of this spell (also done by Spell::CheckCast())
+            float fDistance = m_creature->GetCombatDistance(pTarget);
+
+            if (fDistance > pSpellRange->maxRange)
+                return SPELL_FAILED_OUT_OF_RANGE;
+
+            float fMinRange = pSpellRange->minRange;
+
+            if (fMinRange && fDistance < fMinRange)
+                return SPELL_FAILED_TOO_CLOSE;
+        }
+
+        return SPELL_CAST_OK;
+    }
+    else
+        return SPELL_FAILED_UNKNOWN;
 }
 
 SpellCastResult CreatureAI::DoCastSpellIfCan(Unit* pTarget, uint32 uiSpell, uint32 uiCastFlags)

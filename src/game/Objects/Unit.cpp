@@ -8538,10 +8538,9 @@ void Unit::AddToWorld()
 
     // An AI made before the unit entered the map (a summon) hears it here, ahead of the instant AI notify below:
     // that one can start an aggro on sight, and a SPAWNED rule must have run before the AGGRO rule wakes it.
-    // Not a virtual of CreatureAI: that would move the vtable of every AI.
-    if (!wasInWorld && GetTypeId() == TYPEID_UNIT)
-        if (CreatureEventAI* eventAI = dynamic_cast<CreatureEventAI*>(AI()))
-            eventAI->OnAddToWorld();
+    if (!wasInWorld)
+        if (CreatureAI* ai = AI())
+            ai->OnAddToWorld();
 
     ScheduleAINotify(0);
 

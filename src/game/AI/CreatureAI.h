@@ -147,6 +147,9 @@ class CreatureAI
         // Called before being removed from the map
         virtual void OnRemoveFromWorld() {}
 
+        // Called when the creature enters the map (an AI made before that, a summon's, hears it from Unit::AddToWorld)
+        virtual void OnAddToWorld() {}
+
         // called when the corpse of this creature gets removed
         virtual void CorpseRemoved(uint32& /*respawnDelay*/) {}
 
@@ -195,6 +198,9 @@ class CreatureAI
         // Attempts to cast a spell and returns the result.
         SpellCastResult DoCastSpellIfCan(Unit* pTarget, uint32 uiSpell, uint32 uiCastFlags = 0);
         SpellCastResult DoCastSpellIfCanImpl(Unit* pTarget, uint32 uiSpell, uint32 uiCastFlags);
+
+        // Helper function for cast spell: can the creature cast this spell on the target now
+        virtual SpellCastResult CanCastSpell(Unit* pTarget, SpellEntry const* pSpell, bool isTriggered, bool bCanIgnoreLOS = false);
 
         // TrinityCore
         void DoCast(Unit* victim, uint32 spellId, bool triggered = false);

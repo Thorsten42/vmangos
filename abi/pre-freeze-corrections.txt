@@ -7,3 +7,6 @@ CreatureEventAI_Event 70 EventAI flags width and spaced queue, equal to the refe
 CreatureEventAI 71 EventAI members of the reference core: damage record, chained timers, spawned state, melee spell, swing cast, threat pool, picker
 CreatureEventAIHolder 71 EventAI members of the reference core: BiggestHit, Armed, TraceHeld
 CreatureEventAI_Event 71 EventAI union members named as in the reference core: map_event, spell_hit_target, damage_dealt
+CreatureAI 72 CreatureAI gains the virtuals OnAddToWorld and CanCastSpell of the reference core; every AI class shifts two vtable slots, no data member moves
+CreatureEventAI 72 CreatureAI gains the virtuals OnAddToWorld and CanCastSpell of the reference core; every AI class shifts two vtable slots, no data member moves
+ScriptedAI 72 CreatureAI gains the virtuals OnAddToWorld and CanCastSpell of the reference core; every AI class shifts two vtable slots, no data member moves
