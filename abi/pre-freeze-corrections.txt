@@ -21,3 +21,13 @@ Unit 72 Unit::AttackerStateUpdate takes the checkLoS and extra-attack arguments 
 ZoneScript 73 ZoneScript gains the virtual OnCreatureKilled after OnCreatureDeath as in the reference core; InstanceData, ScriptedInstance and every instance class shift one vtable slot, no data member moves
 InstanceData 73 ZoneScript gains the virtual OnCreatureKilled after OnCreatureDeath as in the reference core; InstanceData, ScriptedInstance and every instance class shift one vtable slot, no data member moves
 ScriptedInstance 73 ZoneScript gains the virtual OnCreatureKilled after OnCreatureDeath as in the reference core; InstanceData, ScriptedInstance and every instance class shift one vtable slot, no data member moves
+Creature 73 carried from the earlier pre-freeze corrections (minor 70-72) into the comparison against older baselines
+CreatureAI 73 carried from the earlier pre-freeze corrections (minor 70-72) into the comparison against older baselines
+CreatureEventAI 73 carried from the earlier pre-freeze corrections (minor 70-72) into the comparison against older baselines
+CreatureEventAIHolder 73 carried from the earlier pre-freeze corrections (minor 70-72) into the comparison against older baselines
+CreatureEventAI_Event 73 carried from the earlier pre-freeze corrections (minor 70-72) into the comparison against older baselines
+Pet 73 carried from the earlier pre-freeze corrections (minor 70-72) into the comparison against older baselines
+ScriptedAI 73 carried from the earlier pre-freeze corrections (minor 70-72) into the comparison against older baselines
+TemporarySummon 73 carried from the earlier pre-freeze corrections (minor 70-72) into the comparison against older baselines
+Totem 73 carried from the earlier pre-freeze corrections (minor 70-72) into the comparison against older baselines
+Unit 73 carried from the earlier pre-freeze corrections (minor 70-72) into the comparison against older baselines

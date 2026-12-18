@@ -604,7 +604,7 @@ vtable CreatureEventAI
   slot 6 CreatureEventAI::OnCombatStop
   slot 7 CreatureEventAI::JustReachedHome
   slot 8 CreatureAI::HealedBy
-  slot 9 CreatureAI::DamageDeal
+  slot 9 CreatureEventAI::DamageDeal
   slot 10 CreatureEventAI::DamageTaken
   slot 11 CreatureEventAI::JustDied
   slot 12 CreatureEventAI::SummonedCreatureJustDied
@@ -1112,28 +1112,30 @@ vtable InstanceData
   slot 13 ZoneScript::OnCreatureEvade
   slot 14 ZoneScript::OnCreatureRespawn
   slot 15 ZoneScript::OnCreatureDeath
-  slot 16 ZoneScript::OnCreatureSpellHit
+  slot 16 ZoneScript::OnCreatureKilled
   slot 17 ZoneScript::OnCreatureSpellHit
-  slot 18 ZoneScript::OnPlayerEnter
-  slot 19 ZoneScript::OnPlayerLeave
-  slot 20 InstanceData::Update
-  slot 21 ZoneScript::HandleKill
-  slot 22 ZoneScript::AwardKillBonus
-  slot 23 ZoneScript::HandleDropFlag
-  slot 24 ZoneScript::HandleGossipOption
-  slot 25 ZoneScript::OnUnitDeath
-  slot 26 ZoneScript::SendRemoveWorldStates
-  slot 27 InstanceData::Initialize
-  slot 28 InstanceData::Load
-  slot 29 InstanceData::Create
-  slot 30 InstanceData::Save
-  slot 31 InstanceData::IsEncounterInProgress
-  slot 32 InstanceData::CustomSpellCasted
-  slot 33 InstanceData::GetData64
-  slot 34 InstanceData::SetData64
-  slot 35 InstanceData::GetData
-  slot 36 InstanceData::SetData
-  slot 37 InstanceData::CheckConditionCriteriaMeet
+  slot 18 ZoneScript::OnCreatureSpellHit
+  slot 19 ZoneScript::OnPlayerEnter
+  slot 20 ZoneScript::OnPlayerLeave
+  slot 21 InstanceData::Update
+  slot 22 ZoneScript::HandleKill
+  slot 23 ZoneScript::AwardKillBonus
+  slot 24 ZoneScript::HandleDropFlag
+  slot 25 ZoneScript::HandleGossipOption
+  slot 26 ZoneScript::OnUnitDeath
+  slot 27 ZoneScript::SendRemoveWorldStates
+  slot 28 InstanceData::Initialize
+  slot 29 InstanceData::Load
+  slot 30 InstanceData::Create
+  slot 31 InstanceData::Save
+  slot 32 InstanceData::IsEncounterInProgress
+  slot 33 InstanceData::AllowsMountAt
+  slot 34 InstanceData::CustomSpellCasted
+  slot 35 InstanceData::GetData64
+  slot 36 InstanceData::SetData64
+  slot 37 InstanceData::GetData
+  slot 38 InstanceData::SetData
+  slot 39 InstanceData::CheckConditionCriteriaMeet
 Item size 352 loose
   at 0 (base class Object)
   at 0 {vfptr}
@@ -2341,7 +2343,7 @@ vtable ScriptedAI
   slot 0 ScriptedAI::{dtor}
   slot 1 CreatureAI::GetAIInformation
   slot 2 CreatureAI::GetData
-  slot 3 BasicAI::MoveInLineOfSight
+  slot 3 ScriptedAI::MoveInLineOfSight
   slot 4 ScriptedAI::EnterCombat
   slot 5 ScriptedAI::EnterEvadeMode
   slot 6 ScriptedAI::OnCombatStop
@@ -2356,7 +2358,7 @@ vtable ScriptedAI
   slot 15 CreatureAI::OwnerKilledUnit
   slot 16 CreatureAI::JustSummoned
   slot 17 CreatureAI::JustSummoned
-  slot 18 BasicAI::SummonedCreatureDespawn
+  slot 18 ScriptedAI::SummonedCreatureDespawn
   slot 19 CreatureAI::SpellHit
   slot 20 CreatureAI::SpellHitTarget
   slot 21 CreatureAI::AttackedBy
@@ -2370,8 +2372,8 @@ vtable ScriptedAI
   slot 29 CreatureAI::OnRemoveFromWorld
   slot 30 CreatureAI::OnAddToWorld
   slot 31 CreatureAI::CorpseRemoved
-  slot 32 CreatureAI::AttackStart
-  slot 33 BasicAI::UpdateAI
+  slot 32 ScriptedAI::AttackStart
+  slot 33 ScriptedAI::UpdateAI
   slot 34 CreatureAI::InformGuid
   slot 35 CreatureAI::DoAction
   slot 36 CreatureAI::DoAction
@@ -2431,28 +2433,30 @@ vtable ScriptedInstance
   slot 13 ZoneScript::OnCreatureEvade
   slot 14 ZoneScript::OnCreatureRespawn
   slot 15 ZoneScript::OnCreatureDeath
-  slot 16 ZoneScript::OnCreatureSpellHit
+  slot 16 ZoneScript::OnCreatureKilled
   slot 17 ZoneScript::OnCreatureSpellHit
-  slot 18 ZoneScript::OnPlayerEnter
-  slot 19 ZoneScript::OnPlayerLeave
-  slot 20 InstanceData::Update
-  slot 21 ZoneScript::HandleKill
-  slot 22 ZoneScript::AwardKillBonus
-  slot 23 ZoneScript::HandleDropFlag
-  slot 24 ZoneScript::HandleGossipOption
-  slot 25 ZoneScript::OnUnitDeath
-  slot 26 ZoneScript::SendRemoveWorldStates
-  slot 27 InstanceData::Initialize
-  slot 28 InstanceData::Load
-  slot 29 InstanceData::Create
-  slot 30 InstanceData::Save
-  slot 31 InstanceData::IsEncounterInProgress
-  slot 32 InstanceData::CustomSpellCasted
-  slot 33 InstanceData::GetData64
-  slot 34 InstanceData::SetData64
-  slot 35 InstanceData::GetData
-  slot 36 InstanceData::SetData
-  slot 37 InstanceData::CheckConditionCriteriaMeet
+  slot 18 ZoneScript::OnCreatureSpellHit
+  slot 19 ZoneScript::OnPlayerEnter
+  slot 20 ZoneScript::OnPlayerLeave
+  slot 21 InstanceData::Update
+  slot 22 ZoneScript::HandleKill
+  slot 23 ZoneScript::AwardKillBonus
+  slot 24 ZoneScript::HandleDropFlag
+  slot 25 ZoneScript::HandleGossipOption
+  slot 26 ZoneScript::OnUnitDeath
+  slot 27 ZoneScript::SendRemoveWorldStates
+  slot 28 InstanceData::Initialize
+  slot 29 InstanceData::Load
+  slot 30 InstanceData::Create
+  slot 31 InstanceData::Save
+  slot 32 InstanceData::IsEncounterInProgress
+  slot 33 InstanceData::AllowsMountAt
+  slot 34 InstanceData::CustomSpellCasted
+  slot 35 InstanceData::GetData64
+  slot 36 InstanceData::SetData64
+  slot 37 InstanceData::GetData
+  slot 38 InstanceData::SetData
+  slot 39 InstanceData::CheckConditionCriteriaMeet
 Spell size 720 loose
   at 0 m_spellInfo
   at 8 m_originalSpellInfo
@@ -2530,6 +2534,7 @@ Spell size 720 loose
   at 688 ?$vector@PEBVSpellEntry@@V?$allocator@PEBVSpellEntry@@@std@@ m_preCastSpells
   at 712 m_forceConsumeItem
   at 713 m_bIsBeingCancelled
+  at 714 m_IsIgnoreLOS
 SpellAuraHolder size 144 loose
   at 0 m_auras
   at 24 _heartBeatRandValue
@@ -3592,14 +3597,15 @@ vtable ZoneScript
   slot 13 ZoneScript::OnCreatureEvade
   slot 14 ZoneScript::OnCreatureRespawn
   slot 15 ZoneScript::OnCreatureDeath
-  slot 16 ZoneScript::OnCreatureSpellHit
+  slot 16 ZoneScript::OnCreatureKilled
   slot 17 ZoneScript::OnCreatureSpellHit
-  slot 18 ZoneScript::OnPlayerEnter
-  slot 19 ZoneScript::OnPlayerLeave
-  slot 20 ZoneScript::Update
-  slot 21 ZoneScript::HandleKill
-  slot 22 ZoneScript::AwardKillBonus
-  slot 23 ZoneScript::HandleDropFlag
-  slot 24 ZoneScript::HandleGossipOption
-  slot 25 ZoneScript::OnUnitDeath
-  slot 26 ZoneScript::SendRemoveWorldStates
+  slot 18 ZoneScript::OnCreatureSpellHit
+  slot 19 ZoneScript::OnPlayerEnter
+  slot 20 ZoneScript::OnPlayerLeave
+  slot 21 ZoneScript::Update
+  slot 22 ZoneScript::HandleKill
+  slot 23 ZoneScript::AwardKillBonus
+  slot 24 ZoneScript::HandleDropFlag
+  slot 25 ZoneScript::HandleGossipOption
+  slot 26 ZoneScript::OnUnitDeath
+  slot 27 ZoneScript::SendRemoveWorldStates
