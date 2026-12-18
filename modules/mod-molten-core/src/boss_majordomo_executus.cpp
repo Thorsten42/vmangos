@@ -1,5 +1,6 @@
 #include "scriptPCH.h"
 #include "molten_core.h"
+#include "Config/Config.h"
 
 namespace mod_molten_core
 {
@@ -79,6 +80,16 @@ static sSpawnLocation m_aBosspawnLocs[8] =
     {NPC_FLAMEWAKER_HEALER, 757.116f, -1170.12f, -118.793f, 3.40339f},
     {NPC_FLAMEWAKER_HEALER, 755.910f, -1184.46f, -118.449f, 2.80998f}
 };
+
+// Lab overlay: Ragnaros's TIMED_DESPAWN at his summon, retail 2 h; a lab build may shorten
+// it (test 90000 ms). Never longer than retail, a missing or bad value is the retail 2 h.
+static uint32 RagnarosDespawnMs()
+{
+    int32 const ms = sConfig.GetIntDefault("mod-molten-core.Ragnaros.DespawnMs", 2 * HOUR * IN_MILLISECONDS);
+    if (ms <= 0 || ms > 2 * HOUR * IN_MILLISECONDS)
+        return 2 * HOUR * IN_MILLISECONDS;
+    return uint32(ms);
+}
 
 struct boss_majordomoAI : public ScriptedAI
 {
@@ -301,7 +312,7 @@ struct boss_majordomoAI : public ScriptedAI
                 DoScriptText(SAY_SUMMON_MAJ, m_creature);
                 break;
             case 28:
-                if (Creature* Ragnaros = m_creature->SummonCreature(NPC_RAGNAROS, 842.237488f, -833.683105f, -231.916498f, M_PI + m_creature->GetAngle(842.237488f, -833.683105f), TEMPSUMMON_TIMED_DESPAWN, 2 * HOUR * IN_MILLISECONDS))   // Ragnaros reste spawn 2heures
+                if (Creature* Ragnaros = m_creature->SummonCreature(NPC_RAGNAROS, 842.237488f, -833.683105f, -231.916498f, M_PI + m_creature->GetAngle(842.237488f, -833.683105f), TEMPSUMMON_TIMED_DESPAWN, RagnarosDespawnMs()))   // Ragnaros reste spawn 2heures
                 {
                     Ragnaros->SetUInt64Value(UNIT_FIELD_FLAGS, UNIT_FLAG_SPAWNING);
                     m_creature->SetFacingToObject(Ragnaros);
