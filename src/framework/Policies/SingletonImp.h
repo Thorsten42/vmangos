@@ -75,6 +75,35 @@ void MaNGOS::Singleton<T, ThreadingModel, CreatePolicy, LifeTimePolicy>::Destroy
     si_destroyed = true;
 }
 
+#else
+
+// A singleton that belongs to the module itself (the core has no Instance() for it): the module DLL
+// defines it, for exactly that type, as an explicit specialization, so the DLL owns its own instance
+// and no other translation unit of the module can grow a copy of a core singleton from it.
+#define INSTANTIATE_MODULE_SINGLETON_1(TYPE) \
+    template <> TYPE* MaNGOS::Singleton<TYPE, MaNGOS::SingleThreaded<TYPE>, MaNGOS::OperatorNew<TYPE>, MaNGOS::ObjectLifeTime<TYPE> >::si_instance = 0; \
+    template <> bool MaNGOS::Singleton<TYPE, MaNGOS::SingleThreaded<TYPE>, MaNGOS::OperatorNew<TYPE>, MaNGOS::ObjectLifeTime<TYPE> >::si_destroyed = false; \
+    template <> void MaNGOS::Singleton<TYPE, MaNGOS::SingleThreaded<TYPE>, MaNGOS::OperatorNew<TYPE>, MaNGOS::ObjectLifeTime<TYPE> >::DestroySingleton() \
+    { \
+        MaNGOS::OperatorNew<TYPE>::Destroy(si_instance); \
+        si_instance = nullptr; \
+        si_destroyed = true; \
+    } \
+    template <> TYPE& MaNGOS::Singleton<TYPE, MaNGOS::SingleThreaded<TYPE>, MaNGOS::OperatorNew<TYPE>, MaNGOS::ObjectLifeTime<TYPE> >::Instance() \
+    { \
+        if (!si_instance) \
+        { \
+            if (si_destroyed) \
+            { \
+                si_destroyed = false; \
+                MaNGOS::ObjectLifeTime<TYPE>::OnDeadReference(); \
+            } \
+            si_instance = MaNGOS::OperatorNew<TYPE>::Create(); \
+            MaNGOS::ObjectLifeTime<TYPE>::ScheduleCall(&DestroySingleton); \
+        } \
+        return *si_instance; \
+    }
+
 #endif // MCM_MODULE_DLL
 
 #define INSTANTIATE_SINGLETON_4(TYPE, THREADINGMODEL, CREATIONPOLICY, OBJECTLIFETIME) \
@@ -86,8 +115,13 @@ void MaNGOS::Singleton<T, ThreadingModel, CreatePolicy, LifeTimePolicy>::Destroy
     INSTANTIATE_SINGLETON_4(TYPE, THREADINGMODEL, CREATIONPOLICY, MaNGOS::ObjectLifeTime<TYPE>)
 #define INSTANTIATE_SINGLETON_2(TYPE, THREADINGMODEL) \
     INSTANTIATE_SINGLETON_3(TYPE, THREADINGMODEL, MaNGOS::OperatorNew<TYPE>)
+#ifdef MCM_MODULE_DLL
+// In a module DLL the only singletons a source file defines are the module's own.
+#define INSTANTIATE_SINGLETON_1(TYPE) INSTANTIATE_MODULE_SINGLETON_1(TYPE)
+#else
 #define INSTANTIATE_SINGLETON_1(TYPE) \
     INSTANTIATE_SINGLETON_2(TYPE, MaNGOS::SingleThreaded<TYPE>)
+#endif
 
 
 #endif

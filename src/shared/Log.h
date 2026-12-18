@@ -253,7 +253,7 @@ class Log : public MaNGOS::Singleton<Log, MaNGOS::ClassLevelLockable<Log, std::m
 
 };
 
-#define sLog MaNGOS::Singleton<Log>::Instance()
+#define sLog MaNGOS::Singleton< ::Log>::Instance()
 
 #define DETAIL_FILTER_LOG(F,...)                        \
     do {                                                \
