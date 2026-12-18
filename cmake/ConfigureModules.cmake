@@ -443,6 +443,10 @@ macro(McmApplyUpstreamCompat)
       if(TARGET "${MCM_COMPAT_TARGET}")
         target_compile_features("${MCM_COMPAT_TARGET}" PRIVATE cxx_std_17)
         target_include_directories("${MCM_COMPAT_TARGET}" BEFORE PRIVATE "${MCM_COMPAT_DIR}")
+        if(MSVC)
+          # the module's big translation units carry more sections than a plain object file holds
+          target_compile_options("${MCM_COMPAT_TARGET}" PRIVATE "/bigobj")
+        endif()
         if(MCM_TORTOISEBOTS_NO_PCH AND MSVC)
           # Diagnostic mode: no precompiled header for this target, so one broken header does not stop every unit.
           set_target_properties("${MCM_COMPAT_TARGET}" PROPERTIES DISABLE_PRECOMPILE_HEADERS ON)

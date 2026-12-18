@@ -37,6 +37,9 @@ class SpellEntry;
 class DynamicObject : public WorldObject
 {
     public:
+#ifdef MCM_COMPAT_DYNAMICOBJECT_MEMBERS
+    MCM_COMPAT_DYNAMICOBJECT_MEMBERS
+#endif
         typedef std::map<ObjectGuid, uint32> AffectedMap;
         explicit DynamicObject();
 

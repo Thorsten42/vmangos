@@ -88,6 +88,9 @@ class Creature : public Unit
     CreatureAI *m_AI;
 
     public:
+#ifdef MCM_COMPAT_CREATURE_MEMBERS
+    MCM_COMPAT_CREATURE_MEMBERS
+#endif
 
         explicit Creature(CreatureSubtype subtype = CREATURE_SUBTYPE_GENERIC);
         virtual ~Creature() override;

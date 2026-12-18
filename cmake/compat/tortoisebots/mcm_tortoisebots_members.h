@@ -11,6 +11,17 @@
 
 #include <cstdint>
 #include <string>
+#include <string_view>
+#include <optional>
+
+// The name text of an item prototype as the module reads it: a string (find, c_str, empty, +) that also goes
+// into char const* parameters. The core keeps the name as a char pointer.
+struct McmTbCName : std::string
+{
+    McmTbCName() = default;
+    McmTbCName(char const* s) : std::string(s ? s : "") {}
+    operator char const*() const { return c_str(); }
+};
 
 // A float rate the module reads of the world config that this core has no setting for; the rate is 1.
 enum McmTbMissingFloatConfig
@@ -19,6 +30,7 @@ enum McmTbMissingFloatConfig
     CONFIG_FLOAT_RATE_REPUTATION_LOWLEVEL_QUEST = 1,
 };
 
+class GuildBank;
 #define MCM_COMPAT_PLAYER_MEMBERS \
     bool HasChallenge(uint32 challenge) const; \
     bool IsHardcore() const; \
@@ -35,13 +47,19 @@ enum McmTbMissingFloatConfig
     void AutoUnequipItemFromSlot(uint32 slot, bool /*sendMail*/) { AutoUnequipItemFromSlot(slot); } \
     ObjectGuid GetDividerGuid() const { return ObjectGuid(); } \
     void SetDividerGuid(ObjectGuid) {} \
-    void SendPlaySpellVisual(uint32 visualId) const;
+    InventoryResult CanBankItem(uint8 bag, uint8 slot, ItemPosCountVec& dest, Item const* item, bool swap) const \
+    { uint8 bagSlot = 0; return CanBankItem(bag, slot, dest, item, swap, bagSlot); }
 
 #define MCM_COMPAT_UNIT_MEMBERS \
     bool IsTargetable(bool forAttack, bool isAttackerPlayer, bool forAoE = false, bool checkAlive = true) const; \
     int32 GetTotalAuraRangeModifier(AuraType) const { return 0; } \
     time_t GetSpellCooldownDelay(uint32 spellId) const; \
-    void RemoveAllSpellCooldown() { RemoveAllCooldowns(); }
+    void RemoveAllSpellCooldown() { RemoveAllCooldowns(); } \
+    void SendPlaySpellVisual(uint32 visualId) const; \
+    int32 CalculateSpellDamage(Unit const* target, SpellEntry const* spellProto, SpellEffectIndex effectIndex, int32 const* basePoints = nullptr, Spell* spell = nullptr) const \
+    { return int32(CalculateSpellEffectValue(target, spellProto, effectIndex, basePoints, spell)); } \
+    bool isVisibleFor(Player const* viewer, WorldObject const* viewPoint) const; \
+    bool IsSpellProhibited(SpellEntry const*) const { return false; }
 
 #define MCM_COMPAT_ITEM_MEMBERS \
     static Item* CreateItem(uint32 item, uint32 count, Player const* player); \
@@ -59,6 +77,7 @@ enum McmTbMissingFloatConfig
     template <typename ConditionSourceT> \
     bool IsConditionSatisfied(uint32 conditionId, WorldObject const* target, Map const* map, WorldObject const* source, ConditionSourceT conditionSource) const; \
     void const* GetItemTransmogrifyTemplate(uint32) const { return nullptr; } \
+    void GetPlayerDataForAccount(uint32 accountId, std::vector<PlayerCacheData*>& out) const; \
     PlayerCacheData* GetPlayerDataByName(std::string const& name) \
     { return const_cast<PlayerCacheData*>(static_cast<ObjectMgr const*>(this)->GetPlayerDataByName(name)); }
 
@@ -96,4 +115,26 @@ enum McmTbMissingFloatConfig
     bool IsPlayerInQueue(ObjectGuid const& guid) const;
 
 #define MCM_COMPAT_ITEMPROTOTYPE_MEMBERS \
-    uint32 McmTbDestItemId() const { return 0; }
+    uint32 McmTbDestItemId() const { return 0; } \
+    McmTbCName McmTbName1() const { return McmTbCName(Name1); }
+
+#define MCM_COMPAT_CREATURE_MEMBERS \
+    uint32 GetLootId() const; \
+    time_t GetCombatTime() const { return GetCombatTime(false); }
+
+#define MCM_COMPAT_DYNAMICOBJECT_MEMBERS \
+    bool IsAffecting(Unit const* unit) const { return unit && m_affected.find(unit->GetObjectGuid()) != m_affected.end(); }
+
+#define MCM_COMPAT_MOVEMENTINFO_MEMBERS \
+    void SetTransportData(ObjectGuid guid, float x, float y, float z, float o, uint32 /*time*/) { SetTransportData(guid, x, y, z, o); }
+
+#define MCM_COMPAT_BATTLEGROUND_MEMBERS \
+    void FillInitialWorldStates(WorldPacket& data, uint32& count);
+
+#define MCM_COMPAT_GUILD_MEMBERS \
+    GuildBank* McmTbBank() const { return nullptr; }
+
+struct McmTbDuelGuid;
+#define MCM_COMPAT_DUELINFO_MEMBERS \
+    McmTbDuelGuid McmTbOpponent() const;
+

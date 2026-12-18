@@ -79,7 +79,7 @@ constexpr uint32   SPELL_ATTR_EX_DISPEL_AURAS_ON_IMMUNITY  = 0x00008000;
 constexpr uint32   SPELL_ATTR_EX2_TAME_BEAST               = 0x00010000;
 constexpr uint32   PLAYER_FLAGS_SANCTUARY                  = 0x00010000;
 constexpr uint32   SPELL_INTERRUPT_FLAG_INTERRUPT          = 0x04;
-constexpr uint32   UNIT_NPC_FLAG_OUTDOORPVP                = 0x20000000;
+constexpr NPCFlags UNIT_NPC_FLAG_OUTDOORPVP                = static_cast<NPCFlags>(0x20000000);
 constexpr AuraType SPELL_AURA_MOD_ATTACK_AND_SPELL_RANGE   = static_cast<AuraType>(207);
 
 // ---- hardcore and challenge modes: forwarded to mod-hardcore and mod-challenge-modes (their API headers) ----
@@ -110,6 +110,7 @@ constexpr uint32 PLAYER_EXTRA_GM_DISABLE_SOCIAL = 0x00002000;
 #define isTameable              IsTameable
 #define unit_flags              unit_flags_residual      // the static flags of the template are not one word here
 #define DestItemId              McmTbDestItemId()
+#define Name1                   McmTbName1()
 #define PublicNote              Pnote
 #define m_InstanceValid         McmTbInstanceValid()
 #define watching_cinematic_entry McmTbWatchingCinematic()
@@ -118,6 +119,13 @@ constexpr uint32 PLAYER_EXTRA_GM_DISABLE_SOCIAL = 0x00002000;
 #define PLAYER_FIELD_LIFETIME_HONORABLE_KILLS PLAYER_FIELD_LIFETIME_HONORBALE_KILLS
 #define SPELL_ATTR_OUTDOORS_ONLY SPELL_ATTR_ONLY_OUTDOORS
 #define MAP_DEEPRUN_TRAM        McmTbMapDeeprunTram
+#define _Bank                   McmTbBank()
+#define opponent                McmTbOpponent()
+#define PlayerTeam              playerTeam
+#define Buff_Entries            g_buffEntries
+// custom spell flags of the mount-speed rows: this core's spell rows do not carry them, so they never match
+constexpr uint32 SPELL_CUSTOM_MOUNT_SPEED_100 = 0;
+constexpr uint32 SPELL_CUSTOM_IGNORE_RIDING_SKILL_MOUNT_SPEED = 0;
 // this core has no instance-bind flag on the creature template; the flag never matches
 constexpr CreatureFlagsExtra McmTbNoCreatureFlag = static_cast<CreatureFlagsExtra>(0);
 #undef CREATURE_FLAG_EXTRA_INSTANCE_BIND
@@ -135,8 +143,20 @@ typedef std::string ACE_TString;
 #endif
 inline char const* GetClassName(uint8 classId, uint8 locale) { return GetUnitClassName(classId, locale); }
 
+// case-blind search of the module's own, called with an item name: an exact overload so the name's two ways
+// to convert (char const*, std::string) do not tie
+char* strstri(char const* haystack, char const* needle);
+inline char* strstri(McmTbCName const& haystack, char const* needle) { return strstri(haystack.c_str(), needle); }
+inline char* strstri(McmTbCName const& haystack, std::string const& needle) { return strstri(haystack.c_str(), needle.c_str()); }
+inline char* strstri(char const* haystack, McmTbCName const& needle) { return strstri(haystack, needle.c_str()); }
+
 // ---- members declared at the core's hooks (mcm_tortoisebots_members.h) ----
 #include "ObjectMgr.h"
+#include "Objects/Creature.h"
+#include "Objects/DynamicObject.h"
+#include "Battlegrounds/BattleGround.h"
+#include "Battlegrounds/BattleGroundMgr.h"
+#include "Guild/Guild.h"
 #include "Chat/Chat.h"
 #include "Conditions.h"
 #include "ReputationMgr.h"
@@ -152,16 +172,18 @@ inline void Player::SendAddonMessage(std::string prefix, std::string message)
     GetSession()->SendPacket(&data);
 }
 
-inline void Player::SendPlaySpellVisual(uint32 visualId) const
+inline void Unit::SendPlaySpellVisual(uint32 visualId) const
 {
     WorldPacket data(SMSG_PLAY_SPELL_VISUAL, 12);
     data << GetObjectGuid() << visualId;
-    const_cast<Player*>(this)->SendMessageToSet(&data, true);
+    const_cast<Unit*>(this)->SendMessageToSet(&data, true);
 }
 
 // the hit chance the character's auras add, as the other core keeps it in a member
 inline float Player::McmTbModMeleeHitChance() const { return GetTotalAuraModifier(SPELL_AURA_MOD_HIT_CHANCE); }
 inline float Player::McmTbModRangedHitChance() const { return GetTotalAuraModifier(SPELL_AURA_MOD_HIT_CHANCE); }
+
+inline bool Unit::isVisibleFor(Player const* viewer, WorldObject const* viewPoint) const { return IsVisibleForInState(viewer, viewPoint, false); }
 
 inline bool Unit::IsTargetable(bool /*forAttack*/, bool /*isAttackerPlayer*/, bool /*forAoE*/, bool checkAlive) const
 {
@@ -227,8 +249,34 @@ inline void WorldSession::SendAuctionOutbiddedMail(AuctionEntry* auction)
 // the core's queue lives on the queue's own thread; the world thread does not read it, so nobody counts as queued
 inline bool LFGMgr::IsPlayerInQueue(ObjectGuid const&) const { return false; }
 
-// a guid compared with the player the other core's duel keeps in place of a guid
-inline bool operator==(ObjectGuid const& guid, Player const* player) { return player && guid == player->GetObjectGuid(); }
+// the duel opponent as the other core keeps it: a guid that also answers "is there one"
+struct McmTbDuelGuid : ObjectGuid
+{
+    McmTbDuelGuid(ObjectGuid guid) : ObjectGuid(guid) {}
+    explicit operator bool() const { return !IsEmpty(); }
+};
+#undef opponent
+inline McmTbDuelGuid DuelInfo::McmTbOpponent() const { return McmTbDuelGuid(opponent ? opponent->GetObjectGuid() : ObjectGuid()); }
+#define opponent McmTbOpponent()
+
+inline uint32 Creature::GetLootId() const { return GetCreatureInfo() ? GetCreatureInfo()->loot_id : 0; }
+
+inline void BattleGround::FillInitialWorldStates(WorldPacket& data, uint32& count)
+{
+    std::vector<std::pair<uint32, int32>> states;
+    FillInitialWorldStates(states);
+    for (auto const& state : states)
+        data << state.first << state.second;
+    count += uint32(states.size());
+}
+
+inline void ObjectMgr::GetPlayerDataForAccount(uint32 accountId, std::vector<PlayerCacheData*>& out) const
+{
+    std::vector<PlayerCacheData const*> found;
+    GetPlayerDataForAccount(accountId, found);
+    for (PlayerCacheData const* data : found)
+        out.push_back(const_cast<PlayerCacheData*>(data));
+}
 
 // std::max of an int and the float of an aura amount
 namespace std

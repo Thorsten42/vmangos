@@ -71,6 +71,9 @@ class BattleGround
     friend class BattleGroundMgr;
 
     public:
+#ifdef MCM_COMPAT_BATTLEGROUND_MEMBERS
+    MCM_COMPAT_BATTLEGROUND_MEMBERS
+#endif
         /* Construction */
         BattleGround();
         /*BattleGround(const BattleGround& bg);*/

@@ -239,6 +239,9 @@ struct RankInfo
 class Guild
 {
     public:
+#ifdef MCM_COMPAT_GUILD_MEMBERS
+        MCM_COMPAT_GUILD_MEMBERS
+#endif
         Guild();
         ~Guild();
 

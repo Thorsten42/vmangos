@@ -236,6 +236,9 @@ struct PvPInfo
 
 struct DuelInfo
 {
+#ifdef MCM_COMPAT_DUELINFO_MEMBERS
+    MCM_COMPAT_DUELINFO_MEMBERS
+#endif
     Player* initiator = nullptr;
     Player* opponent = nullptr;
     time_t startTimer = 0;

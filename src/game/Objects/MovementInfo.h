@@ -161,6 +161,9 @@ enum SplineFlags
 class MovementInfo
 {
     public:
+#ifdef MCM_COMPAT_MOVEMENTINFO_MEMBERS
+    MCM_COMPAT_MOVEMENTINFO_MEMBERS
+#endif
         MovementInfo() : moveFlags(MOVEFLAG_NONE), stime(0), ctime(0),
             s_pitch(0.0f), fallTime(0), splineElevation(0.0f), sourceSessionGuid(0) {}
 
