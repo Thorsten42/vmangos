@@ -572,7 +572,7 @@ Progression.AccuratePVEEvents = 1
 Progression.NoRespecPriceDecay = 1
 Progression.NoQuestXpToGold = 1
 Progression.UnlinkedAuctionHouses = 1
-DebuffLimit = 0
+DebuffLimit = 40
 
 ###################################################################################################################
 # SERVER LOGGING
@@ -1304,7 +1304,7 @@ CharactersPerRealm = 10
 LimitPlayTime = 0
 RestrictUnverifiedAccounts = 0
 SkipCinematics = 0
-ShowHealthValues = 0
+ShowHealthValues = 1
 MaxPlayerLevel = 60
 StartPlayerLevel = 1
 StartPlayerMoney = 0
@@ -1522,11 +1522,11 @@ AllowTwoSide.AddFriend = 0
 #
 ###################################################################################################################
 
-ThreatRadius = 50
+ThreatRadius = 100
 Rate.Creature.Aggro = 1
-MaxCreaturesAttackRadius = 40
-MaxPlayersStealthDetectRange = 30
-MaxCreaturesStealthDetectRange = 30
+MaxCreaturesAttackRadius = 35
+MaxPlayersStealthDetectRange = 40
+MaxCreaturesStealthDetectRange = 10
 MaxCreatureSummonLimit = 100
 CreatureFamilyFleeAssistanceRadius = 30
 CreatureFamilyAssistanceRadius = 10
@@ -2615,9 +2615,9 @@ GM.CheatGod = 1
 ###################################################################################################################
 
 Visibility.GroupMode = 0
-Visibility.Distance.Continents = 100
+Visibility.Distance.Continents = 250
 Visibility.Distance.Continents.Min = 60
-Visibility.Distance.Instances = 170
+Visibility.Distance.Instances = 250
 Visibility.Distance.BG = 180
 Visibility.Distance.InFlight = 100
 Visibility.Distance.Grey.Unit = 1
@@ -3347,12 +3347,12 @@ MailSpam.Item = 0
 #
 ###################################################################################################################
 
-DynamicRespawn.Range = -1
-DynamicRespawn.PercentPerPlayer = 0
-DynamicRespawn.MaxReductionRate = 0
-DynamicRespawn.MinRespawnTime = 0
-DynamicRespawn.AffectRespawnTimeBelow = 0
-DynamicRespawn.AffectLevelBelow = 0
-DynamicRespawn.PlayersThreshold = 0
-DynamicRespawn.PlayersMaxLevelDiff = 0
+DynamicRespawn.Range = 120
+DynamicRespawn.PercentPerPlayer = 7
+DynamicRespawn.MaxReductionRate = 0.25
+DynamicRespawn.MinRespawnTime = 25
+DynamicRespawn.AffectRespawnTimeBelow = 900
+DynamicRespawn.AffectLevelBelow = 60
+DynamicRespawn.PlayersThreshold = 4
+DynamicRespawn.PlayersMaxLevelDiff = 5
 
