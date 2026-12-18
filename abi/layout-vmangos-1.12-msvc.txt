@@ -1825,6 +1825,8 @@ ScriptInfo size 80 strict
   at 52 target_param1
   at 56 target_param2
   at 60 target_type
+  at 61 trace_table
+  at 62 trace_step
   at 64 x
   at 68 y
   at 72 z
@@ -2024,6 +2026,7 @@ Spell size 720 loose
   at 664 ?$vector@PEBVSpellEntry@@V?$allocator@PEBVSpellEntry@@@std@@ m_TriggerSpells
   at 688 ?$vector@PEBVSpellEntry@@V?$allocator@PEBVSpellEntry@@@std@@ m_preCastSpells
   at 712 m_forceConsumeItem
+  at 713 m_bIsBeingCancelled
 SpellAuraHolder size 144 loose
   at 0 m_auras
   at 24 _heartBeatRandValue

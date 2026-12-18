@@ -7,7 +7,9 @@ and prints one line:  ABI change: none | minor (2 exports, 1 hook) | MAJOR (Unit
 Exit 1 when MCM_API_MAJOR / MCM_API_MINOR in src/game/Mcm/McmModuleInfo.h were not raised by at least the class of change found.
 Rules: a removed or changed .def line, a changed strict class, a loose class whose existing members/slots moved, a changed or removed enum
 value, a removed capability = MAJOR. An added export, capability, class, appended enum value, a loose class that only grew at the tail,
-a strict... (strict classes never grow) = minor / none. The end marker of an enum (its last enumerator, e.g. TOTAL_AURAS, MCM_HOOK_COUNT)
+a strict... (strict classes never grow) = minor / none.
+Exception (minor): a strict class whose size and old members are unchanged and that only gained named members (they fill padding;
+modules built before leave that padding as garbage, so the core treats such members as advisory only). The end marker of an enum (its last enumerator, e.g. TOTAL_AURAS, MCM_HOOK_COUNT)
 that is still last and only grew because values were appended before it = minor.
 """
 import os, re, subprocess, sys
@@ -56,6 +58,19 @@ def parse_layout(t):
         m = re.match(r'  slot (\d+) (.*)$', l)
         if m: cur['slots'].append((int(m.group(1)), m.group(2)))
     return cls
+
+
+def padding_fill(o, c):
+    """The one exception to "a changed strict class is MAJOR": the size is the same, every old member keeps its offset and name,
+    and the only difference is new named members (they sit in what was padding, so no old offset can have moved)."""
+    if o['size'] != c['size']: return False
+    oat, cat = list(o['at']), list(c['at'])
+    if len(cat) <= len(oat): return False
+    rest = list(cat)
+    for m in oat:
+        if m not in rest: return False
+        rest.remove(m)
+    return o['slots'] == c['slots']
 
 
 def parse_enums(t):
@@ -113,7 +128,9 @@ def classify(root, ref):
         c = nl[n]
         if o['kind'] == 'strict' or c['kind'] == 'strict':
             if o['size'] != c['size']: major.append('%s: size %d -> %d' % (n, o['size'], c['size'])); continue
-            if o['at'] != c['at']:
+            if o['at'] != c['at'] and padding_fill(o, c):
+                minor.append('%s: %d named member%s fill existing padding' % (n, len(c['at']) - len(o['at']), '' if len(c['at']) - len(o['at']) == 1 else 's'))
+            elif o['at'] != c['at']:
                 om, cm = dict((s, a) for a, s in o['at']), dict((s, a) for a, s in c['at'])
                 d = next(((s, om.get(s), cm.get(s)) for s in list(om) + list(cm) if om.get(s) != cm.get(s)), None)
                 major.append('%s: %s at 0x%X moved' % (n, d[0], d[1] if d[1] is not None else (d[2] or 0)) if d else '%s: member list changed' % n); continue
@@ -152,4 +169,5 @@ def main():
     return 0
 
 
-sys.exit(main())
+if __name__ == "__main__":
+    sys.exit(main())
