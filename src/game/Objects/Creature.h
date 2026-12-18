@@ -631,6 +631,23 @@ class Creature : public Unit
         bool CallsForHelp() const { return (m_mcmReserved[0] & 0x4) == 0; }
         void SetCallsForHelp(bool callsForHelp) { SetMcmSightBit(0x4, !callsForHelp); }
 
+        // The remembered units (a script's remember step): two slots, kept in the second and third spare words of the reserved block. A slot set with keep stays
+        // through CreatureEventAI::Reset (an evade, a respawn's reset); death and respawn clear both slots and the marks.
+        ObjectGuid GetRememberedUnit(uint32 slot = 0) const { return ObjectGuid(m_mcmReserved[slot ? 2 : 1]); }
+        void SetRememberedUnit(ObjectGuid const& guid, uint32 slot = 0, bool keep = false)
+        {
+            m_mcmReserved[slot ? 2 : 1] = guid.GetRawValue();
+            SetMcmSightBit(slot ? 0x10 : 0x8, keep && !guid.IsEmpty());
+        }
+        void ClearRememberedUnitsForReset()
+        {
+            if (!(m_mcmReserved[0] & 0x8))
+                m_mcmReserved[1] = 0;
+            if (!(m_mcmReserved[0] & 0x10))
+                m_mcmReserved[2] = 0;
+        }
+        void ClearRememberedUnits() { m_mcmReserved[1] = 0; m_mcmReserved[2] = 0; m_mcmReserved[0] &= ~std::uint64_t(0x18); }
+
         // (msecs)timer used for group loot
         uint32 GetGroupLootTimer() const { return m_groupLootTimer; }
 

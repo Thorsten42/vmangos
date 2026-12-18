@@ -2280,7 +2280,10 @@ void Creature::SetDeathState(DeathState s)
     if (s == JUST_DIED)
         SetScriptEscort(ObjectGuid());
     if (s == JUST_DIED || s == JUST_ALIVED)
+    {
         ClearScriptUnitStates();
+        ClearRememberedUnits();
+    }
     // a hold does not outlive the life it was set in; only a hidden one touched the visibility
     if ((s == JUST_DIED || s == JUST_ALIVED) && m_hold != HOLD_NONE)
     {

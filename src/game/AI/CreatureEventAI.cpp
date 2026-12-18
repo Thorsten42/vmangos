@@ -941,6 +941,8 @@ void CreatureEventAI::Reset()
     m_EventDiff = 0;
     ClearSpacedQueues(true);
     EndHold();
+    // the remembered unit (a script's remember step) belongs to one fight: the slots go, except a slot set with keep
+    m_creature->ClearRememberedUnitsForReset();
     m_lootBlocked = false;
 
     if (m_bEmptyList)
