@@ -25,6 +25,7 @@
 #include "ObjectMgr.h"
 #include "ScriptObjects.h"
 #include "Mcm/McmExtensions.h"
+#include "Mcm/McmSwap.h"
 #include "WaypointManager.h"
 #include "World.h"
 #include "GossipDef.h"
@@ -476,8 +477,8 @@ bool ScriptMgr::LoadModuleWhileRunning(char const* moduleName, uint32& replacedS
         RemoveModuleScripts(record);
         g_moduleRecords.erase(key);
         RebuildIdOwners();
-        if (libraryOpened && g_moduleClose)
-            g_moduleClose(moduleName);
+        if (libraryOpened && g_moduleClose && !g_moduleClose(moduleName))
+            sLog.Out(LOG_BASIC, LOG_LVL_ERROR, "Module %s: the rejected load could not be retired (see the line above): its library entry stays, a restart is needed to load it again.", moduleName);
         return false;
     }
 

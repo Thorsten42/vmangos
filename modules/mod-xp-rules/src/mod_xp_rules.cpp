@@ -455,11 +455,13 @@ namespace mod_xp_rules
     class XpRulesWorld : public WorldScript
     {
     public:
-        XpRulesWorld() : WorldScript("mod-xp-rules_world", { WORLDHOOK_ON_STARTUP }) {}
+        XpRulesWorld() : WorldScript("mod-xp-rules_world", { WORLDHOOK_ON_STARTUP, WORLDHOOK_ON_LOAD_CUSTOM_DATABASE_TABLE }) {}
+
+        // Runs at boot and again on a runtime module load, so the health_min rules survive a module swap.
+        void OnLoadCustomDatabaseTable() override { LoadHealthMin(); }
 
         void OnStartup() override
         {
-            LoadHealthMin();
             ImportXpGain();
         }
 

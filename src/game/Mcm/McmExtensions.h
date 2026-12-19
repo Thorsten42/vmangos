@@ -3,7 +3,9 @@
 
 // Extension points of the script engine for the MCM layer: three small registries the core consults where it has a table or a
 // switch that cannot grow without changing a class layout. Ids at or above the base constants belong to MCM; the ids below them
-// are the core's own and are never routed here. Registration happens at start-up (single thread), lookups afterwards are read-only.
+// are the core's own and are never routed here. Registration happens at start-up (single thread); the startup-only registries are
+// read-only afterwards, while some (hook wants, single-slot lookups and filters, area trigger hooks) change at runtime on the world
+// thread, between map updates, when a module is loaded or unloaded while the server runs.
 #include "Common.h"
 
 class Map;
@@ -27,23 +29,6 @@ class InstanceData;
 // while runtime-swappable registrations (McmWantHook, single-slot lookups/filters, area trigger hooks) are allowed inside a
 // loading module's scope and undone on unload. A second registration of an id or occupied slot is refused; the first one stands.
 void McmSealRegistries();
-
-namespace mcm_swap
-{
-    void SetExtensionModuleScope(char const* moduleKey);
-    bool HasRejectedRuntimeExtension(char const* moduleKey);
-    bool CanUnregisterModuleExtensions(char const* moduleKey, std::string& refusal);
-    void UnregisterModuleExtensions(char const* moduleKey);
-    void NoteLegacyModuleOverride(char const* moduleKey);
-
-    struct ExtensionScopeGuard
-    {
-        explicit ExtensionScopeGuard(char const* moduleKey) { SetExtensionModuleScope(moduleKey); }
-        ~ExtensionScopeGuard() { SetExtensionModuleScope(nullptr); }
-        ExtensionScopeGuard(ExtensionScopeGuard const&) = delete;
-        ExtensionScopeGuard& operator=(ExtensionScopeGuard const&) = delete;
-    };
-}
 
 typedef void (*McmScriptLoaderFn)();
 

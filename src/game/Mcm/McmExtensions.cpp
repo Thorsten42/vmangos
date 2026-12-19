@@ -1,5 +1,6 @@
 #include "ScriptMgr.h"
 #include "McmExtensions.h"
+#include "McmSwap.h"
 #include "McmHookCall.h"
 #include "Conditions.h"
 #include "DBCStores.h"
@@ -507,18 +508,26 @@ void McmRegisterAreaTriggerHook(McmAreaTriggerFn fn)
 
 namespace
 {
+    // namespace-scope objects: the hot lookups below read them without a function-local static's init guard
     struct ChannelLookupFns
     {
         McmChannelLookupByIdFn byId = nullptr;
         McmChannelLookupByNameFn byName = nullptr;
     };
-    RuntimeSlot<ChannelLookupFns>& ChannelSlot() { static RuntimeSlot<ChannelLookupFns> s("channel lookup"); return s; }
-    RuntimeSlot<McmVisibilityDistanceFn>& VisibilityDistanceSlot() { static RuntimeSlot<McmVisibilityDistanceFn> s("visibility distance"); return s; }
-    RuntimeSlot<McmVisibleItemEntryFn>& VisibleItemEntrySlot() { static RuntimeSlot<McmVisibleItemEntryFn> s("visible item entry"); return s; }
-    RuntimeSlot<McmVisibilityFilterFn>& VisibilityFilterSlot() { static RuntimeSlot<McmVisibilityFilterFn> s("visibility filter"); return s; }
-    RuntimeSlot<McmSpellTargetFilterFn>& SpellTargetFilterSlot() { static RuntimeSlot<McmSpellTargetFilterFn> s("spell target filter"); return s; }
-    RuntimeSlot<McmSpellDamageFn>& SpellDamageSlot() { static RuntimeSlot<McmSpellDamageFn> s("spell damage"); return s; }
-    RuntimeSlot<McmSkillRaceClassLookupFn>& SkillRaceClassSlot() { static RuntimeSlot<McmSkillRaceClassLookupFn> s("skill race class lookup"); return s; }
+    RuntimeSlot<ChannelLookupFns> g_ChannelSlot("channel lookup");
+    RuntimeSlot<ChannelLookupFns>& ChannelSlot() { return g_ChannelSlot; }
+    RuntimeSlot<McmVisibilityDistanceFn> g_VisibilityDistanceSlot("visibility distance");
+    RuntimeSlot<McmVisibilityDistanceFn>& VisibilityDistanceSlot() { return g_VisibilityDistanceSlot; }
+    RuntimeSlot<McmVisibleItemEntryFn> g_VisibleItemEntrySlot("visible item entry");
+    RuntimeSlot<McmVisibleItemEntryFn>& VisibleItemEntrySlot() { return g_VisibleItemEntrySlot; }
+    RuntimeSlot<McmVisibilityFilterFn> g_VisibilityFilterSlot("visibility filter");
+    RuntimeSlot<McmVisibilityFilterFn>& VisibilityFilterSlot() { return g_VisibilityFilterSlot; }
+    RuntimeSlot<McmSpellTargetFilterFn> g_SpellTargetFilterSlot("spell target filter");
+    RuntimeSlot<McmSpellTargetFilterFn>& SpellTargetFilterSlot() { return g_SpellTargetFilterSlot; }
+    RuntimeSlot<McmSpellDamageFn> g_SpellDamageSlot("spell damage");
+    RuntimeSlot<McmSpellDamageFn>& SpellDamageSlot() { return g_SpellDamageSlot; }
+    RuntimeSlot<McmSkillRaceClassLookupFn> g_SkillRaceClassSlot("skill race class lookup");
+    RuntimeSlot<McmSkillRaceClassLookupFn>& SkillRaceClassSlot() { return g_SkillRaceClassSlot; }
 }
 
 void McmRegisterChannelLookup(McmChannelLookupByIdFn byId, McmChannelLookupByNameFn byName)
