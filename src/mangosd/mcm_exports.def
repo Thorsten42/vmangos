@@ -5245,6 +5245,7 @@ EXPORTS
     ?McmLabInstanceKey@@YA_KPEBVMap@@@Z
     ?McmLabInstanceScales@@YA?AV?$vector@U?$pair@_KM@std@@V?$allocator@U?$pair@_KM@std@@@2@@std@@XZ
     ?McmLabLocalTime@@YA?AUtm@@_J@Z
+    ?McmLabResetHooks@@YAXXZ
     ?McmLabRollEntry@@YAIXZ
     ?McmLabRollKey@@YA_KXZ
     ?McmLabScale@@YAMXZ

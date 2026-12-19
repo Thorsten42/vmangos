@@ -78,19 +78,14 @@ namespace LabRoll
         return true;
     }
 
-    void Clear(uint32 entry)
+    // Only the rows of the one scope: key 0 = the rows that hold in every map, a key = the rows of that instance. Another instance's rows stay.
+    void Clear(uint32 entry, uint64 key)
     {
         std::lock_guard<std::mutex> guard(g_lock);
-        if (!entry)
-        {
-            g_roll.clear();
-            g_pick.clear();
-            return;
-        }
         g_roll.erase(std::remove_if(g_roll.begin(), g_roll.end(),
-            [entry](RollRow const& r) { return r.entry == entry; }), g_roll.end());
+            [entry, key](RollRow const& r) { return r.key == key && (!entry || r.entry == entry); }), g_roll.end());
         g_pick.erase(std::remove_if(g_pick.begin(), g_pick.end(),
-            [entry](PickRow const& p) { return p.entry == entry; }), g_pick.end());
+            [entry, key](PickRow const& p) { return p.key == key && (!entry || p.entry == entry); }), g_pick.end());
     }
 
     void DropInstance(uint64 key)
@@ -127,18 +122,21 @@ namespace LabRoll
         std::lock_guard<std::mutex> guard(g_lock);
         if (g_roll.empty())
             return false;
-        for (size_t i = 0; i < g_roll.size(); ++i)
-        {
-            RollRow& r = g_roll[i];
-            if (r.entry != McmLabRollEntry() || r.lo != lo || r.hi != hi || !r.uses || (r.key && r.key != McmLabRollKey()))
-                continue;
-            uint32 const value = r.value < lo ? lo : (r.value > hi ? hi : r.value);
-            out = value;
-            sLog.Out(LOG_BASIC, LOG_LVL_BASIC, "LABROLL fired roll %u %u-%u -> %u", r.entry, lo, hi, value);
-            if (--r.uses == 0)
-                g_roll.erase(g_roll.begin() + i);
-            return true;
-        }
+        // the instance's own rows first, then the ones that hold everywhere (as the scale: instance beats global)
+        uint64 const key = McmLabRollKey();
+        for (int pass = key ? 0 : 1; pass < 2; ++pass)
+            for (size_t i = 0; i < g_roll.size(); ++i)
+            {
+                RollRow& r = g_roll[i];
+                if (r.entry != McmLabRollEntry() || r.lo != lo || r.hi != hi || !r.uses || r.key != (pass ? 0 : key))
+                    continue;
+                uint32 const value = r.value < lo ? lo : (r.value > hi ? hi : r.value);
+                out = value;
+                sLog.Out(LOG_BASIC, LOG_LVL_BASIC, "LABROLL fired roll %u %u-%u -> %u", r.entry, lo, hi, value);
+                if (--r.uses == 0)
+                    g_roll.erase(g_roll.begin() + i);
+                return true;
+            }
         return false;
     }
 
@@ -150,21 +148,22 @@ namespace LabRoll
         std::lock_guard<std::mutex> guard(g_lock);
         if (g_pick.empty())
             return nullptr;
-        for (size_t i = 0; i < g_pick.size(); ++i)
-        {
-            PickRow& r = g_pick[i];
-            if (r.entry != McmLabRollEntry() || !r.uses || (r.key && r.key != key))
-                continue;
-            for (Unit* u : suitable)
+        for (int pass = key ? 0 : 1; pass < 2; ++pass)
+            for (size_t i = 0; i < g_pick.size(); ++i)
             {
-                if (!u || !NameMatches(u->GetName(), r.name.c_str()))
+                PickRow& r = g_pick[i];
+                if (r.entry != McmLabRollEntry() || !r.uses || r.key != (pass ? 0 : key))
                     continue;
-                sLog.Out(LOG_BASIC, LOG_LVL_BASIC, "LABROLL fired pick %u 0-%u -> %s", r.entry, uint32(suitable.size() - 1), u->GetName());
-                if (--r.uses == 0)
-                    g_pick.erase(g_pick.begin() + i);
-                return u;
+                for (Unit* u : suitable)
+                {
+                    if (!u || !NameMatches(u->GetName(), r.name.c_str()))
+                        continue;
+                    sLog.Out(LOG_BASIC, LOG_LVL_BASIC, "LABROLL fired pick %u 0-%u -> %s", r.entry, uint32(suitable.size() - 1), u->GetName());
+                    if (--r.uses == 0)
+                        g_pick.erase(g_pick.begin() + i);
+                    return u;
+                }
             }
-        }
         return nullptr;
     }
 

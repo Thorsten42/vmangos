@@ -975,6 +975,7 @@ namespace LabTrace
         };
         std::vector<CastFailRow> g_castFail;                // lab only, a handful of rows; instance maps update on their own threads, so g_castFailLock guards it
         std::mutex g_castFailLock;
+        std::atomic<uint32> g_castFailCount{ 0 };           // rows in the table: CastFailTake (every creature cast attempt) takes the lock only when there is one
 
         // The refusal word to the SpellCastResult both cast paths answer with. false for a word no path knows.
         bool CastFailCode(std::string const& w, uint32& code)
@@ -1007,13 +1008,14 @@ namespace LabTrace
                 return true;
             }
         g_castFail.push_back(CastFailRow{ entry, spell, tries, word, key });
+        g_castFailCount.store(uint32(g_castFail.size()), std::memory_order_relaxed);
         return true;
     }
 
-    void CastFailClear()
+    // the rows of one scope: key 0 = those that hold in every map, a key = that instance's
+    void CastFailClear(uint64 key)
     {
-        std::lock_guard<std::mutex> guard(g_castFailLock);
-        g_castFail.clear();
+        CastFailDropInstance(key);
     }
 
     // the instance is gone: the rows that held in it only go with it
@@ -1021,6 +1023,7 @@ namespace LabTrace
     {
         std::lock_guard<std::mutex> guard(g_castFailLock);
         g_castFail.erase(std::remove_if(g_castFail.begin(), g_castFail.end(), [key](CastFailRow const& r) { return r.key == key; }), g_castFail.end());
+        g_castFailCount.store(uint32(g_castFail.size()), std::memory_order_relaxed);
     }
 
     std::string CastFailList()
@@ -1040,23 +1043,30 @@ namespace LabTrace
 
     bool CastFailTake(Creature* c, uint32 spell, bool /*ai*/, uint32& code)
     {
+        if (!g_castFailCount.load(std::memory_order_relaxed))
+            return false;
         std::lock_guard<std::mutex> guard(g_castFailLock);
         if (g_castFail.empty())
             return false;
         uint64 const key = McmLabInstanceKey(c->FindMap());
-        for (size_t i = 0; i < g_castFail.size(); ++i)
-        {
-            CastFailRow& r = g_castFail[i];
-            if (r.entry != c->GetEntry() || r.spell != spell || (r.key && r.key != key))
-                continue;
-            if (!CastFailCode(r.word, code))
-                return false;
-            if (MapTrace* t = Of(c->FindMap()))
-                Emit(t, "lab_castfail", MakeRef(c), Ref(), "%u\t%s", spell, r.word.c_str());
-            if (r.tries && --r.tries == 0)
-                g_castFail.erase(g_castFail.begin() + i);
-            return true;
-        }
+        // the instance's own rows first, then the ones that hold everywhere
+        for (int pass = key ? 0 : 1; pass < 2; ++pass)
+            for (size_t i = 0; i < g_castFail.size(); ++i)
+            {
+                CastFailRow& r = g_castFail[i];
+                if (r.entry != c->GetEntry() || r.spell != spell || r.key != (pass ? 0 : key))
+                    continue;
+                if (!CastFailCode(r.word, code))
+                    return false;
+                if (MapTrace* t = Of(c->FindMap()))
+                    Emit(t, "lab_castfail", MakeRef(c), Ref(), "%u\t%s", spell, r.word.c_str());
+                if (r.tries && --r.tries == 0)
+                {
+                    g_castFail.erase(g_castFail.begin() + i);
+                    g_castFailCount.store(uint32(g_castFail.size()), std::memory_order_relaxed);
+                }
+                return true;
+            }
         return false;
     }
 

@@ -248,11 +248,14 @@ struct LabCommandAccess
 
     static bool LabRollClear(ChatHandler* ch, char* args)
     {
+        uint64 key = 0;
+        if (!TakeHere(ch, args, key))
+            return false;
         uint32 entry = 0;
         if (*args && !ch->ExtractUInt32(&args, entry))
             return false;
-        LabRoll::Clear(entry);
-        ch->PSendSysMessage("lab roll cleared%s", entry ? "" : " (all)");
+        LabRoll::Clear(entry, key);
+        ch->PSendSysMessage("lab roll cleared%s%s", entry ? "" : " (all)", key ? " in this instance" : "");
         return true;
     }
 };
@@ -386,8 +389,11 @@ bool LabCommandAccess::HandleLabCastFailCommand(ChatHandler& ch, char* args)
         return false;
     if (ch.ExtractLiteralArg(&args, "clear"))
     {
-        LabTrace::CastFailClear();
-        ch.SendSysMessage("lab castfail: cleared");
+        uint64 key = 0;
+        if (!TakeHere(&ch, args, key))
+            return false;
+        LabTrace::CastFailClear(key);
+        ch.SendSysMessage(key ? "lab castfail: cleared in this instance" : "lab castfail: cleared");
         return true;
     }
     if (ch.ExtractLiteralArg(&args, "list"))
@@ -853,7 +859,7 @@ namespace
             {
                 Row("force", SEC_ADMINISTRATOR, true, &LabCommandAccess::LabRollForce, "Syntax: .lab roll force $entry $lo $hi $value [$uses]\nThe next $uses draws of exactly ($lo, $hi) made inside the entry's AI update or script run return $value."),
                 Row("list", SEC_ADMINISTRATOR, true, &LabCommandAccess::LabRollList, "Syntax: .lab roll list"),
-                Row("clear", SEC_ADMINISTRATOR, true, &LabCommandAccess::LabRollClear, "Syntax: .lab roll clear [$entry]"),
+                Row("clear", SEC_ADMINISTRATOR, true, &LabCommandAccess::LabRollClear, "Syntax: .lab roll clear [$entry] [here]\nPlain clear drops the rows that hold everywhere; here drops only the rows of the instance you stand in. Other instances' rows stay."),
                 End()
             };
             static ChatCommand pickTable[] =
@@ -883,7 +889,7 @@ namespace
                 Row("instance", SEC_ADMINISTRATOR, true, nullptr, "Syntax: .lab instance done $slot", labInstanceTable),
                 Row("roll", SEC_ADMINISTRATOR, true, nullptr, "Syntax: .lab roll force|list|clear", rollTable),
                 Row("pick", SEC_ADMINISTRATOR, true, nullptr, "Syntax: .lab pick force $entry $player [$uses]", pickTable),
-                Row("castfail", SEC_ADMINISTRATOR, true, &LabCommandAccess::Thunk<&LabCommandAccess::HandleLabCastFailCommand>, "Syntax: .lab castfail $entry $spell $word [$n] [here]\n.lab castfail clear | list\nThe next $n (default 1, 0 = until cleared) cast attempts of the creature entry with the spell are refused with $word (out_of_range, too_close, no_los, no_power, state, in_progress, aura_present) without a Spell being built; the trace says so."),
+                Row("castfail", SEC_ADMINISTRATOR, true, &LabCommandAccess::Thunk<&LabCommandAccess::HandleLabCastFailCommand>, "Syntax: .lab castfail $entry $spell $word [$n] [here]\n.lab castfail clear [here] | list (plain clear drops the rows that hold everywhere, here the rows of your instance only)\nThe next $n (default 1, 0 = until cleared) cast attempts of the creature entry with the spell are refused with $word (out_of_range, too_close, no_los, no_power, state, in_progress, aura_present) without a Spell being built; the trace says so."),
                 Row("loot", SEC_ADMINISTRATOR, false, &LabCommandAccess::Thunk<&LabCommandAccess::HandleLabLootCommand>, "Syntax: .lab loot\nRead-only: for the selected creature prints canbelooted (its AI CanBeLooted(), 1 when it has no AI), dynflags (UNIT_DYNAMIC_FLAGS, hex) and recipient (a loot recipient is set)."),
                 Row("walk", SEC_ADMINISTRATOR, false, &LabCommandAccess::Thunk<&LabCommandAccess::HandleLabWalkCommand>, "Syntax: .lab walk $x $y $z [$back_s]\n.lab walk stop\nThe selected player (a bot, not your own character) walks a real spline to the point (it counts as moving), and when $back_s is given turns every $back_s seconds between the point and where it started, until stop, death, logout or a map change."),
                 Row("selector", SEC_ADMINISTRATOR, false, &LabCommandAccess::Thunk<&LabCommandAccess::HandleLabSelectorCommand>, "Syntax: .lab selector cpp [$draws]\nRun it inside an instance (the trace writes only dungeon and raid maps) with the server trace on and mod-zulgurub loaded. Select a living creature S first (open flat ground). S gets five passive rabbits: A 21 yd, B 24 yd, C 40 yd, E 3 yd (all walking) and D 24 yd (standing), on its threat list; the draws ($draws times, default 40, 1-400) are the C++ Thekal ChargeUnitSelector run through Creature::ProcessThreatList, in round i and, with X and Y 24 yd out on mirrored bearings, round iii (the tie). Trace lines: lab_selector and lab_selector_sum."),
@@ -900,7 +906,6 @@ namespace
 
         void OnStartup() override
         {
-            LabRoll::Install();
             if (ServerTrace::TestOn())
                 LabTrace::LoadD6();        // the world database is up by now
             sLog.Out(LOG_BASIC, LOG_LVL_MINIMAL, "[mod-lab] module loaded: .lab, .trace, .debug clock|timescale.");
@@ -915,6 +920,7 @@ void Addmod_labScripts()
         sLog.Out(LOG_BASIC, LOG_LVL_MINIMAL, "[mod-lab] disabled by mod-lab.Enable: no commands registered.");
         return;
     }
+    LabRoll::Install();                             // the core's hooks: at the load, so a module loaded while running has them too (the core drops them at its unload)
     LabTrace::Install();                            // the trace sink and the test gate follow ServerTrace.*
     new ModLabCommands();
     new ModLabWorldScript();

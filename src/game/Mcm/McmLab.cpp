@@ -14,7 +14,9 @@ namespace
     std::atomic<int32> g_offset{ 0 };
     thread_local uint32 t_entry = 0;
     thread_local uint64 t_key = 0;
-    thread_local std::vector<uint64> t_keyStack;
+    constexpr uint32 KeyDepth = 16;                 // nested scopes (an AI update inside a script run inside ...) are two or three deep
+    thread_local uint64 t_keyStack[KeyDepth];
+    thread_local uint32 t_keyDepth = 0;
     std::atomic<McmLabPickHook> g_pickHook{ nullptr };
     std::atomic<McmLabPickHook2> g_pickHook2{ nullptr };
     std::atomic<McmLabInstanceGoneHook> g_goneHook{ nullptr };
@@ -133,14 +135,18 @@ std::tm McmLabLocalTime(time_t now)
 
 McmLabRollScope::McmLabRollScope(uint32 creatureEntry) : m_prev(t_entry)
 {
-    t_keyStack.push_back(t_key);
+    if (t_keyDepth < KeyDepth)
+        t_keyStack[t_keyDepth] = t_key;
+    ++t_keyDepth;
     t_entry = creatureEntry;
     t_key = 0;
 }
 
 McmLabRollScope::McmLabRollScope(uint32 creatureEntry, Map const* map) : m_prev(t_entry)
 {
-    t_keyStack.push_back(t_key);
+    if (t_keyDepth < KeyDepth)
+        t_keyStack[t_keyDepth] = t_key;
+    ++t_keyDepth;
     t_entry = creatureEntry;
     t_key = McmLabInstanceKey(map);
 }
@@ -148,9 +154,9 @@ McmLabRollScope::McmLabRollScope(uint32 creatureEntry, Map const* map) : m_prev(
 McmLabRollScope::~McmLabRollScope()
 {
     t_entry = m_prev;
-    t_key = t_keyStack.empty() ? 0 : t_keyStack.back();
-    if (!t_keyStack.empty())
-        t_keyStack.pop_back();
+    if (t_keyDepth)
+        --t_keyDepth;
+    t_key = t_keyDepth < KeyDepth ? t_keyStack[t_keyDepth] : 0;
 }
 
 uint32 McmLabRollEntry()
@@ -190,4 +196,12 @@ Unit* McmLabTryForcePick(std::vector<Unit*> const& suitable, Creature const* pic
         if (Unit* const forced = fn(suitable, picker))
             return forced;
     return McmLabTryForcePick(suitable);
+}
+
+void McmLabResetHooks()
+{
+    LabRollSetForceRangeHook(nullptr);
+    g_pickHook.store(nullptr);
+    g_pickHook2.store(nullptr);
+    g_goneHook.store(nullptr);
 }

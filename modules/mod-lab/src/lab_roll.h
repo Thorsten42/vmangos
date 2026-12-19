@@ -18,7 +18,7 @@ namespace LabRoll
     // player with this name (case-insensitive).
     bool ForcePick(uint32 entry, std::string const& playerName, uint32 uses, uint64 key = 0);
     // .lab roll clear: a row keyed by `entry` (entry 0 = every row of both tables)
-    void Clear(uint32 entry);
+    void Clear(uint32 entry, uint64 key = 0);   // the rows of one scope: key 0 = those that hold everywhere, a key = that instance's
     void DropInstance(uint64 key);      // the instance is gone: its rows go with it
     // .lab roll list
     std::string List();
