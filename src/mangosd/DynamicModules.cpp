@@ -521,8 +521,24 @@ namespace
         if (done)
             return;
         done = true;
-        auto const stale = [](std::string const& file) { return file.find(".swap") != std::string::npos && file.size() > std::strlen(SharedLibraryExtension()) &&
-            file.compare(file.size() - std::strlen(SharedLibraryExtension()), std::string::npos, SharedLibraryExtension()) == 0; };
+        // exactly "<name>.swap<digits>_<digits><extension>": a module that has ".swap" in its own name is not a copy
+        auto const stale = [](std::string const& file)
+        {
+            size_t const ext = std::strlen(SharedLibraryExtension());
+            if (file.size() <= ext || file.compare(file.size() - ext, std::string::npos, SharedLibraryExtension()) != 0)
+                return false;
+            std::string const body = file.substr(0, file.size() - ext);
+            size_t const mark = body.rfind(".swap");
+            if (mark == std::string::npos)
+                return false;
+            size_t i = mark + 5, digits = 0;
+            while (i < body.size() && std::isdigit(static_cast<unsigned char>(body[i]))) { ++i; ++digits; }
+            if (!digits || i >= body.size() || body[i] != '_')
+                return false;
+            for (++i, digits = 0; i < body.size() && std::isdigit(static_cast<unsigned char>(body[i])); ++i)
+                ++digits;
+            return digits > 0 && i == body.size();
+        };
         for (std::string const& directory : GetModuleSearchDirectories())
         {
 #if defined(_WIN32)

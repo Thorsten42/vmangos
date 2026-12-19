@@ -1,3 +1,4 @@
+#include "ScriptMgr.h"
 #include "McmExtensions.h"
 #include "McmHookCall.h"
 #include "Conditions.h"
@@ -22,6 +23,8 @@ namespace
     {
         if (g_sealed)
             sLog.Out(LOG_BASIC, LOG_LVL_ERROR, "MCM: %s registered after start-up refused: the registries are sealed once the world has started.", what);
+        else
+            McmNoteModuleOverride();                        // the module registering now cannot be unloaded
         return g_sealed;
     }
 }

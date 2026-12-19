@@ -535,7 +535,10 @@ extern MCM_CORE_API int num_sc_scripts;
 
 // A script object registered while a module is the registering scope is recorded with a function that takes it out again
 // (adds the ids it holds to `ids`; with remove also takes it out of the registry and the hooks and deletes it; false if it is not there any more).
-MCM_CORE_API void McmNoteModuleScriptObject(void* script, bool (*op)(void* script, std::set<uint32>& ids, bool remove));
+// `named` is IsDatabaseBound() read at registration: the record never calls a virtual of an object whose library may be gone.
+MCM_CORE_API void McmNoteModuleScriptObject(void* script, bool named, bool (*op)(void* script, std::set<uint32>& ids, bool remove, bool named));
+// A module called McmWantHook / McmOverride* while it registered: its code stays wired in, only a restart takes it out.
+MCM_CORE_API void McmNoteModuleOverride();
 // A script object that a registering module takes the name over from (a core script, or another module's): it is kept, not deleted,
 // and put back when the module goes. False when no module is registering: the caller deletes it as before.
 // The restore function puts the object back and returns null, or returns the object that holds one of its ids now (nothing is put back).
@@ -603,7 +606,7 @@ class ScriptRegistry
                 return;
 
             InitEnabledHooksIfNeeded(script->GetTotalAvailableHooks());
-            McmNoteModuleScriptObject(script, &ScriptRegistry<TScript>::ScriptOfModule);
+            McmNoteModuleScriptObject(script, script->IsDatabaseBound(), &ScriptRegistry<TScript>::ScriptOfModule);
 
             if (script->IsAfterDatabaseLoad())
             {
@@ -812,10 +815,9 @@ class ScriptRegistry
 
         // a module's script: the ids it holds (only the ids of a database-bound script are script names; the key of any other is a counter);
         // with remove it is taken out of the lists and hooks. It is not deleted: an AI or an instance made from it may still run its code.
-        static bool ScriptOfModule(void* object, std::set<uint32>& ids, bool remove)
+        static bool ScriptOfModule(void* object, std::set<uint32>& ids, bool remove, bool named)
         {
             TScript* const script = static_cast<TScript*>(object);
-            bool const named = script->IsDatabaseBound();
             bool found = false;
             for (auto itr = ScriptPointerList.begin(); itr != ScriptPointerList.end();)
             {

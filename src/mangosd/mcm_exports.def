@@ -5252,7 +5252,8 @@ EXPORTS
     ?McmMapDataFind@@YAPEAXPEBVMap@@PEBD@Z
     ?McmMapDataPut@@YAXPEAVMap@@PEBDPEAXP6AX2@Z@Z
     ?McmNoteModuleBuild@@YAXPEBD_K@Z
-    ?McmNoteModuleScriptObject@@YAXPEAXP6A_N0AEAV?$set@IU?$less@I@std@@V?$allocator@I@2@@std@@_N@Z@Z
+    ?McmNoteModuleOverride@@YAXXZ
+    ?McmNoteModuleScriptObject@@YAXPEAX_NP6A_N0AEAV?$set@IU?$less@I@std@@V?$allocator@I@2@@std@@11@Z@Z
     ?McmNoteReplacedScriptObject@@YA_NPEAX0P6APEAX0AEBV?$vector@IV?$allocator@I@std@@@std@@AEBV?$vector@GV?$allocator@G@std@@@2@@Z12@Z
     ?McmObjectDataErase@@YAXPEAVWorldObject@@PEBD@Z
     ?McmObjectDataFind@@YAPEAXPEBVWorldObject@@PEBD@Z

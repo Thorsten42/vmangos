@@ -99,14 +99,16 @@ namespace
 // ---- runtime module swap ---------------------------------------------------------------------------------------------------
 namespace
 {
-    typedef bool (*ModuleObjectOp)(void*, std::set<uint32>&, bool);
+    typedef bool (*ModuleObjectOp)(void*, std::set<uint32>&, bool, bool);
+    struct ModuleObject { void* object; bool named; ModuleObjectOp op; };
     typedef void* (*ModuleRestoreFn)(void*, std::vector<uint32> const&, std::vector<uint16> const&);
 
     struct ModuleLegacyScript { uint32 id; Script* script; Script* previous; };
     struct ModuleReplacedObject { void* object; ModuleRestoreFn restore; std::vector<uint32> ids; std::vector<uint16> hooks; };
     struct ModuleRecord
     {
-        std::vector<std::pair<void*, ModuleObjectOp>> objects;
+        std::vector<ModuleObject> objects;
+        bool overrides = false;                             // McmWantHook / McmOverride* called while it registered
         std::vector<ModuleLegacyScript> legacy;
         std::vector<ModuleReplacedObject> replaced;
     };
@@ -142,7 +144,7 @@ namespace
     {
         std::set<uint32> ids;
         for (auto const& object : record.objects)
-            object.second(object.first, ids, false);
+            object.op(object.object, ids, false, object.named);
         // a legacy script counts while it is the one standing at its id: the newest registration owns the name
         for (ModuleLegacyScript const& legacy : record.legacy)
             if (legacy.id < m_scripts.size() && m_scripts[legacy.id] == legacy.script)
@@ -162,7 +164,8 @@ namespace
     }
 
     // taken out: the objects of the registries, the legacy scripts (the one they replaced comes back); returns the ids they held.
-    // Nothing is deleted and nothing is dereferenced: the pointers are compared only.
+    // Nothing is deleted, and no virtual of a script object is called (the library of a refused module may be gone):
+    // the pointers are compared and the registry lists edited only.
     std::set<uint32> RemoveModuleScripts(ModuleRecord& record)
     {
         std::set<uint32> ids;
@@ -175,10 +178,10 @@ namespace
             }
         for (auto const& object : record.objects)
         {
-            object.second(object.first, ids, true);
-            g_unregistered.insert(object.first);
+            object.op(object.object, ids, true, object.named);
+            g_unregistered.insert(object.object);
             if (build)
-                g_buildOfRetired[object.first] = build;
+                g_buildOfRetired[object.object] = build;
         }
         for (ModuleLegacyScript const& legacy : record.legacy)
         {
@@ -213,7 +216,7 @@ namespace
             {
                 bool owns = false;
                 for (auto const& object : module.second.objects)
-                    owns = owns || object.first == holder;
+                    owns = owns || object.object == holder;
                 if (owns && &module.second != &record)
                 {
                     module.second.replaced.push_back(replaced);
@@ -254,7 +257,7 @@ namespace
             if (built == g_buildOfModule.end() || built->second != retired->second)
                 continue;
             for (auto const& object : module.second.objects)
-                if (object.first == current)
+                if (object.object == current)
                     return false;
             for (ModuleLegacyScript const& legacy : module.second.legacy)
                 if (legacy.script == current)
@@ -299,10 +302,16 @@ namespace
     }
 }
 
-void McmNoteModuleScriptObject(void* script, bool (*op)(void*, std::set<uint32>&, bool))
+void McmNoteModuleScriptObject(void* script, bool named, bool (*op)(void*, std::set<uint32>&, bool, bool))
 {
     if (g_moduleScope && script)
-        g_moduleScope->objects.emplace_back(script, op);
+        g_moduleScope->objects.push_back({ script, named, op });
+}
+
+void McmNoteModuleOverride()
+{
+    if (g_moduleScope)
+        g_moduleScope->overrides = true;
 }
 
 bool McmNoteReplacedScriptObject(void* script, void* replacer, void* (*restore)(void*, std::vector<uint32> const&, std::vector<uint16> const&),
@@ -318,7 +327,7 @@ bool McmNoteReplacedScriptObject(void* script, void* replacer, void* (*restore)(
     // at start-up the objects are put in the registries after every module scope has ended: the replacer's module owns the entry
     for (auto& module : g_moduleRecords)
         for (auto const& object : module.second.objects)
-            if (object.first == replacer)
+            if (object.object == replacer)
             {
                 module.second.replaced.push_back({ script, restore, ids, hooks });
                 return true;
@@ -336,7 +345,7 @@ void McmForgetModuleScriptObject(void* script)
     for (auto& module : g_moduleRecords)
     {
         auto& objects = module.second.objects;
-        objects.erase(std::remove_if(objects.begin(), objects.end(), [&](std::pair<void*, ModuleObjectOp> const& o) { return o.first == script; }), objects.end());
+        objects.erase(std::remove_if(objects.begin(), objects.end(), [&](ModuleObject const& o) { return o.object == script; }), objects.end());
         auto& replaced = module.second.replaced;
         replaced.erase(std::remove_if(replaced.begin(), replaced.end(), [&](ModuleReplacedObject const& r) { return r.object == script; }), replaced.end());
     }
@@ -410,6 +419,11 @@ bool ScriptMgr::UnloadModuleWhileRunning(char const* moduleName, uint32& removed
     if (itr == g_moduleRecords.end())
     {
         refusal = "has no script registered -- not loaded, or unloaded already";
+        return false;
+    }
+    if (itr->second.overrides)
+    {
+        refusal = "cannot be unloaded: it wired hooks or overrides into the core (McmWantHook / McmOverride*), which only a restart takes out";
         return false;
     }
     if (g_moduleClose && !g_moduleClose(moduleName))
