@@ -27,6 +27,16 @@ Chat commands for a test world: a decision clock, a timer scale, forced random d
 | `.lab loot` | administrator | no | prints canbelooted, dynflags and recipient of the selected creature |
 | `.lab walk <x> <y> <z> [back_s]`, `stop` | administrator | no | the selected player (a bot) walks a real spline, optionally to and fro |
 
+## State commands for cards
+
+Opt-in GM commands that bring a character into a state no ordinary command reaches; each acts on the selected player, else on the GM's own character, and logs a `LABSTATE` line.
+
+| command | what it does |
+|---|---|
+| `.lab honor set <n>` | the spendable honor of mod-custom-merchant to exactly `n` (its own `.merchantcurrency` only adds); needs that module |
+| `.lab durability <percent>` | every equipped item to that percent of its maximum durability through `Player::DurabilityPointsLoss`; does nothing while the core's durability loss is off (the reply says so) |
+| `.lab refund <itemId>` | calls `Player::RemoveTransmogsToItem(itemId)`, which fires `MCM_HOOK_PLAYER_REMOVE_TRANSMOGS_TO_ITEM` at the modules, as a refund or buyback does |
+
 ## Per instance (`here`)
 
 `.debug timescale set|clear`, `.lab roll force|clear`, `.lab pick force` and `.lab castfail ... | clear` take a trailing word `here`: the knob then holds only in the map instance the GM stands in (API 1.76, `McmLabInstanceKey`). Without `here` a knob is global as before, and nothing changes for a run that never says `here`. Rules:

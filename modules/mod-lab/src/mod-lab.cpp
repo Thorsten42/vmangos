@@ -20,6 +20,9 @@
 #include "InstanceData.h"
 #include "AI/ScriptedInstance.h"
 #include "Mcm/McmHooks.h"
+#include "Item.h"
+#include "ObjectAccessor.h"
+#include "../../mod-custom-merchant/src/mod_custom_merchant_currency.h"
 #include "Creature.h"
 #include "CreatureAI.h"
 #include "MoveSplineInit.h"
@@ -239,6 +242,82 @@ struct LabCommandAccess
     static bool HandleLabLootCommand(ChatHandler& ch, char* args);
     static bool HandleLabSelectorCommand(ChatHandler& ch, char* args);
     static bool HandleLabInstanceDoneCommand(ChatHandler& ch, char* args);
+
+    // The player a lab state command acts on: the selected player, else the GM's own character.
+    static Player* StatePlayer(ChatHandler* ch)
+    {
+        Player* const me = ch->GetSession() ? ch->GetSession()->GetPlayer() : nullptr;
+        if (!me)
+            return nullptr;
+        Player* const selected = ObjectAccessor::FindPlayer(me->GetSelectionGuid());
+        return selected ? selected : me;
+    }
+
+    // .lab honor set <n> -- the spendable honor of mod-custom-merchant to exactly n (its own .merchantcurrency only adds),
+    // so a card can bring a character below a price. Reads and writes through the shared currency header.
+    static bool LabHonorSet(ChatHandler* ch, char* args)
+    {
+        uint32 value = 0;
+        if (!args || !ch->ExtractLiteralArg(&args, "set") || !ch->ExtractUInt32(&args, value))
+            return false;
+        Player* const target = StatePlayer(ch);
+        if (!target)
+            return false;
+        int64 const before = mod_custom_merchant::GetPvpCurrency(target).honor;
+        uint32 const now = mod_custom_merchant::ModifySpendableHonor(target, int64(value) - before);
+        sLog.Out(LOG_BASIC, LOG_LVL_BASIC, "LABSTATE honor %s %u -> %u", target->GetName(), uint32(before), now);
+        ch->PSendSysMessage("lab honor: %s %u -> %u", target->GetName(), uint32(before), now);
+        return true;
+    }
+
+    // .lab durability <percent> -- every equipped item of the player to that percent of its maximum durability, through the core's
+    // own loss path (Player::DurabilityPointsLoss: the broken state and the item's save follow), so a card can wear gear down
+    // without a death. Nothing happens while the core's durability loss is switched off; the reply says so.
+    static bool LabDurability(ChatHandler* ch, char* args)
+    {
+        uint32 percent = 0;
+        if (!args || !ch->ExtractUInt32(&args, percent) || percent > 100)
+            return false;
+        Player* const target = StatePlayer(ch);
+        if (!target)
+            return false;
+        uint32 changed = 0, items = 0;
+        for (int slot = EQUIPMENT_SLOT_START; slot < EQUIPMENT_SLOT_END; ++slot)
+        {
+            Item* const item = target->GetItemByPos(INVENTORY_SLOT_BAG_0, slot);
+            if (!item || !item->GetUInt32Value(ITEM_FIELD_MAXDURABILITY))
+                continue;
+            ++items;
+            uint32 const max = item->GetUInt32Value(ITEM_FIELD_MAXDURABILITY);
+            uint32 const wanted = uint32(uint64(max) * percent / 100);
+            int32 const points = int32(item->GetUInt32Value(ITEM_FIELD_DURABILITY)) - int32(wanted);
+            if (!points)
+                continue;
+            target->DurabilityPointsLoss(item, points);
+            if (item->GetUInt32Value(ITEM_FIELD_DURABILITY) == wanted)
+                ++changed;
+        }
+        sLog.Out(LOG_BASIC, LOG_LVL_BASIC, "LABSTATE durability %s %u%% items %u changed %u", target->GetName(), percent, items, changed);
+        ch->PSendSysMessage("lab durability: %s %u%% -- %u equipped item(s) with durability, %u moved%s", target->GetName(), percent, items, changed,
+            (!changed && items) ? " (already there, or the core's durability loss is off)" : "");
+        return true;
+    }
+
+    // .lab refund <itemId> -- what a refund of that item does to the player's transmog collection: Player::RemoveTransmogsToItem,
+    // the core call that fires MCM_HOOK_PLAYER_REMOVE_TRANSMOGS_TO_ITEM at the modules (the refund and buyback paths call it).
+    static bool LabRefund(ChatHandler* ch, char* args)
+    {
+        uint32 itemId = 0;
+        if (!args || !ch->ExtractUInt32(&args, itemId) || !itemId)
+            return false;
+        Player* const target = StatePlayer(ch);
+        if (!target)
+            return false;
+        target->RemoveTransmogsToItem(itemId);
+        sLog.Out(LOG_BASIC, LOG_LVL_BASIC, "LABSTATE refund %s item %u", target->GetName(), itemId);
+        ch->PSendSysMessage("lab refund: %s item %u (the transmog modules were told)", target->GetName(), itemId);
+        return true;
+    }
 
     static bool LabRollList(ChatHandler* ch, char*)
     {
@@ -890,6 +969,9 @@ namespace
                 Row("roll", SEC_ADMINISTRATOR, true, nullptr, "Syntax: .lab roll force|list|clear", rollTable),
                 Row("pick", SEC_ADMINISTRATOR, true, nullptr, "Syntax: .lab pick force $entry $player [$uses]", pickTable),
                 Row("castfail", SEC_ADMINISTRATOR, true, &LabCommandAccess::Thunk<&LabCommandAccess::HandleLabCastFailCommand>, "Syntax: .lab castfail $entry $spell $word [$n] [here]\n.lab castfail clear [here] | list (plain clear drops the rows that hold everywhere, here the rows of your instance only)\nThe next $n (default 1, 0 = until cleared) cast attempts of the creature entry with the spell are refused with $word (out_of_range, too_close, no_los, no_power, state, in_progress, aura_present) without a Spell being built; the trace says so."),
+                Row("honor", SEC_ADMINISTRATOR, false, &LabCommandAccess::LabHonorSet, "Syntax: .lab honor set $n  (on the selected player, else yourself; needs mod-custom-merchant)\nSets the spendable honor of mod-custom-merchant to exactly $n; .merchantcurrency only adds."),
+                Row("durability", SEC_ADMINISTRATOR, false, &LabCommandAccess::LabDurability, "Syntax: .lab durability $percent  (0..100, on the selected player, else yourself)\nBrings every equipped item to that percent of its maximum durability through the core's loss path."),
+                Row("refund", SEC_ADMINISTRATOR, false, &LabCommandAccess::LabRefund, "Syntax: .lab refund $itemId  (on the selected player, else yourself)\nCalls Player::RemoveTransmogsToItem(itemId): what a refund of that item does to the transmog collection."),
                 Row("loot", SEC_ADMINISTRATOR, false, &LabCommandAccess::Thunk<&LabCommandAccess::HandleLabLootCommand>, "Syntax: .lab loot\nRead-only: for the selected creature prints canbelooted (its AI CanBeLooted(), 1 when it has no AI), dynflags (UNIT_DYNAMIC_FLAGS, hex) and recipient (a loot recipient is set)."),
                 Row("walk", SEC_ADMINISTRATOR, false, &LabCommandAccess::Thunk<&LabCommandAccess::HandleLabWalkCommand>, "Syntax: .lab walk $x $y $z [$back_s]\n.lab walk stop\nThe selected player (a bot, not your own character) walks a real spline to the point (it counts as moving), and when $back_s is given turns every $back_s seconds between the point and where it started, until stop, death, logout or a map change."),
                 Row("selector", SEC_ADMINISTRATOR, false, &LabCommandAccess::Thunk<&LabCommandAccess::HandleLabSelectorCommand>, "Syntax: .lab selector cpp [$draws]\nRun it inside an instance (the trace writes only dungeon and raid maps) with the server trace on and mod-zulgurub loaded. Select a living creature S first (open flat ground). S gets five passive rabbits: A 21 yd, B 24 yd, C 40 yd, E 3 yd (all walking) and D 24 yd (standing), on its threat list; the draws ($draws times, default 40, 1-400) are the C++ Thekal ChargeUnitSelector run through Creature::ProcessThreatList, in round i and, with X and Y 24 yd out on mirrored bearings, round iii (the tie). Trace lines: lab_selector and lab_selector_sum."),
