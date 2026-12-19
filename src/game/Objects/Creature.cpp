@@ -1183,7 +1183,7 @@ void Creature::Update(uint32 update_diff, uint32 diff)
                     }
                     else if (!IsEvadeBecauseTargetNotReachable())
                     {
-                        McmLabRollScope labScope(GetEntry());
+                        McmLabRollScope labScope(GetEntry(), GetMap());
                         AI()->UpdateAI(diff);
                     }   // AI not react good at real update delays (while freeze in non-active part of map)
                 }
@@ -3376,7 +3376,7 @@ Unit* Creature::SelectAttackingTarget(AttackingTarget target, uint32 position, S
 
             if (!suitableUnits.empty())
             {
-                if (Unit* forced = McmLabTryForcePick(suitableUnits))
+                if (Unit* forced = McmLabTryForcePick(suitableUnits, this))
                     return forced;
                 return suitableUnits[urand(0, suitableUnits.size() - 1)];
             }

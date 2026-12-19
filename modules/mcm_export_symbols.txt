@@ -22,6 +22,15 @@ McmLabRollEntry
 McmLabSetRangeHook
 McmLabSetPickHook
 McmLabTryForcePick
+McmLabInstanceKey
+McmLabScaleFor
+McmLabSetScaleFor
+McmLabClearScaleFor
+McmLabInstanceScales
+McmLabSetInstanceGoneHook
+McmLabInstanceGone
+McmLabRollKey
+McmLabSetPickHook2
 McmSetSpellListTurtleTiming
 McmSpellListTurtleTiming
 # defined by the host executable itself (Main.cpp), not in a library

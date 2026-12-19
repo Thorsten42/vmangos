@@ -97,7 +97,7 @@ bool CreatureEventAIHolder::UpdateRepeatTimer(Creature* creature, uint32 repeatM
     }
 
     // the lab scale (.debug timescale), 1.0 outside a lab
-    Time = McmLabScaled(Time);
+    Time = McmLabScaledIn(creature->GetMap(), Time);
     return true;
 }
 
