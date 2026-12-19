@@ -458,7 +458,8 @@ bool ScriptMgr::LoadModuleWhileRunning(char const* moduleName, uint32& replacedS
 
     g_swapped = true;
     BeginModuleScope(moduleName);
-    bool opened = g_moduleOpen(moduleName);
+    bool const libraryOpened = g_moduleOpen(moduleName);
+    bool opened = libraryOpened;
     if (opened)
     {
         AddScriptObjectRegistriesAfterDatabaseLoad();
@@ -470,11 +471,13 @@ bool ScriptMgr::LoadModuleWhileRunning(char const* moduleName, uint32& replacedS
     ModuleRecord& record = g_moduleRecords[key];
     if (!opened)
     {
-        // what a half-registered module left is taken out again
+        // what a half-registered module left is taken out again, and the host retires its library entry so a later load retries from disk
         mcm_swap::UnregisterModuleExtensions(key.c_str());
         RemoveModuleScripts(record);
         g_moduleRecords.erase(key);
         RebuildIdOwners();
+        if (libraryOpened && g_moduleClose)
+            g_moduleClose(moduleName);
         return false;
     }
 

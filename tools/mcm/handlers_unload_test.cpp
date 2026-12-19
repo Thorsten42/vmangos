@@ -328,6 +328,99 @@ int main()
     }
     Check(mcm_swap::HasRejectedRuntimeExtension("mod-wsl-late"), "runtime WorldSafeLocs alias flags load rollback");
 
+    // 6. Rejected runtime load rollback (g_moduleClose + UnregisterModuleExtensions), then load again
+    {
+        struct MockLoadedModule
+        {
+            std::string name;
+            bool scriptsAdded = false;
+            bool retired = false;
+            int version = 0;
+        };
+        std::vector<MockLoadedModule> hostModules;
+        std::map<std::string, int> scriptRecords;
+        int buildVersion = 0;
+        bool failDbHook = true;
+        bool callSealedAlias = false;
+
+        auto openFn = [&](char const* mod) -> bool
+        {
+            for (auto& m : hostModules)
+                if (m.name == mod && !m.retired)
+                    return true;
+            ++buildVersion;
+            hostModules.push_back({ mod, true, false, buildVersion });
+            McmRegisterVisibilityFilter(&VisFilterA);
+            return true;
+        };
+        auto closeFn = [&](char const* mod) -> bool
+        {
+            for (auto& m : hostModules)
+                if (m.name == mod && !m.retired)
+                {
+                    m.retired = true;
+                    m.scriptsAdded = false;
+                    return true;
+                }
+            return true;
+        };
+        auto loadWhileRunning = [&](char const* mod) -> bool
+        {
+            if (scriptRecords.count(mod))
+                return false;
+            scriptRecords[mod] = 1;
+            mcm_swap::ExtensionScopeGuard scope(mod);
+            bool const libraryOpened = openFn(mod);
+            bool opened = libraryOpened;
+            if (opened)
+            {
+                if (failDbHook)
+                    opened = false;
+                else if (callSealedAlias && McmAddWorldSafeLocAlias(612, 1))
+                    opened = false;
+                if (opened && mcm_swap::HasRejectedRuntimeExtension(mod))
+                    opened = false;
+            }
+            if (!opened)
+            {
+                mcm_swap::UnregisterModuleExtensions(mod);
+                scriptRecords.erase(mod);
+                if (libraryOpened)
+                    closeFn(mod);
+                return false;
+            }
+            return true;
+        };
+
+        // Case A: rejected because OnLoadCustomDatabaseTable fails/throws -> retired, then second load succeeds
+        Check(!loadWhileRunning("mod-retry"), "rejected runtime load (db hook) returns false");
+        Check(McmVisibleTo(nullptr, nullptr), "rejected load rolled back visibility filter");
+        Check(scriptRecords.count("mod-retry") == 0, "rejected load erased script record");
+        Check(hostModules.size() == 1 && hostModules.back().retired && !hostModules.back().scriptsAdded, "rejected load retired host LoadedModule");
+
+        // Case B: rejected because module called startup-only alias while sealed -> retired, then fixed build succeeds
+        failDbHook = false;
+        callSealedAlias = true;
+        Check(!loadWhileRunning("mod-retry"), "rejected runtime load (sealed alias) returns false");
+        Check(!mcm_swap::HasRejectedRuntimeExtension("mod-retry"), "rollback clears rejectedRuntime flag");
+        Check(hostModules.size() == 2 && hostModules.back().retired && !hostModules.back().scriptsAdded, "second rejected load retired its LoadedModule");
+
+        // Third load without rejection opens fresh copy & loads cleanly
+        callSealedAlias = false;
+        Check(loadWhileRunning("mod-retry"), "load after rejected load succeeds");
+        Check(hostModules.size() == 3 && hostModules.back().version == 3 && !hostModules.back().retired, "load after rejection opened new module copy");
+        Check(!McmVisibleTo(nullptr, nullptr), "load after rejection re-registered visibility filter");
+        Check(mcm_swap::CanUnregisterModuleExtensions("mod-retry", refusal), "reloaded module can now unload cleanly");
+        mcm_swap::UnregisterModuleExtensions("mod-retry");
+        scriptRecords.erase("mod-retry");
+        closeFn("mod-retry");
+        Check(McmVisibleTo(nullptr, nullptr), "unload after rejected-then-loaded restores visibility filter");
+    }
+
+    // Also verify UnregisterModuleExtensions clears rejectedRuntime so a retry without runtime alias works
+    mcm_swap::UnregisterModuleExtensions("mod-wsl-late");
+    Check(!mcm_swap::HasRejectedRuntimeExtension("mod-wsl-late"), "rollback clears rejectedRuntime flag for retry");
+
     std::printf("%d failure(s)\n", g_failures);
     return g_failures ? 1 : 0;
 }
