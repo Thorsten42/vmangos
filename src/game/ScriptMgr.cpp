@@ -314,9 +314,18 @@ namespace
                         return entry.script;
             return nullptr;
         }
+        // an instance of the core's own making (the module was off): the core's script of that id, i.e. the replaced
+        // script that no module made -- not the one an earlier module generation had put in front of it
+        std::set<Script const*> moduleMade;
         for (auto const& module : g_moduleRecords)
             for (ModuleLegacyScript const& legacy : module.second.legacy)
-                if (legacy.id == id && legacy.previous && !g_unregistered.count(legacy.previous))
+                moduleMade.insert(legacy.script);
+        for (auto const& scripts : g_retiredLegacy)
+            for (RetiredLegacyScript const& entry : scripts.second)
+                moduleMade.insert(entry.script);
+        for (auto const& module : g_moduleRecords)
+            for (ModuleLegacyScript const& legacy : module.second.legacy)
+                if (legacy.id == id && legacy.previous && !moduleMade.count(legacy.previous) && !g_unregistered.count(legacy.previous))
                     return legacy.previous;
         return nullptr;
     }
