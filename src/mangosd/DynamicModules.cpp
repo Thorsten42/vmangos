@@ -464,6 +464,18 @@ namespace
     // A library is opened from a copy of its file, never from the file itself: a loaded library cannot be replaced on Windows,
     // and a second dlopen of the same path returns the old library on Linux. The copy sits in the same directory, so what the
     // library imports is found the same way. Returns "" when the copy cannot be made.
+    // FNV-1a over the file: tells two copies of one build from two builds
+    unsigned long long FileChecksum(std::string const& path)
+    {
+        std::ifstream in(path.c_str(), std::ios::binary);
+        unsigned long long hash = 1469598103934665603ULL;
+        char buffer[65536];
+        while (in.read(buffer, sizeof(buffer)) || in.gcount() > 0)
+            for (std::streamsize i = 0; i < in.gcount(); ++i)
+                hash = (hash ^ static_cast<unsigned char>(buffer[i])) * 1099511628211ULL;
+        return hash;
+    }
+
     std::string MakeSwapCopy(std::string const& modulePath)
     {
         static unsigned counter = 0;
@@ -614,6 +626,7 @@ namespace
             }
             if (registerExtensions)
                 registerExtensions();
+            McmNoteModuleBuild(moduleName.c_str(), FileChecksum(openFrom));
             LoadedModules().push_back({modulePath, handle, moduleName, addScripts, false, openFrom, registerExtensions != nullptr, false});
             if (addScriptsNow)
             {
@@ -637,6 +650,11 @@ namespace
     // `module load`: the module's file is read again (a replaced file is the new code), gated, copied, opened, its scripts registered
     bool RuntimeOpenModule(char const* moduleName)
     {
+        if (std::strstr(McmToolchainTag(), "-mt"))
+        {
+            sLog.Out(LOG_BASIC, LOG_LVL_ERROR, "MCM: this core is built with the static CRT (%s): dynamic modules are not loaded.", McmToolchainTag());
+            return false;
+        }
         g_runtimeLoad = true;
         bool const ok = LoadDynamicModule(moduleName, true);
         g_runtimeLoad = false;

@@ -100,7 +100,7 @@ namespace
 namespace
 {
     typedef bool (*ModuleObjectOp)(void*, std::set<uint32>&, bool);
-    typedef void (*ModuleRestoreFn)(void*, std::vector<uint32> const&, std::vector<uint16> const&);
+    typedef void* (*ModuleRestoreFn)(void*, std::vector<uint32> const&, std::vector<uint16> const&);
 
     struct ModuleLegacyScript { uint32 id; Script* script; Script* previous; };
     struct ModuleReplacedObject { void* object; ModuleRestoreFn restore; std::vector<uint32> ids; std::vector<uint16> hooks; };
@@ -118,8 +118,15 @@ namespace
     // Script objects of a module that went: never deleted (an AI or an instance made from them may still run their code),
     // so their address is never reused; a record that would put one back skips it.
     std::set<void const*> g_unregistered;
+    // checksum of the file each module was opened from (by lower-case name) and of the build that made each retired script object
+    std::map<std::string, unsigned long long> g_buildOfModule;
+    std::map<void const*, unsigned long long> g_buildOfRetired;
     // the module that owns a script id now (database-bound objects and legacy scripts); rebuilt after every load and unload
     std::unordered_map<uint32, std::string> g_idOwner;
+    // every id a module ever held, a core script it replaced included: the scripts of these ids run beside instance data of
+    // their dungeon, whoever registers them now. Filled after start-up registration and at every swap.
+    std::set<uint32> g_moduleIdsEver;
+    bool g_swapped = false;                                 // a module was loaded or unloaded while running: nothing is stale before
     char const* const kInstanceMaker = "mcm.instance_maker";
 
     std::string LowerName(char const* name)
@@ -148,7 +155,10 @@ namespace
         g_idOwner.clear();
         for (auto const& module : g_moduleRecords)
             for (uint32 id : ModuleScriptIds(module.second))
+            {
                 g_idOwner[id] = module.first;
+                g_moduleIdsEver.insert(id);
+            }
     }
 
     // taken out: the objects of the registries, the legacy scripts (the one they replaced comes back); returns the ids they held.
@@ -156,15 +166,26 @@ namespace
     std::set<uint32> RemoveModuleScripts(ModuleRecord& record)
     {
         std::set<uint32> ids;
+        unsigned long long build = 0;
+        for (auto const& module : g_moduleRecords)
+            if (&module.second == &record)
+            {
+                auto const found = g_buildOfModule.find(module.first);
+                build = found != g_buildOfModule.end() ? found->second : 0;
+            }
         for (auto const& object : record.objects)
         {
             object.second(object.first, ids, true);
             g_unregistered.insert(object.first);
+            if (build)
+                g_buildOfRetired[object.first] = build;
         }
         for (ModuleLegacyScript const& legacy : record.legacy)
         {
             ids.insert(legacy.id);
             g_unregistered.insert(legacy.script);
+            if (build)
+                g_buildOfRetired[legacy.script] = build;
             if (legacy.id < m_scripts.size() && m_scripts[legacy.id] == legacy.script)
             {
                 // the one it replaced, unless that one went too
@@ -181,20 +202,38 @@ namespace
             }
         }
         for (ModuleReplacedObject const& replaced : record.replaced)
-            if (!g_unregistered.count(replaced.object))
-                replaced.restore(replaced.object, replaced.ids, replaced.hooks);
+        {
+            if (g_unregistered.count(replaced.object))
+                continue;
+            void* const holder = replaced.restore(replaced.object, replaced.ids, replaced.hooks);
+            if (!holder)
+                continue;
+            // another module stands at the name now: this one is given back when that one goes
+            for (auto& module : g_moduleRecords)
+            {
+                bool owns = false;
+                for (auto const& object : module.second.objects)
+                    owns = owns || object.first == holder;
+                if (owns && &module.second != &record)
+                {
+                    module.second.replaced.push_back(replaced);
+                    break;
+                }
+            }
+        }
         record.objects.clear();
         record.legacy.clear();
         record.replaced.clear();
         return ids;
     }
 
-    // An instance whose data was not made by the instance script it answers to now: made while its module was off (the rows
-    // store), or by an earlier build of the module. A hook of that module casting the data to its class would read and write
-    // past the end of another object. Only an instance script a module owns is judged.
+    // An instance whose data was not made by the instance script that answers at its id now: made while the module was off (the
+    // rows store), by an earlier build of the module, or by the module that has gone while the core's script stands at the id
+    // again. A hook casting that data to its class would read and write past the end of another object. Whoever registers
+    // the script now does not matter. Nothing is stale before the first swap.
     bool InstanceDataStale(Map const* map)
     {
-        if (g_idOwner.empty() || !map || !map->Instanceable() || !map->GetScriptId() || !g_idOwner.count(map->GetScriptId()))
+        if (!g_swapped || !map || !map->Instanceable() || !map->GetScriptId())
             return false;
         uint32 const id = map->GetScriptId();
         void const* current = nullptr;
@@ -202,23 +241,36 @@ namespace
             current = m_scripts[id];
         else
             current = ScriptRegistry<InstanceMapScript>::GetScriptById(id);
-        return McmMapDataFind(map, kInstanceMaker) != current;
+        void const* const maker = McmMapDataFind(map, kInstanceMaker);
+        if (maker == current)
+            return false;
+        // made by a retired build whose library file is the one registered now: the same code, the same data class
+        auto const retired = g_buildOfRetired.find(maker);
+        if (retired == g_buildOfRetired.end() || !current)
+            return true;
+        for (auto const& module : g_moduleRecords)
+        {
+            auto const built = g_buildOfModule.find(module.first);
+            if (built == g_buildOfModule.end() || built->second != retired->second)
+                continue;
+            for (auto const& object : module.second.objects)
+                if (object.first == current)
+                    return false;
+            for (ModuleLegacyScript const& legacy : module.second.legacy)
+                if (legacy.script == current)
+                    return false;
+        }
+        return true;
     }
 
-    // the hook of script `id` acts as absent when it is a module's, the map is an instance of the same module and that instance's
-    // data was not made by it: the core's own handling (the rows) runs until the instance is made again
+    // the hook of a script that belongs to a module's dungeon (the module's own or the core script it replaced) acts as absent in
+    // an instance whose data is stale: the rows run until the instance is made again
     bool ModuleHookSkipped(uint32 id, WorldObject const* where)
     {
-        if (g_idOwner.empty() || !where)
-            return false;
-        auto const own = g_idOwner.find(id);
-        if (own == g_idOwner.end())
+        if (!g_swapped || !where || !g_moduleIdsEver.count(id))
             return false;
         Map const* const map = where->FindMap();
-        if (!map || !InstanceDataStale(map))
-            return false;
-        auto const inst = g_idOwner.find(map->GetScriptId());
-        return inst != g_idOwner.end() && inst->second == own->second;
+        return map && InstanceDataStale(map);
     }
 
     uint32 ReinitializeCreatureAIsOfScripts(std::set<uint32> const& ids)
@@ -253,13 +305,30 @@ void McmNoteModuleScriptObject(void* script, bool (*op)(void*, std::set<uint32>&
         g_moduleScope->objects.emplace_back(script, op);
 }
 
-bool McmNoteReplacedScriptObject(void* script, void (*restore)(void*, std::vector<uint32> const&, std::vector<uint16> const&),
+bool McmNoteReplacedScriptObject(void* script, void* replacer, void* (*restore)(void*, std::vector<uint32> const&, std::vector<uint16> const&),
                                  std::vector<uint32> const& ids, std::vector<uint16> const& hooks)
 {
-    if (!g_moduleScope || !script)
+    if (!script)
         return false;
-    g_moduleScope->replaced.push_back({ script, restore, ids, hooks });
-    return true;
+    if (g_moduleScope)
+    {
+        g_moduleScope->replaced.push_back({ script, restore, ids, hooks });
+        return true;
+    }
+    // at start-up the objects are put in the registries after every module scope has ended: the replacer's module owns the entry
+    for (auto& module : g_moduleRecords)
+        for (auto const& object : module.second.objects)
+            if (object.first == replacer)
+            {
+                module.second.replaced.push_back({ script, restore, ids, hooks });
+                return true;
+            }
+    return false;
+}
+
+void McmNoteModuleBuild(char const* moduleName, unsigned long long checksum)
+{
+    g_buildOfModule[LowerName(moduleName)] = checksum;
 }
 
 void McmForgetModuleScriptObject(void* script)
@@ -305,6 +374,7 @@ bool ScriptMgr::LoadModuleWhileRunning(char const* moduleName, uint32& replacedS
         return false;
     }
 
+    g_swapped = true;
     BeginModuleScope(moduleName);
     bool const opened = g_moduleOpen(moduleName);
     if (opened)
@@ -348,6 +418,9 @@ bool ScriptMgr::UnloadModuleWhileRunning(char const* moduleName, uint32& removed
         return false;
     }
 
+    g_swapped = true;
+    for (uint32 id : ModuleScriptIds(itr->second))
+        g_moduleIdsEver.insert(id);
     std::set<uint32> const ids = RemoveModuleScripts(itr->second);
     g_moduleRecords.erase(itr);
     RebuildIdOwners();
@@ -2523,7 +2596,7 @@ uint32 ScriptMgr::GetDialogStatus(Player* pPlayer, GameObject* pGameObject)
 bool ScriptMgr::OnItemUse(Player* pPlayer, Item* pItem, SpellCastTargets& targets)
 {
     uint32 const scriptId = pItem->GetProto()->ScriptId;
-    Script* pTempScript = scriptId ? m_scripts[scriptId] : nullptr;
+    Script* pTempScript = scriptId ? ScriptFor(scriptId, pPlayer) : nullptr;
 
     if (ScriptRegistry<AllItemScript>::ForEachWithReturn([&](AllItemScript* script)
     {
@@ -2534,7 +2607,7 @@ bool ScriptMgr::OnItemUse(Player* pPlayer, Item* pItem, SpellCastTargets& target
     if (pTempScript && pTempScript->pItemUse && pTempScript->pItemUse(pPlayer, pItem, targets))
         return true;
 
-    if (ItemScript* script = ScriptRegistry<ItemScript>::GetScriptById(scriptId))
+    if (ItemScript* script = ScriptObjectFor<ItemScript>(scriptId, pPlayer))
         return script->OnUse(pPlayer, pItem, targets);
 
     return false;
@@ -2543,12 +2616,12 @@ bool ScriptMgr::OnItemUse(Player* pPlayer, Item* pItem, SpellCastTargets& target
 bool ScriptMgr::OnItemUseSpell(Player* pPlayer, Item* pItem, SpellCastTargets const& targets)
 {
     uint32 const scriptId = pItem->GetProto()->ScriptId;
-    Script* pTempScript = scriptId ? m_scripts[scriptId] : nullptr;
+    Script* pTempScript = scriptId ? ScriptFor(scriptId, pPlayer) : nullptr;
 
     if (pTempScript && pTempScript->pItemUseSpell && pTempScript->pItemUseSpell(pPlayer, pItem, targets))
         return true;
 
-    if (ItemScript* script = ScriptRegistry<ItemScript>::GetScriptById(scriptId))
+    if (ItemScript* script = ScriptObjectFor<ItemScript>(scriptId, pPlayer))
         return script->OnUseSpell(pPlayer, pItem, targets);
 
     return false;
@@ -2589,12 +2662,12 @@ bool ScriptMgr::OnGameObjectUse(Player* pPlayer, GameObject* pGameObject)
 
 bool ScriptMgr::OnAreaTrigger(Player* pPlayer, AreaTriggerEntry const* atEntry)
 {
-    Script* pTempScript = m_scripts[atEntry->script_name];
+    Script* pTempScript = ScriptFor(atEntry->script_name, pPlayer);
 
     if (pTempScript && pTempScript->pAreaTrigger && pTempScript->pAreaTrigger(pPlayer, atEntry))
         return true;
 
-    if (AreaTriggerScript* script = ScriptRegistry<AreaTriggerScript>::GetScriptById(atEntry->script_name))
+    if (AreaTriggerScript* script = ScriptObjectFor<AreaTriggerScript>(atEntry->script_name, pPlayer))
         return script->OnTrigger(pPlayer, atEntry);
 
     return false;
@@ -2602,13 +2675,15 @@ bool ScriptMgr::OnAreaTrigger(Player* pPlayer, AreaTriggerEntry const* atEntry)
 
 bool ScriptMgr::OnProcessEvent(uint32 eventId, Object* pSource, Object* pTarget, bool isStart)
 {
-    Script* pTempScript = m_scripts[GetEventIdScriptId(eventId)];
+    WorldObject const* const where = pSource && pSource->IsType(TYPEMASK_WORLDOBJECT) ? static_cast<WorldObject const*>(pSource) :
+        (pTarget && pTarget->IsType(TYPEMASK_WORLDOBJECT) ? static_cast<WorldObject const*>(pTarget) : nullptr);
+    Script* pTempScript = ScriptFor(GetEventIdScriptId(eventId), where);
 
     // isStart may be false, when event is from taxi node events (arrival=false, departure=true)
     if (pTempScript && pTempScript->pProcessEventId)
         return pTempScript->pProcessEventId(eventId, pSource, pTarget, isStart);
 
-    if (GameEventScript* script = ScriptRegistry<GameEventScript>::GetScriptById(GetEventIdScriptId(eventId)))
+    if (GameEventScript* script = ScriptObjectFor<GameEventScript>(GetEventIdScriptId(eventId), where))
     {
         if (isStart)
             script->OnStart(eventId);
@@ -2643,7 +2718,7 @@ bool ScriptMgr::OnEffectDummy(WorldObject* pCaster, uint32 spellId, SpellEffectI
 
 bool ScriptMgr::OnAuraDummy(Aura const* pAura, bool apply)
 {
-    Script* pTempScript = m_scripts[((Creature*)pAura->GetTarget())->GetScriptId()];
+    Script* pTempScript = ScriptFor(((Creature*)pAura->GetTarget())->GetScriptId(), pAura->GetTarget());
 
     if (!pTempScript || !pTempScript->pEffectAuraDummy)
         return false;

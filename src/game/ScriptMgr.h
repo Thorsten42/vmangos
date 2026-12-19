@@ -538,8 +538,13 @@ extern MCM_CORE_API int num_sc_scripts;
 MCM_CORE_API void McmNoteModuleScriptObject(void* script, bool (*op)(void* script, std::set<uint32>& ids, bool remove));
 // A script object that a registering module takes the name over from (a core script, or another module's): it is kept, not deleted,
 // and put back when the module goes. False when no module is registering: the caller deletes it as before.
-MCM_CORE_API bool McmNoteReplacedScriptObject(void* script, void (*restore)(void* script, std::vector<uint32> const& ids, std::vector<uint16> const& hooks),
+// The restore function puts the object back and returns null, or returns the object that holds one of its ids now (nothing is put back).
+// replacer is the new object that took the name: its module owns the entry (also at start-up, after every module scope has ended).
+MCM_CORE_API bool McmNoteReplacedScriptObject(void* script, void* replacer, void* (*restore)(void* script, std::vector<uint32> const& ids, std::vector<uint16> const& hooks),
                                               std::vector<uint32> const& ids, std::vector<uint16> const& hooks);
+// The content checksum of the library file a module is opened from: an instance made by a retired build whose file is identical to the
+// one registered now is not stale (its data class is the same code).
+MCM_CORE_API void McmNoteModuleBuild(char const* moduleName, unsigned long long checksum);
 // A script object the registry deletes itself (not assigned in the database, replaced): no record of a module keeps its address.
 MCM_CORE_API void McmForgetModuleScriptObject(void* script);
 
@@ -648,7 +653,7 @@ class ScriptRegistry
                         for (size_t hook = 0; hook < EnabledHooks.size(); ++hook)
                             if (std::find(EnabledHooks[hook].begin(), EnabledHooks[hook].end(), oldScript) != EnabledHooks[hook].end())
                                 oldHooks.push_back(uint16(hook));
-                        if (McmNoteReplacedScriptObject(oldScript, &ScriptRegistry<TScript>::RestoreReplaced, oldIds, oldHooks))
+                        if (McmNoteReplacedScriptObject(oldScript, script, &ScriptRegistry<TScript>::RestoreReplaced, oldIds, oldHooks))
                             DetachScript(oldScript);
                         else
                         {
@@ -841,19 +846,25 @@ class ScriptRegistry
             return found;
         }
 
-        // a script a module replaced comes back where it was, unless something else holds the name now
-        static void RestoreReplaced(void* object, std::vector<uint32> const& ids, std::vector<uint16> const& hooks)
+        // a script a module replaced comes back where it was, with its hooks, when every id of it is free; else the holder is returned
+        static void* RestoreReplaced(void* object, std::vector<uint32> const& ids, std::vector<uint16> const& hooks)
         {
             TScript* const script = static_cast<TScript*>(object);
             for (uint32 id : ids)
-                if (!ScriptPointerList.count(id))
-                {
-                    ScriptPointerList[id] = script;
-                    ++num_sc_scripts;
-                }
+            {
+                auto const held = ScriptPointerList.find(id);
+                if (held != ScriptPointerList.end())
+                    return held->second;
+            }
+            for (uint32 id : ids)
+            {
+                ScriptPointerList[id] = script;
+                ++num_sc_scripts;
+            }
             for (uint16 hook : hooks)
                 if (hook < EnabledHooks.size() && std::find(EnabledHooks[hook].begin(), EnabledHooks[hook].end(), script) == EnabledHooks[hook].end())
                     EnabledHooks[hook].push_back(script);
+            return nullptr;
         }
 
         // out of the lists and hooks, kept alive
@@ -862,7 +873,10 @@ class ScriptRegistry
             for (auto itr = ScriptPointerList.begin(); itr != ScriptPointerList.end();)
             {
                 if (itr->second == script)
+                {
+                    --num_sc_scripts;
                     itr = ScriptPointerList.erase(itr);
+                }
                 else
                     ++itr;
             }
