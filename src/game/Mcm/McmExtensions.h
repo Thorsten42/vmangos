@@ -23,9 +23,27 @@ class InstanceData;
 #define MCM_SCRIPT_COMMAND_BASE 1000        // script command ids >= this are MCM commands, except 9999 (SCRIPT_COMMAND_DISABLED, reserved)
 #define MCM_CONDITION_BASE      1000        // condition types >= this are MCM conditions
 
-// The registries are sealed once the world has started (after every OnStartup): later registrations are refused, so the tables are
-// read-only while maps run on several threads. A second registration of an id is refused too; the first one stands.
+// The registries are sealed once the world has started (after every OnStartup): startup-only registrations are refused,
+// while runtime-swappable registrations (McmWantHook, single-slot lookups/filters, area trigger hooks) are allowed inside a
+// loading module's scope and undone on unload. A second registration of an id or occupied slot is refused; the first one stands.
 void McmSealRegistries();
+
+namespace mcm_swap
+{
+    void SetExtensionModuleScope(char const* moduleKey);
+    bool HasRejectedRuntimeExtension(char const* moduleKey);
+    bool CanUnregisterModuleExtensions(char const* moduleKey, std::string& refusal);
+    void UnregisterModuleExtensions(char const* moduleKey);
+    void NoteLegacyModuleOverride(char const* moduleKey);
+
+    struct ExtensionScopeGuard
+    {
+        explicit ExtensionScopeGuard(char const* moduleKey) { SetExtensionModuleScope(moduleKey); }
+        ~ExtensionScopeGuard() { SetExtensionModuleScope(nullptr); }
+        ExtensionScopeGuard(ExtensionScopeGuard const&) = delete;
+        ExtensionScopeGuard& operator=(ExtensionScopeGuard const&) = delete;
+    };
+}
 
 typedef void (*McmScriptLoaderFn)();
 

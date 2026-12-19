@@ -551,6 +551,12 @@ MCM_CORE_API void McmNoteModuleBuild(char const* moduleName, unsigned long long 
 // A script object the registry deletes itself (not assigned in the database, replaced): no record of a module keeps its address.
 MCM_CORE_API void McmForgetModuleScriptObject(void* script);
 
+namespace mcm_swap
+{
+    void RunWorldCustomDatabaseTableHooks();
+    void RunWorldStartupHooks();
+}
+
 // Script objects of the module system (AzerothCore-style hooks):
 // a script registers itself on construction, for the hooks it lists.
 

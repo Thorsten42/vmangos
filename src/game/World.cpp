@@ -1804,10 +1804,7 @@ void World::SetInitialWorldSettings()
 
     sLog.Out(LOG_BASIC, LOG_LVL_MINIMAL, "Initializing Scripts...");
     sScriptMgr.Initialize();
-    ScriptRegistry<WorldScript>::ForEachEnabledHook(WORLDHOOK_ON_LOAD_CUSTOM_DATABASE_TABLE, [](WorldScript* script)
-    {
-        script->OnLoadCustomDatabaseTable();
-    });
+    mcm_swap::RunWorldCustomDatabaseTableHooks();
     ScriptRegistry<WorldScript>::ForEachEnabledHook(WORLDHOOK_ON_BEFORE_WORLD_INITIALIZED, [](WorldScript* script)
     {
         script->OnBeforeWorldInitialized();
@@ -1942,10 +1939,7 @@ void World::SetInitialWorldSettings()
     m_charDbWorkerThread = IO::Multithreading::CreateThreadPtr("CharDB", [](){ CharactersDatabaseWorkerThread(); });
     m_asyncPacketsThread = IO::Multithreading::CreateThreadPtr("AsyncPacket", [this](){ ProcessAsyncPackets(); });
 
-    ScriptRegistry<WorldScript>::ForEachEnabledHook(WORLDHOOK_ON_STARTUP, [](WorldScript* script)
-    {
-        script->OnStartup();
-    });
+    mcm_swap::RunWorldStartupHooks();
 
     {
         // MCM: the one extension hook in use (Mcm/McmHooks.h): the world is up, every world script is told

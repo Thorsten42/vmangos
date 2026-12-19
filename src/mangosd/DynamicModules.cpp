@@ -5,6 +5,7 @@
 #include "ServerTraceTest.h"
 #include "McmModuleInfo.h"
 #include "McmGate.h"
+#include "Mcm/McmExtensions.h"
 #include "abi_layout.h"
 #include "McmAbi.h"
 #include "revision.h"
@@ -641,7 +642,10 @@ namespace
                 return false;
             }
             if (registerExtensions)
+            {
+                mcm_swap::ExtensionScopeGuard extScope(LowerCase(moduleName).c_str());
                 registerExtensions();
+            }
             McmNoteModuleBuild(moduleName.c_str(), FileChecksum(openFrom));
             LoadedModules().push_back({modulePath, handle, moduleName, addScripts, false, openFrom, registerExtensions != nullptr, false});
             if (addScriptsNow)

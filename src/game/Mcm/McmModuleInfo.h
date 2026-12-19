@@ -7,7 +7,7 @@
 #include <cstdint>
 
 #define MCM_API_MAJOR 1                 // layout epoch + breaking API changes: modules are rebuilt when it rises
-#define MCM_API_MINOR 74                // additive: new exports, hook ids, capabilities: modules keep running
+#define MCM_API_MINOR 75                // additive: new exports, hook ids, capabilities: modules keep running
 #define MCM_CORE_FAMILY "vmangos-1.12"       // one string per core family (a port gets its own)
 
 // McmModuleInfo::flags. The low byte is informational (a core that does not know a bit ignores it). The high byte is
