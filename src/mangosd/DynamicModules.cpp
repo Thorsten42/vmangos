@@ -5,6 +5,8 @@
 #include "ServerTraceTest.h"
 #include "McmModuleInfo.h"
 #include "McmGate.h"
+#include "Mcm/McmExtensions.h"
+#include "Mcm/McmSwap.h"
 #include "abi_layout.h"
 #include "McmAbi.h"
 #include "revision.h"
@@ -628,6 +630,21 @@ namespace
                 return false;
             }
 
+            // A module built before API 1.74 may have its script registration compiled in: a runtime load of it could not be taken back
+            // out (RuntimeCloseModule refuses it), so it is refused before anything of it runs.
+            if (g_runtimeLoad)
+            {
+                auto const built = BuiltMinors().find(LowerCase(moduleName));
+                if (built != BuiltMinors().end() && built->second < 74)
+                {
+                    sLog.Out(LOG_BASIC, LOG_LVL_ERROR, "MCM module %s was built for API 1.%u, before the runtime swap (1.74): it is not loaded while the server runs; rebuild it.", moduleName.c_str(), built->second);
+                    CloseLibrary(handle);
+                    if (openFrom != modulePath)
+                        RemoveFile(openFrom);
+                    return false;
+                }
+            }
+
             // MCM: an optional early entry registers the module's extensions (script commands, conditions, row translators, target types,
             // flags, loaders) before the world tables are read; AddModulesScripts follows later with the script objects.
             ModuleScriptLoaderFunction const registerExtensions = reinterpret_cast<ModuleScriptLoaderFunction>(FindSymbol(handle, "McmRegisterExtensions"));
@@ -641,7 +658,10 @@ namespace
                 return false;
             }
             if (registerExtensions)
+            {
+                mcm_swap::ExtensionScopeGuard extScope(LowerCase(moduleName).c_str());
                 registerExtensions();
+            }
             McmNoteModuleBuild(moduleName.c_str(), FileChecksum(openFrom));
             LoadedModules().push_back({modulePath, handle, moduleName, addScripts, false, openFrom, registerExtensions != nullptr, false});
             if (addScriptsNow)
@@ -699,7 +719,7 @@ namespace
                 }
                 m.retired = true;
                 m.scriptsAdded = false;
-                sLog.Out(LOG_BASIC, LOG_LVL_MINIMAL, "MCM module %s unloaded; its library stays in memory until the server stops, its file %s can be replaced.", moduleName, m.path.c_str());
+                sLog.Out(LOG_BASIC, LOG_LVL_MINIMAL, "MCM module %s retired (unloaded, or a rejected load rolled back); its library stays in memory until the server stops, its file %s can be replaced.", moduleName, m.path.c_str());
                 return true;
             }
         return true;                                        // not a dynamic module of this server: only its scripts go

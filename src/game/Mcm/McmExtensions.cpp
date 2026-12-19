@@ -1,16 +1,25 @@
 #include "ScriptMgr.h"
 #include "McmExtensions.h"
+#include "McmSwap.h"
 #include "McmHookCall.h"
 #include "Conditions.h"
 #include "DBCStores.h"
 #include "Log.h"
 #include "Maps/ScriptCommands.h"
+#include <algorithm>
 #include <map>
+#include <set>
+#include <string>
 #include <vector>
 
 namespace
 {
-    struct CommandEntry { McmScriptCommandFn run; McmScriptCommandCheckFn check; };
+    struct CommandEntry
+    {
+        McmScriptCommandFn run = nullptr;
+        McmScriptCommandCheckFn check = nullptr;
+        std::string owner;
+    };
     struct ConditionEntryReg { uint8 target; McmConditionMeetsFn meets; McmConditionValidFn valid; };
 
     std::map<uint32, CommandEntry>& Commands() { static std::map<uint32, CommandEntry> m; return m; }
@@ -18,14 +27,166 @@ namespace
     std::vector<McmScriptLoaderFn>& Loaders() { static std::vector<McmScriptLoaderFn> v; return v; }
     McmScriptCommandFn g_override[SCRIPT_COMMAND_MAX] = {};
     bool g_sealed = false;
+    std::string g_extScope;
 
-    bool Sealed(char const* what)
+    struct RuntimeSlotBase
     {
-        if (g_sealed)
-            sLog.Out(LOG_BASIC, LOG_LVL_ERROR, "MCM: %s registered after start-up refused: the registries are sealed once the world has started.", what);
-        else
-            McmNoteModuleOverride();                        // the module registering now cannot be unloaded
-        return g_sealed;
+        virtual ~RuntimeSlotBase() = default;
+        virtual bool CanUnregister(std::string const& modKey, std::string& reason) const = 0;
+        virtual void Unregister(std::string const& modKey) = 0;
+    };
+
+    struct ModuleExtRecord
+    {
+        std::set<uint32> wantedHooks;
+        std::vector<RuntimeSlotBase*> slots;
+        std::set<uint32> commandIds;
+        bool hasAreaTriggers = false;
+        std::vector<std::string> startupOnly;
+        bool rejectedRuntime = false;
+    };
+
+    std::map<std::string, ModuleExtRecord>& ModuleExts() { static std::map<std::string, ModuleExtRecord> m; return m; }
+
+    bool CheckNotSealed(char const* what, bool rejectRuntimeModule = false)
+    {
+        if (!g_sealed)
+            return true;
+        sLog.Out(LOG_BASIC, LOG_LVL_ERROR, "MCM: %s registered after start-up refused: the registries are sealed once the world has started.", what);
+        if (rejectRuntimeModule && !g_extScope.empty())
+            ModuleExts()[g_extScope].rejectedRuntime = true;
+        return false;
+    }
+
+    void NoteStartupOnly(char const* what)
+    {
+        if (g_extScope.empty() || !what || !*what)
+            return;
+        auto& list = ModuleExts()[g_extScope].startupOnly;
+        if (std::find(list.begin(), list.end(), what) == list.end())
+            list.emplace_back(what);
+    }
+
+    template<class T>
+    struct RuntimeSlot : RuntimeSlotBase
+    {
+        char const* label;
+        T active{};
+        T previous{};
+        std::string owner;
+        bool registered = false;
+
+        explicit RuntimeSlot(char const* l) : label(l) {}
+
+        bool Register(T value)
+        {
+            if (g_sealed && g_extScope.empty())
+            {
+                sLog.Out(LOG_BASIC, LOG_LVL_ERROR, "MCM: %s registered after start-up refused: the registries are sealed once the world has started.", label);
+                return false;
+            }
+            std::string const newOwner = g_extScope.empty() ? std::string("<core>") : g_extScope;
+            if (registered && owner != newOwner)
+            {
+                sLog.Out(LOG_BASIC, LOG_LVL_ERROR, "MCM: %s refused: already registered by %s.", label, owner.c_str());
+                return false;
+            }
+            if (!registered)
+                previous = active;
+            active = value;
+            owner = newOwner;
+            registered = true;
+            if (!g_extScope.empty())
+            {
+                auto& slots = ModuleExts()[g_extScope].slots;
+                if (std::find(slots.begin(), slots.end(), this) == slots.end())
+                    slots.push_back(this);
+            }
+            return true;
+        }
+
+        bool CanUnregister(std::string const& modKey, std::string& reason) const override
+        {
+            if (!registered || owner == modKey)
+                return true;
+            reason = std::string("cannot be unloaded: its ") + label + " slot was overwritten by " + owner;
+            return false;
+        }
+
+        void Unregister(std::string const& modKey) override
+        {
+            if (registered && owner == modKey)
+            {
+                active = previous;
+                previous = T{};
+                owner.clear();
+                registered = false;
+            }
+        }
+    };
+
+    std::set<std::string> g_hookOwners[MCM_HOOK_WANT_LIMIT];
+    bool g_hookPermanent[MCM_HOOK_WANT_LIMIT] = {};
+}
+
+namespace mcm_swap
+{
+    void SetExtensionModuleScope(char const* moduleKey)
+    {
+        g_extScope = moduleKey ? moduleKey : "";
+    }
+
+    bool HasRejectedRuntimeExtension(char const* moduleKey)
+    {
+        if (!moduleKey || !*moduleKey)
+            return false;
+        auto const itr = ModuleExts().find(moduleKey);
+        return itr != ModuleExts().end() && itr->second.rejectedRuntime;
+    }
+
+    bool CanUnregisterModuleExtensions(char const* moduleKey, std::string& refusal)
+    {
+        if (!moduleKey || !*moduleKey)
+            return true;
+        auto const itr = ModuleExts().find(moduleKey);
+        if (itr == ModuleExts().end())
+            return true;
+        if (!itr->second.startupOnly.empty())
+        {
+            std::string list;
+            for (std::string const& what : itr->second.startupOnly)
+            {
+                if (!list.empty())
+                    list += ", ";
+                list += what;
+            }
+            refusal = "cannot be unloaded: it registered startup-only extensions (" + list + "), which only a restart takes out";
+            return false;
+        }
+        for (RuntimeSlotBase const* slot : itr->second.slots)
+            if (!slot->CanUnregister(itr->first, refusal))
+                return false;
+        for (uint32 id : itr->second.commandIds)
+        {
+            auto const cmd = Commands().find(id);
+            if (cmd != Commands().end() && cmd->second.owner != itr->first)
+            {
+                refusal = "cannot be unloaded: its script command " + std::to_string(id) + " was overwritten by " +
+                          (cmd->second.owner.empty() ? std::string("<core>") : cmd->second.owner);
+                return false;
+            }
+        }
+        return true;
+    }
+
+    void NoteLegacyModuleOverride(char const* moduleKey)
+    {
+        if (!moduleKey || !*moduleKey)
+            return;
+        auto& list = ModuleExts()[moduleKey].startupOnly;
+        char const* const what = "legacy hook/override";
+        if (std::find(list.begin(), list.end(), what) == list.end())
+            list.emplace_back(what);
     }
 }
 
@@ -39,10 +200,22 @@ bool g_mcmHookWanted[MCM_HOOK_WANT_LIMIT] = {};
 
 void McmWantHook(uint32 id)
 {
-    if (Sealed("hook subscription"))
+    if (g_sealed && g_extScope.empty())
+    {
+        sLog.Out(LOG_BASIC, LOG_LVL_ERROR, "MCM: hook subscription registered after start-up refused: the registries are sealed once the world has started.");
         return;
+    }
     if (id < MCM_HOOK_WANT_LIMIT)
+    {
+        if (!g_extScope.empty())
+        {
+            g_hookOwners[id].insert(g_extScope);
+            ModuleExts()[g_extScope].wantedHooks.insert(id);
+        }
+        else
+            g_hookPermanent[id] = true;
         g_mcmHookWanted[id] = true;
+    }
 }
 
 void McmRegisterScriptCommand(uint32 id, McmScriptCommandFn run, McmScriptCommandCheckFn check)
@@ -57,10 +230,16 @@ void McmRegisterScriptCommand(uint32 id, McmScriptCommandFn run, McmScriptComman
         sLog.Out(LOG_BASIC, LOG_LVL_ERROR, "MCM: script command %u refused: the id is reserved (the core marks a disabled script row with it).", id);
         return;
     }
-    if (Sealed("script command"))
+    if (!CheckNotSealed("script command"))
         return;
-    if (!Commands().emplace(id, CommandEntry{ run, check }).second)
+    std::string const owner = g_extScope.empty() ? std::string("<core>") : g_extScope;
+    if (!Commands().emplace(id, CommandEntry{ run, check, owner }).second)
+    {
         sLog.Out(LOG_BASIC, LOG_LVL_ERROR, "MCM: script command %u refused: the id is already registered (ids are claimed first come, by one module).", id);
+        return;
+    }
+    if (!g_extScope.empty())
+        ModuleExts()[g_extScope].commandIds.insert(id);
 }
 
 void McmOverrideScriptCommand(uint32 id, McmScriptCommandFn run, McmScriptCommandCheckFn check)
@@ -70,18 +249,26 @@ void McmOverrideScriptCommand(uint32 id, McmScriptCommandFn run, McmScriptComman
         sLog.Out(LOG_BASIC, LOG_LVL_ERROR, "MCM: script command override %u refused: ids from %u are registered with McmRegisterScriptCommand.", id, (unsigned)MCM_SCRIPT_COMMAND_BASE);
         return;
     }
-    if (Sealed("script command override"))
+    if (!CheckNotSealed("script command override", true))
         return;
     if (id < SCRIPT_COMMAND_MAX)
     {
         if (g_override[id])
             sLog.Out(LOG_BASIC, LOG_LVL_ERROR, "MCM: script command override %u refused: the id is already overridden.", id);
         else
+        {
             g_override[id] = run;
+            NoteStartupOnly("script command override");
+        }
         return;
     }
-    if (!Commands().emplace(id, CommandEntry{ run, check }).second)
+    std::string const owner = g_extScope.empty() ? std::string("<core>") : g_extScope;
+    if (!Commands().emplace(id, CommandEntry{ run, check, owner }).second)
+    {
         sLog.Out(LOG_BASIC, LOG_LVL_ERROR, "MCM: script command %u refused: the id is already registered.", id);
+        return;
+    }
+    NoteStartupOnly("script command override");
 }
 
 McmScriptCommandFn McmScriptCommandOverride(uint32 id)
@@ -124,22 +311,28 @@ void McmRunEarlyModuleLoader() { if (g_earlyLoader) g_earlyLoader(); }
 
 void McmRegisterScriptRowTranslator(McmScriptRowTranslateFn fn)
 {
-    if (Sealed("script row translator"))
+    if (!CheckNotSealed("script row translator", true))
         return;
     if (g_scriptTranslate)
         sLog.Out(LOG_BASIC, LOG_LVL_ERROR, "MCM: script row translator refused: one is already registered.");
-    else
+    else if (fn)
+    {
         g_scriptTranslate = fn;
+        NoteStartupOnly("script row translator");
+    }
 }
 
 void McmRegisterConditionRowTranslator(McmConditionRowTranslateFn fn)
 {
-    if (Sealed("condition row translator"))
+    if (!CheckNotSealed("condition row translator", true))
         return;
     if (g_conditionTranslate)
         sLog.Out(LOG_BASIC, LOG_LVL_ERROR, "MCM: condition row translator refused: one is already registered.");
-    else
+    else if (fn)
+    {
         g_conditionTranslate = fn;
+        NoteStartupOnly("condition row translator");
+    }
 }
 
 void McmTranslateScriptRow(char const* table, ScriptInfo& row)
@@ -161,13 +354,16 @@ void McmRegisterTargetType(uint8 id, McmTargetResolveFn resolve, McmTargetCheckF
         sLog.Out(LOG_BASIC, LOG_LVL_ERROR, "MCM: target type %u refused: ids below %u belong to the core.", (unsigned)id, (unsigned)MCM_TARGET_TYPE_BASE);
         return;
     }
-    if (Sealed("target type"))
+    if (!CheckNotSealed("target type", true))
         return;
     TargetEntry& e = g_targets[id - MCM_TARGET_TYPE_BASE];
-    if (e.resolve)
+    if (e.resolve || e.resolveStep)
         sLog.Out(LOG_BASIC, LOG_LVL_ERROR, "MCM: target type %u refused: the id is already registered.", (unsigned)id);
     else
+    {
         e = TargetEntry{ resolve, check, nullptr };
+        NoteStartupOnly("target type");
+    }
 }
 
 void McmRegisterTargetTypeStep(uint8 id, McmTargetResolveStepFn resolve, McmTargetCheckFn check)
@@ -177,13 +373,16 @@ void McmRegisterTargetTypeStep(uint8 id, McmTargetResolveStepFn resolve, McmTarg
         sLog.Out(LOG_BASIC, LOG_LVL_ERROR, "MCM: target type %u refused: ids below %u belong to the core.", (unsigned)id, (unsigned)MCM_TARGET_TYPE_BASE);
         return;
     }
-    if (Sealed("target type"))
+    if (!CheckNotSealed("target type", true))
         return;
     TargetEntry& e = g_targets[id - MCM_TARGET_TYPE_BASE];
     if (e.resolve || e.resolveStep)
         sLog.Out(LOG_BASIC, LOG_LVL_ERROR, "MCM: target type %u refused: the id is already registered.", (unsigned)id);
     else
+    {
         e = TargetEntry{ nullptr, check, resolve };
+        NoteStartupOnly("target type");
+    }
 }
 
 void McmSetTargetStep(ScriptInfo const* step) { g_targetStep = step; }
@@ -211,8 +410,10 @@ WorldObject* McmResolveTargetType(uint8 id, WorldObject* source, WorldObject* ta
 
 void McmRegisterScriptFlags(uint32 mask)
 {
-    if (!Sealed("script flags"))
-        g_flagMask |= mask;
+    if (!CheckNotSealed("script flags", true) || !mask)
+        return;
+    g_flagMask |= mask;
+    NoteStartupOnly("script flags");
 }
 
 uint32 McmScriptFlagMask()
@@ -227,10 +428,14 @@ void McmRegisterCondition(int32 type, uint8 targetRequirement, McmConditionMeets
         sLog.Out(LOG_BASIC, LOG_LVL_ERROR, "MCM: condition type %i refused: types below %i belong to the core.", type, (int)MCM_CONDITION_BASE);
         return;
     }
-    if (Sealed("condition"))
+    if (!CheckNotSealed("condition", true))
         return;
     if (!Conditions().emplace(type, ConditionEntryReg{ targetRequirement, meets, valid }).second)
+    {
         sLog.Out(LOG_BASIC, LOG_LVL_ERROR, "MCM: condition type %i refused: the id is already registered.", type);
+        return;
+    }
+    NoteStartupOnly("condition");
 }
 
 bool McmConditionKnown(int32 type)
@@ -260,7 +465,7 @@ bool McmConditionValid(ConditionEntry const& cond)
 
 void McmRegisterScriptLoader(McmScriptLoaderFn loader)
 {
-    if (!loader || Sealed("script loader"))
+    if (!loader || !CheckNotSealed("script loader", true))
         return;
     for (McmScriptLoaderFn known : Loaders())
         if (known == loader)
@@ -269,6 +474,7 @@ void McmRegisterScriptLoader(McmScriptLoaderFn loader)
             return;
         }
     Loaders().push_back(loader);
+    NoteStartupOnly("script loader");
 }
 
 void McmRunScriptLoaders()
@@ -279,120 +485,135 @@ void McmRunScriptLoaders()
 
 namespace
 {
-    std::vector<McmAreaTriggerFn>& AreaTriggerHooks() { static std::vector<McmAreaTriggerFn> v; return v; }
+    struct AreaTriggerHookEntry { std::string owner; McmAreaTriggerFn fn; };
+    std::vector<AreaTriggerHookEntry>& AreaTriggerHooks() { static std::vector<AreaTriggerHookEntry> v; return v; }
 }
 
 void McmRegisterAreaTriggerHook(McmAreaTriggerFn fn)
 {
-    if (!fn || Sealed("area trigger hook"))
+    if (!fn)
         return;
-    AreaTriggerHooks().push_back(fn);
+    if (g_sealed && g_extScope.empty())
+    {
+        sLog.Out(LOG_BASIC, LOG_LVL_ERROR, "MCM: area trigger hook registered after start-up refused: the registries are sealed once the world has started.");
+        return;
+    }
+    for (AreaTriggerHookEntry const& entry : AreaTriggerHooks())
+        if (entry.owner == g_extScope && entry.fn == fn)
+            return;
+    AreaTriggerHooks().push_back({ g_extScope, fn });
+    if (!g_extScope.empty())
+        ModuleExts()[g_extScope].hasAreaTriggers = true;
 }
 
 namespace
 {
-    McmChannelLookupByIdFn g_channelById = nullptr;
-    McmChannelLookupByNameFn g_channelByName = nullptr;
+    // namespace-scope objects: the hot lookups below read them without a function-local static's init guard
+    struct ChannelLookupFns
+    {
+        McmChannelLookupByIdFn byId = nullptr;
+        McmChannelLookupByNameFn byName = nullptr;
+    };
+    RuntimeSlot<ChannelLookupFns> g_ChannelSlot("channel lookup");
+    RuntimeSlot<ChannelLookupFns>& ChannelSlot() { return g_ChannelSlot; }
+    RuntimeSlot<McmVisibilityDistanceFn> g_VisibilityDistanceSlot("visibility distance");
+    RuntimeSlot<McmVisibilityDistanceFn>& VisibilityDistanceSlot() { return g_VisibilityDistanceSlot; }
+    RuntimeSlot<McmVisibleItemEntryFn> g_VisibleItemEntrySlot("visible item entry");
+    RuntimeSlot<McmVisibleItemEntryFn>& VisibleItemEntrySlot() { return g_VisibleItemEntrySlot; }
+    RuntimeSlot<McmVisibilityFilterFn> g_VisibilityFilterSlot("visibility filter");
+    RuntimeSlot<McmVisibilityFilterFn>& VisibilityFilterSlot() { return g_VisibilityFilterSlot; }
+    RuntimeSlot<McmSpellTargetFilterFn> g_SpellTargetFilterSlot("spell target filter");
+    RuntimeSlot<McmSpellTargetFilterFn>& SpellTargetFilterSlot() { return g_SpellTargetFilterSlot; }
+    RuntimeSlot<McmSpellDamageFn> g_SpellDamageSlot("spell damage");
+    RuntimeSlot<McmSpellDamageFn>& SpellDamageSlot() { return g_SpellDamageSlot; }
+    RuntimeSlot<McmSkillRaceClassLookupFn> g_SkillRaceClassSlot("skill race class lookup");
+    RuntimeSlot<McmSkillRaceClassLookupFn>& SkillRaceClassSlot() { return g_SkillRaceClassSlot; }
 }
 
 void McmRegisterChannelLookup(McmChannelLookupByIdFn byId, McmChannelLookupByNameFn byName)
 {
-    if (g_channelById || g_channelByName || Sealed("channel lookup"))
+    if (!byId && !byName)
         return;
-    g_channelById = byId;
-    g_channelByName = byName;
+    ChannelSlot().Register(ChannelLookupFns{ byId, byName });
 }
 
-ChatChannelsEntry const* McmChannelLookupById(uint32 channelId) { return g_channelById ? g_channelById(channelId) : nullptr; }
-ChatChannelsEntry const* McmChannelLookupByName(std::string const& name) { return g_channelByName ? g_channelByName(name) : nullptr; }
-
-namespace
-{
-    McmVisibilityDistanceFn g_visibilityDistance = nullptr;
-    McmVisibleItemEntryFn g_visibleItemEntry = nullptr;
-    McmVisibilityFilterFn g_visibilityFilter = nullptr;
-    McmSpellTargetFilterFn g_spellTargetFilter = nullptr;
-    McmSpellDamageFn g_spellDamage = nullptr;
-    McmSkillRaceClassLookupFn g_skillRaceClassLookup = nullptr;
-}
+ChatChannelsEntry const* McmChannelLookupById(uint32 channelId) { return ChannelSlot().active.byId ? ChannelSlot().active.byId(channelId) : nullptr; }
+ChatChannelsEntry const* McmChannelLookupByName(std::string const& name) { return ChannelSlot().active.byName ? ChannelSlot().active.byName(name) : nullptr; }
 
 void McmRegisterSpellTargetFilter(McmSpellTargetFilterFn fn)
 {
-    if (!fn || g_spellTargetFilter || Sealed("spell target filter"))
-        return;
-    g_spellTargetFilter = fn;
+    if (fn)
+        SpellTargetFilterSlot().Register(fn);
 }
 
 void McmRegisterSpellDamage(McmSpellDamageFn fn)
 {
-    if (!fn || g_spellDamage || Sealed("spell damage"))
-        return;
-    g_spellDamage = fn;
+    if (fn)
+        SpellDamageSlot().Register(fn);
 }
 
 bool McmSpellTargetAllowed(Spell const* spell, Unit const* target, uint32 effIndex)
 {
-    return !g_spellTargetFilter || g_spellTargetFilter(spell, target, effIndex);
+    return !SpellTargetFilterSlot().active || SpellTargetFilterSlot().active(spell, target, effIndex);
 }
 
 float McmSpellDamage(Spell const* spell, Unit const* target, uint32 effIndex, float damage)
 {
-    return g_spellDamage ? g_spellDamage(spell, target, effIndex, damage) : damage;
+    return SpellDamageSlot().active ? SpellDamageSlot().active(spell, target, effIndex, damage) : damage;
 }
 
 void McmRegisterVisibilityFilter(McmVisibilityFilterFn fn)
 {
-    if (!fn || g_visibilityFilter || Sealed("visibility filter"))
-        return;
-    g_visibilityFilter = fn;
+    if (fn)
+        VisibilityFilterSlot().Register(fn);
 }
 
 bool McmVisibleTo(WorldObject const* object, Player const* viewer)
 {
-    return !g_visibilityFilter || g_visibilityFilter(object, viewer);
+    return !VisibilityFilterSlot().active || VisibilityFilterSlot().active(object, viewer);
 }
 
 void McmRegisterVisibleItemEntry(McmVisibleItemEntryFn fn)
 {
-    if (!fn || g_visibleItemEntry || Sealed("visible item entry"))
-        return;
-    g_visibleItemEntry = fn;
+    if (fn)
+        VisibleItemEntrySlot().Register(fn);
 }
 
 uint32 McmVisibleItemEntry(Item const* item, uint32 entry)
 {
-    return g_visibleItemEntry ? g_visibleItemEntry(item, entry) : entry;
+    return VisibleItemEntrySlot().active ? VisibleItemEntrySlot().active(item, entry) : entry;
 }
 
 void McmRegisterVisibilityDistance(McmVisibilityDistanceFn fn)
 {
-    if (!fn || g_visibilityDistance || Sealed("visibility distance"))
-        return;
-    g_visibilityDistance = fn;
+    if (fn)
+        VisibilityDistanceSlot().Register(fn);
 }
 
 float McmVisibilityDistance(WorldObject const* object, float mapDistance)
 {
-    return g_visibilityDistance ? g_visibilityDistance(object, mapDistance) : mapDistance;
+    return VisibilityDistanceSlot().active ? VisibilityDistanceSlot().active(object, mapDistance) : mapDistance;
 }
 
 void McmRegisterSkillRaceClassLookup(McmSkillRaceClassLookupFn fn)
 {
-    if (!fn || g_skillRaceClassLookup || Sealed("skill race class lookup"))
-        return;
-    g_skillRaceClassLookup = fn;
+    if (fn)
+        SkillRaceClassSlot().Register(fn);
 }
 
 SkillRaceClassInfoEntry const* McmSkillRaceClassLookup(uint32 skill, uint8 race, uint8 classId)
 {
-    return g_skillRaceClassLookup ? g_skillRaceClassLookup(skill, race, classId) : nullptr;
+    return SkillRaceClassSlot().active ? SkillRaceClassSlot().active(skill, race, classId) : nullptr;
 }
 
 bool McmAddWorldSafeLocAlias(uint32 aliasId, uint32 targetId)
 {
-    if (Sealed("WorldSafeLocs alias"))
+    if (!CheckNotSealed("WorldSafeLocs alias", true))
         return false;
-    return sWorldSafeLocsStore.AddAlias(aliasId, targetId);
+    if (!sWorldSafeLocsStore.AddAlias(aliasId, targetId))
+        return false;
+    NoteStartupOnly("WorldSafeLocs alias");
+    return true;
 }
 
 namespace
@@ -403,12 +624,15 @@ namespace
 
 bool McmAddWorldSafeLocMapAlias(uint32 id, uint32 mapId, uint32 targetId)
 {
-    if (Sealed("WorldSafeLocs map alias"))
+    if (!CheckNotSealed("WorldSafeLocs map alias", true))
         return false;
     WorldSafeLocsEntry const* target = sWorldSafeLocsStore.LookupEntry(targetId);
     if (!target || target->map_id != mapId)
         return false;
-    return WorldSafeLocMapAliases().emplace(std::make_pair(id, mapId), targetId).second;
+    if (!WorldSafeLocMapAliases().emplace(std::make_pair(id, mapId), targetId).second)
+        return false;
+    NoteStartupOnly("WorldSafeLocs map alias");
+    return true;
 }
 
 WorldSafeLocsEntry const* McmWorldSafeLocOnMap(uint32 id, uint32 mapId)
@@ -425,8 +649,8 @@ WorldSafeLocsEntry const* McmWorldSafeLocOnMap(uint32 id, uint32 mapId)
 
 void McmRunAreaTriggerHooks(Player* player, uint32 triggerId)
 {
-    for (McmAreaTriggerFn fn : AreaTriggerHooks())
-        fn(player, triggerId);
+    for (AreaTriggerHookEntry const& entry : AreaTriggerHooks())
+        entry.fn(player, triggerId);
 }
 
 namespace
@@ -436,10 +660,13 @@ namespace
 }
 void McmRegisterWorldHooks(McmWorldHooks const& hooks)
 {
-    if (g_worldHooksSet || Sealed("world hooks"))
+    if (!CheckNotSealed("world hooks", true))
+        return;
+    if (g_worldHooksSet)
         return;
     g_worldHooks = hooks;
     g_worldHooksSet = true;
+    NoteStartupOnly("world hooks");
 }
 McmWorldHooks const* McmGetWorldHooks()
 {
@@ -458,14 +685,51 @@ void McmRegisterPatchName(uint32 id, char const* name)
         sLog.Out(LOG_BASIC, LOG_LVL_ERROR, "MCM: content phase %u refused: ids 11 to 255 with a name only (0 to 10 belong to the core).", id);
         return;
     }
-    if (Sealed("content phase name"))
+    if (!CheckNotSealed("content phase name", true))
         return;
     if (!PatchNames().emplace(id, name).second)
+    {
         sLog.Out(LOG_BASIC, LOG_LVL_ERROR, "MCM: content phase %u refused: the id is already named.", id);
+        return;
+    }
+    NoteStartupOnly("content phase name");
 }
 
 char const* McmGetPatchName(uint32 id)
 {
     auto const it = PatchNames().find(id);
     return it == PatchNames().end() ? nullptr : it->second.c_str();
+}
+
+namespace mcm_swap
+{
+    void UnregisterModuleExtensions(char const* moduleKey)
+    {
+        if (!moduleKey || !*moduleKey)
+            return;
+        auto const itr = ModuleExts().find(moduleKey);
+        if (itr == ModuleExts().end())
+            return;
+        std::string const key = itr->first;
+        for (uint32 id : itr->second.wantedHooks)
+        {
+            g_hookOwners[id].erase(key);
+            g_mcmHookWanted[id] = g_hookPermanent[id] || !g_hookOwners[id].empty();
+        }
+        for (RuntimeSlotBase* slot : itr->second.slots)
+            slot->Unregister(key);
+        for (uint32 id : itr->second.commandIds)
+        {
+            auto const cmd = Commands().find(id);
+            if (cmd != Commands().end() && cmd->second.owner == key)
+                Commands().erase(cmd);
+        }
+        if (itr->second.hasAreaTriggers)
+        {
+            auto& triggers = AreaTriggerHooks();
+            triggers.erase(std::remove_if(triggers.begin(), triggers.end(),
+                [&](AreaTriggerHookEntry const& entry) { return entry.owner == key; }), triggers.end());
+        }
+        ModuleExts().erase(itr);
+    }
 }

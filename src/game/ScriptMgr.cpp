@@ -25,6 +25,7 @@
 #include "ObjectMgr.h"
 #include "ScriptObjects.h"
 #include "Mcm/McmExtensions.h"
+#include "Mcm/McmSwap.h"
 #include "WaypointManager.h"
 #include "World.h"
 #include "GossipDef.h"
@@ -108,7 +109,6 @@ namespace
     struct ModuleRecord
     {
         std::vector<ModuleObject> objects;
-        bool overrides = false;                             // McmWantHook / McmOverride* called while it registered
         std::vector<ModuleLegacyScript> legacy;
         std::vector<ModuleReplacedObject> replaced;
     };
@@ -300,6 +300,71 @@ namespace
         TScript* const script = ScriptRegistry<TScript>::GetScriptById(id);
         return script && ModuleHookSkipped(id, where) ? nullptr : script;
     }
+
+    std::string OwnerModuleOfScriptObject(void const* script)
+    {
+        if (!script)
+            return {};
+        for (auto const& module : g_moduleRecords)
+            for (auto const& object : module.second.objects)
+                if (object.object == script)
+                    return module.first;
+        return {};
+    }
+
+    bool RunCustomDatabaseTableHooksOfModule(char const* moduleName, ModuleRecord const& record)
+    {
+        try
+        {
+            ScriptRegistry<WorldScript>::ForEachEnabledHook(WORLDHOOK_ON_LOAD_CUSTOM_DATABASE_TABLE, [&](WorldScript* script)
+            {
+                for (auto const& object : record.objects)
+                    if (object.object == script)
+                    {
+                        script->OnLoadCustomDatabaseTable();
+                        break;
+                    }
+            });
+            return true;
+        }
+        catch (std::exception const& e)
+        {
+            sLog.Out(LOG_BASIC, LOG_LVL_ERROR, "Module %s: OnLoadCustomDatabaseTable threw %s; load rolled back.", moduleName, e.what());
+            return false;
+        }
+        catch (...)
+        {
+            sLog.Out(LOG_BASIC, LOG_LVL_ERROR, "Module %s: OnLoadCustomDatabaseTable threw an exception; load rolled back.", moduleName);
+            return false;
+        }
+    }
+}
+
+namespace mcm_swap
+{
+    void RunWorldCustomDatabaseTableHooks()
+    {
+        ScriptRegistry<WorldScript>::ForEachEnabledHook(WORLDHOOK_ON_LOAD_CUSTOM_DATABASE_TABLE, [](WorldScript* script)
+        {
+            std::string const owner = OwnerModuleOfScriptObject(script);
+            if (!owner.empty())
+                sScriptMgr.BeginModuleScope(owner.c_str());
+            struct Guard { bool active; ~Guard() { if (active) sScriptMgr.EndModuleScope(); } } guard{ !owner.empty() };
+            script->OnLoadCustomDatabaseTable();
+        });
+    }
+
+    void RunWorldStartupHooks()
+    {
+        ScriptRegistry<WorldScript>::ForEachEnabledHook(WORLDHOOK_ON_STARTUP, [](WorldScript* script)
+        {
+            std::string const owner = OwnerModuleOfScriptObject(script);
+            if (!owner.empty())
+                sScriptMgr.BeginModuleScope(owner.c_str());
+            struct Guard { bool active; ~Guard() { if (active) sScriptMgr.EndModuleScope(); } } guard{ !owner.empty() };
+            script->OnStartup();
+        });
+    }
 }
 
 void McmNoteModuleScriptObject(void* script, bool named, bool (*op)(void*, std::set<uint32>&, bool, bool))
@@ -310,8 +375,14 @@ void McmNoteModuleScriptObject(void* script, bool named, bool (*op)(void*, std::
 
 void McmNoteModuleOverride()
 {
-    if (g_moduleScope)
-        g_moduleScope->overrides = true;
+    if (!g_moduleScope)
+        return;
+    for (auto const& module : g_moduleRecords)
+        if (&module.second == g_moduleScope)
+        {
+            mcm_swap::NoteLegacyModuleOverride(module.first.c_str());
+            break;
+        }
 }
 
 bool McmNoteReplacedScriptObject(void* script, void* replacer, void* (*restore)(void*, std::vector<uint32> const&, std::vector<uint16> const&),
@@ -359,12 +430,15 @@ void ScriptMgr::SetModuleSwapper(ModuleOpenFunction open, ModuleCloseFunction cl
 
 void ScriptMgr::BeginModuleScope(char const* moduleName)
 {
-    g_moduleScope = &g_moduleRecords[LowerName(moduleName)];
+    std::string const key = LowerName(moduleName);
+    g_moduleScope = &g_moduleRecords[key];
+    mcm_swap::SetExtensionModuleScope(key.c_str());
 }
 
 void ScriptMgr::EndModuleScope()
 {
     g_moduleScope = nullptr;
+    mcm_swap::SetExtensionModuleScope(nullptr);
 }
 
 bool ScriptMgr::LoadModuleWhileRunning(char const* moduleName, uint32& replacedScripts, uint32& newCreatureAIs)
@@ -385,18 +459,26 @@ bool ScriptMgr::LoadModuleWhileRunning(char const* moduleName, uint32& replacedS
 
     g_swapped = true;
     BeginModuleScope(moduleName);
-    bool const opened = g_moduleOpen(moduleName);
+    bool const libraryOpened = g_moduleOpen(moduleName);
+    bool opened = libraryOpened;
     if (opened)
+    {
         AddScriptObjectRegistriesAfterDatabaseLoad();
+        if (!RunCustomDatabaseTableHooksOfModule(moduleName, g_moduleRecords[key]) || mcm_swap::HasRejectedRuntimeExtension(key.c_str()))
+            opened = false;
+    }
     EndModuleScope();
 
     ModuleRecord& record = g_moduleRecords[key];
     if (!opened)
     {
-        // what a half-registered module left is taken out again
+        // what a half-registered module left is taken out again, and the host retires its library entry so a later load retries from disk
+        mcm_swap::UnregisterModuleExtensions(key.c_str());
         RemoveModuleScripts(record);
         g_moduleRecords.erase(key);
         RebuildIdOwners();
+        if (libraryOpened && g_moduleClose && !g_moduleClose(moduleName))
+            sLog.Out(LOG_BASIC, LOG_LVL_ERROR, "Module %s: the rejected load could not be retired (see the line above): its library entry stays, a restart is needed to load it again.", moduleName);
         return false;
     }
 
@@ -421,11 +503,8 @@ bool ScriptMgr::UnloadModuleWhileRunning(char const* moduleName, uint32& removed
         refusal = "has no script registered -- not loaded, or unloaded already";
         return false;
     }
-    if (itr->second.overrides)
-    {
-        refusal = "cannot be unloaded: it wired hooks or overrides into the core (McmWantHook / McmOverride*), which only a restart takes out";
+    if (!mcm_swap::CanUnregisterModuleExtensions(itr->first.c_str(), refusal))
         return false;
-    }
     if (g_moduleClose && !g_moduleClose(moduleName))
     {
         refusal = "cannot be unloaded: the server log says why (it registers more than scripts, which only a restart takes out, or it was built before the swap existed)";
@@ -433,6 +512,7 @@ bool ScriptMgr::UnloadModuleWhileRunning(char const* moduleName, uint32& removed
     }
 
     g_swapped = true;
+    mcm_swap::UnregisterModuleExtensions(itr->first.c_str());
     for (uint32 id : ModuleScriptIds(itr->second))
         g_moduleIdsEver.insert(id);
     std::set<uint32> const ids = RemoveModuleScripts(itr->second);
