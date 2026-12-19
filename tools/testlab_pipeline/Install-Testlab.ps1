@@ -2177,6 +2177,8 @@ function Invoke-WorldPipeline {
         Invoke-MySql -Context $Context -Database $work.Target -InputFile $file.FullName | Out-Null
         Write-Host ("  package follow-up {0}" -f $file.Name)
     }
+    # conditions that rows of the converted world name and the world lacks (they reached the world another way than the package); idempotent
+    Invoke-MySql -Context $Context -Database $work.Target -InputFile (Join-Path $Context.DbRepoDir "sql\overlay\97_dangling_conditions.sql") | Out-Null
     # creature_template.health_multiplier: DOUBLE column + the float32 whose core product is exactly Tortoise's maximum health
     # (a FLOAT column dumps with 6 digits). After the last creature_template writer, before carry_src; the reference is the staged source.
     Invoke-DbTool -Context $Context -Tool "health_multiplier.py" -ToolArgs @("apply", "--db", $work.Target, "--ref-db", $work.SrcLive) -LogName "health-multiplier.log" | Out-Null
