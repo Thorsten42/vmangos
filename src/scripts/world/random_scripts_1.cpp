@@ -2260,6 +2260,7 @@ enum HighElfStartingZone
     QUEST_SLAKING_THEIR_THIRST = 80205,
     QUEST_BURNT_WHEELS = 80206,
     NPC_CUSTOM_OBJECTIVE_ITEM_SCRAPPING = 80206,
+    NPC_HIGH_ELF_REFUGEE = 80209,
     NPC_ALISHA_SUNBLADE = 80210,
     NPC_CUSTOM_OBJECTIVE_SUNBLADE_RENUNION = 80211,
     QUEST_SUNBLADE_RENUNION = 80208,
@@ -2453,9 +2454,22 @@ bool GOHello_go_shadowforge_cage(Player* pPlayer, GameObject* pGo)
             gAI->SetData(ID_GOBJECT_SHADOWFORGECAGE_RESET, 1);
         }
 
+        // No Mercy For The Wicked (41906) counts the opened cage itself.
+        pPlayer->CastedCreatureOrGO(pGo->GetEntry(), pGo->GetObjectGuid(), 0);
+
         CreatureInfo const* cInfo = sObjectMgr.GetCreatureTemplate(NPC_CUSTOM_OBJECTIVE_ITEM_SCRAPPING);
         if (cInfo != nullptr)
             pPlayer->KilledMonster(cInfo, ObjectGuid());
+
+        // The refugee held in the cage steps out and is gone; its spawn is back when the cage closes.
+        if (Creature* refugee = pGo->FindNearestCreature(NPC_HIGH_ELF_REFUGEE, 5.0F))
+        {
+            if (!refugee->HasCreatureState(CSTATE_DESPAWNING))
+            {
+                refugee->GetMotionMaster()->MovePoint(0, -5884.42F, -4131.83F, 388.64F, MOVE_WALK_MODE);
+                refugee->DespawnOrUnsummon(10 * IN_MILLISECONDS, 15);
+            }
+        }
 
         Creature* Alisha = pPlayer->FindNearestCreature(NPC_ALISHA_SUNBLADE, 5.0F);
 
