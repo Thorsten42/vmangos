@@ -26,6 +26,7 @@
 #include "CreatureGroups.h"
 #include "TemporarySummon.h"
 #include "Totem.h"
+#include "Mcm/McmLab.h"
 #include "GridNotifiers.h"
 #include "GridNotifiersImpl.h"
 #include "CellImpl.h"
@@ -232,6 +233,8 @@ bool ChatHandler::HandleNpcAIInfoCommand(char* /*args*/)
         TempSummonType despawnType = static_cast<TemporarySummon*>(pTarget)->GetDespawnType();
         PSendSysMessage("Despawn Type: %s (%u)", TempSummonTypeToString(despawnType), despawnType);
     }
+    if (McmLabScale() != 1.0f)
+        PSendSysMessage("Lab timer scale: %.2f", McmLabScale());
     targetAi->GetAIInformation(*this);
 
     return true;
