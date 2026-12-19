@@ -337,6 +337,10 @@ class ChatHandler
         bool HandleEscortCreateCommand(char *args);
         bool HandleEscortShowWpCommand(char *args);
         bool HandleEscortHideWpCommand(char *args);
+        // Runtime module swap (console only)
+        bool HandleModuleLoadCommand(char* args);
+        bool HandleModuleUnloadCommand(char* args);
+        bool HandleAIReinitCommand(char* args);
         // World Gestion
         bool HandleWorldUpdateCommand(char *args);
         bool HandleWorldTestCommand(char *args);

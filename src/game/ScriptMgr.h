@@ -403,6 +403,20 @@ class ScriptMgr
         void SetScriptLoader(ScriptLoaderCallbackType scriptLoaderCallback) { m_scriptLoaderCallback = scriptLoaderCallback; }
         void SetModulesLoader(ModulesLoaderCallbackType modulesLoaderCallback) { m_modulesLoaderCallback = modulesLoaderCallback; }
 
+        // Runtime module swap (console `module load` / `module unload`). The host (mangosd) supplies the two library steps:
+        // open the library and run its AddModulesScripts, and forget it. The scripts a module registers while its name is the
+        // registering scope are recorded, so they can be taken out again.
+        typedef bool(*ModuleOpenFunction)(char const* moduleName);
+        typedef bool(*ModuleCloseFunction)(char const* moduleName);
+        void SetModuleSwapper(ModuleOpenFunction open, ModuleCloseFunction close);
+        // names the module whose scripts register until EndModuleScope; the host brackets AddModulesScripts with these
+        void BeginModuleScope(char const* moduleName);
+        void EndModuleScope();
+        // false: not loaded (the log says why). replacedScripts = scripts that took the id of a script that was there.
+        bool LoadModuleWhileRunning(char const* moduleName, uint32& replacedScripts, uint32& newCreatureAIs);
+        // false: the module has no script registered (not loaded, or unloaded already) or cannot be unloaded
+        bool UnloadModuleWhileRunning(char const* moduleName, uint32& removedScripts, uint32& newCreatureAIs, std::string& refusal);
+
         void LoadScriptTexts();
         void LoadScriptTextsCustom();
         void LoadScriptWaypoints();
@@ -519,6 +533,16 @@ class ScriptMgr
 
 extern MCM_CORE_API int num_sc_scripts;
 
+// A script object registered while a module is the registering scope is recorded with a function that takes it out again
+// (adds the ids it holds to `ids`; with remove also takes it out of the registry and the hooks and deletes it; false if it is not there any more).
+MCM_CORE_API void McmNoteModuleScriptObject(void* script, bool (*op)(void* script, std::set<uint32>& ids, bool remove));
+// A script object that a registering module takes the name over from (a core script, or another module's): it is kept, not deleted,
+// and put back when the module goes. False when no module is registering: the caller deletes it as before.
+MCM_CORE_API bool McmNoteReplacedScriptObject(void* script, void (*restore)(void* script, std::vector<uint32> const& ids, std::vector<uint16> const& hooks),
+                                              std::vector<uint32> const& ids, std::vector<uint16> const& hooks);
+// A script object the registry deletes itself (not assigned in the database, replaced): no record of a module keeps its address.
+MCM_CORE_API void McmForgetModuleScriptObject(void* script);
+
 // Script objects of the module system (AzerothCore-style hooks):
 // a script registers itself on construction, for the hooks it lists.
 
@@ -574,6 +598,7 @@ class ScriptRegistry
                 return;
 
             InitEnabledHooksIfNeeded(script->GetTotalAvailableHooks());
+            McmNoteModuleScriptObject(script, &ScriptRegistry<TScript>::ScriptOfModule);
 
             if (script->IsAfterDatabaseLoad())
             {
@@ -605,6 +630,7 @@ class ScriptRegistry
                     if (!scriptId)
                     {
                         sLog.Out(LOG_BASIC, LOG_LVL_ERROR, "Script named %s is not assigned in the database.", script->GetName().c_str());
+                        McmForgetModuleScriptObject(script);
                         delete script;
                         scriptData.first = nullptr;
                         continue;
@@ -612,7 +638,24 @@ class ScriptRegistry
 
                     TScript* oldScript = GetScriptByName(script->GetName());
                     if (oldScript)
-                        RemoveScript(oldScript);
+                    {
+                        // Out of the lists; a module registering keeps it to give back when the module goes, else it is deleted.
+                        std::vector<uint32> oldIds;
+                        std::vector<uint16> oldHooks;
+                        for (auto const& scriptPair : ScriptPointerList)
+                            if (scriptPair.second == oldScript)
+                                oldIds.push_back(scriptPair.first);
+                        for (size_t hook = 0; hook < EnabledHooks.size(); ++hook)
+                            if (std::find(EnabledHooks[hook].begin(), EnabledHooks[hook].end(), oldScript) != EnabledHooks[hook].end())
+                                oldHooks.push_back(uint16(hook));
+                        if (McmNoteReplacedScriptObject(oldScript, &ScriptRegistry<TScript>::RestoreReplaced, oldIds, oldHooks))
+                            DetachScript(oldScript);
+                        else
+                        {
+                            McmForgetModuleScriptObject(oldScript);
+                            RemoveScript(oldScript);
+                        }
+                    }
 
                     AddLoadedScript(script, scriptId, std::move(scriptData.second));
                     scriptData.first = nullptr;
@@ -760,6 +803,71 @@ class ScriptRegistry
 
                 EnabledHooks[hook].push_back(script);
             }
+        }
+
+        // a module's script: the ids it holds (only the ids of a database-bound script are script names; the key of any other is a counter);
+        // with remove it is taken out of the lists and hooks. It is not deleted: an AI or an instance made from it may still run its code.
+        static bool ScriptOfModule(void* object, std::set<uint32>& ids, bool remove)
+        {
+            TScript* const script = static_cast<TScript*>(object);
+            bool const named = script->IsDatabaseBound();
+            bool found = false;
+            for (auto itr = ScriptPointerList.begin(); itr != ScriptPointerList.end();)
+            {
+                if (itr->second == script)
+                {
+                    if (named && itr->first)
+                        ids.insert(itr->first);
+                    found = true;
+                    if (remove)
+                    {
+                        --num_sc_scripts;
+                        itr = ScriptPointerList.erase(itr);
+                        continue;
+                    }
+                }
+                ++itr;
+            }
+            for (auto& pending : AfterDatabaseLoadScripts)
+                if (pending.first == script)
+                {
+                    found = true;
+                    if (remove)
+                        pending.first = nullptr;
+                }
+            if (remove)
+                for (std::vector<TScript*>& hookScripts : EnabledHooks)
+                    hookScripts.erase(std::remove(hookScripts.begin(), hookScripts.end(), script), hookScripts.end());
+            return found;
+        }
+
+        // a script a module replaced comes back where it was, unless something else holds the name now
+        static void RestoreReplaced(void* object, std::vector<uint32> const& ids, std::vector<uint16> const& hooks)
+        {
+            TScript* const script = static_cast<TScript*>(object);
+            for (uint32 id : ids)
+                if (!ScriptPointerList.count(id))
+                {
+                    ScriptPointerList[id] = script;
+                    ++num_sc_scripts;
+                }
+            for (uint16 hook : hooks)
+                if (hook < EnabledHooks.size() && std::find(EnabledHooks[hook].begin(), EnabledHooks[hook].end(), script) == EnabledHooks[hook].end())
+                    EnabledHooks[hook].push_back(script);
+        }
+
+        // out of the lists and hooks, kept alive
+        static void DetachScript(TScript* script)
+        {
+            for (auto itr = ScriptPointerList.begin(); itr != ScriptPointerList.end();)
+            {
+                if (itr->second == script)
+                    itr = ScriptPointerList.erase(itr);
+                else
+                    ++itr;
+            }
+            for (std::vector<TScript*>& hookScripts : EnabledHooks)
+                hookScripts.erase(std::remove(hookScripts.begin(), hookScripts.end(), script), hookScripts.end());
         }
 
         static void RemoveScript(TScript* script)

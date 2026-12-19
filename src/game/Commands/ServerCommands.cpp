@@ -1967,3 +1967,68 @@ bool ChatHandler::HandleListMapsCommand(char* /*args*/)
 
     return true;
 }
+
+bool ChatHandler::HandleModuleLoadCommand(char* args)
+{
+    char* moduleName = ExtractQuotedOrLiteralArg(&args);
+    if (!moduleName)
+        return false;
+
+    uint32 replacedScripts = 0;
+    uint32 newCreatureAIs = 0;
+    if (!sScriptMgr.LoadModuleWhileRunning(moduleName, replacedScripts, newCreatureAIs))
+    {
+        PSendSysMessage("Module %s was not loaded -- the server log says why.", moduleName);
+        SetSentErrorMessage(true);
+        return false;
+    }
+
+    PSendSysMessage("Module %s loaded: %u scripts replaced, %u creatures given a new AI. "
+                    "An instance made before keeps its instance script until it is made again.",
+                    moduleName, replacedScripts, newCreatureAIs);
+    return true;
+}
+
+bool ChatHandler::HandleModuleUnloadCommand(char* args)
+{
+    char* moduleName = ExtractQuotedOrLiteralArg(&args);
+    if (!moduleName)
+        return false;
+
+    uint32 removedScripts = 0;
+    uint32 newCreatureAIs = 0;
+    std::string refusal;
+    if (!sScriptMgr.UnloadModuleWhileRunning(moduleName, removedScripts, newCreatureAIs, refusal))
+    {
+        PSendSysMessage("Module %s %s.", moduleName, refusal.c_str());
+        SetSentErrorMessage(true);
+        return false;
+    }
+
+    PSendSysMessage("Module %s unloaded: %u scripts removed, %u creatures given the core's AI. "
+                    "Its file is free to be replaced; an instance made before keeps its instance script until it is made again.",
+                    moduleName, removedScripts, newCreatureAIs);
+    return true;
+}
+
+// `ai reinit <entry> [<entry> ...]`: the creatures of these entries standing in any map are given a new AI, after
+// `reload creature_ai_events`, so they take the rules just reloaded. A creature's EventAI copies its rules when it is made,
+// and a respawn does not make it again.
+bool ChatHandler::HandleAIReinitCommand(char* args)
+{
+    std::set<uint32> entries;
+    uint32 entry = 0;
+    while (ExtractUInt32(&args, entry))
+        entries.insert(entry);
+    if (entries.empty())
+        return false;
+
+    uint32 newCreatureAIs = 0;
+    uint32 leftAlone = 0;
+    for (auto const& map : sMapMgr.Maps())
+        newCreatureAIs += map.second->ReinitializeCreatureAIsOfEntries(entries, leftAlone);
+
+    PSendSysMessage("%u creatures of %u entries given a new AI; %u left as they are (not EventAI, a pet or an escort).",
+                    newCreatureAIs, uint32(entries.size()), leftAlone);
+    return true;
+}

@@ -56,6 +56,7 @@
 #include "AuraRemovalMgr.h"
 #include "world/world_event_wareffort.h"
 #include "CreatureGroups.h"
+#include "CreatureEventAI.h"
 #include "Geometry.h"
 #include "ScriptObjects.h"
 #include "Mcm/McmExtensions.h"
@@ -4373,6 +4374,54 @@ void Map::RemoveCorpses(bool unload)
 
         iter = m_corpseToRemove.erase(iter);
     }
+}
+
+template <typename Which>
+uint32 Map::ReinitializeCreatureAIsWhere(Which which)
+{
+    std::vector<Creature*> creatures;
+    {
+        std::shared_lock<nonstd::shared_mutex> lock(m_objectsStore_lock);
+        m_objectsStore.for_each<Creature>([&](Creature* creature)
+        {
+            if (creature && which(creature))
+                creatures.push_back(creature);
+        });
+    }
+
+    // Now if its AI is not running, else at its next update (Creature::AIM_Initialize). A new AI resets the motion master:
+    // a creature in a fight keeps its victim and threat, and is sent after its victim again, else it would stand still in combat.
+    for (Creature* creature : creatures)
+    {
+        Unit* victim = creature->IsInCombat() ? creature->GetVictim() : nullptr;
+        if (creature->AIM_Initialize() && victim && creature->IsAlive())
+            creature->GetMotionMaster()->MoveChase(victim);
+    }
+
+    return uint32(creatures.size());
+}
+
+uint32 Map::ReinitializeCreatureAIs(std::set<uint32> const& scriptIds)
+{
+    return ReinitializeCreatureAIsWhere([&](Creature* creature) { return scriptIds.count(creature->GetScriptId()) != 0; });
+}
+
+uint32 Map::ReinitializeCreatureAIsOfEntries(std::set<uint32> const& entries, uint32& leftAlone)
+{
+    // Only a creature whose AI is EventAI takes the rules reloaded. One of a C++ script, a pet or an escort is left as it is:
+    // a new AI would lose its script's state and its escort, and give it nothing the reload changed.
+    return ReinitializeCreatureAIsWhere([&](Creature* creature)
+    {
+        if (!entries.count(creature->GetEntry()))
+            return false;
+        bool const eventAI = dynamic_cast<CreatureEventAI*>(creature->AI()) != nullptr;
+        if (!eventAI || creature->IsPet() || creature->IsEscortable())
+        {
+            ++leftAlone;
+            return false;
+        }
+        return true;
+    });
 }
 
 /**

@@ -35,6 +35,10 @@
 #include "CreatureGroups.h"
 #include "InstanceData.h"
 #include "ServerTrace.h"
+#include "MapManager.h"
+#include "Mcm/McmStore.h"
+#include <cctype>
+#include <unordered_map>
 
 typedef std::vector<Script*> ScriptVector;
 int num_sc_scripts;
@@ -90,6 +94,267 @@ namespace
             ScriptRegistry<SpellScriptLoader>::GetScriptById(id) || ScriptRegistry<AreaTriggerScript>::GetScriptById(id) ||
             ScriptRegistry<InstanceMapScript>::GetScriptById(id) || ScriptRegistry<GameEventScript>::GetScriptById(id);
     }
+}
+
+// ---- runtime module swap ---------------------------------------------------------------------------------------------------
+namespace
+{
+    typedef bool (*ModuleObjectOp)(void*, std::set<uint32>&, bool);
+    typedef void (*ModuleRestoreFn)(void*, std::vector<uint32> const&, std::vector<uint16> const&);
+
+    struct ModuleLegacyScript { uint32 id; Script* script; Script* previous; };
+    struct ModuleReplacedObject { void* object; ModuleRestoreFn restore; std::vector<uint32> ids; std::vector<uint16> hooks; };
+    struct ModuleRecord
+    {
+        std::vector<std::pair<void*, ModuleObjectOp>> objects;
+        std::vector<ModuleLegacyScript> legacy;
+        std::vector<ModuleReplacedObject> replaced;
+    };
+    // keyed by the lower-case name: a file name is not case-sensitive on Windows
+    std::map<std::string, ModuleRecord> g_moduleRecords;
+    ModuleRecord* g_moduleScope = nullptr;
+    ScriptMgr::ModuleOpenFunction g_moduleOpen = nullptr;
+    ScriptMgr::ModuleCloseFunction g_moduleClose = nullptr;
+    // Script objects of a module that went: never deleted (an AI or an instance made from them may still run their code),
+    // so their address is never reused; a record that would put one back skips it.
+    std::set<void const*> g_unregistered;
+    // the module that owns a script id now (database-bound objects and legacy scripts); rebuilt after every load and unload
+    std::unordered_map<uint32, std::string> g_idOwner;
+    char const* const kInstanceMaker = "mcm.instance_maker";
+
+    std::string LowerName(char const* name)
+    {
+        std::string key = name;
+        for (char& c : key)
+            c = char(std::tolower(static_cast<unsigned char>(c)));
+        return key;
+    }
+
+    // the ids a module's scripts hold now
+    std::set<uint32> ModuleScriptIds(ModuleRecord const& record)
+    {
+        std::set<uint32> ids;
+        for (auto const& object : record.objects)
+            object.second(object.first, ids, false);
+        // a legacy script counts while it is the one standing at its id: the newest registration owns the name
+        for (ModuleLegacyScript const& legacy : record.legacy)
+            if (legacy.id < m_scripts.size() && m_scripts[legacy.id] == legacy.script)
+                ids.insert(legacy.id);
+        return ids;
+    }
+
+    void RebuildIdOwners()
+    {
+        g_idOwner.clear();
+        for (auto const& module : g_moduleRecords)
+            for (uint32 id : ModuleScriptIds(module.second))
+                g_idOwner[id] = module.first;
+    }
+
+    // taken out: the objects of the registries, the legacy scripts (the one they replaced comes back); returns the ids they held.
+    // Nothing is deleted and nothing is dereferenced: the pointers are compared only.
+    std::set<uint32> RemoveModuleScripts(ModuleRecord& record)
+    {
+        std::set<uint32> ids;
+        for (auto const& object : record.objects)
+        {
+            object.second(object.first, ids, true);
+            g_unregistered.insert(object.first);
+        }
+        for (ModuleLegacyScript const& legacy : record.legacy)
+        {
+            ids.insert(legacy.id);
+            g_unregistered.insert(legacy.script);
+            if (legacy.id < m_scripts.size() && m_scripts[legacy.id] == legacy.script)
+            {
+                // the one it replaced, unless that one went too
+                m_scripts[legacy.id] = (legacy.previous && !g_unregistered.count(legacy.previous)) ? legacy.previous : nullptr;
+                --num_sc_scripts;
+            }
+            else
+            {
+                // another module took the id over from this one: that one now stands over what this one replaced
+                for (auto& module : g_moduleRecords)
+                    for (ModuleLegacyScript& other : module.second.legacy)
+                        if (other.id == legacy.id && other.previous == legacy.script)
+                            other.previous = legacy.previous;
+            }
+        }
+        for (ModuleReplacedObject const& replaced : record.replaced)
+            if (!g_unregistered.count(replaced.object))
+                replaced.restore(replaced.object, replaced.ids, replaced.hooks);
+        record.objects.clear();
+        record.legacy.clear();
+        record.replaced.clear();
+        return ids;
+    }
+
+    // An instance whose data was not made by the instance script it answers to now: made while its module was off (the rows
+    // store), or by an earlier build of the module. A hook of that module casting the data to its class would read and write
+    // past the end of another object. Only an instance script a module owns is judged.
+    bool InstanceDataStale(Map const* map)
+    {
+        if (g_idOwner.empty() || !map || !map->Instanceable() || !map->GetScriptId() || !g_idOwner.count(map->GetScriptId()))
+            return false;
+        uint32 const id = map->GetScriptId();
+        void const* current = nullptr;
+        if (id < m_scripts.size() && m_scripts[id] && m_scripts[id]->GetInstanceData)
+            current = m_scripts[id];
+        else
+            current = ScriptRegistry<InstanceMapScript>::GetScriptById(id);
+        return McmMapDataFind(map, kInstanceMaker) != current;
+    }
+
+    // the hook of script `id` acts as absent when it is a module's, the map is an instance of the same module and that instance's
+    // data was not made by it: the core's own handling (the rows) runs until the instance is made again
+    bool ModuleHookSkipped(uint32 id, WorldObject const* where)
+    {
+        if (g_idOwner.empty() || !where)
+            return false;
+        auto const own = g_idOwner.find(id);
+        if (own == g_idOwner.end())
+            return false;
+        Map const* const map = where->FindMap();
+        if (!map || !InstanceDataStale(map))
+            return false;
+        auto const inst = g_idOwner.find(map->GetScriptId());
+        return inst != g_idOwner.end() && inst->second == own->second;
+    }
+
+    uint32 ReinitializeCreatureAIsOfScripts(std::set<uint32> const& ids)
+    {
+        uint32 count = 0;
+        if (ids.empty())
+            return count;
+        for (auto const& map : sMapMgr.Maps())
+            if (!InstanceDataStale(map.second))             // its creatures keep their AI: a new one would cast another object's data
+                count += map.second->ReinitializeCreatureAIs(ids);
+        return count;
+    }
+
+    // the legacy script of a creature or object for a hook, none when the module hook is skipped there
+    Script* ScriptFor(uint32 id, WorldObject const* where)
+    {
+        Script* const script = id < m_scripts.size() ? m_scripts[id] : nullptr;
+        return script && ModuleHookSkipped(id, where) ? nullptr : script;
+    }
+
+    template<class TScript>
+    TScript* ScriptObjectFor(uint32 id, WorldObject const* where)
+    {
+        TScript* const script = ScriptRegistry<TScript>::GetScriptById(id);
+        return script && ModuleHookSkipped(id, where) ? nullptr : script;
+    }
+}
+
+void McmNoteModuleScriptObject(void* script, bool (*op)(void*, std::set<uint32>&, bool))
+{
+    if (g_moduleScope && script)
+        g_moduleScope->objects.emplace_back(script, op);
+}
+
+bool McmNoteReplacedScriptObject(void* script, void (*restore)(void*, std::vector<uint32> const&, std::vector<uint16> const&),
+                                 std::vector<uint32> const& ids, std::vector<uint16> const& hooks)
+{
+    if (!g_moduleScope || !script)
+        return false;
+    g_moduleScope->replaced.push_back({ script, restore, ids, hooks });
+    return true;
+}
+
+void McmForgetModuleScriptObject(void* script)
+{
+    for (auto& module : g_moduleRecords)
+    {
+        auto& objects = module.second.objects;
+        objects.erase(std::remove_if(objects.begin(), objects.end(), [&](std::pair<void*, ModuleObjectOp> const& o) { return o.first == script; }), objects.end());
+        auto& replaced = module.second.replaced;
+        replaced.erase(std::remove_if(replaced.begin(), replaced.end(), [&](ModuleReplacedObject const& r) { return r.object == script; }), replaced.end());
+    }
+}
+
+void ScriptMgr::SetModuleSwapper(ModuleOpenFunction open, ModuleCloseFunction close)
+{
+    g_moduleOpen = open;
+    g_moduleClose = close;
+}
+
+void ScriptMgr::BeginModuleScope(char const* moduleName)
+{
+    g_moduleScope = &g_moduleRecords[LowerName(moduleName)];
+}
+
+void ScriptMgr::EndModuleScope()
+{
+    g_moduleScope = nullptr;
+}
+
+bool ScriptMgr::LoadModuleWhileRunning(char const* moduleName, uint32& replacedScripts, uint32& newCreatureAIs)
+{
+    replacedScripts = 0;
+    newCreatureAIs = 0;
+    if (!g_moduleOpen)
+    {
+        sLog.Out(LOG_BASIC, LOG_LVL_ERROR, "Module %s: this server has no dynamic modules to swap.", moduleName);
+        return false;
+    }
+    std::string const key = LowerName(moduleName);
+    if (g_moduleRecords.count(key))
+    {
+        sLog.Out(LOG_BASIC, LOG_LVL_ERROR, "Module %s is loaded already: unload it first.", moduleName);
+        return false;
+    }
+
+    BeginModuleScope(moduleName);
+    bool const opened = g_moduleOpen(moduleName);
+    if (opened)
+        AddScriptObjectRegistriesAfterDatabaseLoad();
+    EndModuleScope();
+
+    ModuleRecord& record = g_moduleRecords[key];
+    if (!opened)
+    {
+        // what a half-registered module left is taken out again
+        RemoveModuleScripts(record);
+        g_moduleRecords.erase(key);
+        RebuildIdOwners();
+        return false;
+    }
+
+    RebuildIdOwners();
+    std::set<uint32> const ids = ModuleScriptIds(record);
+    for (ModuleLegacyScript const& legacy : record.legacy)
+        if (legacy.previous)
+            ++replacedScripts;
+    replacedScripts += uint32(record.replaced.size());
+    newCreatureAIs = ReinitializeCreatureAIsOfScripts(ids);
+    sLog.Out(LOG_BASIC, LOG_LVL_MINIMAL, "Module %s loaded while running: %u script ids, %u creatures given a new AI.", moduleName, uint32(ids.size()), newCreatureAIs);
+    return true;
+}
+
+bool ScriptMgr::UnloadModuleWhileRunning(char const* moduleName, uint32& removedScripts, uint32& newCreatureAIs, std::string& refusal)
+{
+    removedScripts = 0;
+    newCreatureAIs = 0;
+    auto const itr = g_moduleRecords.find(LowerName(moduleName));
+    if (itr == g_moduleRecords.end())
+    {
+        refusal = "has no script registered -- not loaded, or unloaded already";
+        return false;
+    }
+    if (g_moduleClose && !g_moduleClose(moduleName))
+    {
+        refusal = "cannot be unloaded: the server log says why (it registers more than scripts, which only a restart takes out, or it was built before the swap existed)";
+        return false;
+    }
+
+    std::set<uint32> const ids = RemoveModuleScripts(itr->second);
+    g_moduleRecords.erase(itr);
+    RebuildIdOwners();
+    removedScripts = uint32(ids.size());
+    newCreatureAIs = ReinitializeCreatureAIsOfScripts(ids);
+    sLog.Out(LOG_BASIC, LOG_LVL_MINIMAL, "Module %s unloaded while running: %u script ids removed, %u creatures given the core's AI.", moduleName, removedScripts, newCreatureAIs);
+    return true;
 }
 
 ScriptMgr::ScriptMgr()
@@ -1900,11 +2165,11 @@ uint32 ScriptMgr::GetEventIdScriptId(uint32 eventId) const
 
 CreatureAI* ScriptMgr::GetCreatureAI(Creature* pCreature)
 {
-    Script* pTempScript = m_scripts[pCreature->GetScriptId()];
+    Script* pTempScript = ScriptFor(pCreature->GetScriptId(), pCreature);
 
     if (!pTempScript || !pTempScript->GetAI)
     {
-        if (CreatureScript* script = ScriptRegistry<CreatureScript>::GetScriptById(pCreature->GetScriptId()))
+        if (CreatureScript* script = ScriptObjectFor<CreatureScript>(pCreature->GetScriptId(), pCreature))
             if (CreatureAI* ai = script->GetAI(pCreature))
                 return ai;
 
@@ -1923,11 +2188,11 @@ CreatureAI* ScriptMgr::GetCreatureAI(Creature* pCreature)
 
 GameObjectAI* ScriptMgr::GetGameObjectAI(GameObject* pGobj)
 {
-    Script* pTempScript = m_scripts[pGobj->GetGOInfo()->ScriptId];
+    Script* pTempScript = ScriptFor(pGobj->GetGOInfo()->ScriptId, pGobj);
 
     if (!pTempScript || !pTempScript->GOGetAI)
     {
-        if (GameObjectScript* script = ScriptRegistry<GameObjectScript>::GetScriptById(pGobj->GetGOInfo()->ScriptId))
+        if (GameObjectScript* script = ScriptObjectFor<GameObjectScript>(pGobj->GetGOInfo()->ScriptId, pGobj))
             if (GameObjectAI* ai = script->GetAI(pGobj))
                 return ai;
 
@@ -1948,15 +2213,24 @@ InstanceData* ScriptMgr::CreateInstanceData(Map* pMap)
 {
     Script* pTempScript = m_scripts[pMap->GetScriptId()];
 
+    // who made this instance's data is kept: the instance data of another build of a module (or of none) must not be cast by it
     if (!pTempScript || !pTempScript->GetInstanceData)
     {
         if (InstanceMapScript* script = ScriptRegistry<InstanceMapScript>::GetScriptById(pMap->GetScriptId()))
-            return script->GetInstanceData(pMap);
+        {
+            InstanceData* const data = script->GetInstanceData(pMap);
+            if (data)
+                McmMapDataPut(pMap, kInstanceMaker, script, nullptr);
+            return data;
+        }
 
         return nullptr;
     }
 
-    return pTempScript->GetInstanceData(pMap);
+    InstanceData* const data = pTempScript->GetInstanceData(pMap);
+    if (data)
+        McmMapDataPut(pMap, kInstanceMaker, pTempScript, nullptr);
+    return data;
 }
 
 SpellScript* ScriptMgr::GetSpellScript(SpellEntry const* pSpell)
@@ -1999,7 +2273,7 @@ bool ScriptMgr::OnAddonMessage(Player* from, std::string const& msg)
 
 bool ScriptMgr::OnGossipHello(Player* pPlayer, Creature* pCreature)
 {
-    Script* pTempScript = m_scripts[pCreature->GetScriptId()];
+    Script* pTempScript = ScriptFor(pCreature->GetScriptId(), pCreature);
 
     if (pTempScript && pTempScript->pGossipHello)
     {
@@ -2008,7 +2282,7 @@ bool ScriptMgr::OnGossipHello(Player* pPlayer, Creature* pCreature)
             return true;
     }
 
-    if (CreatureScript* script = ScriptRegistry<CreatureScript>::GetScriptById(pCreature->GetScriptId()))
+    if (CreatureScript* script = ScriptObjectFor<CreatureScript>(pCreature->GetScriptId(), pCreature))
     {
         pPlayer->PlayerTalkClass->ClearMenus();
         if (script->OnGossipHello(pPlayer, pCreature))
@@ -2023,7 +2297,7 @@ bool ScriptMgr::OnGossipHello(Player* pPlayer, Creature* pCreature)
 
 bool ScriptMgr::OnGossipHello(Player* pPlayer, GameObject* pGameObject)
 {
-    Script* pTempScript = m_scripts[pGameObject->GetGOInfo()->ScriptId];
+    Script* pTempScript = ScriptFor(pGameObject->GetGOInfo()->ScriptId, pGameObject);
 
     if (pTempScript && pTempScript->pGOGossipHello)
     {
@@ -2032,7 +2306,7 @@ bool ScriptMgr::OnGossipHello(Player* pPlayer, GameObject* pGameObject)
             return true;
     }
 
-    if (GameObjectScript* script = ScriptRegistry<GameObjectScript>::GetScriptById(pGameObject->GetGOInfo()->ScriptId))
+    if (GameObjectScript* script = ScriptObjectFor<GameObjectScript>(pGameObject->GetGOInfo()->ScriptId, pGameObject))
     {
         pPlayer->PlayerTalkClass->ClearMenus();
         if (script->OnGossipHello(pPlayer, pGameObject))
@@ -2049,7 +2323,7 @@ bool ScriptMgr::OnGossipSelect(Player* pPlayer, Creature* pCreature, uint32 send
 {
     sLog.Out(LOG_BASIC, LOG_LVL_DEBUG, "Gossip selection%s, sender: %d, action: %d", code ? " with code" : "", sender, action);
 
-    Script* pTempScript = m_scripts[pCreature->GetScriptId()];
+    Script* pTempScript = ScriptFor(pCreature->GetScriptId(), pCreature);
 
     if (code)
     {
@@ -2060,7 +2334,7 @@ bool ScriptMgr::OnGossipSelect(Player* pPlayer, Creature* pCreature, uint32 send
                 return true;
         }
 
-        if (CreatureScript* script = ScriptRegistry<CreatureScript>::GetScriptById(pCreature->GetScriptId()))
+        if (CreatureScript* script = ScriptObjectFor<CreatureScript>(pCreature->GetScriptId(), pCreature))
         {
             pPlayer->PlayerTalkClass->ClearMenus();
             return script->OnGossipSelectCode(pPlayer, pCreature, sender, action, code);
@@ -2075,7 +2349,7 @@ bool ScriptMgr::OnGossipSelect(Player* pPlayer, Creature* pCreature, uint32 send
                 return true;
         }
 
-        if (CreatureScript* script = ScriptRegistry<CreatureScript>::GetScriptById(pCreature->GetScriptId()))
+        if (CreatureScript* script = ScriptObjectFor<CreatureScript>(pCreature->GetScriptId(), pCreature))
         {
             pPlayer->PlayerTalkClass->ClearMenus();
             return script->OnGossipSelect(pPlayer, pCreature, sender, action);
@@ -2089,7 +2363,7 @@ bool ScriptMgr::OnGossipSelect(Player* pPlayer, GameObject* pGameObject, uint32 
 {
     sLog.Out(LOG_BASIC, LOG_LVL_DEBUG, "Gossip selection%s, sender: %d, action: %d", code ? " with code" : "", sender, action);
 
-    Script* pTempScript = m_scripts[pGameObject->GetGOInfo()->ScriptId];
+    Script* pTempScript = ScriptFor(pGameObject->GetGOInfo()->ScriptId, pGameObject);
 
     if (code)
     {
@@ -2100,7 +2374,7 @@ bool ScriptMgr::OnGossipSelect(Player* pPlayer, GameObject* pGameObject, uint32 
                 return true;
         }
 
-        if (GameObjectScript* script = ScriptRegistry<GameObjectScript>::GetScriptById(pGameObject->GetGOInfo()->ScriptId))
+        if (GameObjectScript* script = ScriptObjectFor<GameObjectScript>(pGameObject->GetGOInfo()->ScriptId, pGameObject))
         {
             pPlayer->PlayerTalkClass->ClearMenus();
             return script->OnGossipSelectCode(pPlayer, pGameObject, sender, action, code);
@@ -2115,7 +2389,7 @@ bool ScriptMgr::OnGossipSelect(Player* pPlayer, GameObject* pGameObject, uint32 
                 return true;
         }
 
-        if (GameObjectScript* script = ScriptRegistry<GameObjectScript>::GetScriptById(pGameObject->GetGOInfo()->ScriptId))
+        if (GameObjectScript* script = ScriptObjectFor<GameObjectScript>(pGameObject->GetGOInfo()->ScriptId, pGameObject))
         {
             pPlayer->PlayerTalkClass->ClearMenus();
             return script->OnGossipSelect(pPlayer, pGameObject, sender, action);
@@ -2130,7 +2404,7 @@ bool ScriptMgr::OnGossipSelect(Player* pPlayer, GameObject* pGameObject, uint32 
 
 bool ScriptMgr::OnQuestAccept(Player* pPlayer, Creature* pCreature, Quest const* pQuest)
 {
-    Script* pTempScript = m_scripts[pCreature->GetScriptId()];
+    Script* pTempScript = ScriptFor(pCreature->GetScriptId(), pCreature);
 
     if (pTempScript && pTempScript->pQuestAcceptNPC)
     {
@@ -2139,7 +2413,7 @@ bool ScriptMgr::OnQuestAccept(Player* pPlayer, Creature* pCreature, Quest const*
             return true;
     }
 
-    if (CreatureScript* script = ScriptRegistry<CreatureScript>::GetScriptById(pCreature->GetScriptId()))
+    if (CreatureScript* script = ScriptObjectFor<CreatureScript>(pCreature->GetScriptId(), pCreature))
     {
         pPlayer->PlayerTalkClass->ClearMenus();
         return script->OnQuestAccept(pPlayer, pCreature, pQuest);
@@ -2150,7 +2424,7 @@ bool ScriptMgr::OnQuestAccept(Player* pPlayer, Creature* pCreature, Quest const*
 
 bool ScriptMgr::OnQuestAccept(Player* pPlayer, GameObject* pGameObject, Quest const* pQuest)
 {
-    Script* pTempScript = m_scripts[pGameObject->GetGOInfo()->ScriptId];
+    Script* pTempScript = ScriptFor(pGameObject->GetGOInfo()->ScriptId, pGameObject);
 
     if (pTempScript && pTempScript->pGOQuestAccept)
     {
@@ -2159,7 +2433,7 @@ bool ScriptMgr::OnQuestAccept(Player* pPlayer, GameObject* pGameObject, Quest co
             return true;
     }
 
-    if (GameObjectScript* script = ScriptRegistry<GameObjectScript>::GetScriptById(pGameObject->GetGOInfo()->ScriptId))
+    if (GameObjectScript* script = ScriptObjectFor<GameObjectScript>(pGameObject->GetGOInfo()->ScriptId, pGameObject))
     {
         pPlayer->PlayerTalkClass->ClearMenus();
         return script->OnQuestAccept(pPlayer, pGameObject, pQuest);
@@ -2170,7 +2444,7 @@ bool ScriptMgr::OnQuestAccept(Player* pPlayer, GameObject* pGameObject, Quest co
 
 bool ScriptMgr::OnQuestRewarded(Player* pPlayer, Creature* pCreature, Quest const* pQuest)
 {
-    Script* pTempScript = m_scripts[pCreature->GetScriptId()];
+    Script* pTempScript = ScriptFor(pCreature->GetScriptId(), pCreature);
 
     if (pTempScript && pTempScript->pQuestRewardedNPC)
     {
@@ -2179,7 +2453,7 @@ bool ScriptMgr::OnQuestRewarded(Player* pPlayer, Creature* pCreature, Quest cons
             return true;
     }
 
-    if (CreatureScript* script = ScriptRegistry<CreatureScript>::GetScriptById(pCreature->GetScriptId()))
+    if (CreatureScript* script = ScriptObjectFor<CreatureScript>(pCreature->GetScriptId(), pCreature))
     {
         pPlayer->PlayerTalkClass->ClearMenus();
         return script->OnQuestReward(pPlayer, pCreature, pQuest, 0);
@@ -2190,7 +2464,7 @@ bool ScriptMgr::OnQuestRewarded(Player* pPlayer, Creature* pCreature, Quest cons
 
 bool ScriptMgr::OnQuestRewarded(Player* pPlayer, GameObject* pGameObject, Quest const* pQuest)
 {
-    Script* pTempScript = m_scripts[pGameObject->GetGOInfo()->ScriptId];
+    Script* pTempScript = ScriptFor(pGameObject->GetGOInfo()->ScriptId, pGameObject);
 
     if (pTempScript && pTempScript->pQuestRewardedGO)
     {
@@ -2199,7 +2473,7 @@ bool ScriptMgr::OnQuestRewarded(Player* pPlayer, GameObject* pGameObject, Quest 
             return true;
     }
 
-    if (GameObjectScript* script = ScriptRegistry<GameObjectScript>::GetScriptById(pGameObject->GetGOInfo()->ScriptId))
+    if (GameObjectScript* script = ScriptObjectFor<GameObjectScript>(pGameObject->GetGOInfo()->ScriptId, pGameObject))
     {
         pPlayer->PlayerTalkClass->ClearMenus();
         return script->OnQuestReward(pPlayer, pGameObject, pQuest, 0);
@@ -2210,7 +2484,7 @@ bool ScriptMgr::OnQuestRewarded(Player* pPlayer, GameObject* pGameObject, Quest 
 
 uint32 ScriptMgr::GetDialogStatus(Player* pPlayer, Creature* pCreature)
 {
-    Script* pTempScript = m_scripts[pCreature->GetScriptId()];
+    Script* pTempScript = ScriptFor(pCreature->GetScriptId(), pCreature);
 
     if (pTempScript && pTempScript->pNPCDialogStatus)
     {
@@ -2218,7 +2492,7 @@ uint32 ScriptMgr::GetDialogStatus(Player* pPlayer, Creature* pCreature)
         return pTempScript->pNPCDialogStatus(pPlayer, pCreature);
     }
 
-    if (CreatureScript* script = ScriptRegistry<CreatureScript>::GetScriptById(pCreature->GetScriptId()))
+    if (CreatureScript* script = ScriptObjectFor<CreatureScript>(pCreature->GetScriptId(), pCreature))
     {
         pPlayer->PlayerTalkClass->ClearMenus();
         return script->GetDialogStatus(pPlayer, pCreature);
@@ -2229,7 +2503,7 @@ uint32 ScriptMgr::GetDialogStatus(Player* pPlayer, Creature* pCreature)
 
 uint32 ScriptMgr::GetDialogStatus(Player* pPlayer, GameObject* pGameObject)
 {
-    Script* pTempScript = m_scripts[pGameObject->GetGOInfo()->ScriptId];
+    Script* pTempScript = ScriptFor(pGameObject->GetGOInfo()->ScriptId, pGameObject);
 
     if (pTempScript && pTempScript->pGODialogStatus)
     {
@@ -2237,7 +2511,7 @@ uint32 ScriptMgr::GetDialogStatus(Player* pPlayer, GameObject* pGameObject)
         return pTempScript->pGODialogStatus(pPlayer, pGameObject);
     }
 
-    if (GameObjectScript* script = ScriptRegistry<GameObjectScript>::GetScriptById(pGameObject->GetGOInfo()->ScriptId))
+    if (GameObjectScript* script = ScriptObjectFor<GameObjectScript>(pGameObject->GetGOInfo()->ScriptId, pGameObject))
     {
         pPlayer->PlayerTalkClass->ClearMenus();
         return script->GetDialogStatus(pPlayer, pGameObject);
@@ -2282,12 +2556,12 @@ bool ScriptMgr::OnItemUseSpell(Player* pPlayer, Item* pItem, SpellCastTargets co
 
 bool ScriptMgr::OnGameObjectOpen(Player* pPlayer, GameObject* pGameObject)
 {
-    Script* pTempScript = m_scripts[pGameObject->GetGOInfo()->ScriptId];
+    Script* pTempScript = ScriptFor(pGameObject->GetGOInfo()->ScriptId, pGameObject);
 
     if (pTempScript && pTempScript->pGOOpen && pTempScript->pGOOpen(pPlayer, pGameObject))
         return true;
 
-    if (GameObjectScript* script = ScriptRegistry<GameObjectScript>::GetScriptById(pGameObject->GetGOInfo()->ScriptId))
+    if (GameObjectScript* script = ScriptObjectFor<GameObjectScript>(pGameObject->GetGOInfo()->ScriptId, pGameObject))
         return script->OnGossipHello(pPlayer, pGameObject);
 
     return false;
@@ -2295,7 +2569,7 @@ bool ScriptMgr::OnGameObjectOpen(Player* pPlayer, GameObject* pGameObject)
 
 bool ScriptMgr::OnGameObjectUse(Player* pPlayer, GameObject* pGameObject)
 {
-    Script* pTempScript = m_scripts[pGameObject->GetGOInfo()->ScriptId];
+    Script* pTempScript = ScriptFor(pGameObject->GetGOInfo()->ScriptId, pGameObject);
 
     if (pTempScript && pTempScript->pGOHello)
     {
@@ -2304,7 +2578,7 @@ bool ScriptMgr::OnGameObjectUse(Player* pPlayer, GameObject* pGameObject)
             return true;
     }
 
-    if (GameObjectScript* script = ScriptRegistry<GameObjectScript>::GetScriptById(pGameObject->GetGOInfo()->ScriptId))
+    if (GameObjectScript* script = ScriptObjectFor<GameObjectScript>(pGameObject->GetGOInfo()->ScriptId, pGameObject))
     {
         pPlayer->PlayerTalkClass->ClearMenus();
         return script->OnGossipHello(pPlayer, pGameObject);
@@ -2349,7 +2623,7 @@ bool ScriptMgr::OnProcessEvent(uint32 eventId, Object* pSource, Object* pTarget,
 
 bool ScriptMgr::OnEffectDummy(WorldObject* pCaster, uint32 spellId, SpellEffectIndex effIndex, Creature* pTarget)
 {
-    Script* pTempScript = m_scripts[pTarget->GetScriptId()];
+    Script* pTempScript = ScriptFor(pTarget->GetScriptId(), pTarget);
 
     if (!pTempScript || !pTempScript->pEffectDummyCreature)
         return false;
@@ -2359,7 +2633,7 @@ bool ScriptMgr::OnEffectDummy(WorldObject* pCaster, uint32 spellId, SpellEffectI
 
 bool ScriptMgr::OnEffectDummy(WorldObject* pCaster, uint32 spellId, SpellEffectIndex effIndex, GameObject* pTarget)
 {
-    Script* pTempScript = m_scripts[pTarget->GetGOInfo()->ScriptId];
+    Script* pTempScript = ScriptFor(pTarget->GetGOInfo()->ScriptId, pTarget);
 
     if (!pTempScript || !pTempScript->pEffectDummyGameObj)
         return false;
@@ -2417,6 +2691,7 @@ void ScriptMgr::Initialize()
     if (m_modulesLoaderCallback)
         m_modulesLoaderCallback();
     AddScriptObjectRegistriesAfterDatabaseLoad();
+    RebuildIdOwners();
 
     // Check existance scripts for all registered by core script names
     for (uint32 i = 1; i < GetScriptIdsCount(); ++i)
@@ -3093,6 +3368,8 @@ void Script::RegisterSelf(bool bReportError)
 {
     if (uint32 id = sScriptMgr.GetScriptId(Name.c_str()))
     {
+        if (g_moduleScope)
+            g_moduleScope->legacy.push_back({ id, this, m_scripts[id] });
         m_scripts[id] = this;
         ++num_sc_scripts;
     }

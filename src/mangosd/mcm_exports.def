@@ -822,6 +822,7 @@ EXPORTS
     ?BanAccount@World@@QEAA?AW4BanReturn@@W4BanMode@@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@I11@Z
     ?BanAccount@World@@QEAAXIIV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AEBV23@@Z
     ?BankItem@Player@@QEAAPEAVItem@@AEBV?$vector@UItemPosCount@@V?$allocator@UItemPosCount@@@std@@@std@@PEAV2@_N@Z
+    ?BeginModuleScope@ScriptMgr@@QEAAXPEBD@Z
     ?BeginTransaction@Database@@QEAA_NI@Z
     ?BgQueueTypeId@BattleGroundMgr@@SA?AW4BattleGroundQueueTypeId@@W4BattleGroundTypeId@@@Z
     ?BgTemplateId@BattleGroundMgr@@SA?AW4BattleGroundTypeId@@W4BattleGroundQueueTypeId@@@Z
@@ -1504,6 +1505,7 @@ EXPORTS
     ?EnableMoveInLosEvent@Creature@@QEAAXXZ
     ?EndBattleGround@BattleGround@@UEAAXW4Team@@@Z
     ?EndEvent@ScriptedEvent@@QEAAX_N@Z
+    ?EndModuleScope@ScriptMgr@@QEAAXXZ
     ?EndNow@BattleGround@@IEAAXXZ
     ?EndRoll@Group@@QEAAXPEAULoot@@@Z
     ?EnergizeBySpell@SpellCaster@@QEAAXPEAVUnit@@IIW4Powers@@@Z
@@ -2996,6 +2998,7 @@ EXPORTS
     ?HaltDelayThread@Database@@UEAAXXZ
     ?HandleAHBotReloadCommand@ChatHandler@@IEAA_NPEAD@Z
     ?HandleAHBotUpdateCommand@ChatHandler@@IEAA_NPEAD@Z
+    ?HandleAIReinitCommand@ChatHandler@@IEAA_NPEAD@Z
     ?HandleAcceptTradeOpcode@WorldSession@@QEAAXAEBVAcceptTrade@Trade@WorldPackets@@@Z
     ?HandleAccountCharactersCommand@ChatHandler@@IEAA_NPEAD@Z
     ?HandleAccountClearDataCommand@ChatHandler@@IEAA_NPEAD@Z
@@ -3727,6 +3730,8 @@ EXPORTS
     ?HandleModifySwimCommand@ChatHandler@@IEAA_NPEAD@Z
     ?HandleModifyTalentCommand@ChatHandler@@IEAA_NPEAD@Z
     ?HandleModifyXpRateCommand@ChatHandler@@IEAA_NPEAD@Z
+    ?HandleModuleLoadCommand@ChatHandler@@IEAA_NPEAD@Z
+    ?HandleModuleUnloadCommand@ChatHandler@@IEAA_NPEAD@Z
     ?HandleMountCommand@ChatHandler@@IEAA_NPEAD@Z
     ?HandleMountSpecialAnimOpcode@WorldSession@@QEAAXAEBVNullClientPacket@@@Z
     ?HandleMoveKnockBackAck@WorldSession@@QEAAXAEBVMoveKnockBackAck@Movement@WorldPackets@@@Z
@@ -4564,6 +4569,7 @@ EXPORTS
     ?IsEquipmentPos@Player@@SA_NEE@Z
     ?IsEquipmentPos@Player@@SA_NG@Z
     ?IsEquipped@Item@@QEBA_NXZ
+    ?IsEscortable@Creature@@QEBA_NXZ
     ?IsEvadeBecauseTargetNotReachable@Creature@@QEBA_NXZ
     ?IsExclusive@Aura@@QEBA_NXZ
     ?IsExistingAreaTriggerId@ObjectMgr@@QEBA_NI@Z
@@ -5059,6 +5065,7 @@ EXPORTS
     ?LoadMemberFromDB@Group@@QEAA_NIE_N@Z
     ?LoadMembersFromDB@Guild@@QEAA_NAEBV?$unique_ptr@VQueryResult@@U?$default_delete@VQueryResult@@@std@@@std@@@Z
     ?LoadModuleStrings@ObjectMgr@@QEAA_NXZ
+    ?LoadModuleWhileRunning@ScriptMgr@@QEAA_NPEBDAEAI1@Z
     ?LoadModulesConfigs@Config@@QEAA_NXZ
     ?LoadNPCText@ObjectMgr@@QEAAXXZ
     ?LoadNpcGossips@ObjectMgr@@QEAAXXZ
@@ -5227,6 +5234,7 @@ EXPORTS
     ?McmConditionTargetRequirement@@YAEH@Z
     ?McmConditionValid@@YA_NAEBVConditionEntry@@@Z
     ?McmCreatureKillXp@@YAIPEBVUnit@@PEBVCreature@@_NI@Z
+    ?McmForgetModuleScriptObject@@YAXPEAX@Z
     ?McmGetPatchName@@YAPEBDI@Z
     ?McmGetWorldHooks@@YAPEBUMcmWorldHooks@@XZ
     ?McmHasCapability@@YA_NPEBD@Z
@@ -5243,6 +5251,8 @@ EXPORTS
     ?McmMapDataErase@@YAXPEAVMap@@PEBD@Z
     ?McmMapDataFind@@YAPEAXPEBVMap@@PEBD@Z
     ?McmMapDataPut@@YAXPEAVMap@@PEBDPEAXP6AX2@Z@Z
+    ?McmNoteModuleScriptObject@@YAXPEAXP6A_N0AEAV?$set@IU?$less@I@std@@V?$allocator@I@2@@std@@_N@Z@Z
+    ?McmNoteReplacedScriptObject@@YA_NPEAXP6AX0AEBV?$vector@IV?$allocator@I@std@@@std@@AEBV?$vector@GV?$allocator@G@std@@@2@@Z12@Z
     ?McmObjectDataErase@@YAXPEAVWorldObject@@PEBD@Z
     ?McmObjectDataFind@@YAPEAXPEBVWorldObject@@PEBD@Z
     ?McmObjectDataPut@@YAXPEAVWorldObject@@PEBDPEAXP6AX2@Z@Z
@@ -5652,6 +5662,8 @@ EXPORTS
     ?RegisterBattleGroundType@BattleGroundMgr@@SA_NW4BattleGroundTypeId@@IW4BattleGroundQueueTypeId@@W4HolidayIds@@@Z
     ?RegisterSelf@Script@@QEAAX_N@Z
     ?RegisterZone@ZoneScript@@IEAAXI@Z
+    ?ReinitializeCreatureAIs@Map@@QEAAIAEBV?$set@IU?$less@I@std@@V?$allocator@I@2@@std@@@Z
+    ?ReinitializeCreatureAIsOfEntries@Map@@QEAAIAEBV?$set@IU?$less@I@std@@V?$allocator@I@2@@std@@AEAI@Z
     ?RejectMovementPacketsFor@WorldSession@@QEAAXI@Z
     ?Reload@Config@@QEAA_NXZ
     ?Relocate@WorldObject@@QEAAXMMM@Z
@@ -6663,6 +6675,7 @@ EXPORTS
     ?SetModerator@Channel@@QEAAXVObjectGuid@@PEBD@Z
     ?SetModifier@Aura@@QEAAXW4AuraType@@MIH@Z
     ?SetModifierValue@Unit@@QEAAXW4UnitMods@@W4UnitModifierType@@M@Z
+    ?SetModuleSwapper@ScriptMgr@@QEAAXP6A_NPEBD@Z1@Z
     ?SetMoney@MailDraft@@QEAAAEAV1@I@Z
     ?SetMoney@Player@@QEAAXI@Z
     ?SetMotd@World@@QEAAXAEBV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@Z
@@ -7048,6 +7061,7 @@ EXPORTS
     ?UnloadAll@TerrainManager@@QEAAXXZ
     ?UnloadGrid@Map@@QEAA_NAEBI0_N@Z
     ?UnloadIfEmpty@MapPersistentState@@IEAA_NXZ
+    ?UnloadModuleWhileRunning@ScriptMgr@@QEAA_NPEBDAEAI1AEAV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@Z
     ?UnloadTerrain@TerrainManager@@QEAAXI@Z
     ?Unmount@Player@@UEAA?AW4UnitDismountResult@@_N@Z
     ?Unmount@Unit@@UEAA?AW4UnitDismountResult@@_N@Z

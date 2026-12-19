@@ -8,14 +8,18 @@
 #include "abi_layout.h"
 #include "McmAbi.h"
 #include "revision.h"
+#include "ScriptMgr.h"
 
 #if defined(_WIN32)
 #include <windows.h>
 #else
 #include <dlfcn.h>
+#include <dirent.h>
+#include <unistd.h>
 #endif
 
 #include <algorithm>
+#include <cctype>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
@@ -24,6 +28,8 @@
 #include <cstring>
 #include <string>
 #include <vector>
+#include <set>
+#include <map>
 
 #ifndef MCM_ENABLED_MODULES
 #define MCM_ENABLED_MODULES ""
@@ -59,6 +65,30 @@ namespace
         std::string name;
         ModuleScriptLoaderFunction addScripts;
         bool scriptsAdded;
+        // runtime swap: the file the library was opened from (a copy, so that the module file itself is never held open and can
+        // be replaced), whether it registers extensions (sealed after start-up: only a restart takes them out), and whether it
+        // was unloaded (its library stays loaded: live objects hold code in it)
+        std::string openedFrom;
+        bool hasExtensions;
+        bool retired;
+    };
+
+    // true while `module load` runs: the scope of the registering module is the caller's
+    bool g_runtimeLoad = false;
+
+    struct ModuleScope
+    {
+        explicit ModuleScope(std::string const& name) : active(!g_runtimeLoad)
+        {
+            if (active)
+                sScriptMgr.BeginModuleScope(name.c_str());
+        }
+        ~ModuleScope()
+        {
+            if (active)
+                sScriptMgr.EndModuleScope();
+        }
+        bool active;
     };
 
     std::vector<LoadedModule>& LoadedModules()
@@ -176,12 +206,23 @@ namespace
         }
     }
 
+    // the MCM API minor each module file was built against, by lower-case module name (set by the gate)
+    std::map<std::string, unsigned>& BuiltMinors() { static std::map<std::string, unsigned> m; return m; }
+
+    std::string LowerCase(std::string value)
+    {
+        for (char& c : value)
+            c = char(std::tolower(static_cast<unsigned char>(c)));
+        return value;
+    }
+
     // bytes = what the file's identity section held. Returns false with the reason in why.
     bool GateFromFile(std::string const& moduleName, McmModuleInfo const* info, std::size_t bytes, std::string& why)
     {
         McmGateVerdict const v = McmGateDecide(info, bytes, moduleName.c_str(), CoreIdentity());
         if (v.code == MCM_GATE_OK)
         {
+            BuiltMinors()[LowerCase(moduleName)] = info->api_minor_built;
             if (std::strlen(info->module_version))
                 sLog.Out(LOG_BASIC, LOG_LVL_MINIMAL, "MCM module %s: version %s, API %u.%u.", moduleName.c_str(), info->module_version, (unsigned)info->api_major, (unsigned)info->api_minor_built);
             return true;
@@ -409,14 +450,107 @@ namespace
     }
 #endif
 
+    // A module name becomes part of a file name: letters, digits, '_', '-', '.' only, and no ".."
+    bool ValidModuleName(std::string const& name)
+    {
+        if (name.empty() || name.find("..") != std::string::npos)
+            return false;
+        for (char c : name)
+            if (!(std::isalnum(static_cast<unsigned char>(c)) || c == '_' || c == '-' || c == '.'))
+                return false;
+        return true;
+    }
+
+    // A library is opened from a copy of its file, never from the file itself: a loaded library cannot be replaced on Windows,
+    // and a second dlopen of the same path returns the old library on Linux. The copy sits in the same directory, so what the
+    // library imports is found the same way. Returns "" when the copy cannot be made.
+    std::string MakeSwapCopy(std::string const& modulePath)
+    {
+        static unsigned counter = 0;
+        std::string::size_type const dot = modulePath.find_last_of('.');
+        std::string::size_type const slash = modulePath.find_last_of("\\/");
+        if (dot == std::string::npos || (slash != std::string::npos && dot < slash))
+            return std::string();
+#if defined(_WIN32)
+        unsigned long const pid = GetCurrentProcessId();
+#else
+        unsigned long const pid = static_cast<unsigned long>(getpid());
+#endif
+        std::string const copy = modulePath.substr(0, dot) + ".swap" + std::to_string(pid) + "_" + std::to_string(++counter) + modulePath.substr(dot);
+#if defined(_WIN32)
+        if (!CopyFileA(modulePath.c_str(), copy.c_str(), FALSE))
+            return std::string();
+#else
+        std::ifstream in(modulePath, std::ios::binary);
+        std::ofstream out(copy, std::ios::binary | std::ios::trunc);
+        if (!in || !out)
+            return std::string();
+        out << in.rdbuf();
+        out.close();
+        if (!out)
+            return std::string();
+#endif
+        return copy;
+    }
+
+    void RemoveFile(std::string const& path)
+    {
+#if defined(_WIN32)
+        DeleteFileA(path.c_str());
+#else
+        unlink(path.c_str());
+#endif
+    }
+
+    // At start-up the copies an earlier run left behind are removed (a copy a running process still holds stays: the removal fails).
+    void RemoveStaleSwapCopies()
+    {
+        static bool done = false;
+        if (done)
+            return;
+        done = true;
+        auto const stale = [](std::string const& file) { return file.find(".swap") != std::string::npos && file.size() > std::strlen(SharedLibraryExtension()) &&
+            file.compare(file.size() - std::strlen(SharedLibraryExtension()), std::string::npos, SharedLibraryExtension()) == 0; };
+        for (std::string const& directory : GetModuleSearchDirectories())
+        {
+#if defined(_WIN32)
+            WIN32_FIND_DATAA found;
+            HANDLE const find = FindFirstFileA((directory + "/*.swap*").c_str(), &found);
+            if (find == INVALID_HANDLE_VALUE)
+                continue;
+            do
+            {
+                if (stale(found.cFileName))
+                    DeleteFileA((directory + "/" + found.cFileName).c_str());
+            } while (FindNextFileA(find, &found));
+            FindClose(find);
+#else
+            if (DIR* const dir = opendir(directory.c_str()))
+            {
+                while (dirent* const entry = readdir(dir))
+                    if (stale(entry->d_name))
+                        unlink((directory + "/" + entry->d_name).c_str());
+                closedir(dir);
+            }
+#endif
+        }
+    }
+
     bool LoadDynamicModule(std::string const& moduleName, bool addScriptsNow)
     {
+        if (!ValidModuleName(moduleName))
+        {
+            sLog.Out(LOG_BASIC, LOG_LVL_ERROR, "MCM module name '%s' refused: letters, digits, '_', '-' and '.' only.", moduleName.c_str());
+            return false;
+        }
+
         for (LoadedModule& m : LoadedModules())
-            if (m.name == moduleName)
+            if (LowerCase(m.name) == LowerCase(moduleName) && !m.retired)
             {
                 if (addScriptsNow && !m.scriptsAdded)
                 {
                     m.scriptsAdded = true;
+                    ModuleScope scope(moduleName);
                     m.addScripts();
                     sLog.Out(LOG_BASIC, LOG_LVL_MINIMAL, "Loaded dynamic module %s from %s.", moduleName.c_str(), m.path.c_str());
                 }
@@ -425,6 +559,7 @@ namespace
 
         for (std::string const& modulePath : GetModuleCandidatePaths(moduleName))
         {
+            std::string openFrom = modulePath;
             {
                 std::string why;
 #ifdef _WIN32
@@ -434,32 +569,59 @@ namespace
                 if (!std::ifstream(modulePath, std::ios::binary))
                     continue;
 #endif
-                if (!PreLoadCheck(moduleName, modulePath, why))
+                // the gate judges the copy that is then opened, so the file cannot change between the two
+                std::string const copy = MakeSwapCopy(modulePath);
+                if (!copy.empty())
+                    openFrom = copy;
+                else
+                    sLog.Out(LOG_BASIC, LOG_LVL_ERROR, "MCM module %s: its file could not be copied; it is opened in place and cannot be replaced while the server runs.", moduleName.c_str());
+                if (!PreLoadCheck(moduleName, openFrom, why))
                 {
+                    if (!copy.empty())
+                        RemoveFile(copy);
                     sLog.Out(LOG_BASIC, LOG_LVL_ERROR, "MCM module %s: refused before loading (nothing of it ran): %s", moduleName.c_str(), why.c_str());
                     return false;
                 }
             }
-            ModuleHandle handle = OpenLibrary(modulePath.c_str());
+            ModuleHandle handle = OpenLibrary(openFrom.c_str());
             if (!handle)
+            {
+                if (openFrom != modulePath)
+                    RemoveFile(openFrom);
                 continue;
+            }
 
             ModuleScriptLoaderFunction addScripts = nullptr;
             if (!ValidateModule(moduleName, modulePath, handle, addScripts))
             {
                 CloseLibrary(handle);
+                if (openFrom != modulePath)
+                    RemoveFile(openFrom);
                 return false;
             }
 
             // MCM: an optional early entry registers the module's extensions (script commands, conditions, row translators, target types,
             // flags, loaders) before the world tables are read; AddModulesScripts follows later with the script objects.
-            if (ModuleScriptLoaderFunction const registerExtensions = reinterpret_cast<ModuleScriptLoaderFunction>(FindSymbol(handle, "McmRegisterExtensions")))
+            ModuleScriptLoaderFunction const registerExtensions = reinterpret_cast<ModuleScriptLoaderFunction>(FindSymbol(handle, "McmRegisterExtensions"));
+            if (registerExtensions && g_runtimeLoad)
+            {
+                // the registries are sealed once the world runs: this module needs a restart
+                sLog.Out(LOG_BASIC, LOG_LVL_ERROR, "MCM module %s registers extensions (script commands, conditions, translators...), which are taken only at start-up: it is not loaded while the server runs.", moduleName.c_str());
+                CloseLibrary(handle);
+                if (openFrom != modulePath)
+                    RemoveFile(openFrom);
+                return false;
+            }
+            if (registerExtensions)
                 registerExtensions();
-            LoadedModules().push_back({modulePath, handle, moduleName, addScripts, false});
+            LoadedModules().push_back({modulePath, handle, moduleName, addScripts, false, openFrom, registerExtensions != nullptr, false});
             if (addScriptsNow)
             {
                 LoadedModules().back().scriptsAdded = true;
-                addScripts();
+                {
+                    ModuleScope scope(moduleName);
+                    addScripts();
+                }
                 sLog.Out(LOG_BASIC, LOG_LVL_MINIMAL, "Loaded dynamic module %s from %s.", moduleName.c_str(), modulePath.c_str());
             }
             return true;
@@ -470,8 +632,50 @@ namespace
     }
 }
 
+namespace
+{
+    // `module load`: the module's file is read again (a replaced file is the new code), gated, copied, opened, its scripts registered
+    bool RuntimeOpenModule(char const* moduleName)
+    {
+        g_runtimeLoad = true;
+        bool const ok = LoadDynamicModule(moduleName, true);
+        g_runtimeLoad = false;
+        return ok;
+    }
+
+    // `module unload`: the library stays loaded (a live creature's AI or an instance's data holds code in it, a library cannot be
+    // freed under them), but its file is free: it was opened from a copy. A module with extensions is refused.
+    bool RuntimeCloseModule(char const* moduleName)
+    {
+        for (LoadedModule& m : LoadedModules())
+            if (LowerCase(m.name) == LowerCase(moduleName) && !m.retired)
+            {
+                if (m.hasExtensions)
+                {
+                    sLog.Out(LOG_BASIC, LOG_LVL_ERROR, "MCM module %s registers extensions (script commands, conditions, translators...): only a restart takes them out.", moduleName);
+                    return false;
+                }
+                // A module built before API 1.74 may have its script registration compiled in: the core cannot tell what it
+                // registered, so a second load would register everything twice.
+                auto const built = BuiltMinors().find(LowerCase(m.name));
+                if (built != BuiltMinors().end() && built->second < 74)
+                {
+                    sLog.Out(LOG_BASIC, LOG_LVL_ERROR, "MCM module %s was built for API 1.%u, before the runtime swap (1.74): rebuild it, then it can be unloaded.", moduleName, built->second);
+                    return false;
+                }
+                m.retired = true;
+                m.scriptsAdded = false;
+                sLog.Out(LOG_BASIC, LOG_LVL_MINIMAL, "MCM module %s unloaded; its library stays in memory until the server stops, its file %s can be replaced.", moduleName, m.path.c_str());
+                return true;
+            }
+        return true;                                        // not a dynamic module of this server: only its scripts go
+    }
+}
+
 void AddConfiguredModulesScripts()
 {
+    RemoveStaleSwapCopies();
+    sScriptMgr.SetModuleSwapper(&RuntimeOpenModule, &RuntimeCloseModule);
     sLog.Out(LOG_BASIC, LOG_LVL_MINIMAL, "%s", McmAbiLayout());
     AddModulesScripts();
 
@@ -497,6 +701,7 @@ void AddConfiguredModulesScripts()
 // McmRegisterExtensions entry; AddConfiguredModulesScripts later finishes them.
 void LoadExtensionModules()
 {
+    RemoveStaleSwapCopies();
     if (std::strstr(McmToolchainTag(), "-mt"))
         return;                                             // AddConfiguredModulesScripts reports it
     for (std::string const& moduleName : GetDynamicModuleNames())

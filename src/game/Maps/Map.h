@@ -537,6 +537,10 @@ class Map : public GridRefManager<NGridType>
         Player* GetPlayer(ObjectGuid guid);
         GameObject* GetGameObject(ObjectGuid const& guid) { return GetObject<GameObject>(guid); }
         Creature* GetCreature(ObjectGuid const& guid) { return GetObject<Creature>(guid); }
+        // Creatures of these script ids / entries are given a new AI (a module loaded or unloaded while the world runs; rules reloaded).
+        // A creature in a fight keeps its victim. Called between map updates, when no AI runs.
+        uint32 ReinitializeCreatureAIs(std::set<uint32> const& scriptIds);
+        uint32 ReinitializeCreatureAIsOfEntries(std::set<uint32> const& entries, uint32& leftAlone);
         Pet* GetPet(ObjectGuid const& guid) { return GetObject<Pet>(guid); }
         Creature* GetAnyTypeCreature(ObjectGuid guid);      // normal creature or pet
         GenericTransport* GetTransport(ObjectGuid guid);
@@ -704,6 +708,9 @@ class Map : public GridRefManager<NGridType>
 
         void RemoveCorpses(bool unload = false);
         void RemoveOldBones(uint32 const diff);
+
+        template <typename Which>
+        uint32 ReinitializeCreatureAIsWhere(Which which);
 
         std::unique_ptr<ThreadPool> m_objectThreads;
         std::unique_ptr<ThreadPool> m_motionThreads;
