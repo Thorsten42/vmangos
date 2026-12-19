@@ -13,12 +13,13 @@ namespace LabRoll
 {
     // .lab roll force: the next `uses` draws of exactly (lo, hi) made in `entry`'s scope return `value`
     // (clamped into the range when it fires). false when lo is above hi.
-    bool ForceRoll(uint32 entry, uint32 lo, uint32 hi, uint32 value, uint32 uses);
+    bool ForceRoll(uint32 entry, uint32 lo, uint32 hi, uint32 value, uint32 uses, uint64 key = 0);   // key: McmLabInstanceKey, 0 = every map
     // .lab pick force: the next `uses` random attack-target picks made in `entry`'s scope return the suitable
     // player with this name (case-insensitive).
-    bool ForcePick(uint32 entry, std::string const& playerName, uint32 uses);
+    bool ForcePick(uint32 entry, std::string const& playerName, uint32 uses, uint64 key = 0);
     // .lab roll clear: a row keyed by `entry` (entry 0 = every row of both tables)
-    void Clear(uint32 entry);
+    void Clear(uint32 entry, uint64 key = 0);   // the rows of one scope: key 0 = those that hold everywhere, a key = that instance's
+    void DropInstance(uint64 key);      // the instance is gone: its rows go with it
     // .lab roll list
     std::string List();
 

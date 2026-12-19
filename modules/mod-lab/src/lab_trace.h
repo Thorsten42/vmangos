@@ -121,8 +121,9 @@ namespace LabTrace
     // A table of (caster entry, spell, result word, tries left). CastFailTake is consulted before a cast attempt is decided: on a match it returns true and
     // the SpellCastResult of the refusal, the attempt is refused without a Spell being built, the try's `cast_try`
     // line carries the word and a `lab_castfail` line says it was forced. Words: out_of_range, too_close, no_los, no_power, state, in_progress, aura_present.
-    bool CastFailSet(uint32 entry, uint32 spell, std::string const& word, uint32 tries, std::string& err);     // tries 0 = until cleared
-    void CastFailClear();
+    bool CastFailSet(uint32 entry, uint32 spell, std::string const& word, uint32 tries, std::string& err, uint64 key = 0);     // key: McmLabInstanceKey, 0 = every map     // tries 0 = until cleared
+    void CastFailClear(uint64 key = 0);     // one scope's rows: key 0 = those that hold everywhere, a key = that instance's
+    void CastFailDropInstance(uint64 key);
     std::string CastFailList();
     bool CastFailTake(Creature* c, uint32 spell, bool ai, uint32& code);
 

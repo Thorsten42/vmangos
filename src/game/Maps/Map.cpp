@@ -72,6 +72,7 @@ Map::~Map()
 
     // the last lines of the trace are written by the units that UnloadAll removed; the file closes here, the sink forgets the map
     ServerTrace::OnMapDestroyed(this);
+    McmLabInstanceGone(this);                       // knobs scoped to this instance go with it
 
     if (!m_scriptSchedule.empty() || !m_scriptScheduleMs.empty())
         sScriptMgr.DecreaseScheduledScriptCount(m_scriptSchedule.size() + m_scriptScheduleMs.size());
@@ -2735,7 +2736,7 @@ uint64_t Map::ScriptKeyMs(ScriptInfo const& script, uint32 delay) const
 {
     uint64_t const nowMs = ScriptClockMs();
     uint32 const flags = script.raw.data[4];
-    delay = McmLabScaled(delay);                            // the lab scale (.debug timescale): 1.0 outside a lab
+    delay = McmLabScaledIn(this, delay);                    // the lab scale (.debug timescale; this instance's, else the global one): 1.0 outside a lab
     if (flags & SF_GENERAL_NEXT_UPDATE)
         return nowMs + std::max<uint32>(delay, 1);
     if (flags & SF_GENERAL_DELAY_FROM_PREVIOUS_UPDATE)
@@ -2772,10 +2773,10 @@ void Map::ScriptsStart(ScriptMapMap const& scripts, uint32 id, ObjectGuid source
         sa.targetGuid = targetGuid;
 
         sa.script = &iter->second;
-        if (iter->first && McmLabScale() != 1.0f && !(iter->second.raw.data[4] & SF_GENERAL_DELAY_MS))
+        if (iter->first && McmLabScaleFor(this) != 1.0f && !(iter->second.raw.data[4] & SF_GENERAL_DELAY_MS))
         {
             // a step in seconds under a lab scale is keyed in ms of its scaled length
-            m_scriptScheduleMs.insert(std::make_pair(ScriptClockMs() + McmLabScaled(iter->first * 1000u), sa));
+            m_scriptScheduleMs.insert(std::make_pair(ScriptClockMs() + McmLabScaledIn(this, iter->first * 1000u), sa));
             sScriptMgr.IncreaseScheduledScriptsCount();
             continue;
         }
@@ -2809,9 +2810,9 @@ void Map::ScriptCommandStart(ScriptInfo const& script, uint32 delay, ObjectGuid 
         sScriptMgr.IncreaseScheduledScriptsCount();
         return;
     }
-    if (delay && McmLabScale() != 1.0f)
+    if (delay && McmLabScaleFor(this) != 1.0f)
     {
-        m_scriptScheduleMs.insert(std::make_pair(ScriptClockMs() + McmLabScaled(delay * 1000u), sa));
+        m_scriptScheduleMs.insert(std::make_pair(ScriptClockMs() + McmLabScaledIn(this, delay * 1000u), sa));
         sScriptMgr.IncreaseScheduledScriptsCount();
         return;
     }
@@ -3140,7 +3141,7 @@ int Map::RunScriptStep(ScriptAction const& step, bool& playerGone)
 
     if (scriptResultOk)
     {
-        McmLabRollScope labScope(source && source->IsCreature() ? static_cast<Creature*>(source)->GetEntry() : 0);
+        McmLabRollScope labScope(source && source->IsCreature() ? static_cast<Creature*>(source)->GetEntry() : 0, this);
         // the command may remove its source or target, so the trace names them first
         ServerTrace::Ref traceWho, traceWhom;
         bool savedFailed = false;

@@ -219,7 +219,7 @@ struct aqsentinelAI : public ScriptedAI
     void GetOtherSentinels(Unit *who)
     {
         // the pick below is a urand draw: a forced roll (.lab roll force 15264 0 8 ...) matches only inside this entry's scope
-        McmLabRollScope labRollScope(m_creature->GetEntry());
+        McmLabRollScope labRollScope(m_creature->GetEntry(), m_creature->GetMap());
         std::vector<bool> chosenAbilities(9);
         selectAbility(pickAbilityRandom(chosenAbilities));
 

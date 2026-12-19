@@ -38,6 +38,7 @@
 #include "ServerTrace.h"
 #include "MapManager.h"
 #include "Mcm/McmStore.h"
+#include "Mcm/McmLab.h"
 #include <cctype>
 #include <unordered_map>
 
@@ -511,6 +512,8 @@ bool ScriptMgr::UnloadModuleWhileRunning(char const* moduleName, uint32& removed
         return false;
     }
 
+    if (LowerName(moduleName) == "mod-lab")
+        McmLabResetHooks();                                 // the roll, pick and instance-gone hooks pointed into it
     g_swapped = true;
     mcm_swap::UnregisterModuleExtensions(itr->first.c_str());
     for (uint32 id : ModuleScriptIds(itr->second))

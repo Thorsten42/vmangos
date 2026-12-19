@@ -27,7 +27,30 @@ Chat commands for a test world: a decision clock, a timer scale, forced random d
 | `.lab loot` | administrator | no | prints canbelooted, dynflags and recipient of the selected creature |
 | `.lab walk <x> <y> <z> [back_s]`, `stop` | administrator | no | the selected player (a bot) walks a real spline, optionally to and fro |
 
-Forced rows are kept in memory only; a restart clears them. On start-up the module installs its two hooks into the core and logs `[mod-lab] module loaded: .lab, .trace, .debug clock|timescale.` .
+## State commands for cards
+
+Opt-in GM commands that bring a character into a state no ordinary command reaches; each acts on the selected player, else on the GM's own character, and logs a `LABSTATE` line.
+
+| command | what it does |
+|---|---|
+| `.lab honor set <n>` | the spendable honor of mod-custom-merchant to exactly `n` (its own `.merchantcurrency` only adds); needs that module |
+| `.lab durability <percent>` | every equipped item to that percent of its maximum durability through `Player::DurabilityPointsLoss`; does nothing while the core's durability loss is off (the reply says so) |
+| `.lab refund <itemId>` | calls `Player::RemoveTransmogsToItem(itemId)`, which fires `MCM_HOOK_PLAYER_REMOVE_TRANSMOGS_TO_ITEM` at the modules, as a refund or buyback does |
+
+## Per instance (`here`)
+
+`.debug timescale set|clear`, `.lab roll force|clear`, `.lab pick force` and `.lab castfail ... | clear` take a trailing word `here`: the knob then holds only in the map instance the GM stands in (API 1.76, `McmLabInstanceKey`). Without `here` a knob is global as before, and nothing changes for a run that never says `here`. Rules:
+
+- An instance's own rows and scale win over the global ones (rows of the instance are tried first, then the global rows). The instance's rows and scale go with the instance when it is destroyed.
+- `clear` without `here` drops only the global rows, `clear here` only the rows of the GM's instance; another instance's rows stay.
+- The old-style `McmLabRollScope(entry)` constructor names no instance, so a `here` row never fires inside it; scopes made with `McmLabRollScope(entry, map)` do.
+- `here` on a continent scopes the whole continent, for every player on it.
+- An empty dungeon that unloads and is recreated under the same saved id is a new instance for the lab: its knob is gone, issue `here` again.
+- `.lab pick force <entry> <name> [here]`: a player whose name is `Here` is read as the word, not as the name.
+- The C++ boss timers of mod-naxxramas and mod-stratholme (`LabScale.h` in each module) still follow the global scale only; creature event AI, script delays, the script schedule and the mod-tortoise-db-scripts script commands follow the instance scale.
+- The core resets the lab hooks when `mod-lab` is unloaded while the server runs; loading it again installs them again.
+
+Forced rows are kept in memory only; a restart clears them. When the module loads it installs its hooks into the core and logs `[mod-lab] module loaded: .lab, .trace, .debug clock|timescale.` .
 
 ## What each seam reaches on this core
 

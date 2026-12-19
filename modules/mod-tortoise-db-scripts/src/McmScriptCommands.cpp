@@ -3452,7 +3452,7 @@ bool Map::ScriptCommand_SetEventTimer(TwScriptInfo const& script, WorldObject* s
 
     // the lab scale, as for the drawn timers; the time kept in a slot (ARM) was scaled when it was stored
     if (mode != SET_EVENT_TIMER_ARM)
-        ms = McmLabScaled(ms);
+        ms = McmLabScaledIn(this, ms);
     if (!pAI->SetEventTimer(script.setEventTimer.eventId, ms, ifDisarmed, raise))
     {
         sLog.Out(LOG_BASIC, LOG_LVL_ERROR, "SCRIPT_COMMAND_SET_EVENT_TIMER (script id %u) for creature %u, which has no timer event %u (EVENT_T_TIMER_IN_COMBAT, EVENT_T_TIMER_OOC or EVENT_T_TIMER_ALIVE), skipping.", script.id, pSource->GetEntry(), script.setEventTimer.eventId);

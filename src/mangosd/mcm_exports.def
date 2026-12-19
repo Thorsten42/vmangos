@@ -433,6 +433,7 @@ EXPORTS
     ??0MapManager@@AEAA@XZ
     ??0MapPersistentState@@IEAA@GI@Z
     ??0McmLabRollScope@@QEAA@I@Z
+    ??0McmLabRollScope@@QEAA@IPEBVMap@@@Z
     ??0MotionMaster@@QEAA@PEAVUnit@@@Z
     ??0MoveSplineInit@Movement@@QEAA@AEAVUnit@@PEBD@Z
     ??0MovementInfo@@QEAA@XZ
@@ -5238,16 +5239,27 @@ EXPORTS
     ?McmGetPatchName@@YAPEBDI@Z
     ?McmGetWorldHooks@@YAPEBUMcmWorldHooks@@XZ
     ?McmHasCapability@@YA_NPEBD@Z
+    ?McmLabClearScaleFor@@YA_N_K@Z
     ?McmLabClockOffset@@YAHXZ
+    ?McmLabInstanceGone@@YAXPEBVMap@@@Z
+    ?McmLabInstanceKey@@YA_KPEBVMap@@@Z
+    ?McmLabInstanceScales@@YA?AV?$vector@U?$pair@_KM@std@@V?$allocator@U?$pair@_KM@std@@@2@@std@@XZ
     ?McmLabLocalTime@@YA?AUtm@@_J@Z
+    ?McmLabResetHooks@@YAXXZ
     ?McmLabRollEntry@@YAIXZ
+    ?McmLabRollKey@@YA_KXZ
     ?McmLabScale@@YAMXZ
+    ?McmLabScaleFor@@YAMPEBVMap@@@Z
     ?McmLabScaled@@YAII@Z
     ?McmLabSetClockOffset@@YA_NH@Z
+    ?McmLabSetInstanceGoneHook@@YAXP6AX_K@Z@Z
+    ?McmLabSetPickHook2@@YAXP6APEAVUnit@@AEBV?$vector@PEAVUnit@@V?$allocator@PEAVUnit@@@std@@@std@@PEBVCreature@@@Z@Z
     ?McmLabSetPickHook@@YAXP6APEAVUnit@@AEBV?$vector@PEAVUnit@@V?$allocator@PEAVUnit@@@std@@@std@@@Z@Z
     ?McmLabSetRangeHook@@YAXP6A_NIIAEAI@Z@Z
     ?McmLabSetScale@@YA_NM@Z
+    ?McmLabSetScaleFor@@YA_N_KM@Z
     ?McmLabTryForcePick@@YAPEAVUnit@@AEBV?$vector@PEAVUnit@@V?$allocator@PEAVUnit@@@std@@@std@@@Z
+    ?McmLabTryForcePick@@YAPEAVUnit@@AEBV?$vector@PEAVUnit@@V?$allocator@PEAVUnit@@@std@@@std@@PEBVCreature@@@Z
     ?McmMapDataErase@@YAXPEAVMap@@PEBD@Z
     ?McmMapDataFind@@YAPEAXPEBVMap@@PEBD@Z
     ?McmMapDataPut@@YAXPEAVMap@@PEBDPEAXP6AX2@Z@Z

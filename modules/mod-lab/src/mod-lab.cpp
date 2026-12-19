@@ -20,6 +20,9 @@
 #include "InstanceData.h"
 #include "AI/ScriptedInstance.h"
 #include "Mcm/McmHooks.h"
+#include "Item.h"
+#include "ObjectAccessor.h"
+#include "../../mod-custom-merchant/src/mod_custom_merchant_currency.h"
 #include "Creature.h"
 #include "CreatureAI.h"
 #include "MoveSplineInit.h"
@@ -27,7 +30,9 @@
 #include "MotionMaster.h"
 
 #include <algorithm>
+#include <cctype>
 #include <cstdio>
+#include <cstring>
 #include <ctime>
 #include <map>
 
@@ -101,43 +106,88 @@ struct LabCommandAccess
         return true;
     }
 
-    static bool DebugTimescaleSet(ChatHandler* ch, char* args)
+    // A trailing word `here` makes a lab knob hold in the GM's own map instance only (McmLabInstanceKey); it is cut off the
+    // arguments. Without it the knob is global as it always was. Returns the instance key, 0 for global; false when `here`
+    // was given but the GM stands in no map.
+    static bool TakeHere(ChatHandler* ch, char* args, uint64& key)
     {
-        float factor = 0.0f;
-        if (!ch->ExtractFloat(&args, factor) || !McmLabSetScale(factor))
+        key = 0;
+        if (!args)
+            return true;
+        size_t len = std::strlen(args);
+        while (len && std::isspace(static_cast<unsigned char>(args[len - 1])))
+            args[--len] = '\0';
+        if (len < 4 || !(std::tolower(static_cast<unsigned char>(args[len - 4])) == 'h' && std::tolower(static_cast<unsigned char>(args[len - 3])) == 'e' && std::tolower(static_cast<unsigned char>(args[len - 2])) == 'r' && std::tolower(static_cast<unsigned char>(args[len - 1])) == 'e') || (len > 4 && !std::isspace(static_cast<unsigned char>(args[len - 5]))))
+            return true;
+        args[len - 4] = '\0';
+        WorldSession* const session = ch->GetSession();
+        Player* const player = session ? session->GetPlayer() : nullptr;
+        key = player ? McmLabInstanceKey(player->GetMap()) : 0;
+        if (!key)
         {
-            ch->SendSysMessage("Usage: .debug timescale set <factor> (0.01..1000; 10 runs a lab timer ten times faster)");
+            ch->SendSysMessage("here: no map to hold the knob in.");
             ch->SetSentErrorMessage(true);
             return false;
         }
-        sLog.Out(LOG_BASIC, LOG_LVL_BASIC, "Lab timer scale %.2f", factor);
-        ch->PSendSysMessage("Lab timer scale set to %.2f.", factor);
-        ch->PSendSysMessage("Lab timer scale: %.2f", McmLabScale());
         return true;
     }
 
-    static bool DebugTimescaleClear(ChatHandler* ch, char*)
+    static void ShowScales(ChatHandler* ch)
     {
-        McmLabSetScale(1.0f);
-        sLog.Out(LOG_BASIC, LOG_LVL_BASIC, "Lab timer scale %.2f", 1.0f);
-        ch->SendSysMessage("Lab timer scale cleared.");
         ch->PSendSysMessage("Lab timer scale: %.2f", McmLabScale());
+        for (auto const& entry : McmLabInstanceScales())
+            ch->PSendSysMessage("Lab timer scale here (map %u instance %u): %.2f", uint32((entry.first >> 32) & 0x7fffffffu), uint32(entry.first & 0xffffffffu), entry.second);
+    }
+
+    static bool DebugTimescaleSet(ChatHandler* ch, char* args)
+    {
+        uint64 key = 0;
+        if (!TakeHere(ch, args, key))
+            return false;
+        float factor = 0.0f;
+        if (!ch->ExtractFloat(&args, factor) || !(key ? McmLabSetScaleFor(key, factor) : McmLabSetScale(factor)))
+        {
+            ch->SendSysMessage("Usage: .debug timescale set <factor> [here] (0.01..1000; 10 runs a lab timer ten times faster; here = this map instance only)");
+            ch->SetSentErrorMessage(true);
+            return false;
+        }
+        sLog.Out(LOG_BASIC, LOG_LVL_BASIC, "Lab timer scale %.2f%s", factor, key ? " (one instance)" : "");
+        ch->PSendSysMessage("Lab timer scale set to %.2f%s.", factor, key ? " in this instance" : "");
+        ShowScales(ch);
+        return true;
+    }
+
+    static bool DebugTimescaleClear(ChatHandler* ch, char* args)
+    {
+        uint64 key = 0;
+        if (!TakeHere(ch, args, key))
+            return false;
+        if (key)
+            McmLabClearScaleFor(key);
+        else
+            McmLabSetScale(1.0f);
+        sLog.Out(LOG_BASIC, LOG_LVL_BASIC, "Lab timer scale cleared%s", key ? " (one instance)" : "");
+        ch->SendSysMessage(key ? "Lab timer scale of this instance cleared." : "Lab timer scale cleared.");
+        ShowScales(ch);
         return true;
     }
 
     static bool DebugTimescaleShow(ChatHandler* ch, char*)
     {
-        ch->PSendSysMessage("Lab timer scale: %.2f", McmLabScale());
+        ShowScales(ch);
         return true;
     }
 
     static bool LabRollForce(ChatHandler* ch, char* args)
     {
+        uint64 key = 0;
+        if (!TakeHere(ch, args, key))
+            return false;
         uint32 entry = 0, lo = 0, hi = 0, value = 0, uses = 1;
         if (!ch->ExtractUInt32(&args, entry) || !ch->ExtractUInt32(&args, lo) || !ch->ExtractUInt32(&args, hi) || !ch->ExtractUInt32(&args, value)
             || (*args && !ch->ExtractUInt32(&args, uses)))
         {
-            ch->SendSysMessage("Usage: .lab roll force <entry> <lo> <hi> <value> [uses]");
+            ch->SendSysMessage("Usage: .lab roll force <entry> <lo> <hi> <value> [uses] [here]");
             ch->SetSentErrorMessage(true);
             return false;
         }
@@ -147,22 +197,25 @@ struct LabCommandAccess
             ch->SetSentErrorMessage(true);
             return false;
         }
-        LabRoll::ForceRoll(entry, lo, hi, value, uses);
-        ch->PSendSysMessage("lab roll force %u %u-%u -> %u x%u", entry, lo, hi, value, uses);
+        LabRoll::ForceRoll(entry, lo, hi, value, uses, key);
+        ch->PSendSysMessage("lab roll force %u %u-%u -> %u x%u%s", entry, lo, hi, value, uses, key ? " (this instance)" : "");
         return true;
     }
 
     static bool LabPickForce(ChatHandler* ch, char* args)
     {
+        uint64 key = 0;
+        if (!TakeHere(ch, args, key))
+            return false;
         uint32 entry = 0, uses = 1;
         char* name = nullptr;
         if (!ch->ExtractUInt32(&args, entry) || !(name = ch->ExtractLiteralArg(&args)) || (*args && !ch->ExtractUInt32(&args, uses)))
         {
-            ch->SendSysMessage("Usage: .lab pick force <entry> <player> [uses]");
+            ch->SendSysMessage("Usage: .lab pick force <entry> <player> [uses] [here]");
             ch->SetSentErrorMessage(true);
             return false;
         }
-        if (!LabRoll::ForcePick(entry, name, uses))
+        if (!LabRoll::ForcePick(entry, name, uses, key))
         {
             ch->SendSysMessage("lab pick force: a player name is needed");
             ch->SetSentErrorMessage(true);
@@ -190,6 +243,82 @@ struct LabCommandAccess
     static bool HandleLabSelectorCommand(ChatHandler& ch, char* args);
     static bool HandleLabInstanceDoneCommand(ChatHandler& ch, char* args);
 
+    // The player a lab state command acts on: the selected player, else the GM's own character.
+    static Player* StatePlayer(ChatHandler* ch)
+    {
+        Player* const me = ch->GetSession() ? ch->GetSession()->GetPlayer() : nullptr;
+        if (!me)
+            return nullptr;
+        Player* const selected = ObjectAccessor::FindPlayer(me->GetSelectionGuid());
+        return selected ? selected : me;
+    }
+
+    // .lab honor set <n> -- the spendable honor of mod-custom-merchant to exactly n (its own .merchantcurrency only adds),
+    // so a card can bring a character below a price. Reads and writes through the shared currency header.
+    static bool LabHonorSet(ChatHandler* ch, char* args)
+    {
+        uint32 value = 0;
+        if (!args || !ch->ExtractLiteralArg(&args, "set") || !ch->ExtractUInt32(&args, value))
+            return false;
+        Player* const target = StatePlayer(ch);
+        if (!target)
+            return false;
+        int64 const before = mod_custom_merchant::GetPvpCurrency(target).honor;
+        uint32 const now = mod_custom_merchant::ModifySpendableHonor(target, int64(value) - before);
+        sLog.Out(LOG_BASIC, LOG_LVL_BASIC, "LABSTATE honor %s %u -> %u", target->GetName(), uint32(before), now);
+        ch->PSendSysMessage("lab honor: %s %u -> %u", target->GetName(), uint32(before), now);
+        return true;
+    }
+
+    // .lab durability <percent> -- every equipped item of the player to that percent of its maximum durability, through the core's
+    // own loss path (Player::DurabilityPointsLoss: the broken state and the item's save follow), so a card can wear gear down
+    // without a death. Nothing happens while the core's durability loss is switched off; the reply says so.
+    static bool LabDurability(ChatHandler* ch, char* args)
+    {
+        uint32 percent = 0;
+        if (!args || !ch->ExtractUInt32(&args, percent) || percent > 100)
+            return false;
+        Player* const target = StatePlayer(ch);
+        if (!target)
+            return false;
+        uint32 changed = 0, items = 0;
+        for (int slot = EQUIPMENT_SLOT_START; slot < EQUIPMENT_SLOT_END; ++slot)
+        {
+            Item* const item = target->GetItemByPos(INVENTORY_SLOT_BAG_0, slot);
+            if (!item || !item->GetUInt32Value(ITEM_FIELD_MAXDURABILITY))
+                continue;
+            ++items;
+            uint32 const max = item->GetUInt32Value(ITEM_FIELD_MAXDURABILITY);
+            uint32 const wanted = uint32(uint64(max) * percent / 100);
+            int32 const points = int32(item->GetUInt32Value(ITEM_FIELD_DURABILITY)) - int32(wanted);
+            if (!points)
+                continue;
+            target->DurabilityPointsLoss(item, points);
+            if (item->GetUInt32Value(ITEM_FIELD_DURABILITY) == wanted)
+                ++changed;
+        }
+        sLog.Out(LOG_BASIC, LOG_LVL_BASIC, "LABSTATE durability %s %u%% items %u changed %u", target->GetName(), percent, items, changed);
+        ch->PSendSysMessage("lab durability: %s %u%% -- %u equipped item(s) with durability, %u moved%s", target->GetName(), percent, items, changed,
+            (!changed && items) ? " (already there, or the core's durability loss is off)" : "");
+        return true;
+    }
+
+    // .lab refund <itemId> -- what a refund of that item does to the player's transmog collection: Player::RemoveTransmogsToItem,
+    // the core call that fires MCM_HOOK_PLAYER_REMOVE_TRANSMOGS_TO_ITEM at the modules (the refund and buyback paths call it).
+    static bool LabRefund(ChatHandler* ch, char* args)
+    {
+        uint32 itemId = 0;
+        if (!args || !ch->ExtractUInt32(&args, itemId) || !itemId)
+            return false;
+        Player* const target = StatePlayer(ch);
+        if (!target)
+            return false;
+        target->RemoveTransmogsToItem(itemId);
+        sLog.Out(LOG_BASIC, LOG_LVL_BASIC, "LABSTATE refund %s item %u", target->GetName(), itemId);
+        ch->PSendSysMessage("lab refund: %s item %u (the transmog modules were told)", target->GetName(), itemId);
+        return true;
+    }
+
     static bool LabRollList(ChatHandler* ch, char*)
     {
         ch->PSendSysMessage("%s", LabRoll::List().c_str());
@@ -198,11 +327,14 @@ struct LabCommandAccess
 
     static bool LabRollClear(ChatHandler* ch, char* args)
     {
+        uint64 key = 0;
+        if (!TakeHere(ch, args, key))
+            return false;
         uint32 entry = 0;
         if (*args && !ch->ExtractUInt32(&args, entry))
             return false;
-        LabRoll::Clear(entry);
-        ch->PSendSysMessage("lab roll cleared%s", entry ? "" : " (all)");
+        LabRoll::Clear(entry, key);
+        ch->PSendSysMessage("lab roll cleared%s%s", entry ? "" : " (all)", key ? " in this instance" : "");
         return true;
     }
 };
@@ -336,8 +468,11 @@ bool LabCommandAccess::HandleLabCastFailCommand(ChatHandler& ch, char* args)
         return false;
     if (ch.ExtractLiteralArg(&args, "clear"))
     {
-        LabTrace::CastFailClear();
-        ch.SendSysMessage("lab castfail: cleared");
+        uint64 key = 0;
+        if (!TakeHere(&ch, args, key))
+            return false;
+        LabTrace::CastFailClear(key);
+        ch.SendSysMessage(key ? "lab castfail: cleared in this instance" : "lab castfail: cleared");
         return true;
     }
     if (ch.ExtractLiteralArg(&args, "list"))
@@ -345,6 +480,9 @@ bool LabCommandAccess::HandleLabCastFailCommand(ChatHandler& ch, char* args)
         ch.SendSysMessage(LabTrace::CastFailList().c_str());
         return true;
     }
+    uint64 key = 0;
+    if (!TakeHere(&ch, args, key))
+        return false;
     uint32 entry = 0, spell = 0, tries = 1;
     if (!ch.ExtractUInt32(&args, entry) || !ch.ExtractUInt32(&args, spell))
         return false;
@@ -354,13 +492,13 @@ bool LabCommandAccess::HandleLabCastFailCommand(ChatHandler& ch, char* args)
     if (*args && !ch.ExtractUInt32(&args, tries))
         return false;
     std::string err;
-    if (!LabTrace::CastFailSet(entry, spell, word, tries, err))
+    if (!LabTrace::CastFailSet(entry, spell, word, tries, err, key))
     {
         ch.PSendSysMessage("lab castfail: %s", err.c_str());
         ch.SetSentErrorMessage(true);
         return false;
     }
-    ch.PSendSysMessage("lab castfail %u %u %s x%u", entry, spell, word, tries);
+    ch.PSendSysMessage("lab castfail %u %u %s x%u%s", entry, spell, word, tries, key ? " (this instance)" : "");
     return true;
 }
 
@@ -785,8 +923,8 @@ namespace
             };
             static ChatCommand scaleTable[] =
             {
-                Row("set", SEC_ADMINISTRATOR, true, &LabCommandAccess::DebugTimescaleSet, "Syntax: .debug timescale set <factor>\nEvent AI timers and script delays run <factor> times faster (0.01..1000)."),
-                Row("clear", SEC_ADMINISTRATOR, true, &LabCommandAccess::DebugTimescaleClear, "Syntax: .debug timescale clear"),
+                Row("set", SEC_ADMINISTRATOR, true, &LabCommandAccess::DebugTimescaleSet, "Syntax: .debug timescale set <factor> [here]\nEvent AI timers and script delays run <factor> times faster (0.01..1000); here = this map instance only."),
+                Row("clear", SEC_ADMINISTRATOR, true, &LabCommandAccess::DebugTimescaleClear, "Syntax: .debug timescale clear [here]"),
                 Row("show", SEC_ADMINISTRATOR, true, &LabCommandAccess::DebugTimescaleShow, "Syntax: .debug timescale show"),
                 End()
             };
@@ -800,7 +938,7 @@ namespace
             {
                 Row("force", SEC_ADMINISTRATOR, true, &LabCommandAccess::LabRollForce, "Syntax: .lab roll force $entry $lo $hi $value [$uses]\nThe next $uses draws of exactly ($lo, $hi) made inside the entry's AI update or script run return $value."),
                 Row("list", SEC_ADMINISTRATOR, true, &LabCommandAccess::LabRollList, "Syntax: .lab roll list"),
-                Row("clear", SEC_ADMINISTRATOR, true, &LabCommandAccess::LabRollClear, "Syntax: .lab roll clear [$entry]"),
+                Row("clear", SEC_ADMINISTRATOR, true, &LabCommandAccess::LabRollClear, "Syntax: .lab roll clear [$entry] [here]\nPlain clear drops the rows that hold everywhere; here drops only the rows of the instance you stand in. Other instances' rows stay."),
                 End()
             };
             static ChatCommand pickTable[] =
@@ -830,7 +968,10 @@ namespace
                 Row("instance", SEC_ADMINISTRATOR, true, nullptr, "Syntax: .lab instance done $slot", labInstanceTable),
                 Row("roll", SEC_ADMINISTRATOR, true, nullptr, "Syntax: .lab roll force|list|clear", rollTable),
                 Row("pick", SEC_ADMINISTRATOR, true, nullptr, "Syntax: .lab pick force $entry $player [$uses]", pickTable),
-                Row("castfail", SEC_ADMINISTRATOR, true, &LabCommandAccess::Thunk<&LabCommandAccess::HandleLabCastFailCommand>, "Syntax: .lab castfail $entry $spell $word [$n]\n.lab castfail clear | list\nThe next $n (default 1, 0 = until cleared) cast attempts of the creature entry with the spell are refused with $word (out_of_range, too_close, no_los, no_power, state, in_progress, aura_present) without a Spell being built; the trace says so."),
+                Row("castfail", SEC_ADMINISTRATOR, true, &LabCommandAccess::Thunk<&LabCommandAccess::HandleLabCastFailCommand>, "Syntax: .lab castfail $entry $spell $word [$n] [here]\n.lab castfail clear [here] | list (plain clear drops the rows that hold everywhere, here the rows of your instance only)\nThe next $n (default 1, 0 = until cleared) cast attempts of the creature entry with the spell are refused with $word (out_of_range, too_close, no_los, no_power, state, in_progress, aura_present) without a Spell being built; the trace says so."),
+                Row("honor", SEC_ADMINISTRATOR, false, &LabCommandAccess::LabHonorSet, "Syntax: .lab honor set $n  (on the selected player, else yourself; needs mod-custom-merchant)\nSets the spendable honor of mod-custom-merchant to exactly $n; .merchantcurrency only adds."),
+                Row("durability", SEC_ADMINISTRATOR, false, &LabCommandAccess::LabDurability, "Syntax: .lab durability $percent  (0..100, on the selected player, else yourself)\nBrings every equipped item to that percent of its maximum durability through the core's loss path."),
+                Row("refund", SEC_ADMINISTRATOR, false, &LabCommandAccess::LabRefund, "Syntax: .lab refund $itemId  (on the selected player, else yourself)\nCalls Player::RemoveTransmogsToItem(itemId): what a refund of that item does to the transmog collection."),
                 Row("loot", SEC_ADMINISTRATOR, false, &LabCommandAccess::Thunk<&LabCommandAccess::HandleLabLootCommand>, "Syntax: .lab loot\nRead-only: for the selected creature prints canbelooted (its AI CanBeLooted(), 1 when it has no AI), dynflags (UNIT_DYNAMIC_FLAGS, hex) and recipient (a loot recipient is set)."),
                 Row("walk", SEC_ADMINISTRATOR, false, &LabCommandAccess::Thunk<&LabCommandAccess::HandleLabWalkCommand>, "Syntax: .lab walk $x $y $z [$back_s]\n.lab walk stop\nThe selected player (a bot, not your own character) walks a real spline to the point (it counts as moving), and when $back_s is given turns every $back_s seconds between the point and where it started, until stop, death, logout or a map change."),
                 Row("selector", SEC_ADMINISTRATOR, false, &LabCommandAccess::Thunk<&LabCommandAccess::HandleLabSelectorCommand>, "Syntax: .lab selector cpp [$draws]\nRun it inside an instance (the trace writes only dungeon and raid maps) with the server trace on and mod-zulgurub loaded. Select a living creature S first (open flat ground). S gets five passive rabbits: A 21 yd, B 24 yd, C 40 yd, E 3 yd (all walking) and D 24 yd (standing), on its threat list; the draws ($draws times, default 40, 1-400) are the C++ Thekal ChargeUnitSelector run through Creature::ProcessThreatList, in round i and, with X and Y 24 yd out on mirrored bearings, round iii (the tie). Trace lines: lab_selector and lab_selector_sum."),
@@ -847,7 +988,6 @@ namespace
 
         void OnStartup() override
         {
-            LabRoll::Install();
             if (ServerTrace::TestOn())
                 LabTrace::LoadD6();        // the world database is up by now
             sLog.Out(LOG_BASIC, LOG_LVL_MINIMAL, "[mod-lab] module loaded: .lab, .trace, .debug clock|timescale.");
@@ -862,6 +1002,7 @@ void Addmod_labScripts()
         sLog.Out(LOG_BASIC, LOG_LVL_MINIMAL, "[mod-lab] disabled by mod-lab.Enable: no commands registered.");
         return;
     }
+    LabRoll::Install();                             // the core's hooks: at the load, so a module loaded while running has them too (the core drops them at its unload)
     LabTrace::Install();                            // the trace sink and the test gate follow ServerTrace.*
     new ModLabCommands();
     new ModLabWorldScript();
