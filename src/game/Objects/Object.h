@@ -819,6 +819,10 @@ class WorldObject : public Object
         uint32 GetCreatureSummonLimit() const;
         void SetCreatureSummonLimit(uint32 limit);
 
+        static constexpr uint32 SCRIPT_DATA_SLOTS = 4;
+        int32 GetScriptData(uint32 index) const;
+        void SetScriptData(uint32 index, int32 value);
+
     protected:
         explicit WorldObject();
 
