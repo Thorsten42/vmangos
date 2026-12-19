@@ -175,6 +175,52 @@ bool GameEventMgr::IsEnabled(uint16 event_id)
     return mGameEvent[event_id].disabled == 0;
 }
 
+bool GameEventMgr::AddHardcodedEvent(WorldEvent* event, std::vector<uint16> const& alsoDriven)
+{
+    if (!event)
+    {
+        sLog.Out(LOG_BASIC, LOG_LVL_ERROR, "GameEventMgr::AddHardcodedEvent: null event.");
+        return false;
+    }
+
+    static std::set<uint16> s_alsoDrivenIds;
+
+    std::vector<uint16> driven;
+    driven.push_back(event->m_eventId);
+    for (uint16 id : alsoDriven)
+        if (std::find(driven.begin(), driven.end(), id) == driven.end())
+            driven.push_back(id);
+
+    for (uint16 id : driven)
+    {
+        if (!IsValidEvent(id))
+        {
+            sLog.Out(LOG_BASIC, LOG_LVL_ERROR, "GameEventMgr::AddHardcodedEvent: game event id (%u) not exist in `game_event`.", id);
+            return false;
+        }
+        bool const inList = std::find_if(mGameEventHardcodedList.begin(), mGameEventHardcodedList.end(),
+            [id](WorldEvent const* w) { return w->m_eventId == id; }) != mGameEventHardcodedList.end();
+        if (inList || s_alsoDrivenIds.count(id))
+        {
+            sLog.Out(LOG_BASIC, LOG_LVL_ERROR, "GameEventMgr::AddHardcodedEvent: game event id (%u) is already driven by a hardcoded event.", id);
+            return false;
+        }
+    }
+
+    for (uint16 id : driven)
+    {
+        mGameEvent[id].hardcoded = 1;
+        if (id != event->m_eventId)
+            s_alsoDrivenIds.insert(id);
+    }
+    mGameEventHardcodedList.push_back(event);
+
+    if (m_IsGameEventsInit)
+        sWorld.SetWorldUpdateTimer(WUPDATE_EVENTS, uint32(sWorld.GetWorldUpdateTimerInterval(WUPDATE_EVENTS)) + 1);
+
+    return true;
+}
+
 void GameEventMgr::LoadFromDB()
 {
     {

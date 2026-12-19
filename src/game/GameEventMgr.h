@@ -130,6 +130,7 @@ class GameEventMgr
         GameEventCreatureData const* GetCreatureUpdateDataForActiveEvent(uint32 lowguid) const;
         HardcodedEventList mGameEventHardcodedList;
         void LoadHardcodedEvents(HardcodedEventList& eventList);
+        bool AddHardcodedEvent(WorldEvent* event, std::vector<uint16> const& alsoDriven = {});
     private:
         bool m_IsSilithusEventCompleted;
         void ApplyNewEvent(uint16 event_id, bool resume);
