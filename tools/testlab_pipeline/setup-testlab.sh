@@ -605,9 +605,24 @@ db_dir = resolve(db_dir_raw)
 db_ref = text(db_repo, "ref", "main").strip() or "main"
 
 client_dir = resolve(text(cfg, "client_dir", ""))
-data_dir = resolve(text(cfg, "data_dir", ""))
 build_dir = resolve(text(cfg, "build_dir", ""))
 server_dir = resolve(text(cfg, "server_dir", ""))
+# data_dir defaults to <server_dir>/data (inside the server folder, as in the original pipeline); a configured value still wins
+data_dir = resolve(text(cfg, "data_dir", ""))
+if data_dir == "" and server_dir != "":
+    data_dir = os.path.join(server_dir, "data")
+# data_source: an existing complete data set copied into data_dir, or linked as data_dir (data_source_mode = link)
+data_source = resolve(text(cfg, "data_source", ""))
+data_source_mode = text(cfg, "data_source_mode", "copy").strip().lower() or "copy"
+if data_source_mode not in ("copy", "link"):
+    sys.stderr.write("data_source_mode must be 'copy' or 'link' (got '%s').\n" % data_source_mode)
+    sys.exit(2)
+if data_source != "":
+    a = data_source.rstrip("/")
+    b = data_dir.rstrip("/")
+    if a == b or a.startswith(b + "/") or b.startswith(a + "/"):
+        sys.stderr.write("data_source and data_dir must be different folders, neither inside the other: %s / %s\n" % (data_source, data_dir))
+        sys.exit(2)
 backup_dir = resolve(text(backup, "dir", ""))
 extractor_dir = resolve(text(extract, "extractor_dir", ""))
 bots_dir = resolve(text(cfg, "bots_dir", ""))
@@ -671,6 +686,8 @@ values = {
     "CFG_DB_REF": db_ref,
     "CFG_CLIENT_DIR": client_dir,
     "CFG_DATA_DIR": data_dir,
+    "CFG_DATA_SOURCE": data_source,
+    "CFG_DATA_SOURCE_MODE": data_source_mode,
     "CFG_BUILD_DIR": build_dir,
     "CFG_SERVER_DIR": server_dir,
     "CFG_SELECTION": selection,
@@ -1270,6 +1287,9 @@ print_preflight_summary() {
     printf 'DB repo dir:      %s\n' "$CFG_DB_DIR"
     printf 'Build dir:        %s\n' "$CFG_BUILD_DIR"
     printf 'Data dir:         %s\n' "$CFG_DATA_DIR"
+    if [[ -n "$CFG_DATA_SOURCE" ]]; then
+        printf 'Data source:      %s (%s)\n' "$CFG_DATA_SOURCE" "$CFG_DATA_SOURCE_MODE"
+    fi
     printf 'Server dir:       %s\n' "$CFG_SERVER_DIR"
     if [[ "$CFG_EXTRACT_ENABLED" == "1" ]]; then
         printf 'Client dir:       %s\n' "$CFG_CLIENT_DIR"
@@ -1446,7 +1466,18 @@ preflight() {
     fi
 
     # Extraction/client data checks
-    if [[ "$CFG_EXTRACT_ENABLED" == "1" ]]; then
+    if [[ -n "$CFG_DATA_SOURCE" ]]; then
+        local ds_sub
+        if [[ ! -d "$CFG_DATA_SOURCE" ]]; then
+            die "data_source not found: $CFG_DATA_SOURCE"
+        fi
+        for ds_sub in dbc maps vmaps mmaps; do
+            if [[ ! -d "$CFG_DATA_SOURCE/$ds_sub" ]]; then
+                die "missing $ds_sub under data_source $CFG_DATA_SOURCE"
+            fi
+        done
+        note "data_source $CFG_DATA_SOURCE is used as the data set ($CFG_DATA_SOURCE_MODE); client_dir/Data check skipped."
+    elif [[ "$CFG_EXTRACT_ENABLED" == "1" ]]; then
         if [[ "$NO_EXTRACT" == "1" ]]; then
             note "Extraction skipped by --no-extract; client Data/ check skipped."
         else
@@ -1961,6 +1992,63 @@ data_counts_exact() {
     return 1
 }
 
+# Removes ONLY the link itself (unlink of a symlink never follows it). Refuses anything that is not a symlink.
+# Every removal of data_dir goes through here; the installer has no recursive delete of data_dir or data_source.
+remove_link_only() {
+    local path="$1"
+    if [[ ! -L "$path" ]]; then
+        die "Refusing to remove $path: it is not a link."
+    fi
+    rm -f -- "$path"
+}
+
+data_counts_exact_at() {
+    local base="$1"
+    [[ "$(count_files "$base/dbc")" == "158" && "$(count_files "$base/maps")" == "2805" && "$(count_files "$base/vmaps")" == "6940" && "$(count_files "$base/mmaps")" == "2029" ]]
+}
+
+install_data_from_source() {
+    local src="$CFG_DATA_SOURCE" dst="$CFG_DATA_DIR" entry name n=0 total
+    sub "data_source: $src (mode $CFG_DATA_SOURCE_MODE) -> data_dir $dst"
+    if ! data_counts_exact_at "$src"; then
+        die "data_source is not a complete data set (expected dbc=158 maps=2805 vmaps=6940 mmaps=2029): $src"
+    fi
+    if [[ -e "$dst" ]] && data_counts_exact_at "$dst"; then
+        ok "data_dir already has the expected counts (dbc=158 maps=2805 vmaps=6940 mmaps=2029); nothing to copy or link."
+        return 0
+    fi
+    if [[ "$CFG_DATA_SOURCE_MODE" == "link" ]]; then
+        if [[ -L "$dst" ]]; then
+            remove_link_only "$dst"
+        elif [[ -e "$dst" ]]; then
+            if [[ -n "$(ls -A -- "$dst" 2>/dev/null)" ]]; then
+                die "data_dir $dst exists with files and is not a link; refusing to replace it by a link to data_source (move it away first)."
+            fi
+            rmdir -- "$dst"
+        fi
+        mkdir -p -- "$(dirname -- "$dst")"
+        ln -s -- "$src" "$dst" || die "Failed to link $dst -> $src"
+        ok "data_dir is a symlink to $src (the source is used in place; the 5875 layout folder is added inside it)."
+        return 0
+    fi
+    # copy: never copy through a link left by an earlier link run (that would write into data_source)
+    if [[ -L "$dst" ]]; then
+        remove_link_only "$dst"
+    fi
+    mkdir -p -- "$dst"
+    total="$(find "$src" -mindepth 1 -maxdepth 1 ! -type l | wc -l | tr -d '[:space:]')"
+    while IFS= read -r entry; do
+        name="$(basename -- "$entry")"
+        n=$((n + 1))
+        sub "copying $name ($n/$total) ..."
+        cp -r -- "$entry" "$dst/" || die "Copy of $entry failed"
+    done < <(find "$src" -mindepth 1 -maxdepth 1 ! -type l | sort)
+    if ! data_counts_exact_at "$dst"; then
+        die "The copy in $dst does not have the expected counts (dbc=158 maps=2805 vmaps=6940 mmaps=2029)."
+    fi
+    ok "Copied the data set into $dst."
+}
+
 ensure_data_link() {
     local target="$1"
     local link="$2"
@@ -1996,6 +2084,13 @@ ensure_data_layout() {
 }
 
 run_extraction() {
+    if [[ -n "$CFG_DATA_SOURCE" ]]; then
+        step_header "08a: Client Data Extraction"
+        sub "extraction is not run: a data_source is configured"
+        install_data_from_source
+        ensure_data_layout
+        return 0
+    fi
     if [[ "$CFG_EXTRACT_ENABLED" != "1" ]]; then
         step_skipped "08a: Client Data Extraction" "extract.enabled=false, the existing data layout is verified"
         return 0
