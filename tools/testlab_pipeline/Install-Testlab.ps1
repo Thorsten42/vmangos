@@ -1858,10 +1858,10 @@ function Invoke-Build {
     param($Context)
     Remove-StaleBotsLink -Context $Context
     if ($Context.NoBuild) {
-        Write-StepSkipped -StepName "08: Compilation and Build" -Reason "-NoBuild"
+        Write-StepSkipped -StepName "04: Compilation and Build" -Reason "-NoBuild"
         return
     }
-    Write-PipelineHeader -StepName "08: Compilation and Build"
+    Write-PipelineHeader -StepName "04: Compilation and Build"
     if ($Context.Bots -cne "off") {
         if (-not (Test-Path -LiteralPath $Context.BotsDir -PathType Container)) {
             throw ("bots_dir not found: {0}" -f $Context.BotsDir)
@@ -1935,11 +1935,11 @@ function Invoke-Build {
 function Invoke-Extraction {
     param($Context)
     if (-not $Context.ExtractEnabled) {
-        Write-StepSkipped -StepName "01: Client Data Verification" -Reason "extract.enabled=false, the existing data layout is verified"
+        Write-StepSkipped -StepName "04a: Client Data Verification" -Reason "extract.enabled=false, the existing data layout is verified"
         return
     }
     if ($Context.NoExtract) {
-        Write-StepSkipped -StepName "01: Client Data Verification" -Reason "-NoExtract"
+        Write-StepSkipped -StepName "04a: Client Data Verification" -Reason "-NoExtract"
         if (Test-Path -LiteralPath $Context.DataDir -PathType Container) {
             Complete-DataLayout -Context $Context
         } else {
@@ -1947,7 +1947,7 @@ function Invoke-Extraction {
         }
         return
     }
-    Write-PipelineHeader -StepName "01: Client Data Verification"
+    Write-PipelineHeader -StepName "04a: Client Data Verification"
     $expected = [ordered]@{ dbc = 158; maps = 2805; vmaps = 6940; mmaps = 2029 }
     $allMatch = $true
     foreach ($key in @("dbc", "maps", "vmaps", "mmaps")) {
@@ -2611,11 +2611,11 @@ function Invoke-ModuleSql {
     # data/sql of every selected module: world files first, then character(s) and auth files, each pass sorted by path.
     param($Context)
     if (-not $Context.ModuleSql) {
-        Write-StepSkipped -StepName "11: Importing module SQL data" -Reason "database.world.module_sql=false"
+        Write-StepSkipped -StepName "05b: Importing module SQL data" -Reason "database.world.module_sql=false"
         return
     }
     $modules = @(Get-OrdinalSorted -Items @($Context.SelectedModules))
-    Write-PipelineHeader -StepName "11: Importing module SQL data"
+    Write-PipelineHeader -StepName "05b: Importing module SQL data"
     $worldFiles = New-Object System.Collections.ArrayList
     $otherFiles = New-Object System.Collections.ArrayList
     foreach ($moduleName in $modules) {

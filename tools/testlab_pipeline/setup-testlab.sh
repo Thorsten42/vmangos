@@ -1697,10 +1697,10 @@ run_build() {
         if [[ "$CFG_BOTS" == "off" ]]; then
             stage_bots_link
         fi
-        step_skipped "08: Compilation and Build" "--no-build"
+        step_skipped "04: Compilation and Build" "--no-build"
         return 0
     fi
-    step_header "08: Compilation and Build"
+    step_header "04: Compilation and Build"
     stage_bots_link
     local generator="$CFG_CMAKE_GENERATOR"
     if [[ -z "$generator" ]]; then
@@ -1803,11 +1803,11 @@ ensure_data_layout() {
 
 run_extraction() {
     if [[ "$CFG_EXTRACT_ENABLED" != "1" ]]; then
-        step_skipped "01: Client Data Verification" "extract.enabled=false, the existing data layout is verified"
+        step_skipped "04a: Client Data Verification" "extract.enabled=false, the existing data layout is verified"
         return 0
     fi
     if [[ "$NO_EXTRACT" == "1" ]]; then
-        step_skipped "01: Client Data Verification" "--no-extract"
+        step_skipped "04a: Client Data Verification" "--no-extract"
         if [[ -d "$CFG_DATA_DIR" ]]; then
             ensure_data_layout
             note "Verified 5875 data layout under $CFG_DATA_DIR."
@@ -2361,7 +2361,7 @@ invoke_module_sql() {
     if (( ${#SELECTED_MODULES[@]} > 0 )); then
         mapfile -t modules < <(printf '%s\n' "${SELECTED_MODULES[@]}" | LC_ALL=C sort)
     fi
-    step_header "11: Importing module SQL data"
+    step_header "05b: Importing module SQL data"
     note "Applying module SQL of ${#modules[@]} selected module(s)"
     local world_files=() other_files=() module_name kind kind_dir file sql_root
     for module_name in ${modules[@]+"${modules[@]}"}; do

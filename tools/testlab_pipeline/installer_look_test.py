@@ -17,12 +17,12 @@ STEP_NAMES = [
     "00b: Preflight",
     "02: Dependency Check",
     "03: Git Source Management",
-    "08: Compilation and Build",
-    "01: Client Data Verification",
+    "04: Compilation and Build",
+    "04a: Client Data Verification",
     "05: Database Generation & Imports",
     "13b: Self-Check Gates",
     "09: Installation and directory restructuring",
-    "11: Importing module SQL data",
+    "05b: Importing module SQL data",
     "13: Configuring local realmlist DB options...",
     "13c: First Account",
     "16: Starting realmd and mangosd",
@@ -104,6 +104,48 @@ class InstallerLook(unittest.TestCase):
         self.assertNotIn('(@($Context.CmakeArgs) -join " ")', ps1)
         self.assertIn("cmake_flag_summary", sh)
         self.assertNotIn('for flag in "${CMAKE_FLAGS[@]}"; do\n        printf', sh)
+
+    @staticmethod
+    def _key(name):
+        m = re.match(r"(\d+)([a-z]?):", name)
+        return (int(m.group(1)), m.group(2))
+
+    def test_ps1_banner_numbers_ascend_in_run_order(self):
+        text = read("Install-Testlab.ps1")
+        bodies = {}
+        for m in re.finditer(r"^function (\S+) \{\n(.*?)^\}", text, re.S | re.M):
+            first = re.search(r'(?:Write-PipelineHeader|Write-StepSkipped) -StepName "([^"]+)"', m.group(2))
+            bodies[m.group(1)] = first.group(1) if first else None
+        install = re.search(r"^function Invoke-Install \{\n(.*?)^\}", text, re.S | re.M).group(1)
+        order = ["00: Starting variable definitions", "00b: Preflight", "02: Dependency Check"]
+        for call in re.findall(r"^\s+(Invoke-\w+) ", install, re.M):
+            if bodies.get(call):
+                order.append(bodies[call])
+        self.assertGreaterEqual(len(order), 12)
+        keys = [self._key(n) for n in order]
+        self.assertEqual(keys, sorted(keys), order)
+
+    def test_sh_banner_numbers_ascend_in_run_order(self):
+        text = read("setup-testlab.sh")
+        main = text[text.index("# --- Main"):]
+        bodies = {}
+        for m in re.finditer(r"^(\w+)\(\) \{\n(.*?)^\}", text[:text.index("# --- Main")], re.S | re.M):
+            first = re.search(r'(?:step_header|step_skipped) "([^"]+)"', m.group(2))
+            if first:
+                bodies[m.group(1)] = first.group(1)
+        order = []
+        for line in main.split("\n"):
+            m = re.match(r'^\s*step_header "([^"]+)"', line)
+            if m:
+                order.append(m.group(1))
+                continue
+            m = re.match(r"^(\w+)$|^(\w+) ", line)
+            call = (m.group(1) or m.group(2)) if m else None
+            if call in bodies:
+                order.append(bodies[call])
+        self.assertGreaterEqual(len(order), 12)
+        keys = [self._key(n) for n in order]
+        self.assertEqual(keys, sorted(keys), order)
 
     def test_wrapper_matches_original_contract(self):
         bat = read("Run-Testlab.bat")
