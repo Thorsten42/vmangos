@@ -639,7 +639,8 @@ void ScriptMgr::LoadScripts(ScriptMapMap& scripts, char const* tablename)
 
         // MCM commands (ids >= MCM_SCRIPT_COMMAND_BASE) are checked by their own function; any other id the core does not know is refused here,
         // because Map would index its command table with it
-        if (tmp.command >= SCRIPT_COMMAND_MAX)
+        // a row this loader disabled above (DisableScriptAction: a refused target, already reported) carries SCRIPT_COMMAND_DISABLED; it is kept as a no-op step
+        if (tmp.command >= SCRIPT_COMMAND_MAX && tmp.command != SCRIPT_COMMAND_DISABLED)
         {
             if (!McmScriptCommandKnown(tmp.command) || !McmScriptCommandCheck(tmp, tablename))
             {
