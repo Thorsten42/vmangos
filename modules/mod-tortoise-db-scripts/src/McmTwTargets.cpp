@@ -102,6 +102,48 @@ namespace McmTw
         }
         bool CheckRemembered(uint32 p1, uint32, char const*, uint32) { return p1 <= 1; }
 
+        // TW 41 TARGET_T_OWNING_PLAYER: the charming or owning player, else the source itself when it is a player; only one on the source's map
+        WorldObject* ResolveOwningPlayer(WorldObject* source, WorldObject*, Map*, uint32, uint32, SpellEntry const*)
+        {
+            Unit* u = source ? source->ToUnit() : nullptr;
+            if (!u)
+                return nullptr;
+            Player* p = u->GetCharmerOrOwnerPlayerOrPlayerItself();
+            if (p && p->IsInWorld() && p->GetMap() == u->GetMap())
+                return p;
+            return nullptr;
+        }
+
+        // TW 43 TARGET_T_FRIENDLY_HP_MISSING: param1 the radius (0 = 30 yd), param2 the hit points a unit must miss more than (0 = 1), not a percent
+        WorldObject* ResolveFriendlyHpMissing(WorldObject* source, WorldObject*, Map*, uint32 param1, uint32 param2, SpellEntry const*)
+        {
+            Unit* u = source ? source->ToUnit() : nullptr;
+            return u ? u->FindLowestHpFriendlyUnit(param1 ? float(param1) : 30.0f, param2 ? param2 : 1, false) : nullptr;
+        }
+
+        // TW 44 TARGET_T_RANDOM_UNFRIENDLY: param1 the radius (1 or more), param2 flags 0x1 in front, 0x2 valid attack target, 0x4 without enabling PvP, 0x8 not the victim
+        WorldObject* ResolveRandomUnfriendly(WorldObject* source, WorldObject*, Map*, uint32 param1, uint32 param2, SpellEntry const*)
+        {
+            Unit* u = source ? source->ToUnit() : nullptr;
+            if (!u)
+                return nullptr;
+            return u->SelectRandomUnfriendlyTarget((param2 & 0x8) ? u->GetVictim() : nullptr, float(param1), (param2 & 0x1) != 0, (param2 & 0x2) != 0, (param2 & 0x4) != 0);
+        }
+        bool CheckRandomUnfriendly(uint32 p1, uint32 p2, char const* table, uint32 entry)
+        {
+            if (!p1)
+            {
+                sLog.Out(LOG_DBERROR, LOG_LVL_MINIMAL, "Table `%s` has target_param1 = 0 with a random-unfriendly target type for id %u, but the search radius must be 1 or more.", table, entry);
+                return false;
+            }
+            if (p2 > 15)
+            {
+                sLog.Out(LOG_DBERROR, LOG_LVL_MINIMAL, "Table `%s` has target_param2 = %u with a random-unfriendly target type for id %u, but the flags are 0x1 in front, 0x2 valid attack target, 0x4 without enabling PvP and 0x8 not the source's victim.", table, p2, entry);
+                return false;
+            }
+            return true;
+        }
+
         // TW 32 TARGET_T_SUMMONER
         WorldObject* ResolveSummoner(WorldObject* source, WorldObject*, Map*, uint32, uint32, SpellEntry const*)
         {
@@ -266,5 +308,8 @@ namespace McmTw
         McmRegisterTargetType(MCMT(32), &ResolveSummoner);
         McmRegisterTargetType(MCMT(33), &ResolveGoUser, &CheckGoUser);
         McmRegisterTargetType(MCMT(42), &ResolveNthCreature, &CheckNthCreature);
+        McmRegisterTargetType(MCMT(41), &ResolveOwningPlayer);
+        McmRegisterTargetType(MCMT(43), &ResolveFriendlyHpMissing);
+        McmRegisterTargetType(MCMT(44), &ResolveRandomUnfriendly, &CheckRandomUnfriendly);
     }
 }
