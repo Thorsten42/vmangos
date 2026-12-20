@@ -317,10 +317,14 @@ void WorldSession::HandleSendMailCallback(WorldSession::AsyncMailSendRequest* re
             return;
         }
 
-        if (!item->CanBeTraded())
+        // Turtle specific: an item bound to the account can be mailed
+        if (!item->HasFlag(ITEM_FIELD_FLAGS, ITEM_DYNFLAG_BOA))
         {
-            SendMailResult(0, MAIL_SEND, MAIL_ERR_INTERNAL_ERROR);
-            return;
+            if (!item->CanBeTraded())
+            {
+                SendMailResult(0, MAIL_SEND, MAIL_ERR_INTERNAL_ERROR);
+                return;
+            }
         }
 
         if ((item->GetProto()->Flags & ITEM_FLAG_CONJURED) || item->GetUInt32Value(ITEM_FIELD_DURATION))

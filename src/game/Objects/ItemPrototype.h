@@ -53,10 +53,11 @@ enum ItemBondingType
     BIND_WHEN_EQUIPPED                          = 2,
     BIND_WHEN_USE                               = 3,
     BIND_QUEST_ITEM                             = 4,
-    BIND_QUEST_ITEM1                            = 5         // not used in game
+    BIND_QUEST_ITEM1                            = 5,        // not used in game
+    BIND_ACCOUNT                                = 6         // Turtle specific: the item carries ITEM_DYNFLAG_BOA
 };
 
-#define MAX_BIND_TYPE                             6
+#define MAX_BIND_TYPE                             7
 
 // Mask for ItemPrototype.Flags field
 enum ItemPrototypeFlags
@@ -167,7 +168,7 @@ enum ItemSubclassConsumable
     ITEM_SUBCLASS_CONSUMABLE_OTHER              = 8
 };
 
-#define MAX_ITEM_SUBCLASS_CONSUMABLE              1
+#define MAX_ITEM_SUBCLASS_CONSUMABLE              9      // Turtle: 0..8 (upstream 1)
 
 enum ItemSubclassContainer
 {
@@ -183,7 +184,7 @@ enum ItemSubclassContainer
 */
 };
 
-#define MAX_ITEM_SUBCLASS_CONTAINER               4
+#define MAX_ITEM_SUBCLASS_CONTAINER               10     // Turtle: 0..9 (upstream 4)
 
 enum ItemSubclassWeapon
 {
@@ -281,7 +282,7 @@ enum ItemSubclassTradeGoods
 */
 };
 
-#define MAX_ITEM_SUBCLASS_TRADE_GOODS             4
+#define MAX_ITEM_SUBCLASS_TRADE_GOODS             14     // Turtle: 0..13 (upstream 4)
 
 enum ItemSubclassGeneric
 {
@@ -304,7 +305,7 @@ enum ItemSubclassRecipe
     ITEM_SUBCLASS_FISHING_MANUAL                = 9,
 };
 
-#define MAX_ITEM_SUBCLASS_RECIPE                  10
+#define MAX_ITEM_SUBCLASS_RECIPE                  11     // Turtle: 0..10 (upstream 10)
 
 enum ItemSubclassMoney
 {
@@ -357,7 +358,7 @@ enum ItemSubclassJunk
 */
 };
 
-#define MAX_ITEM_SUBCLASS_JUNK                    1
+#define MAX_ITEM_SUBCLASS_JUNK                    6      // Turtle: 0..5 (upstream 1)
 
 uint32 const MaxItemSubclassValues[MAX_ITEM_CLASS] =
 {

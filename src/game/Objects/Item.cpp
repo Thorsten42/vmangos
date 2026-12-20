@@ -227,6 +227,10 @@ bool Item::Create(uint32 guidlow, uint32 itemid, ObjectGuid ownerGuid)
 
     SetUInt32Value(ITEM_FIELD_DURATION, itemProto->Duration);
 
+    // Turtle specific - set binding for all items with BIND_ACCOUNT
+    if (itemProto->Bonding == BIND_ACCOUNT)
+        ApplyModFlag(ITEM_FIELD_FLAGS, ITEM_DYNFLAG_BOA, true);
+
     itemProto->Discovered = true;
 
     return true;
@@ -413,6 +417,10 @@ bool Item::LoadFromDB(uint32 guidLow, ObjectGuid ownerGuid, Field* fields, uint3
         SetUInt32Value(ITEM_FIELD_DURATION, proto->Duration);
         need_save = true;
     }
+
+    // Turtle specific - set binding for all items with BIND_ACCOUNT
+    if (proto->Bonding == BIND_ACCOUNT)
+        ApplyModFlag(ITEM_FIELD_FLAGS, ITEM_DYNFLAG_BOA, true);
 
     Tokenizer tokens(fields[4].GetString(), ' ', MAX_ITEM_PROTO_SPELLS);
     if (tokens.size() == MAX_ITEM_PROTO_SPELLS)
