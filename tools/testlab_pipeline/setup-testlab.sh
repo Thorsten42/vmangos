@@ -76,8 +76,189 @@ format_duration() {
     fi
 }
 
+# ---- Progress -----------------------------------------------------------------------------------------------------
+# A long external command shows one refreshing status line (elapsed time, a progress text when the step has one, the last
+# output line). A console that cannot refresh gets a new line every 15 s; the log keeps one line per 60 s. Nothing here
+# changes an exit code, and a line that may carry a secret is never shown.
+TIMING_FILE=""
+declare -A STEP_ESTIMATE=( [03]="1 minute" [05]="1 minute" [05a]="3 minutes" [05b]="1 minute" [08]="40 minutes" [08a]="45 minutes" [13b]="1 minute" )
+CHILD_PIDS=()
+PROBE_TEXT=""
+
+step_key() {
+    if [[ "$1" =~ ^([0-9]+[a-z]?): ]]; then printf '%s' "${BASH_REMATCH[1]}"; fi
+}
+
+step_last_seconds() {
+    [[ -n "$TIMING_FILE" && -f "$TIMING_FILE" ]] || return 1
+    awk -F'\t' -v k="$1" '$1 == k { print $2; found = 1 } END { exit !found }' "$TIMING_FILE"
+}
+
+save_step_seconds() {
+    local key="$1" secs="$2" tmp
+    [[ -n "$TIMING_FILE" && -n "$key" && -n "${STEP_ESTIMATE[$key]:-}" ]] || return 0
+    (( secs >= 5 )) || return 0
+    tmp="$(mktemp)"
+    { [[ -f "$TIMING_FILE" ]] && awk -F'\t' -v k="$key" '$1 != k' "$TIMING_FILE"; printf '%s\t%s\n' "$key" "$secs"; } > "$tmp" || true
+    mv -f "$tmp" "$TIMING_FILE" 2>/dev/null || rm -f "$tmp"
+}
+
+rough_duration() {
+    local secs="$1" minutes
+    if (( secs < 90 )); then
+        printf 'about %d seconds' $(( secs < 1 ? 1 : secs ))
+    else
+        minutes=$(( (secs + 30) / 60 ))
+        if (( minutes == 1 )); then printf 'about 1 minute'; else printf 'about %d minutes' "$minutes"; fi
+    fi
+}
+
+# The hint line before a long step: what it took on this machine last time, else a rough estimate.
+write_step_hint() {
+    local key last
+    key="$(step_key "$1")"
+    [[ -n "$key" && -n "${STEP_ESTIMATE[$key]:-}" ]] || return 0
+    if last="$(step_last_seconds "$key")" && [[ -n "$last" ]]; then
+        sub "this step takes $(rough_duration "$last") on this machine (last run: $(format_duration $(( last * 1000000000 ))))"
+    else
+        sub "this step takes about ${STEP_ESTIMATE[$key]} on a typical machine (an estimate; no earlier run is recorded here)"
+    fi
+}
+
+hb_last_line() {
+    # the last non-empty output line, shortened; a line that may hold a secret is replaced
+    local line
+    line="$(tail -n 40 "$1" 2>/dev/null | tr -d '\r' | grep -v '^[[:space:]]*$' | tail -n 1 | cut -c1-120)"
+    if [[ "$line" =~ ([Pp]assword|[Pp]asswd|[Pp]wd|[Ss]ecret|[Tt]oken)[[:space:]]*[=:] ]] \
+        || { [[ ${#CFG_DB_PASSWORD} -ge 8 ]] && [[ "$line" == *"$CFG_DB_PASSWORD"* ]]; }; then
+        line="(line hidden: it may hold a secret)"
+    fi
+    (( ${#line} > 60 )) && line="${line:0:57}..."
+    printf '%s' "$line"
+}
+
+# hb_run OUTFILE ACTIVITY PROBE_FUNCTION CMD...: runs CMD in the background (output into OUTFILE, stdin from $HB_STDIN),
+# shows the status line while it runs, returns its exit code. The pid is kept in CHILD_PIDS so Ctrl+C can end the tree.
+hb_run() {
+    local out="$1" activity="$2" probe="$3" pid rc=0 t0 t next_probe=0 next_con=15 next_log=60 can_refresh=0 drawn=0 last text width=100
+    shift 3
+    "$@" < "${HB_STDIN:-/dev/null}" > "$out" 2>&1 &
+    pid=$!
+    CHILD_PIDS+=("$pid")
+    HB_PID="$pid"
+    t0=$SECONDS
+    if [[ -t 0 ]] && { : > /dev/tty; } 2>/dev/null; then can_refresh=1; fi
+    while kill -0 "$pid" 2>/dev/null; do
+        sleep 1
+        t=$(( SECONDS - t0 ))
+        (( t >= 10 )) || continue
+        if [[ -n "$probe" ]] && (( t >= next_probe )); then
+            next_probe=$(( t + 5 ))
+            PROBE_TEXT=""
+            "$probe" "$out" "$t" 2>/dev/null || PROBE_TEXT=""
+        fi
+        last="$(hb_last_line "$out")"
+        text="  ... $activity: $(format_duration $(( t * 1000000000 ))) elapsed${PROBE_TEXT:+ | $PROBE_TEXT}${last:+ | last: $last}"
+        if (( t >= next_log )); then
+            next_log=$(( t + 60 )); next_con=$(( t + 15 ))
+            if (( drawn )); then printf '\r%*s\r' "$width" '' > /dev/tty; drawn=0; fi
+            printf '%s%s%s\n' "$C_GRAY" "$text" "$C_OFF"
+        elif (( can_refresh )); then
+            printf '\r%-*s' "$width" "${text:0:$width}" > /dev/tty
+            drawn=1
+        elif (( t >= next_con )); then
+            next_con=$(( t + 15 ))
+            printf '%s\n' "$text" >&3
+        fi
+    done
+    wait "$pid" || rc=$?
+    if (( drawn )); then printf '\r%*s\r' "$width" '' > /dev/tty; fi
+    CHILD_PIDS=("${CHILD_PIDS[@]/$pid}")
+    PROBE_TEXT=""
+    return "$rc"
+}
+
+# extract_all fills dbc, maps, vmaps, mmaps; the phase shown is the first one still short of its known total.
+EX_PHASE=""; EX_T0=0; EX_N0=0
+probe_extract() {
+    local phase total n pct dt dn eta
+    local -A totals=( [dbc]=158 [maps]=2805 [vmaps]=6940 [mmaps]=2029 )
+    for phase in dbc maps vmaps mmaps; do
+        total="${totals[$phase]}"
+        n="$(count_files "$CFG_DATA_DIR/$phase")"
+        if (( n < total )) || [[ "$phase" == "mmaps" ]]; then
+            if [[ "$EX_PHASE" != "$phase" ]]; then EX_PHASE="$phase"; EX_T0="$2"; EX_N0="$n"; fi
+            pct=$(( total > 0 ? (100 * n / total) : 0 )); (( pct > 100 )) && pct=100
+            PROBE_TEXT="$phase $n/$total $pct%"
+            dt=$(( $2 - EX_T0 )); dn=$(( n - EX_N0 ))
+            if (( dt >= 10 && dn > 0 && n < total )); then
+                eta=$(( (total - n) * dt / dn ))
+                PROBE_TEXT+=" ETA $(format_duration $(( eta * 1000000000 )))"
+            fi
+            return 0
+        fi
+    done
+}
+
+# Build output: ninja "[N/M]", make "[ NN%]"; the file being compiled comes from the last .cpp named.
+probe_build() {
+    local f="$1" line n m cur
+    line="$(grep -E '^[[:space:]]*\[[[:space:]]*[0-9]+/[0-9]+\]' "$f" 2>/dev/null | tail -n 1)"
+    if [[ "$line" =~ \[[[:space:]]*([0-9]+)/([0-9]+)\] ]]; then
+        n="${BASH_REMATCH[1]}"; m="${BASH_REMATCH[2]}"
+        PROBE_TEXT="compiling $n of $m ($(( 100 * n / (m > 0 ? m : 1) ))%)"
+    else
+        line="$(grep -E '^\[[[:space:]]*[0-9]+%\]' "$f" 2>/dev/null | tail -n 1)"
+        [[ "$line" =~ \[[[:space:]]*([0-9]+)% ]] && PROBE_TEXT="build ${BASH_REMATCH[1]}%"
+    fi
+    cur="$(grep -oE '[A-Za-z0-9_./+-]+\.(cpp|cc|c)\b' "$f" 2>/dev/null | tail -n 1)"
+    [[ -n "$cur" ]] && PROBE_TEXT="${PROBE_TEXT:+$PROBE_TEXT }current: $(basename "$cur")"
+    return 0
+}
+
+# A SQL file fed to mysql through stdin: bytes read so far from the file position of the process.
+probe_stdin() {
+    local pos size
+    [[ -n "${HB_STDIN:-}" && -n "${HB_PID:-}" ]] || return 0
+    pos="$(awk '/^pos:/ { print $2 }' "/proc/$HB_PID/fdinfo/0" 2>/dev/null | head -n 1)"
+    size="$(stat -c %s "$HB_STDIN" 2>/dev/null || echo 0)"
+    [[ -n "$pos" ]] && PROBE_TEXT="sending $(( pos / 1048576 )) of $(( size / 1048576 )) MB"
+    return 0
+}
+
+# Ctrl+C / SIGTERM / hangup: end every child this run started (the process trees below them, by pid), drop the lock,
+# say where it stopped, exit 130.
+kill_tree() {
+    local pid="$1" child
+    for child in $(pgrep -P "$pid" 2>/dev/null); do
+        kill_tree "$child"
+    done
+    if kill -0 "$pid" 2>/dev/null; then
+        kill -TERM "$pid" 2>/dev/null || true
+        KILLED=$(( KILLED + 1 ))
+    fi
+}
+
+on_interrupt() {
+    trap '' INT TERM HUP
+    KILLED=0
+    local pid step="00"
+    for pid in ${CHILD_PIDS[@]+"${CHILD_PIDS[@]}"}; do
+        [[ -n "$pid" ]] && kill_tree "$pid"
+    done
+    sleep 1
+    for pid in ${CHILD_PIDS[@]+"${CHILD_PIDS[@]}"}; do
+        [[ -n "$pid" ]] && kill -KILL "$pid" 2>/dev/null || true
+    done
+    if [[ -n "$CURRENT_STEP_NAME" ]]; then step="$(step_key "$CURRENT_STEP_NAME")"; fi
+    printf '\n%sInterrupted by user at step %s, cleaned up %d processes%s\n' "$C_YELLOW" "$step" "$KILLED" "$C_OFF"
+    exit 130
+}
+KILLED=0
+
 close_step() {
     if [[ -n "$CURRENT_STEP_NAME" ]]; then
+        save_step_seconds "$(step_key "$CURRENT_STEP_NAME")" $(( ( $(date +%s%N) - CURRENT_STEP_NS ) / 1000000000 ))
         printf "%s[OK] Step '%s' completed in %s.%s\n" "$C_GRAY" "$CURRENT_STEP_NAME" \
             "$(format_duration $(( $(date +%s%N) - CURRENT_STEP_NS )))" "$C_OFF"
         CURRENT_STEP_NAME=""
@@ -94,6 +275,7 @@ step_header() {
     printf '%s%s%s\n\n' "$C_CYAN" "$line" "$C_OFF"
     CURRENT_STEP_NAME="$name"
     CURRENT_STEP_NS="$(date +%s%N)"
+    write_step_hint "$name"
 }
 
 step_skipped() {
@@ -140,13 +322,20 @@ skip_line() {
 
 # [cmd] <exe> - HH:mm:ss ... [cmd] <exe> finished in <duration>. around an external command; arguments are never printed.
 cmd_logged() {
-    local exe_name started rc
+    # CMD_PROBE names a probe function; CMD_SHOW_OUTPUT=1 prints the output after the run (else only on failure).
+    local exe_name started rc=0 out
     exe_name="$(basename "$1")"
     started="$(date +%s%N)"
     printf '%s[cmd] %s - %s%s\n' "$C_GRAY" "$exe_name" "$(date +%H:%M:%S)" "$C_OFF"
-    rc=0
-    "$@" || rc=$?
+    out="$(mktemp)"
+    hb_run "$out" "$exe_name" "${CMD_PROBE:-}" "$@" || rc=$?
     printf '%s[cmd] %s finished in %s.%s\n' "$C_GRAY" "$exe_name" "$(format_duration $(( $(date +%s%N) - started )))" "$C_OFF"
+    if (( rc != 0 )); then
+        tail -n 80 "$out" | redact_stream
+    elif [[ "${CMD_SHOW_OUTPUT:-0}" == "1" ]]; then
+        redact_stream < "$out"
+    fi
+    rm -f "$out"
     return "$rc"
 }
 
@@ -1360,7 +1549,12 @@ mysql_file() {
     # mysql_file DB FILE [extra mysql args]: import one SQL file, die on failure
     local db="$1" file="$2" out
     shift 2
-    if ! out="$(mysql_run "$db" "$@" < "$file" 2>&1)"; then
+    local tmp rc=0
+    tmp="$(mktemp)"
+    HB_STDIN="$file" hb_run "$tmp" "mysql $(basename "$file")" probe_stdin mysql_run "$db" "$@" || rc=$?
+    out="$(cat "$tmp")"
+    rm -f "$tmp"
+    if (( rc != 0 )); then
         printf '%s\n' "$out" | redact_stream >&2
         die "SQL import failed (database ${db:-none}): $file"
     fi
@@ -1694,13 +1888,10 @@ find_binary() {
 
 run_build() {
     if [[ "$NO_BUILD" == "1" ]]; then
-        if [[ "$CFG_BOTS" == "off" ]]; then
-            stage_bots_link
-        fi
-        step_skipped "04: Compilation and Build" "--no-build"
+        step_skipped "08: Compilation and Build" "--no-build"
         return 0
     fi
-    step_header "04: Compilation and Build"
+    step_header "08: Compilation and Build"
     stage_bots_link
     local generator="$CFG_CMAKE_GENERATOR"
     if [[ -z "$generator" ]]; then
@@ -1728,9 +1919,12 @@ run_build() {
         fi
     fi
     note "Building targets: ${build_list[*]}"
+    CMD_PROBE=probe_build
     if ! cmd_logged cmake --build "$CFG_BUILD_DIR" --config Release --parallel --target "${build_list[@]}"; then
+        CMD_PROBE=""
         die "CMake build failed"
     fi
+    CMD_PROBE=""
     local path
     if ! path="$(find_binary mangosd)"; then
         die "Build completed but mangosd binary was not found under $CFG_SOURCE_DIR/bin or $CFG_BUILD_DIR"
@@ -1803,18 +1997,18 @@ ensure_data_layout() {
 
 run_extraction() {
     if [[ "$CFG_EXTRACT_ENABLED" != "1" ]]; then
-        step_skipped "04a: Client Data Extraction" "extract.enabled=false, the existing data layout is verified"
+        step_skipped "08a: Client Data Extraction" "extract.enabled=false, the existing data layout is verified"
         return 0
     fi
     if [[ "$NO_EXTRACT" == "1" ]]; then
-        step_skipped "04a: Client Data Extraction" "--no-extract"
+        step_skipped "08a: Client Data Extraction" "--no-extract"
         if [[ -d "$CFG_DATA_DIR" ]]; then
             ensure_data_layout
             note "Verified 5875 data layout under $CFG_DATA_DIR."
         fi
         return 0
     fi
-    step_header "04a: Client Data Extraction"
+    step_header "08a: Client Data Extraction"
     if data_counts_exact; then
         note "Extraction already complete (dbc 158, maps 2805, vmaps 6940, mmaps 2029); skipping."
     else
@@ -1826,6 +2020,7 @@ run_extraction() {
             die "Extractor directory not found: $extractor_dir"
         fi
         note "Running extraction via tools/extract_all.ps1..."
+        CMD_PROBE=probe_extract CMD_SHOW_OUTPUT=1
         if ! cmd_logged pwsh -NoLogo -NoProfile -NonInteractive \
             -File "$CFG_SOURCE_DIR/tools/extract_all.ps1" \
             -ClientDir "$CFG_CLIENT_DIR" \
@@ -1833,8 +2028,10 @@ run_extraction() {
             -Flags "$CFG_EXTRACT_FLAGS" \
             -Threads "$CFG_EXTRACT_THREADS" \
             -ExtractorDir "$extractor_dir"; then
+            CMD_PROBE="" CMD_SHOW_OUTPUT=0
             die "Extraction failed"
         fi
+        CMD_PROBE="" CMD_SHOW_OUTPUT=0
     fi
     ensure_data_layout
     local dbc maps vmaps mmaps
@@ -1959,7 +2156,9 @@ invoke_db_tool() {
     local log="$RUN_DIR/$logname" rc=0 raw
     note "  $tool $* (log $log)"
     cmd_begin python3
-    raw="$(cd "$CFG_DB_DIR" && env \
+    local tmp
+    tmp="$(mktemp)"
+    hb_run "$tmp" "$tool" "" bash -c 'cd "$1" && shift && exec env "$@"' _ "$CFG_DB_DIR" \
         DBSHIM_MYSQL="$MYSQL_BIN" DBSHIM_MYSQLDUMP="$MYSQLDUMP_BIN" \
         DBSHIM_HOST="$CFG_DB_HOST" DBSHIM_PORT="$CFG_DB_PORT" DBSHIM_USER="$CFG_DB_USER" \
         DBSHIM_PASSWORD="$CFG_DB_PASSWORD" \
@@ -1967,7 +2166,9 @@ invoke_db_tool() {
         MCM_DB_HOST="$CFG_DB_HOST" MCM_DB_PORT="$CFG_DB_PORT" MCM_DB_USER="$CFG_DB_USER" \
         MCM_DB_PASSWORD="$CFG_DB_PASSWORD" \
         PYTHONIOENCODING=utf-8 \
-        "$PYTHON_BIN" "$SCRIPT_DIR/dbtool_shim.py" "$CFG_DB_DIR/tools/db/$tool" "$@" 2>&1)" || rc=$?
+        "$PYTHON_BIN" "$SCRIPT_DIR/dbtool_shim.py" "$CFG_DB_DIR/tools/db/$tool" "$@" || rc=$?
+    raw="$(cat "$tmp")"
+    rm -f "$tmp"
     cmd_end
     DBTOOL_OUT="$(printf '%s' "$raw" | redact_stream)"
     printf '%s\n' "$DBTOOL_OUT" > "$log"
@@ -2355,7 +2556,7 @@ invoke_world_stock() {
 invoke_module_sql() {
     # data/sql of every selected module: world files first, then character(s) and auth files, each pass sorted by path.
     if [[ "$CFG_MODULE_SQL" != "1" ]]; then
-        note "Module SQL skipped (database.world.module_sql=false)."
+        step_skipped "05b: Importing module SQL data" "database.world.module_sql=false"
         return 0
     fi
     local modules=()
@@ -2390,8 +2591,13 @@ invoke_module_sql() {
     fi
     local applied=0 target path mod
     if (( ${#ordered[@]} > 0 )); then
+        local file_index=0
         for entry in "${ordered[@]}"; do
+            file_index=$(( file_index + 1 ))
             IFS=$'\t' read -r path mod kind <<<"$entry"
+            if (( file_index == 1 || file_index == ${#ordered[@]} || file_index % 10 == 0 )); then
+                sub "file $file_index of ${#ordered[@]} ($(( 100 * file_index / ${#ordered[@]} ))%): $mod/$(basename "$path")"
+            fi
             target="$DB_WORLD"
             if [[ "$kind" == "character" || "$kind" == "characters" ]]; then
                 target="$DB_CHARACTERS"
@@ -2412,9 +2618,10 @@ invoke_bots_sql() {
     # bots_sql_tolerated.tsv (next to this script) may fail with the listed text (it is harmless on this core);
     # any other failure stops the install.
     if [[ "$CFG_BOTS" == "off" ]]; then
-        note "bots-sql: skipped (optional, bots is off)."
+        step_skipped "11: Importing bot module SQL data" "bots is off"
         return 0
     fi
+    step_header "11: Importing bot module SQL data"
     local list="$SCRIPT_DIR/bots_sql_tolerated.tsv"
     if [[ ! -f "$list" ]]; then
         die "bots-sql: tolerated-failure list not found: $list"
@@ -2494,11 +2701,11 @@ invoke_server_gates() {
     # Self-check after the server layout exists: bots rows, battleground safe locs, boot gate. The conversion
     # gates (carry_src, generic_spell_ai, live_overlay) already ran in the world step.
     if [[ "$NO_DB" == "1" ]]; then
-        step_skipped "13b: Self-Check Gates" "-NoDb"
+        step_skipped "13b: Self-Check Gates" "--no-db"
         return 0
     fi
     if [[ "$GATES_ON" != "1" ]]; then
-        step_skipped "13b: Self-Check Gates" "gates.enabled=false or -NoGates: this install is UNCHECKED"
+        step_skipped "13b: Self-Check Gates" "gates.enabled=false or --no-gates: this install is UNCHECKED"
         return 0
     fi
     step_header "13b: Self-Check Gates"
@@ -2572,6 +2779,8 @@ invoke_server_gates() {
             add_gate_result "boot_gate" "FAIL" "world port $CFG_PORT_WORLD is in use; the boot gate needs it free"
         else
             local boot_dir="$RUN_DIR/boot-gate" json_out="$RUN_DIR/gate-boot.json" status="PASS" detail=""
+            # mangosd appends to <boot_dir>/logs/Server.log and the gate looks for "World initialized." in it: drop an earlier run's log
+            rm -rf -- "$boot_dir"
             invoke_db_tool boot_gate.py gate-boot.log 1 \
                 --db "$world" \
                 --conf-template "$CFG_SERVER_DIR/etc/mangosd.conf" \
@@ -2637,12 +2846,19 @@ PYBOOT
     fi
 }
 
-prep_database() {
+# Step 04 of the original: what is cleaned before anything is generated. Here: a stale bots symlink, then the guard on the
+# target databases (a database that holds tables is refused without --force-db, before any long step), the backup and
+# the drop. Running servers are not stopped (the original kills mangosd/realmd): a busy port refuses the start instead.
+environment_cleanup() {
+    step_header "04: Environment Cleanup"
+    if [[ "$CFG_BOTS" == "off" ]]; then
+        stage_bots_link
+    fi
+    sub "running servers are not stopped by this installer; a busy port refuses the start"
     if [[ "$NO_DB" == "1" ]]; then
-        step_skipped "05: Database Generation & Imports" "--no-db"
+        sub "databases untouched (--no-db)"
         return 0
     fi
-    step_header "05: Database Generation & Imports"
     local all_dbs=("$DB_WORLD" "$DB_CHARACTERS" "$DB_LOGON" "$DB_LOGS")
     local existing=()
     local db
@@ -2703,17 +2919,30 @@ prep_database() {
             fi
         done
     fi
+}
 
+prep_database() {
+    if [[ "$NO_DB" == "1" ]]; then
+        step_skipped "05: Database Generation & Imports" "--no-db"
+        return 0
+    fi
+    step_header "05: Database Generation & Imports"
+    local all_dbs=("$DB_WORLD" "$DB_CHARACTERS" "$DB_LOGON" "$DB_LOGS")
     note "Running companion sql/setup_databases.ps1..."
     local setup_out=""
     cmd_begin pwsh
-    if ! setup_out="$(MYSQL_PASSWORD="$CFG_DB_PASSWORD" pwsh -NoLogo -NoProfile -NonInteractive \
+    local setup_tmp setup_rc=0
+    setup_tmp="$(mktemp)"
+    hb_run "$setup_tmp" "setup_databases.ps1" "" env MYSQL_PASSWORD="$CFG_DB_PASSWORD" pwsh -NoLogo -NoProfile -NonInteractive \
         -File "$CFG_DB_DIR/sql/setup_databases.ps1" \
         -DbHost "$CFG_DB_HOST" \
         -Port "$CFG_DB_PORT" \
         -User "$CFG_DB_USER" \
         -Prefix "$CFG_DB_PREFIX" \
-        -MySQL "$MYSQL_BIN" 2>&1)"; then
+        -MySQL "$MYSQL_BIN" || setup_rc=$?
+    setup_out="$(cat "$setup_tmp")"
+    rm -f "$setup_tmp"
+    if (( setup_rc != 0 )); then
         printf '%s\n' "$setup_out" | redact_stream >&2
         cmd_end
         die "setup_databases.ps1 failed"
@@ -2733,7 +2962,17 @@ prep_database() {
     esac
     sync_core_migrations
     invoke_module_sql
-    invoke_bots_sql
+}
+
+# Step 06 of the original creates the 'mangos' database user. Here the user is database.user from the config, used as is.
+db_user_config() {
+    step_skipped "06: Database User Configuration" "the install uses the existing database.user ($CFG_DB_USER); no user is created or altered"
+}
+
+# Step 07 of the original creates character_inventory_copy (a table its core wanted at boot). Nothing in this core reads
+# that table, and the database setup of step 05 does not need it.
+honor_tables() {
+    step_skipped "07: Honor Maintenance Tables" "this core has no character_inventory_copy table and nothing reads it, so there is nothing to inject"
 }
 
 # --- Server layout, templates, resolved JSON ------------------------------------
@@ -3107,6 +3346,46 @@ PYJSON
     fi
 }
 
+# Step 12 of the original: the playerbot configuration. The bots module reads aiplayerbot.conf beside mangosd.conf and
+# tortoise_bots.conf from etc/modules; a missing file stops the world at start, so both are checked here.
+playerbot_config() {
+    if [[ "$CFG_BOTS" == "off" ]]; then
+        step_skipped "12: Playerbot Configuration" "bots is off"
+        return 0
+    fi
+    step_header "12: Playerbot Configuration"
+    stage_module_configs "TortoiseBots" "$CFG_BOTS_DIR"
+    # The bots module reads aiplayerbot.conf beside mangosd.conf and tortoise_bots.conf from etc/modules; a
+    # missing file stops the world at start, so both are checked here. An edited aiplayerbot.conf is kept.
+    local ai_dist="$CFG_BOTS_DIR/ai/playerbot/aiplayerbot.conf.dist.in"
+    local ai_live="$CFG_SERVER_DIR/etc/aiplayerbot.conf"
+    if [[ ! -f "$ai_live" ]]; then
+        [[ -f "$ai_dist" ]] || die "bots: template not found, cannot place aiplayerbot.conf: $ai_dist"
+        cp -f "$ai_dist" "$ai_live" || die "Failed to place aiplayerbot.conf from $ai_dist"
+        note "Staged TortoiseBots config: etc/aiplayerbot.conf"
+    fi
+    [[ -f "$CFG_SERVER_DIR/etc/modules/tortoise_bots.conf" ]] || die "bots: etc/modules/tortoise_bots.conf is missing; the world would wait at start with nothing on screen. Check that bots_dir has conf/tortoise_bots.conf.dist."
+    ok "Playerbot configuration is in place."
+}
+
+# Step 14 of the original creates the runtime folders. Here step 09 created logs, etc/modules and bin/modules already
+# (the boot gate of 13b needs them), so this step verifies and creates what is still missing.
+runtime_directories() {
+    step_header "14: Runtime Application Directory Factory"
+    echo "Verifying the runtime directories in the server root..."
+    local rel folder
+    for rel in logs etc/modules bin/modules; do
+        folder="$CFG_SERVER_DIR/$rel"
+        if [[ -d "$folder" ]]; then
+            sub "Directory already exists (created in step 09): $folder"
+        else
+            mkdir -p "$folder" || die "Failed to create runtime directory: $folder"
+            sub "Created runtime directory: $folder"
+        fi
+    done
+    ok "Runtime directories are in place."
+}
+
 layout_server() {
     step_header "09: Installation and directory restructuring"
     if ! mkdir -p \
@@ -3157,26 +3436,17 @@ layout_server() {
     if (( ${#SELECTED_MODULES[@]} > 0 )); then
         for entry in "${SELECTED_MODULES[@]}"; do
             stage_module "$entry"
-            stage_module_configs "$entry" "$CFG_SOURCE_DIR/modules/$entry"
         done
     fi
     if [[ "$CFG_BOTS" == "dynamic" ]]; then
         stage_bots_dynamic_module
     fi
-    if [[ "$CFG_BOTS" != "off" ]]; then
-        stage_module_configs "TortoiseBots" "$CFG_BOTS_DIR"
-        # The bots module reads aiplayerbot.conf beside mangosd.conf and tortoise_bots.conf from etc/modules; a
-        # missing file stops the world at start, so both are checked here. An edited aiplayerbot.conf is kept.
-        local ai_dist="$CFG_BOTS_DIR/ai/playerbot/aiplayerbot.conf.dist.in"
-        local ai_live="$CFG_SERVER_DIR/etc/aiplayerbot.conf"
-        if [[ ! -f "$ai_live" ]]; then
-            [[ -f "$ai_dist" ]] || die "bots: template not found, cannot place aiplayerbot.conf: $ai_dist"
-            cp -f "$ai_dist" "$ai_live" || die "Failed to place aiplayerbot.conf from $ai_dist"
-            note "Staged TortoiseBots config: etc/aiplayerbot.conf"
-        fi
-        [[ -f "$CFG_SERVER_DIR/etc/modules/tortoise_bots.conf" ]] || die "bots: etc/modules/tortoise_bots.conf is missing; the world would wait at start with nothing on screen. Check that bots_dir has conf/tortoise_bots.conf.dist."
+    step_header "10: Configuration Injection & Tuning"
+    if (( ${#SELECTED_MODULES[@]} > 0 )); then
+        for entry in "${SELECTED_MODULES[@]}"; do
+            stage_module_configs "$entry" "$CFG_SOURCE_DIR/modules/$entry"
+        done
     fi
-
     note "Note: Windows runtime DLLs (libeay32.dll, libmySQL.dll) are not staged on Linux."
 
     local mangosd_template="" t
@@ -3631,21 +3901,19 @@ PYTHON_BIN="$(command -v python3)"
 load_config "$CONFIG_PATH"
 validate_config
 
+exec 3>&1
+trap on_interrupt INT TERM HUP
 # Console transcript (not for --check-only, which writes nothing): everything below is also kept in install_console.log.
 if [[ "$CHECK_ONLY" != "1" ]]; then
     mkdir -p "$CFG_TESTLAB_ROOT"
     exec > >(tee >(sed -u 's/\x1b\[[0-9;]*m//g' >> "$CFG_TESTLAB_ROOT/install_console.log")) 2>&1
     echo "Transcript started, output file is $CFG_TESTLAB_ROOT/install_console.log"
 fi
+TIMING_FILE="$CFG_TESTLAB_ROOT/step_timings.tsv"
+echo "Press Ctrl+C to stop; progress lines show what runs"
 step_header "00: Starting variable definitions"
 echo "Invoked as: setup-testlab.sh${INVOKED_ARGS:+ $INVOKED_ARGS}"
-echo "Setting up variables..."
-if [[ "$CHECK_ONLY" != "1" ]]; then
-    acquire_lock
-    trap release_lock EXIT
-fi
-step_header "00b: Preflight"
-
+echo "Setting up variables"
 preflight
 
 if [[ -d "$CFG_SOURCE_DIR" ]]; then
@@ -3656,6 +3924,19 @@ resolve_module_selection
 test_world_preflight
 compute_build_targets
 print_preflight_summary
+ok "Variables were set up."
+if [[ "$CHECK_ONLY" != "1" ]]; then
+    acquire_lock
+    trap release_lock EXIT
+fi
+step_header "00b: Preflight"
+echo "Verifying the tools and services this run depends on..."
+sub "config: $CONFIG_PATH parsed, selection '$CFG_SELECTION' valid"
+sub "python3: $PYTHON_BIN"
+sub "git: $(command -v git || echo 'not found (needed only for repository operations)')"
+sub "cmake: $(command -v cmake || echo 'not found (needed unless --no-build)')"
+sub "mysql client: ${MYSQL_BIN:-not needed (--no-db)}"
+sub "ports: world=$CFG_PORT_WORLD realm=$CFG_PORT_REALM soap=$CFG_PORT_SOAP (checked free before the start)"
 ok "Preflight passed - the run has everything it needs."
 show_client_data_check
 step_header "02: Dependency Check"
@@ -3693,14 +3974,21 @@ test_db_tools_present
 ok "Database tools are present."
 compute_build_targets
 
+step_skipped "03b: Promoting sql/wip_updates" "not used by this installer: the sql/migrations of the database repo are applied in step 05"
+environment_cleanup
+prep_database
+db_user_config
+honor_tables
 run_build
 run_extraction
-prep_database
 layout_server
+invoke_bots_sql
+playerbot_config
 # The realmlist row must exist before the boot gate: mangosd refuses to start with an unknown realm id.
 apply_logon_rows
 invoke_server_gates
 create_first_account
+runtime_directories
 step_skipped "15: SERVER LAUNCHER SCRIPTS" "Linux: realmd and mangosd are started by the commands in the summary"
 
 if [[ "$CFG_START" == "1" && "$NO_START" == "0" ]]; then
@@ -3715,9 +4003,9 @@ if [[ "$CFG_START" == "1" && "$NO_START" == "0" ]]; then
 else
     START_STATUS="skipped"
     if [[ "$CFG_START" != "1" ]]; then
-        note "Start skipped (config start=false)."
+        step_skipped "16: Starting realmd and mangosd" "start=false"
     else
-        note "Start skipped (--no-start)."
+        step_skipped "16: Starting realmd and mangosd" "--no-start"
     fi
 fi
 

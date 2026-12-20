@@ -99,8 +99,267 @@ function Format-Duration {
     return $Duration.TotalSeconds.ToString("N1", [System.Globalization.CultureInfo]::InvariantCulture) + "s"
 }
 
+# ---- Progress -----------------------------------------------------------------------------------------------------
+# A long external command shows one refreshing status line (elapsed time, a progress text when the step has one, the last
+# output line). A console that cannot refresh gets a new line every 15 s; the transcript/log gets one line per 60 s.
+# Nothing here changes an exit code, and a line that may carry a secret is never shown.
+$script:TimingFile    = ""
+$script:SecretValues  = @()
+$script:StepEstimates = [ordered]@{
+    "03" = "1 minute"; "05" = "1 minute"; "05a" = "3 minutes"; "05b" = "1 minute"
+    "08" = "40 minutes"; "08a" = "45 minutes"; "13b" = "1 minute"
+}
+
+function Get-StepKey {
+    param([string]$StepName)
+    $m = [regex]::Match($StepName, '^(\d+[a-z]?):')
+    if ($m.Success) { return $m.Groups[1].Value }
+    return ""
+}
+
+function Get-StepLastSeconds {
+    param([string]$Key)
+    if ($script:TimingFile -eq "" -or -not (Test-Path -LiteralPath $script:TimingFile -PathType Leaf)) { return $null }
+    foreach ($line in @(Get-Content -LiteralPath $script:TimingFile -ErrorAction SilentlyContinue)) {
+        $cols = $line.Split("`t")
+        if ($cols.Count -ge 2 -and $cols[0] -ceq $Key) { return [int]$cols[1] }
+    }
+    return $null
+}
+
+function Save-StepSeconds {
+    param([string]$Key, [int]$Seconds)
+    if ($script:TimingFile -eq "" -or $Key -eq "" -or -not $script:StepEstimates.Contains($Key) -or $Seconds -lt 5) { return }
+    $rows = [ordered]@{}
+    if (Test-Path -LiteralPath $script:TimingFile -PathType Leaf) {
+        foreach ($line in @(Get-Content -LiteralPath $script:TimingFile -ErrorAction SilentlyContinue)) {
+            $cols = $line.Split("`t")
+            if ($cols.Count -ge 2) { $rows[$cols[0]] = $cols[1] }
+        }
+    }
+    $rows[$Key] = [string]$Seconds
+    $text = (@($rows.Keys | ForEach-Object { $_ + "`t" + $rows[$_] }) -join "`n") + "`n"
+    try { [System.IO.File]::WriteAllText($script:TimingFile, $text, (New-Object System.Text.UTF8Encoding($false))) } catch { }
+}
+
+function Format-RoughDuration {
+    param([int]$Seconds)
+    if ($Seconds -lt 90) { return "about {0} seconds" -f [Math]::Max(1, $Seconds) }
+    $minutes = [int][Math]::Round($Seconds / 60.0)
+    if ($minutes -eq 1) { return "about 1 minute" }
+    return "about $minutes minutes"
+}
+
+# The hint line before a long step: what it took on this machine last time, else a rough estimate.
+function Write-StepHint {
+    param([string]$StepName)
+    $key = Get-StepKey -StepName $StepName
+    if ($key -eq "" -or -not $script:StepEstimates.Contains($key)) { return }
+    $last = Get-StepLastSeconds -Key $key
+    if ($null -ne $last) {
+        Write-Sub ("this step takes {0} on this machine (last run: {1})" -f (Format-RoughDuration -Seconds $last), (Format-Duration ([TimeSpan]::FromSeconds($last))))
+    } else {
+        Write-Sub ("this step takes about {0} on a typical machine (an estimate; no earlier run is recorded here)" -f $script:StepEstimates[$key])
+    }
+}
+
+function Hide-ProgressSecrets {
+    param([string]$Text)
+    if ([string]::IsNullOrEmpty($Text)) { return "" }
+    if ($Text -match '(?i)(password|passwd|pwd|secret|token)\s*[=:]') { return "(line hidden: it may hold a secret)" }
+    foreach ($secret in @($script:SecretValues)) {
+        if (-not [string]::IsNullOrEmpty($secret) -and $secret.Length -ge 8 -and $Text.Contains($secret)) { return "(line hidden: it may hold a secret)" }
+    }
+    return $Text
+}
+
+function New-Heartbeat {
+    param([string]$Activity = "", [scriptblock]$Probe = $null, [scriptblock]$OnLine = $null)
+    $canRefresh = $false
+    try { $canRefresh = (-not [Console]::IsOutputRedirected) -and ([Console]::WindowWidth -gt 20) } catch { $canRefresh = $false }
+    return [pscustomobject]@{
+        Activity = $Activity; Probe = $Probe; OnLine = $OnLine; Sw = [System.Diagnostics.Stopwatch]::StartNew()
+        LastLine = ""; ProbeText = ""; State = @{}; CanRefresh = $canRefresh
+        NextProbe = 0.0; NextRefresh = 0.0; NextConsoleLine = 15.0; NextLogLine = 60.0; Drawn = $false
+    }
+}
+
+function Get-HeartbeatText {
+    param($Hb)
+    $parts = New-Object System.Collections.ArrayList
+    [void]$parts.Add(("{0} elapsed" -f (Format-Duration $Hb.Sw.Elapsed)))
+    if ($Hb.ProbeText -ne "") { [void]$parts.Add($Hb.ProbeText) }
+    if ($Hb.LastLine -ne "") {
+        $last = $Hb.LastLine.Trim()
+        if ($last.Length -gt 60) { $last = $last.Substring(0, 57) + "..." }
+        [void]$parts.Add("last: " + $last)
+    }
+    $prefix = "  ... "
+    if ($Hb.Activity -ne "") { $prefix = "  ... " + $Hb.Activity + ": " }
+    return $prefix + ($parts -join " | ")
+}
+
+function Clear-HeartbeatLine {
+    param($Hb)
+    if ($Hb.Drawn) {
+        $w = 100
+        try { $w = [Console]::WindowWidth - 1 } catch { }
+        [Console]::Write("`r" + (" " * $w) + "`r")
+        $Hb.Drawn = $false
+    }
+}
+
+function Update-Heartbeat {
+    param($Hb, [switch]$Done)
+    if ($Done) { Clear-HeartbeatLine -Hb $Hb; return }
+    $t = $Hb.Sw.Elapsed.TotalSeconds
+    if ($t -lt 10) { return }
+    if ($null -ne $Hb.Probe -and $t -ge $Hb.NextProbe) {
+        $Hb.NextProbe = $t + 5
+        try { $Hb.ProbeText = [string](& $Hb.Probe $Hb) } catch { $Hb.ProbeText = "" }
+    }
+    if ($t -ge $Hb.NextLogLine) {
+        # the one line the transcript/log keeps (and the console shows as a normal line)
+        $Hb.NextLogLine = $t + 60
+        Clear-HeartbeatLine -Hb $Hb
+        Write-Host (Get-HeartbeatText -Hb $Hb) -ForegroundColor DarkGray
+        $Hb.NextConsoleLine = $t + 15
+        return
+    }
+    if ($Hb.CanRefresh) {
+        if ($t -ge $Hb.NextRefresh) {
+            $Hb.NextRefresh = $t + 1
+            $w = 100
+            try { $w = [Console]::WindowWidth - 1 } catch { }
+            $text = Get-HeartbeatText -Hb $Hb
+            if ($text.Length -gt $w) { $text = $text.Substring(0, $w) }
+            [Console]::Write("`r" + $text.PadRight($w))
+            $Hb.Drawn = $true
+        }
+    } elseif ($t -ge $Hb.NextConsoleLine) {
+        $Hb.NextConsoleLine = $t + 15
+        [Console]::WriteLine((Get-HeartbeatText -Hb $Hb))
+    }
+}
+
+# extract_all writes dbc, maps, vmaps and mmaps into the data folder; the phase shown is the first one still short of its
+# known total, with the rate of that phase for the ETA.
+function Get-ExtractProbeText {
+    param($Hb, [string]$DataDir, $Totals)
+    $st = $Hb.State
+    foreach ($phase in @("dbc", "maps", "vmaps", "mmaps")) {
+        $total = [int]$Totals[$phase]
+        $n = Get-FileCount -Path (Join-Path $DataDir $phase)
+        if ($n -lt $total -or $phase -eq "mmaps") {
+            if ($st["phase"] -ne $phase) {
+                $st["phase"] = $phase; $st["t0"] = $Hb.Sw.Elapsed.TotalSeconds; $st["n0"] = $n
+            }
+            $pct = 0
+            if ($total -gt 0) { $pct = [int][Math]::Min(100, [Math]::Floor(100.0 * $n / $total)) }
+            $text = "{0} {1}/{2} {3}%" -f $phase, $n, $total, $pct
+            $dt = $Hb.Sw.Elapsed.TotalSeconds - [double]$st["t0"]
+            $dn = $n - [int]$st["n0"]
+            if ($dt -ge 10 -and $dn -gt 0 -and $n -lt $total) {
+                $eta = ($total - $n) / ($dn / $dt)
+                $text += " ETA " + (Format-Duration ([TimeSpan]::FromSeconds([Math]::Round($eta))))
+            }
+            return $text
+        }
+    }
+    return ""
+}
+
+# Build output: ninja "[N/M]", make "[ NN%]", MSBuild "X.vcxproj -> out" counted against the project files of the build dir.
+function Update-BuildProgress {
+    param([string]$Line, $State)
+    if ($Line -match '^\s*\[\s*(\d+)/(\d+)\]') { $State["n"] = [int]$Matches[1]; $State["m"] = [int]$Matches[2]; $State["kind"] = "compiling"; $State["unit"] = "steps" }
+    elseif ($Line -match '^\s*\[\s*(\d+)%\]') { $State["pct"] = [int]$Matches[1]; $State["kind"] = "pct" }
+    elseif ($Line -match '\.vcxproj\s+->\s+') { $State["n"] = 1 + [int]$State["n"]; $State["kind"] = "targets" }
+    if ($Line -match '([\w\-./\\]+\.(?:cpp|cc|c))\b') { $State["file"] = Split-Path -Leaf $Matches[1] }
+}
+
+function Get-BuildProbeText {
+    param($Hb)
+    $st = $Hb.State
+    $text = ""
+    if ($st["kind"] -eq "compiling") {
+        $text = "compiling {0} of {1} ({2}%)" -f $st["n"], $st["m"], [int][Math]::Floor(100.0 * $st["n"] / [Math]::Max(1, $st["m"]))
+    } elseif ($st["kind"] -eq "pct") {
+        $text = "build {0}%" -f $st["pct"]
+    } elseif ($st["kind"] -eq "targets") {
+        $m = [int]$st["total"]
+        if ($m -gt 0) { $text = "built {0} of {1} targets ({2}%)" -f $st["n"], $m, [int][Math]::Min(100, [Math]::Floor(100.0 * $st["n"] / $m)) }
+        else { $text = "built {0} targets" -f $st["n"] }
+    }
+    if ($st["file"]) { $text = ($text + " current: " + $st["file"]).Trim() }
+    return $text
+}
+
+# ---- Stopping -------------------------------------------------------------------------------------------------------
+# Every child the installer starts through Invoke-External joins one Windows job object (kill-on-close). Ctrl+C, a closed
+# window or a crash of the installer therefore ends the whole tree (extract_all.ps1 -> VMapExtractor ...) and nothing else:
+# only processes this installer started, never a process picked by its image name.
+$script:JobReady = $false
+function Initialize-ChildJob {
+    if ($script:JobReady) { return }
+    try {
+        Add-Type -TypeDefinition @"
+using System;
+using System.Runtime.InteropServices;
+public static class TestlabJob {
+    [StructLayout(LayoutKind.Sequential)] struct IoCounters { public ulong a, b, c, d, e, f; }
+    [StructLayout(LayoutKind.Sequential)] struct BasicLimit {
+        public long PerProcessUserTimeLimit, PerJobUserTimeLimit; public uint LimitFlags;
+        public UIntPtr MinimumWorkingSetSize, MaximumWorkingSetSize; public uint ActiveProcessLimit;
+        public UIntPtr Affinity; public uint PriorityClass, SchedulingClass; }
+    [StructLayout(LayoutKind.Sequential)] struct ExtLimit {
+        public BasicLimit Basic; public IoCounters Io;
+        public UIntPtr ProcessMemoryLimit, JobMemoryLimit, PeakProcessMemoryUsed, PeakJobMemoryUsed; }
+    [StructLayout(LayoutKind.Sequential)] struct Acct {
+        public long a, b, c, d; public uint PageFaults, TotalProcesses, ActiveProcesses, Terminated; }
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern IntPtr CreateJobObject(IntPtr attrs, string name);
+    [DllImport("kernel32.dll")] static extern bool SetInformationJobObject(IntPtr job, int cls, IntPtr info, int len);
+    [DllImport("kernel32.dll")] static extern bool QueryInformationJobObject(IntPtr job, int cls, out Acct info, int len, IntPtr ret);
+    [DllImport("kernel32.dll")] static extern bool AssignProcessToJobObject(IntPtr job, IntPtr proc);
+    [DllImport("kernel32.dll")] static extern bool TerminateJobObject(IntPtr job, uint code);
+    static IntPtr job = IntPtr.Zero;
+    public static bool Create() {
+        job = CreateJobObject(IntPtr.Zero, null);
+        if (job == IntPtr.Zero) return false;
+        ExtLimit e = new ExtLimit(); e.Basic.LimitFlags = 0x2000; // KILL_ON_JOB_CLOSE
+        int len = Marshal.SizeOf(typeof(ExtLimit));
+        IntPtr p = Marshal.AllocHGlobal(len);
+        try { Marshal.StructureToPtr(e, p, false); return SetInformationJobObject(job, 9, p, len); }
+        finally { Marshal.FreeHGlobal(p); }
+    }
+    public static bool Assign(IntPtr proc) { return job != IntPtr.Zero && AssignProcessToJobObject(job, proc); }
+    public static int Active() { Acct a; if (job == IntPtr.Zero) return 0;
+        return QueryInformationJobObject(job, 1, out a, Marshal.SizeOf(typeof(Acct)), IntPtr.Zero) ? (int)a.ActiveProcesses : 0; }
+    public static int Kill() { int n = Active(); if (job != IntPtr.Zero) TerminateJobObject(job, 130); return n; }
+}
+"@ -ErrorAction Stop
+        $script:JobReady = [TestlabJob]::Create()
+    } catch {
+        $script:JobReady = $false
+    }
+}
+
+# Ctrl+C: end the children, drop the lock, say where it stopped (exit code 130).
+function Invoke-InterruptCleanup {
+    $n = 0
+    if ($script:JobReady) { try { $n = [TestlabJob]::Kill() } catch { } }
+    $step = "00"
+    if ($script:CurrentStepName) { $step = Get-StepKey -StepName $script:CurrentStepName }
+    Write-Host ""
+    Write-Host ("Interrupted by user at step {0}, cleaned up {1} processes" -f $step, $n) -ForegroundColor Yellow
+    Remove-PipelineLock
+    Remove-PipelineSingleton
+    Stop-InstallTranscript
+}
+
 function Close-PipelineStep {
     if ($script:CurrentStepStopwatch) {
+        Save-StepSeconds -Key (Get-StepKey -StepName $script:CurrentStepName) -Seconds ([int]$script:CurrentStepStopwatch.Elapsed.TotalSeconds)
         Write-Host ("[OK] Step '{0}' completed in {1}." -f $script:CurrentStepName, (Format-Duration $script:CurrentStepStopwatch.Elapsed)) -ForegroundColor DarkGray
         $script:CurrentStepStopwatch = $null
     }
@@ -117,6 +376,7 @@ function Write-PipelineHeader {
     Write-Host ""
     $script:CurrentStepName      = $StepName
     $script:CurrentStepStopwatch = [System.Diagnostics.Stopwatch]::StartNew()
+    Write-StepHint -StepName $StepName
 }
 
 # A step that does not run this time: the original prints "NN: NAME - skipped (reason)." in DarkGray, no banner.
@@ -481,7 +741,11 @@ function Invoke-External {
         [string]$WorkingDirectory = "",
         [hashtable]$Environment = $null,
         [string]$StandardInputFile = "",
-        [switch]$AllowFailure
+        [switch]$AllowFailure,
+        [switch]$Heartbeat,
+        [string]$Activity = "",
+        [scriptblock]$Probe = $null,
+        [scriptblock]$OnLine = $null
     )
 
     $psi = New-Object System.Diagnostics.ProcessStartInfo
@@ -513,28 +777,84 @@ function Invoke-External {
 
     $proc = New-Object System.Diagnostics.Process
     $proc.StartInfo = $psi
+    Initialize-ChildJob
     [void]$proc.Start()
+    if ($script:JobReady) { try { [void][TestlabJob]::Assign($proc.Handle) } catch { } }
 
-    $outTask = $proc.StandardOutput.ReadToEndAsync()
-    $errTask = $proc.StandardError.ReadToEndAsync()
-
-    if (-not [string]::IsNullOrWhiteSpace($StandardInputFile)) {
-        $stream = [System.IO.File]::OpenRead($StandardInputFile)
-        try {
-            $stream.CopyTo($proc.StandardInput.BaseStream)
-            $proc.StandardInput.BaseStream.Flush()
-        } finally {
-            $stream.Dispose()
-            try { $proc.StandardInput.Close() } catch { }
-        }
-    }
-
-    $proc.WaitForExit()
-    $exitCode = [int]$proc.ExitCode
+    $hb = $null
+    if ($Heartbeat) { $hb = New-Heartbeat -Activity $Activity -Probe $Probe -OnLine $OnLine }
     $stdout = ""
     $stderr = ""
-    try { $stdout = [string]$outTask.Result } catch { $stdout = "" }
-    try { $stderr = [string]$errTask.Result } catch { $stderr = "" }
+    if ($Heartbeat -and [string]::IsNullOrWhiteSpace($StandardInputFile)) {
+        # Lines are taken one by one so the last meaningful one can be shown; both streams are drained all the time.
+        $outSb = New-Object System.Text.StringBuilder
+        $errSb = New-Object System.Text.StringBuilder
+        $outTask = $proc.StandardOutput.ReadLineAsync()
+        $errTask = $proc.StandardError.ReadLineAsync()
+        $outDone = $false
+        $errDone = $false
+        while (-not ($outDone -and $errDone)) {
+            $moved = $false
+            if (-not $outDone -and $outTask.IsCompleted) {
+                $line = $outTask.Result
+                if ($null -eq $line) { $outDone = $true } else {
+                    [void]$outSb.Append($line).Append("`n")
+                    if ($line.Trim().Length -gt 0) { $hb.LastLine = Hide-ProgressSecrets -Text $line }
+                    if ($null -ne $hb.OnLine) { try { & $hb.OnLine $line $hb.State } catch { } }
+                    $outTask = $proc.StandardOutput.ReadLineAsync()
+                }
+                $moved = $true
+            }
+            if (-not $errDone -and $errTask.IsCompleted) {
+                $line = $errTask.Result
+                if ($null -eq $line) { $errDone = $true } else {
+                    [void]$errSb.Append($line).Append("`n")
+                    if ($line.Trim().Length -gt 0) { $hb.LastLine = Hide-ProgressSecrets -Text $line }
+                    if ($null -ne $hb.OnLine) { try { & $hb.OnLine $line $hb.State } catch { } }
+                    $errTask = $proc.StandardError.ReadLineAsync()
+                }
+                $moved = $true
+            }
+            if (-not $moved) { Start-Sleep -Milliseconds 100 }
+            Update-Heartbeat -Hb $hb
+        }
+        while (-not $proc.WaitForExit(500)) { }
+        Update-Heartbeat -Hb $hb -Done
+        $stdout = $outSb.ToString().TrimEnd("`n")
+        $stderr = $errSb.ToString().TrimEnd("`n")
+    } else {
+        $outTask = $proc.StandardOutput.ReadToEndAsync()
+        $errTask = $proc.StandardError.ReadToEndAsync()
+        if (-not [string]::IsNullOrWhiteSpace($StandardInputFile)) {
+            $stream = [System.IO.File]::OpenRead($StandardInputFile)
+            try {
+                $buffer = New-Object byte[] (1MB)
+                $sent = 0L
+                $size = $stream.Length
+                while (($read = $stream.Read($buffer, 0, $buffer.Length)) -gt 0) {
+                    $proc.StandardInput.BaseStream.Write($buffer, 0, $read)
+                    $sent += $read
+                    if ($null -ne $hb) {
+                        $hb.ProbeText = "sending {0} of {1} MB" -f [int]($sent / 1MB), [int]($size / 1MB)
+                        Update-Heartbeat -Hb $hb
+                    }
+                }
+                $proc.StandardInput.BaseStream.Flush()
+            } finally {
+                $stream.Dispose()
+                try { $proc.StandardInput.Close() } catch { }
+            }
+        }
+        if ($null -ne $hb) {
+            $hb.ProbeText = ""
+            while (-not $proc.WaitForExit(500)) { Update-Heartbeat -Hb $hb }
+            Update-Heartbeat -Hb $hb -Done
+        }
+        while (-not $proc.WaitForExit(500)) { }
+        try { $stdout = [string]$outTask.Result } catch { $stdout = "" }
+        try { $stderr = [string]$errTask.Result } catch { $stderr = "" }
+    }
+    $exitCode = [int]$proc.ExitCode
     try { $proc.Dispose() } catch { }
 
     $combined = $stdout
@@ -574,13 +894,15 @@ function Invoke-CommandChecked {
         [hashtable]$Environment = $null,
         [string]$StandardInputFile = "",
         [string]$Label = "",
-        [switch]$SuppressOutput
+        [switch]$SuppressOutput,
+        [scriptblock]$Probe = $null,
+        [scriptblock]$OnLine = $null
     )
     # As the original's Invoke-NativeLogged: the executable and its timing, never the arguments (a SQL password can be one).
     $cmdName = Split-Path -Leaf $FilePath
     $commandStopwatch = [System.Diagnostics.Stopwatch]::StartNew()
     Write-Host ("[cmd] {0} - {1}" -f $cmdName, (Get-Date -Format 'HH:mm:ss')) -ForegroundColor DarkGray
-    $res = Invoke-External -FilePath $FilePath -ArgumentItems $ArgumentItems -WorkingDirectory $WorkingDirectory -Environment $Environment -StandardInputFile $StandardInputFile -AllowFailure
+    $res = Invoke-External -FilePath $FilePath -ArgumentItems $ArgumentItems -WorkingDirectory $WorkingDirectory -Environment $Environment -StandardInputFile $StandardInputFile -AllowFailure -Heartbeat -Activity $cmdName -Probe $Probe -OnLine $OnLine
     if ($res.ExitCode -ne 0 -or $SuppressOutput) {
         # Failure path too, as the original always prints it; with output shown it follows the output below.
         Write-Host ("[cmd] {0} finished in {1}." -f $cmdName, (Format-Duration $commandStopwatch.Elapsed)) -ForegroundColor DarkGray
@@ -864,7 +1186,7 @@ function Invoke-MySql {
         [void]$items.Add("-B"); [void]$items.Add("-N"); [void]$items.Add("-e"); [void]$items.Add($Sql)
     }
     $mysqlEnv = Get-MySqlEnvironment -Context $Context
-    return Invoke-External -FilePath $Context.MysqlExe -ArgumentItems $items.ToArray() -Environment $mysqlEnv -StandardInputFile $InputFile -AllowFailure:$AllowFailure
+    return Invoke-External -Heartbeat:([string]$InputFile -ne "") -Activity ("mysql " + $(if ([string]$InputFile -ne "") { Split-Path -Leaf $InputFile } else { "" })) -FilePath $Context.MysqlExe -ArgumentItems $items.ToArray() -Environment $mysqlEnv -StandardInputFile $InputFile -AllowFailure:$AllowFailure
 }
 
 function Test-TableExists {
@@ -1826,6 +2148,7 @@ function Invoke-RepoPrep {
         Write-WrappedList -Title ("Modules off ({0}):" -f @($Context.OffModules).Count) -Items $Context.OffModules -Sub
     }
     Test-DbToolsPresent -Context $Context
+    Write-StepSkipped -StepName "03b: Promoting sql/wip_updates" -Reason "not used by this installer: the sql/migrations of the database repo are applied in step 05"
 }
 
 function Remove-StaleBotsLink {
@@ -1856,12 +2179,11 @@ function Remove-StaleBotsLink {
 
 function Invoke-Build {
     param($Context)
-    Remove-StaleBotsLink -Context $Context
     if ($Context.NoBuild) {
-        Write-StepSkipped -StepName "04: Compilation and Build" -Reason "-NoBuild"
+        Write-StepSkipped -StepName "08: Compilation and Build" -Reason "-NoBuild"
         return
     }
-    Write-PipelineHeader -StepName "04: Compilation and Build"
+    Write-PipelineHeader -StepName "08: Compilation and Build"
     if ($Context.Bots -cne "off") {
         if (-not (Test-Path -LiteralPath $Context.BotsDir -PathType Container)) {
             throw ("bots_dir not found: {0}" -f $Context.BotsDir)
@@ -1909,7 +2231,10 @@ function Invoke-Build {
     foreach ($targetName in $targets) {
         [void]$buildArgs.Add($targetName)
     }
-    Invoke-CommandChecked -FilePath $Context.CmakeExe -ArgumentItems $buildArgs.ToArray() -Label "CMake build" -SuppressOutput | Out-Null
+    $projectTotal = @(Get-ChildItem -LiteralPath $Context.BuildDir -Recurse -Filter "*.vcxproj" -File -ErrorAction SilentlyContinue).Count
+    $buildProbe = { param($hb) $hb.State["total"] = $projectTotal; Get-BuildProbeText -Hb $hb }.GetNewClosure()
+    $buildOnLine = { param($line, $state) Update-BuildProgress -Line $line -State $state }
+    Invoke-CommandChecked -FilePath $Context.CmakeExe -ArgumentItems $buildArgs.ToArray() -Label "CMake build" -SuppressOutput -Probe $buildProbe -OnLine $buildOnLine | Out-Null
     Write-Ok "CMake build completed."
 
     $releaseDir = Join-Path $Context.SourceDir "bin\Release"
@@ -1935,11 +2260,11 @@ function Invoke-Build {
 function Invoke-Extraction {
     param($Context)
     if (-not $Context.ExtractEnabled) {
-        Write-StepSkipped -StepName "04a: Client Data Extraction" -Reason "extract.enabled=false, the existing data layout is verified"
+        Write-StepSkipped -StepName "08a: Client Data Extraction" -Reason "extract.enabled=false, the existing data layout is verified"
         return
     }
     if ($Context.NoExtract) {
-        Write-StepSkipped -StepName "04a: Client Data Extraction" -Reason "-NoExtract"
+        Write-StepSkipped -StepName "08a: Client Data Extraction" -Reason "-NoExtract"
         if (Test-Path -LiteralPath $Context.DataDir -PathType Container) {
             Complete-DataLayout -Context $Context
         } else {
@@ -1947,7 +2272,7 @@ function Invoke-Extraction {
         }
         return
     }
-    Write-PipelineHeader -StepName "04a: Client Data Extraction"
+    Write-PipelineHeader -StepName "08a: Client Data Extraction"
     $expected = [ordered]@{ dbc = 158; maps = 2805; vmaps = 6940; mmaps = 2029 }
     $allMatch = $true
     foreach ($key in @("dbc", "maps", "vmaps", "mmaps")) {
@@ -1979,7 +2304,9 @@ function Invoke-Extraction {
             "-Threads", [string]$Context.ExtractThreads,
             "-ExtractorDir", $effectiveExtractorDir
         )
-        $extractResult = Invoke-CommandChecked -FilePath $Context.PowershellExe -ArgumentItems $extractArgs -Label "extract_all.ps1" -SuppressOutput
+        $dataDirForProbe = $Context.DataDir
+        $extractProbe = { param($hb) Get-ExtractProbeText -Hb $hb -DataDir $dataDirForProbe -Totals $expected }.GetNewClosure()
+        $extractResult = Invoke-CommandChecked -FilePath $Context.PowershellExe -ArgumentItems $extractArgs -Label "extract_all.ps1" -SuppressOutput -Probe $extractProbe
         if (-not [string]::IsNullOrWhiteSpace($extractResult.StdOut)) {
             Write-Host $extractResult.StdOut.TrimEnd()
         }
@@ -2198,7 +2525,7 @@ function Invoke-DbTool {
     foreach ($a in @($ToolArgs)) { [void]$items.Add($a) }
     $logPath = Join-Path $runDir $LogName
     Write-Host ("  {0} {1}  (log {2})" -f $Tool, (@($ToolArgs) -join " "), $logPath)
-    $res = Invoke-External -FilePath $Context.PythonExe -ArgumentItems $items.ToArray() -WorkingDirectory $Context.DbRepoDir -Environment (Get-DbToolEnvironment -Context $Context) -AllowFailure
+    $res = Invoke-External -Heartbeat -Activity $Tool -FilePath $Context.PythonExe -ArgumentItems $items.ToArray() -WorkingDirectory $Context.DbRepoDir -Environment (Get-DbToolEnvironment -Context $Context) -AllowFailure
     Write-Utf8Text -Path $logPath -Text $res.Output
     if ($res.ExitCode -ne 0 -and -not $AllowFailure) {
         $tail = $res.Output.Trim()
@@ -2637,7 +2964,12 @@ function Invoke-ModuleSql {
         foreach ($entry in $group) { $byPath[$entry.Path] = $entry }
         foreach ($path in @(Get-OrdinalSorted -Items @($byPath.Keys))) { [void]$ordered.Add($byPath[$path]) }
     }
+    $fileIndex = 0
     foreach ($entry in $ordered) {
+        $fileIndex++
+        if ($fileIndex -eq 1 -or $fileIndex -eq $ordered.Count -or ($fileIndex % 10) -eq 0) {
+            Write-Sub ("file {0} of {1} ({2}%): {3}/{4}" -f $fileIndex, $ordered.Count, [int][Math]::Floor(100.0 * $fileIndex / $ordered.Count), $entry.Module, (Split-Path -Leaf $entry.Path))
+        }
         $target = $Context.DbNames[0]
         if ($entry.Kind -eq "character" -or $entry.Kind -eq "characters") { $target = $Context.DbNames[1] }
         if ($entry.Kind -eq "auth") { $target = $Context.DbNames[2] }
@@ -2732,6 +3064,9 @@ function Invoke-ServerGates {
             Add-GateResult -Context $Context -Name "boot_gate" -Status "FAIL" -Detail ("world port {0} is in use; the boot gate needs it free" -f $Context.WorldPort)
         } else {
             $bootDir = Join-Path $runDir "boot-gate"
+            # The gate reads "World initialized." from <bootDir>\logs\Server.log, which mangosd appends to: a log left by an earlier run
+            # would count as a boot at once and the gate would stop mangosd before it loads anything. The directory is the gate's own.
+            if (Test-Path -LiteralPath $bootDir) { Remove-Item -LiteralPath $bootDir -Recurse -Force }
             $jsonOut = Join-Path $runDir "gate-boot.json"
             $bootArgs = @(
                 "--db", $world,
@@ -2787,13 +3122,18 @@ function Show-GateTable {
     }
 }
 
-function Invoke-DatabasePrep {
+# Step 04 of the original: what is cleaned before anything is generated. Here: a stale bots junction, then the guard on the
+# target databases (a database that holds tables is refused without -ForceDb, before any long step), the backup and the drop.
+# Running servers are not stopped (the original kills mangosd/realmd): a busy port refuses the start instead.
+function Invoke-EnvironmentCleanup {
     param($Context)
+    Write-PipelineHeader -StepName "04: Environment Cleanup"
+    Remove-StaleBotsLink -Context $Context
+    Write-Sub "running servers are not stopped by this installer; a busy port refuses the start"
     if ($Context.NoDb) {
-        Write-StepSkipped -StepName "05: Database Generation & Imports" -Reason "-NoDb"
+        Write-Sub "databases untouched (-NoDb)"
         return
     }
-    Write-PipelineHeader -StepName "05: Database Generation & Imports"
     $existing = New-Object System.Collections.ArrayList
     foreach ($dbName in @($Context.DbNames)) {
         $sql = "SELECT SCHEMA_NAME FROM information_schema.SCHEMATA WHERE SCHEMA_NAME='" + $dbName + "';"
@@ -2857,7 +3197,15 @@ function Invoke-DatabasePrep {
             Invoke-MySql -Context $Context -Sql ("DROP DATABASE IF EXISTS ``" + $dbName + "``;") | Out-Null
         }
     }
+}
 
+function Invoke-DatabasePrep {
+    param($Context)
+    if ($Context.NoDb) {
+        Write-StepSkipped -StepName "05: Database Generation & Imports" -Reason "-NoDb"
+        return
+    }
+    Write-PipelineHeader -StepName "05: Database Generation & Imports"
     $setupScript = Join-Path $Context.DbRepoDir "sql\setup_databases.ps1"
     if (-not (Test-Path -LiteralPath $setupScript -PathType Leaf)) {
         throw ("Database setup script not found: {0}" -f $setupScript)
@@ -2889,8 +3237,20 @@ function Invoke-DatabasePrep {
     }
     Invoke-CoreMigrationSync -Context $Context
     Invoke-ModuleSql -Context $Context
+}
 
-    Invoke-BotsSql -Context $Context
+# Step 06 of the original creates the 'mangos' database user. Here the user is database.user from the config and is
+# used as it is.
+function Invoke-DbUserConfig {
+    param($Context)
+    Write-StepSkipped -StepName "06: Database User Configuration" -Reason "the install uses the existing database.user ($($Context.DbUser)); no user is created or altered"
+}
+
+# Step 07 of the original creates character_inventory_copy (a table its core wanted at boot). Nothing in this core reads
+# that table, and the database setup of step 05 does not need it.
+function Invoke-HonorTables {
+    param($Context)
+    Write-StepSkipped -StepName "07: Honor Maintenance Tables" -Reason "this core has no character_inventory_copy table and nothing reads it, so there is nothing to inject"
 }
 
 function Read-BotsSqlTolerated {
@@ -2916,9 +3276,10 @@ function Invoke-BotsSql {
     # bots_sql_tolerated.tsv may fail with the listed text (it is harmless on this core); any other failure stops.
     param($Context)
     if ($Context.Bots -ceq "off") {
-        Write-Sub "bots-sql: skipped (optional, bots is off)."
+        Write-StepSkipped -StepName "11: Importing bot module SQL data" -Reason "bots is off"
         return
     }
+    Write-PipelineHeader -StepName "11: Importing bot module SQL data"
     $tolerated = @(Read-BotsSqlTolerated)
     $imported = 0
     $skipped = 0
@@ -3019,25 +3380,36 @@ function Copy-ModuleConfigs {
             Write-Ok ("Copied module config: {0} -> etc/modules/{1}" -f $confFile.Name, $destName)
         }
     }
-    if ($Context.Bots -cne "off") {
-        # The bots module reads aiplayerbot.conf beside mangosd.conf and tortoise_bots.conf from etc/modules; a
-        # missing file stops the world at start, so both are checked here. An edited aiplayerbot.conf is kept.
-        $aiDist = Join-Path $Context.BotsDir "ai\playerbot\aiplayerbot.conf.dist.in"
-        $aiLive = Join-Path (Join-Path $Context.ServerDir "etc") "aiplayerbot.conf"
-        if (-not (Test-Path -LiteralPath $aiLive -PathType Leaf)) {
-            if (-not (Test-Path -LiteralPath $aiDist -PathType Leaf)) {
-                throw ("bots: template not found, cannot place aiplayerbot.conf: {0}" -f $aiDist)
-            }
-            Copy-Item -LiteralPath $aiDist -Destination $aiLive -Force
-            $copied++
-            Write-Ok "Copied module config: aiplayerbot.conf.dist.in -> etc/aiplayerbot.conf"
-        }
-        $botsConf = Join-Path $serverEtcModules "tortoise_bots.conf"
-        if (-not (Test-Path -LiteralPath $botsConf -PathType Leaf)) {
-            throw ("bots: etc/modules/tortoise_bots.conf is missing ({0}); the world would wait at start with nothing on screen. Check that bots_dir has conf/tortoise_bots.conf.dist." -f $botsConf)
-        }
-    }
     Write-Ok ("Module config files copied: {0}" -f $copied)
+}
+
+# Step 12 of the original: the playerbot configuration. The bots module reads aiplayerbot.conf beside mangosd.conf and
+# tortoise_bots.conf from etc/modules; a missing file stops the world at start, so both are checked here. An edited
+# aiplayerbot.conf is kept.
+function Invoke-PlayerbotConfig {
+    param($Context)
+    if ($Context.Bots -ceq "off") {
+        Write-StepSkipped -StepName "12: Playerbot Configuration" -Reason "bots is off"
+        return
+    }
+    Write-PipelineHeader -StepName "12: Playerbot Configuration"
+    $serverEtcModules = Join-Path $Context.ServerDir "etc\modules"
+    $copied = 0
+    $aiDist = Join-Path $Context.BotsDir "ai\playerbot\aiplayerbot.conf.dist.in"
+    $aiLive = Join-Path (Join-Path $Context.ServerDir "etc") "aiplayerbot.conf"
+    if (-not (Test-Path -LiteralPath $aiLive -PathType Leaf)) {
+        if (-not (Test-Path -LiteralPath $aiDist -PathType Leaf)) {
+            throw ("bots: template not found, cannot place aiplayerbot.conf: {0}" -f $aiDist)
+        }
+        Copy-Item -LiteralPath $aiDist -Destination $aiLive -Force
+        $copied++
+        Write-Ok "Copied module config: aiplayerbot.conf.dist.in -> etc/aiplayerbot.conf"
+    }
+    $botsConf = Join-Path $serverEtcModules "tortoise_bots.conf"
+    if (-not (Test-Path -LiteralPath $botsConf -PathType Leaf)) {
+        throw ("bots: etc/modules/tortoise_bots.conf is missing ({0}); the world would wait at start with nothing on screen. Check that bots_dir has conf/tortoise_bots.conf.dist." -f $botsConf)
+    }
+    Write-Ok "Playerbot configuration is in place."
 }
 
 function Invoke-ServerLayout {
@@ -3125,6 +3497,7 @@ function Invoke-ServerLayout {
         Copy-Item -LiteralPath $runtimeDll -Destination $serverBin -Force
     }
 
+    Write-PipelineHeader -StepName "10: Configuration Injection & Tuning"
     Copy-ModuleConfigs -Context $Context
 
     $templateTried = @(
@@ -3281,7 +3654,7 @@ function Invoke-ServerLayout {
 function Invoke-LogonRows {
     param($Context)
     if ($Context.NoDb) {
-        Write-StepSkipped -StepName "13: Configuring local realmlist DB options" -Reason "-NoDb"
+        Write-StepSkipped -StepName "13: Configuring local realmlist DB options..." -Reason "-NoDb"
         return
     }
     Write-PipelineHeader -StepName "13: Configuring local realmlist DB options..."
@@ -3601,6 +3974,24 @@ function Show-DependencyCheck {
 # The three double-click launchers of the original (1.Start mysql.bat, 2.Realm server.bat, 3.World server.bat) in the
 # server folder. Written only when missing, so a hand-tuned set survives a re-run. This install uses an existing
 # MariaDB (database.host/port) and never owns one: the mysql launcher is therefore not written, which is said.
+# Step 14 of the original creates the runtime folders. Here step 09 created logs, etc/modules and bin/modules already
+# (the boot gate of 13b needs them), so this step verifies and creates what is still missing.
+function Invoke-RuntimeDirectories {
+    param($Context)
+    Write-PipelineHeader -StepName "14: Runtime Application Directory Factory"
+    Write-Host "Verifying the runtime directories in the server root..."
+    foreach ($rel in @("logs", "etc\modules", "bin\modules")) {
+        $folder = Join-Path $Context.ServerDir $rel
+        if (-not (Test-Path -LiteralPath $folder -PathType Container)) {
+            New-Item -ItemType Directory -Force -Path $folder | Out-Null
+            Write-Sub ("Created runtime directory: {0}" -f $folder)
+        } else {
+            Write-Sub ("Directory already exists (created in step 09): {0}" -f $folder)
+        }
+    }
+    Write-Ok "Runtime directories are in place."
+}
+
 function Invoke-LauncherScripts {
     param($Context)
     Write-PipelineHeader -StepName "15: SERVER LAUNCHER SCRIPTS"
@@ -3623,14 +4014,19 @@ function Invoke-LauncherScripts {
 function Invoke-Install {
     param($Context)
     Invoke-RepoPrep -Context $Context
+    Invoke-EnvironmentCleanup -Context $Context
+    Invoke-DatabasePrep -Context $Context
+    Invoke-DbUserConfig -Context $Context
+    Invoke-HonorTables -Context $Context
     Invoke-Build -Context $Context
     Invoke-Extraction -Context $Context
-    Invoke-DatabasePrep -Context $Context
     Invoke-ServerLayout -Context $Context
-    # The realmlist row must exist before the boot gate: mangosd refuses to start with an unknown realm id.
+    Invoke-BotsSql -Context $Context
+    Invoke-PlayerbotConfig -Context $Context
     Invoke-LogonRows -Context $Context
     Invoke-ServerGates -Context $Context
     Invoke-FirstAccount -Context $Context
+    Invoke-RuntimeDirectories -Context $Context
     Invoke-LauncherScripts -Context $Context
     Invoke-StartServers -Context $Context
 }
@@ -3700,6 +4096,9 @@ function Show-FinalSummary {
 
 $ctx = $null
 $exitCode = 1
+$script:RunFinished = $false
+$script:Interruptible = $true
+$script:ExitInterrupted = $false
 try {
     # The preflight reads and validates the config and every tool without printing or writing anything, so the
     # transcript and the lock can be placed in the testlab root it resolves.
@@ -3710,6 +4109,9 @@ try {
         $script:TranscriptPath = $transcriptPath
         try { Start-Transcript -Path $transcriptPath -Append -ErrorAction Stop | Out-Null; $script:TranscriptOn = $true } catch { }
     }
+    $script:SecretValues = @([string]$ctx.DbPassword)
+    $script:TimingFile = Join-Path $ctx.TestlabRoot "step_timings.tsv"
+    Write-Host "Press Ctrl+C to stop; progress lines show what runs"
     Write-PipelineHeader -StepName "00: Starting variable definitions"
     Write-InvokedAs
     Write-Host "Setting up variables"
@@ -3728,6 +4130,7 @@ try {
             Remove-PipelineLock
             Remove-PipelineSingleton
             Stop-InstallTranscript
+            $script:Interruptible = $false
             exit 2
         }
         Write-Host "Single-instance lock acquired: $($script:LockFile) (PID $PID)"
@@ -3746,7 +4149,9 @@ try {
         Close-PipelineStep
         $exitCode = 0
     }
+    $script:RunFinished = $true
 } catch {
+    $script:RunFinished = $true
     Write-Host ""
     if ($script:CurrentStepStopwatch) {
         Write-Host ("Step '{0}' ran for {1} before this failure." -f $script:CurrentStepName, (Format-Duration $script:CurrentStepStopwatch.Elapsed)) -ForegroundColor DarkGray
@@ -3754,7 +4159,14 @@ try {
     Write-Host ("ERROR: " + $_.Exception.Message) -ForegroundColor Red
     Stop-StartedProcesses
     $exitCode = 1
+} finally {
+    # Ctrl+C ends the script here without reaching the lines below.
+    if (-not $script:RunFinished -and $script:Interruptible) {
+        Invoke-InterruptCleanup
+        exit 130
+    }
 }
+$script:RunFinished = $true
 
 if ((-not $CheckOnly) -and ($null -ne $ctx)) {
     Show-FinalSummary -Context $ctx -Success ($exitCode -eq 0)

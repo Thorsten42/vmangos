@@ -94,9 +94,42 @@ The console output follows the original `Instalation_pipeline.ps1`: an 80-charac
 `>>> PIPELINE STEP <NN: NAME> - HH:mm:ss` per step, ` -> ` sub-lines, `[OK]` / `[SKIP]` lines,
 `[cmd] <exe> - HH:mm:ss` / `[cmd] <exe> finished in X.` around external commands (arguments are never printed),
 `Step '<name>' ran for X before this failure.` on a failure, and `[OK] Total pipeline run time` plus
-`[OK] Pipeline execution fully completed! Server environment is ready.` at the end. Step numbers are the original
-numbers where the step exists there; ours adds 05a, 11, 13b, 13c and 16, and the numbers are not monotonic because our
-order differs. A run (not `-CheckOnly`) keeps a transcript in `<testlab root>\install_console.log` and a lock file
+`[OK] Pipeline execution fully completed! Server environment is ready.` at the end. The step numbers are the original's 00..16, in the order the steps run, in both installers:
+
+| Banner | Step | | Banner | Step |
+| --- | --- | --- | --- | --- |
+| 00 | Starting variable definitions | | 09 | Installation and directory restructuring |
+| 00b | Preflight | | 10 | Configuration Injection & Tuning |
+| 01 | Client Data Verification | | 11 | Importing bot module SQL data (bots only) |
+| 02 | Dependency Check (not "Vcpkg": this build has no vcpkg) | | 12 | Playerbot Configuration (bots only) |
+| 03 | Git Source Management | | 13 | Configuring local realmlist DB options... |
+| 03b | Promoting sql/wip_updates (skipped: not used) | | 13b | Self-Check Gates |
+| 04 | Environment Cleanup (guard, backup, drop) | | 13c | First Account |
+| 05 | Database Generation & Imports | | 14 | Runtime Application Directory Factory |
+| 05a | World Content (pipeline / dump / stock) | | 15 | SERVER LAUNCHER SCRIPTS |
+| 05b | Importing module SQL data | | 16 | Starting realmd and mangosd |
+| 06 | Database User Configuration (skipped: existing user) | | 08 | Compilation and Build |
+| 07 | Honor Maintenance Tables (skipped: nothing to inject) | | 08a | Client Data Extraction |
+
+The database steps (04-07) run before the build (08), so a refusal without `-ForceDb` stops the run before the long
+build; the guard refuses first, the backup and the drop happen only after it. Running servers are not stopped (a busy
+port refuses the start). A skipped step prints `NN: NAME - skipped (reason).` with the same title it has when it runs.
+
+**Progress.** The first line says `Press Ctrl+C to stop; progress lines show what runs`. A long external command shows
+one refreshing status line (elapsed time, a progress text, the last output line; a console that cannot refresh gets a
+new line every 15 s, the transcript/log keeps one per 60 s): extraction shows the phase against the known totals
+(`maps 1200/2805 43% ETA ...`), the build `compiling N of M` or `built N of M targets`, module SQL `file N of M`. A
+long step opens with `this step takes about X on this machine (last run: Y)`; the last durations are kept in
+`<testlab root>\step_timings.tsv` (a rough estimate is shown until a run has been recorded). Lines that may hold a
+secret are never shown.
+
+**Stopping.** Ctrl+C ends the installer and every process it started (Windows: one job object, kill-on-close, so a
+closed window or a crash does too; Linux: the process trees of the pids it started), removes its lock and prints
+`Interrupted by user at step NN, cleaned up N processes` (exit code 130). A hard stop for a run whose window is gone:
+`Stop-Testlab.bat -ConfigPath ...` / `stop-testlab.sh --config ...` kills the PID named in `install_running.lock` and its
+tree (never by image name) and removes the lock.
+
+A run (not `-CheckOnly`) keeps a transcript in `<testlab root>\install_console.log` and a lock file
 `<testlab root>\install_running.lock` (plus a named mutex on Windows, `flock` on Linux): a second install on the same
 machine stops with a clear message.
 

@@ -18,8 +18,8 @@ STEP_NAMES = [
     "01: Client Data Verification",
     "02: Dependency Check",
     "03: Git Source Management",
-    "04: Compilation and Build",
-    "04a: Client Data Extraction",
+    "08: Compilation and Build",
+    "08a: Client Data Extraction",
     "05: Database Generation & Imports",
     "13b: Self-Check Gates",
     "09: Installation and directory restructuring",
@@ -111,42 +111,138 @@ class InstallerLook(unittest.TestCase):
         m = re.match(r"(\d+)([a-z]?):", name)
         return (int(m.group(1)), m.group(2))
 
-    def test_ps1_banner_numbers_ascend_in_run_order(self):
-        text = read("Install-Testlab.ps1")
-        bodies = {}
-        for m in re.finditer(r"^function (\S+) \{\n(.*?)^\}", text, re.S | re.M):
-            first = re.search(r'(?:Write-PipelineHeader|Write-StepSkipped) -StepName "([^"]+)"', m.group(2))
-            bodies[m.group(1)] = first.group(1) if first else None
-        install = re.search(r"^function Invoke-Install \{\n(.*?)^\}", text, re.S | re.M).group(1)
-        order = ["00: Starting variable definitions", "00b: Preflight", "01: Client Data Verification", "02: Dependency Check"]
-        for call in re.findall(r"^\s+(Invoke-\w+) ", install, re.M):
-            if bodies.get(call):
-                order.append(bodies[call])
-        self.assertGreaterEqual(len(order), 12)
-        keys = [self._key(n) for n in order]
-        self.assertEqual(keys, sorted(keys), order)
+    # The run order, one entry per banner (a step that can be skipped prints the same title either way).
+    EXPECTED_ORDER = [
+        "00: Starting variable definitions",
+        "00b: Preflight",
+        "01: Client Data Verification",
+        "02: Dependency Check",
+        "03: Git Source Management",
+        "03b: Promoting sql/wip_updates",
+        "04: Environment Cleanup",
+        "05: Database Generation & Imports",
+        "05a",
+        "05b: Importing module SQL data",
+        "06: Database User Configuration",
+        "07: Honor Maintenance Tables",
+        "08: Compilation and Build",
+        "08a: Client Data Extraction",
+        "09: Installation and directory restructuring",
+        "10: Configuration Injection & Tuning",
+        "11: Importing bot module SQL data",
+        "12: Playerbot Configuration",
+        "13: Configuring local realmlist DB options...",
+        "13b: Self-Check Gates",
+        "13c: First Account",
+        "14: Runtime Application Directory Factory",
+        "15: SERVER LAUNCHER SCRIPTS",
+        "16: Starting realmd and mangosd",
+    ]
 
-    def test_sh_banner_numbers_ascend_in_run_order(self):
+    @staticmethod
+    def _collapse(seq):
+        out = []
+        for name in seq:
+            name = "05a" if name.startswith("05a:") else name
+            if not out or out[-1] != name:
+                out.append(name)
+        return out
+
+    @classmethod
+    def _sequence(cls, text, def_re, title_re, call_re, entry_body):
+        """Titles and nested calls of every function in textual order, expanded from the entry body."""
+        bodies = {m.group(1): m.group(2) for m in def_re.finditer(text)}
+
+        def expand(body, seen):
+            out = []
+            for m in re.finditer(title_re + "|" + call_re, body, re.M):
+                if m.group("title"):
+                    out.append(m.group("title"))
+                elif m.group("call") in bodies and m.group("call") not in seen:
+                    out.extend(expand(bodies[m.group("call")], seen | {m.group("call")}))
+            return out
+
+        return cls._collapse(expand(entry_body, frozenset()))
+
+    def _ps1_sequence(self):
+        text = read("Install-Testlab.ps1")
+        def_re = re.compile(r"^function (\S+) \{\n(.*?)^\}", re.S | re.M)
+        title_re = r'(?:Write-PipelineHeader|Write-StepSkipped) -StepName "(?P<title>[^"]+)"'
+        call_re = r"(?<![\w#\"-])(?P<call>(?:Invoke|Show)-[\w-]+)\b"
+        bodies = {m.group(1): m.group(2) for m in def_re.finditer(text)}
+        main_start = text.index('Write-PipelineHeader -StepName "00: Starting variable definitions"')
+        entry = text[main_start:]
+        entry = re.sub(r"\bInvoke-Install\b", "Invoke-Install", entry)
+        return self._sequence(text, def_re, title_re, call_re, entry)
+
+    def _sh_sequence(self):
         text = read("setup-testlab.sh")
-        main = text[text.index("# --- Main"):]
-        bodies = {}
-        for m in re.finditer(r"^(\w+)\(\) \{\n(.*?)^\}", text[:text.index("# --- Main")], re.S | re.M):
-            first = re.search(r'(?:step_header|step_skipped) "([^"]+)"', m.group(2))
-            if first:
-                bodies[m.group(1)] = first.group(1)
-        order = []
-        for line in main.split("\n"):
-            m = re.match(r'^\s*step_header "([^"]+)"', line)
-            if m:
-                order.append(m.group(1))
-                continue
-            m = re.match(r"^(\w+)$|^(\w+) ", line)
-            call = (m.group(1) or m.group(2)) if m else None
-            if call in bodies:
-                order.append(bodies[call])
-        self.assertGreaterEqual(len(order), 12)
-        keys = [self._key(n) for n in order]
-        self.assertEqual(keys, sorted(keys), order)
+        main_at = text.index("# --- Main")
+        def_re = re.compile(r"^(\w+)\(\) \{\n(.*?)^\}", re.S | re.M)
+        title_re = r'^[ \t]*(?:step_header|step_skipped) "(?P<title>[^"]+)"'
+        call_re = r"^[ \t]*(?:\w+\) )?(?P<call>[a-z_]+)(?=\s*(?:;;)?$|\s)"
+        entry = text[main_at:]
+        return self._sequence(text[:main_at], def_re, title_re, call_re, entry)
+
+    def _ascending(self, seq):
+        keys = [self._key(n) for n in seq]
+        self.assertEqual(keys, sorted(keys), seq)
+
+    def test_ps1_banners_run_in_the_expected_order(self):
+        seq = self._ps1_sequence()
+        self._ascending([n for n in seq if n != "05a"] )
+        self.assertEqual(seq, self.EXPECTED_ORDER)
+
+    def test_sh_banners_run_in_the_expected_order(self):
+        seq = self._sh_sequence()
+        self._ascending([n for n in seq if n != "05a"])
+        self.assertEqual(seq, self.EXPECTED_ORDER)
+
+    def test_both_installers_have_the_same_sequence(self):
+        self.assertEqual(self._ps1_sequence(), self._sh_sequence())
+
+    def test_skip_title_equals_run_title(self):
+        for name, pattern in (("Install-Testlab.ps1", r'Write-(PipelineHeader|StepSkipped) -StepName "([^"]+)"'),
+                              ("setup-testlab.sh", r'(step_header|step_skipped) "([^"]+)"')):
+            text = read(name)
+            run = {t for kind, t in re.findall(pattern, text) if kind in ("PipelineHeader", "step_header")}
+            for kind, title in re.findall(pattern, text):
+                if kind in ("StepSkipped", "step_skipped"):
+                    if title.startswith(("03b", "06:", "07:", "15:")):
+                        continue  # steps that are only ever printed as skipped
+                    self.assertIn(title, run, name + ": skip title without a matching run title: " + title)
+
+    def test_progress_and_stop_in_both_installers(self):
+        ps1, sh = read("Install-Testlab.ps1"), read("setup-testlab.sh")
+        for text, name in ((ps1, "ps1"), (sh, "sh")):
+            self.assertIn("Press Ctrl+C to stop; progress lines show what runs", text, name)
+            self.assertIn("Interrupted by user at step", text, name)
+            self.assertIn("step_timings.tsv", text, name)
+            self.assertIn("(an estimate; no earlier run is recorded here)", text, name)
+            self.assertIn("(last run: ", text, name)
+        # one first line before the first banner
+        self.assertLess(ps1.index("Press Ctrl+C to stop"), ps1.index('Write-PipelineHeader -StepName "00: Starting'))
+        self.assertLess(sh.index('echo "Press Ctrl+C to stop'), sh.index('step_header "00: Starting'))
+        # exit code 130, the children end with the installer, the waits poll
+        self.assertIn("exit 130", ps1)
+        self.assertIn("exit 130", sh)
+        self.assertIn("KILL_ON_JOB_CLOSE", ps1)
+        self.assertIn("trap on_interrupt INT TERM HUP", sh)
+        self.assertNotRegex(ps1, r"\$proc\.WaitForExit\(\)")
+        # progress probes: extraction counts against the known totals, build counts, files of module SQL
+        for token in ("158", "2805", "6940", "2029", "compiling", "file {0} of {1}"):
+            self.assertIn(token, ps1)
+        for token in ("158", "2805", "6940", "2029", "compiling", "file $file_index of"):
+            self.assertIn(token, sh)
+
+    def test_stop_scripts_exist_and_use_the_lock(self):
+        bat = read("Stop-Testlab.bat")
+        self.assertIn("Stop-Testlab.ps1", bat)
+        self.assertIn("\r\n", bat)
+        for name in ("Stop-Testlab.ps1", "stop-testlab.sh"):
+            text = read(name)
+            self.assertIn("install_running.lock", text)
+            self.assertNotRegex(text, r"(?i)(taskkill[^\n]*/IM|pkill|killall)")
 
     def test_wrapper_matches_original_contract(self):
         bat = read("Run-Testlab.bat")
