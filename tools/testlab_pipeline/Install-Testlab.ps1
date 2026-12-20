@@ -125,6 +125,28 @@ function Write-StepSkipped {
     Write-Host ("{0} - skipped ({1})." -f $StepName, $Reason) -ForegroundColor DarkGray
 }
 
+# A long comma list as lines wrapped at $Width characters, each line indented by $Indent spaces (a header line names it).
+function Write-WrappedList {
+    param([string]$Title, [object[]]$Items, [int]$Indent = 2, [int]$Width = 100, [switch]$Sub)
+    $head = $Title
+    if ($Sub) { Write-Sub $head } else { Write-Host $head }
+    $pad = " " * $Indent
+    $line = ""
+    $names = @($Items)
+    for ($i = 0; $i -lt $names.Count; $i++) {
+        $piece = $names[$i] + $(if ($i -lt $names.Count - 1) { "," } else { "" })
+        if ($line.Length -gt 0 -and ($pad.Length + $line.Length + 1 + $piece.Length) -gt $Width) {
+            Write-Host ($pad + $line)
+            $line = $piece
+        } elseif ($line.Length -eq 0) {
+            $line = $piece
+        } else {
+            $line = $line + " " + $piece
+        }
+    }
+    if ($line.Length -gt 0) { Write-Host ($pad + $line) }
+}
+
 function Write-Sub {
     param([string]$Message)
     Write-Host (" -> " + $Message)
@@ -1178,11 +1200,10 @@ function Show-InstallPlan {
     if ($Context.ModulesDeferred) {
         Write-Host "Modules:          resolved after the clone (selection all, every module except modules.off)"
     } else {
-        Write-Host ("Modules on ({0}):" -f @($Context.SelectedModules).Count)
-        Write-Host ("  " + (@($Context.SelectedModules) -join ", "))
+        Write-WrappedList -Title ("Modules on ({0}):" -f @($Context.SelectedModules).Count) -Items $Context.SelectedModules
     }
     if (@($Context.OffModules).Count -gt 0) {
-        Write-Host ("Modules off ({0}): {1}" -f @($Context.OffModules).Count, (@($Context.OffModules) -join ", "))
+        Write-WrappedList -Title ("Modules off ({0}):" -f @($Context.OffModules).Count) -Items $Context.OffModules
     }
     $step = 0
     $lines = New-Object System.Collections.ArrayList
@@ -1795,9 +1816,9 @@ function Invoke-RepoPrep {
     if ($Context.ModulesDeferred) {
         throw ("Selection 'all' could not discover modules after the repository step under {0}." -f (Join-Path $Context.SourceDir "modules"))
     }
-    Write-Sub ("Modules selected ({0}): {1}" -f @($Context.SelectedModules).Count, (@($Context.SelectedModules) -join ", "))
+    Write-WrappedList -Title ("Modules selected ({0}):" -f @($Context.SelectedModules).Count) -Items $Context.SelectedModules -Sub
     if (@($Context.OffModules).Count -gt 0) {
-        Write-Sub ("Modules off ({0}): {1}" -f @($Context.OffModules).Count, (@($Context.OffModules) -join ", "))
+        Write-WrappedList -Title ("Modules off ({0}):" -f @($Context.OffModules).Count) -Items $Context.OffModules -Sub
     }
     Test-DbToolsPresent -Context $Context
 }

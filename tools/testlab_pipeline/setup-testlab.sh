@@ -102,6 +102,26 @@ step_skipped() {
     printf '%s%s - skipped (%s).%s\n' "$C_GRAY" "$1" "$2" "$C_OFF"
 }
 
+# A long comma list as lines wrapped at 100 characters, each indented by 2 spaces (the caller prints the header line).
+wrap_list() {
+    local pad="  " line="" piece i n=$#
+    local -a items=("$@")
+    for (( i = 0; i < n; i++ )); do
+        piece="${items[$i]}"
+        (( i < n - 1 )) && piece+=","
+        if [[ -z "$line" ]]; then
+            line="$piece"
+        elif (( ${#pad} + ${#line} + 1 + ${#piece} > 100 )); then
+            printf '%s%s\n' "$pad" "$line"
+            line="$piece"
+        else
+            line+=" $piece"
+        fi
+    done
+    [[ -n "$line" ]] && printf '%s%s\n' "$pad" "$line"
+    return 0
+}
+
 note() {
     printf '%s\n' "$*"
 }
@@ -1058,10 +1078,11 @@ print_install_plan() {
         printf 'Modules:          resolved after the clone (selection all, every module except modules.off)\n'
     else
         printf 'Modules on (%d):\n' "${#SELECTED_MODULES[@]}"
-        printf '  %s\n' "$(join_by ', ' "${SELECTED_MODULES[@]}")"
+        wrap_list "${SELECTED_MODULES[@]}"
     fi
     if (( ${#OFF_MODULES[@]} > 0 )); then
-        printf 'Modules off (%d): %s\n' "${#OFF_MODULES[@]}" "$(join_by ', ' "${OFF_MODULES[@]}")"
+        printf 'Modules off (%d):\n' "${#OFF_MODULES[@]}"
+        wrap_list "${OFF_MODULES[@]}"
     fi
     local lines=()
     lines+=("repository: clone or verify $CFG_SOURCE_DIR")
@@ -3584,9 +3605,11 @@ resolve_module_selection
 if [[ "$MODULES_DEFERRED" == "1" ]]; then
     die "Selection 'all' could not discover modules after the repository step under $CFG_SOURCE_DIR/modules."
 fi
-note "Modules selected (${#SELECTED_MODULES[@]}): $(join_by ', ' ${SELECTED_MODULES[@]+"${SELECTED_MODULES[@]}"})"
+sub "Modules selected (${#SELECTED_MODULES[@]}):"
+wrap_list ${SELECTED_MODULES[@]+"${SELECTED_MODULES[@]}"}
 if (( ${#OFF_MODULES[@]} > 0 )); then
-    note "Modules off (${#OFF_MODULES[@]}): $(join_by ', ' "${OFF_MODULES[@]}")"
+    sub "Modules off (${#OFF_MODULES[@]}):"
+    wrap_list "${OFF_MODULES[@]}"
 fi
 step_header "02: Dependency Check"
 test_db_tools_present

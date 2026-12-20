@@ -62,6 +62,16 @@ class InstallerLook(unittest.TestCase):
             self.assertIn("[cmd]", text)
             self.assertIn("finished in", text)
 
+    def test_long_module_lists_are_wrapped(self):
+        ps1, sh = read("Install-Testlab.ps1"), read("setup-testlab.sh")
+        self.assertIn("Write-WrappedList", ps1)
+        self.assertIn("wrap_list", sh)
+        for text in (ps1, sh):
+            self.assertNotRegex(text, r'Modules (on|off|selected) \(\{?%?[0-9d]*\}?\): \{1\}')
+            self.assertNotRegex(text, r"Modules (off|selected) \(%d\): %s")
+        self.assertIn("-gt $Width", ps1)
+        self.assertIn("> 100", sh)
+
     def test_wrapper_matches_original_contract(self):
         bat = read("Run-Testlab.bat")
         self.assertIn("Install-Testlab.ps1", bat)
