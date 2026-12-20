@@ -31,6 +31,7 @@ McmLabSetInstanceGoneHook
 McmLabInstanceGone
 McmLabRollKey
 McmLabSetPickHook2
+CharacterCreation::CreateCharacter
 McmSetSpellListTurtleTiming
 McmSpellListTurtleTiming
 # defined by the host executable itself (Main.cpp), not in a library

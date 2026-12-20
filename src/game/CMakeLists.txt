@@ -109,6 +109,8 @@ set (game_SRCS
     Handlers/AuctionHouseHandler.cpp
     Handlers/BattleGroundHandler.cpp
     Handlers/ChannelHandler.cpp
+    Handlers/CharacterCreation.cpp
+    Handlers/CharacterCreation.h
     Handlers/CharacterHandler.cpp
     Handlers/ChatHandler.cpp
     Handlers/CombatHandler.cpp
