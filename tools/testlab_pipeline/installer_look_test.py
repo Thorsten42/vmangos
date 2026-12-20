@@ -9,7 +9,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 
 def read(name):
     with open(os.path.join(HERE, name), encoding="utf-8", newline="") as fh:
-        return fh.read()
+        text = fh.read()
+    # the scripts are CRLF in a Windows checkout; the regexes below match LF (the .bat keeps its CRLF)
+    return text if name.endswith(".bat") else text.replace("\r\n", "\n")
 
 
 STEP_NAMES = [
