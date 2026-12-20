@@ -367,7 +367,17 @@ struct CreatureEventAI_Event
 };
 
 //Event_Map
+// Layout by compiler. event_type is an enum bit-field and event_chance a uint8 bit-field: MSVC never shares a storage
+// unit between bit-fields of different declared types, so it gives event_type 4 bytes and event_chance a unit of its own
+// (padded to the 4-byte event_flags), 28 bytes before the union, which then pushes action[] to the next 8-byte boundary:
+// 16 + 4 + 4 + 4 + union 16 = 44 -> 48, + 3 pointers = 72. GCC and Clang pack both bit-fields into one 4-byte unit:
+// 16 + 4 + 4 + union 16 = 40, + 24 = 64. A module is always built by the compiler that built the core, so the module ABI
+// is the same on either; each size is pinned where it was derived from these members.
+#if defined(_MSC_VER)
 static_assert(sizeof(CreatureEventAI_Event) == 72, "CreatureEventAI_Event is part of the module ABI");
+#else
+static_assert(sizeof(CreatureEventAI_Event) == 64, "CreatureEventAI_Event is part of the module ABI");
+#endif
 typedef std::vector<CreatureEventAI_Event> CreatureEventAI_Event_Vec;
 typedef std::unordered_map<uint32, CreatureEventAI_Event_Vec > CreatureEventAI_Event_Map;
 
