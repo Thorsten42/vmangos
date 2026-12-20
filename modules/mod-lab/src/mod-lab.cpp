@@ -21,6 +21,7 @@
 #include "AI/ScriptedInstance.h"
 #include "Mcm/McmHooks.h"
 #include "Item.h"
+#include "ObjectMgr.h"
 #include "ObjectAccessor.h"
 #include "../../mod-custom-merchant/src/mod_custom_merchant_currency.h"
 #include "Creature.h"
@@ -329,6 +330,11 @@ struct LabCommandAccess
         Player* const target = StatePlayer(ch);
         if (!target)
             return false;
+        // a lab character may lack the weapon skill the item needs (no skill row although the spell is known): give it, then equip
+        if (ItemPrototype const* proto = sObjectMgr.GetItemPrototype(itemId))
+            if (uint32 const skill = proto->GetProficiencySkill())
+                if (!target->HasSkill(uint16(skill)))
+                    target->SetSkill(uint16(skill), 1, 300);
         uint16 dest = 0;
         InventoryResult const res = target->CanEquipNewItem(NULL_SLOT, dest, itemId, false);
         if (res != EQUIP_ERR_OK)
