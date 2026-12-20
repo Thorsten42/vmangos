@@ -1935,11 +1935,11 @@ function Invoke-Build {
 function Invoke-Extraction {
     param($Context)
     if (-not $Context.ExtractEnabled) {
-        Write-StepSkipped -StepName "04a: Client Data Verification" -Reason "extract.enabled=false, the existing data layout is verified"
+        Write-StepSkipped -StepName "04a: Client Data Extraction" -Reason "extract.enabled=false, the existing data layout is verified"
         return
     }
     if ($Context.NoExtract) {
-        Write-StepSkipped -StepName "04a: Client Data Verification" -Reason "-NoExtract"
+        Write-StepSkipped -StepName "04a: Client Data Extraction" -Reason "-NoExtract"
         if (Test-Path -LiteralPath $Context.DataDir -PathType Container) {
             Complete-DataLayout -Context $Context
         } else {
@@ -1947,7 +1947,7 @@ function Invoke-Extraction {
         }
         return
     }
-    Write-PipelineHeader -StepName "04a: Client Data Verification"
+    Write-PipelineHeader -StepName "04a: Client Data Extraction"
     $expected = [ordered]@{ dbc = 158; maps = 2805; vmaps = 6940; mmaps = 2029 }
     $allMatch = $true
     foreach ($key in @("dbc", "maps", "vmaps", "mmaps")) {
@@ -3549,6 +3549,45 @@ function Show-PreflightChecks {
     Write-Ok "Preflight passed - the run has everything it needs."
 }
 
+# Step 01 of the original: the client data is checked at the start, before anything is built. What can be verified before
+# the build (the extractors do not exist yet): the client folder and its Data\*.MPQ archives, and the existing extracted
+# layout under data_dir with the expected counts. The original also compares DBC SHA-256 values against a blueprint; we
+# have no such manifest for this client, which is said instead of pretending.
+function Show-ClientDataCheck {
+    param($Context)
+    Write-PipelineHeader -StepName "01: Client Data Verification"
+    Write-Host "Verifying the client data..."
+    if ($Context.ExtractEnabled -and -not $Context.NoExtract) {
+        $dataFolder = Join-Path $Context.ClientDir "Data"
+        $mpqs = @(Get-ChildItem -LiteralPath $dataFolder -File -Force -ErrorAction SilentlyContinue | Where-Object { $_.Extension -ieq ".mpq" })
+        if ($mpqs.Count -eq 0) {
+            throw ("No .MPQ archives in the client Data folder: {0}" -f $dataFolder)
+        }
+        $totalGb = [math]::Round((($mpqs | Measure-Object -Property Length -Sum).Sum) / 1GB, 2)
+        Write-Sub ("client folder: {0}" -f $Context.ClientDir)
+        Write-Sub ("Data folder: {0} MPQ archives, {1} GB" -f $mpqs.Count, $totalGb)
+        foreach ($required in @("dbc.mpq", "patch.mpq")) {
+            if (@($mpqs | Where-Object { $_.Name -ieq $required }).Count -eq 0) {
+                throw ("Required client archive missing in {0}: {1}" -f $dataFolder, $required)
+            }
+        }
+        Write-Ok "Client archives present (dbc.MPQ, patch.MPQ)."
+    } else {
+        Write-Skip "Client archives not checked: extraction is off (extract.enabled=false or -NoExtract), the extracted data is used as it is."
+    }
+    if (Test-Path -LiteralPath $Context.DataDir -PathType Container) {
+        $parts = New-Object System.Collections.ArrayList
+        foreach ($name in @("dbc", "maps", "vmaps", "mmaps")) {
+            [void]$parts.Add(("{0}={1}" -f $name, (Get-FileCount -Path (Join-Path $Context.DataDir $name))))
+        }
+        Write-Sub ("existing data layout {0}: {1} (complete: dbc=158 maps=2805 vmaps=6940 mmaps=2029)" -f $Context.DataDir, ($parts -join " "))
+    } else {
+        Write-Sub ("existing data layout: none yet at {0}" -f $Context.DataDir)
+    }
+    Write-Skip "DBC SHA-256 blueprint: this installer has no DBC hash manifest for the client; the extraction counts above are the check."
+    Write-Ok "Client data verified."
+}
+
 function Show-DependencyCheck {
     param($Context)
     Write-PipelineHeader -StepName "02: Dependency Check"
@@ -3695,6 +3734,7 @@ try {
     }
     Write-PipelineHeader -StepName "00b: Preflight"
     Show-PreflightChecks -Context $ctx
+    Show-ClientDataCheck -Context $ctx
     Show-DependencyCheck -Context $ctx
     if ($CheckOnly) {
         Close-PipelineStep

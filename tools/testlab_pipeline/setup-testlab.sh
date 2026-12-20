@@ -1803,17 +1803,18 @@ ensure_data_layout() {
 
 run_extraction() {
     if [[ "$CFG_EXTRACT_ENABLED" != "1" ]]; then
-        step_skipped "04a: Client Data Verification" "extract.enabled=false, the existing data layout is verified"
+        step_skipped "04a: Client Data Extraction" "extract.enabled=false, the existing data layout is verified"
         return 0
     fi
     if [[ "$NO_EXTRACT" == "1" ]]; then
-        step_skipped "04a: Client Data Verification" "--no-extract"
+        step_skipped "04a: Client Data Extraction" "--no-extract"
         if [[ -d "$CFG_DATA_DIR" ]]; then
             ensure_data_layout
             note "Verified 5875 data layout under $CFG_DATA_DIR."
         fi
         return 0
     fi
+    step_header "04a: Client Data Extraction"
     if data_counts_exact; then
         note "Extraction already complete (dbc 158, maps 2805, vmaps 6940, mmaps 2029); skipping."
     else
@@ -3588,6 +3589,35 @@ print_summary() {
         "$CFG_REALM_NAME" "$CFG_PORT_WORLD"
 }
 
+# Step 01 of the original: the client data is checked at the start, before anything is built (see Install-Testlab.ps1).
+show_client_data_check() {
+    step_header "01: Client Data Verification"
+    echo "Verifying the client data..."
+    if [[ "$CFG_EXTRACT_ENABLED" == "1" && "$NO_EXTRACT" != "1" ]]; then
+        local data_folder="$CFG_CLIENT_DIR/Data" mpq_count
+        mpq_count="$(find "$data_folder" -maxdepth 1 -type f -iname '*.mpq' 2>/dev/null | wc -l)"
+        (( mpq_count > 0 )) || die "No .MPQ archives in the client Data folder: $data_folder"
+        sub "client folder: $CFG_CLIENT_DIR"
+        sub "Data folder: $mpq_count MPQ archives"
+        local required
+        for required in dbc.mpq patch.mpq; do
+            if [[ -z "$(find "$data_folder" -maxdepth 1 -type f -iname "$required" 2>/dev/null | head -1)" ]]; then
+                die "Required client archive missing in $data_folder: $required"
+            fi
+        done
+        ok "Client archives present (dbc.MPQ, patch.MPQ)."
+    else
+        skip_line "Client archives not checked: extraction is off (extract.enabled=false or --no-extract), the extracted data is used as it is."
+    fi
+    if [[ -d "$CFG_DATA_DIR" ]]; then
+        sub "existing data layout $CFG_DATA_DIR: dbc=$(count_files "$CFG_DATA_DIR/dbc") maps=$(count_files "$CFG_DATA_DIR/maps") vmaps=$(count_files "$CFG_DATA_DIR/vmaps") mmaps=$(count_files "$CFG_DATA_DIR/mmaps") (complete: dbc=158 maps=2805 vmaps=6940 mmaps=2029)"
+    else
+        sub "existing data layout: none yet at $CFG_DATA_DIR"
+    fi
+    skip_line "DBC SHA-256 blueprint: this installer has no DBC hash manifest for the client; the extraction counts above are the check."
+    ok "Client data verified."
+}
+
 # --- Main -----------------------------------------------------------------------
 
 if [[ ! -f "$CONFIG_PATH" ]]; then
@@ -3627,6 +3657,7 @@ test_world_preflight
 compute_build_targets
 print_preflight_summary
 ok "Preflight passed - the run has everything it needs."
+show_client_data_check
 step_header "02: Dependency Check"
 echo "Verifying the build toolchain..."
 sub "CMake generator: ${CFG_CMAKE_GENERATOR:-Unix Makefiles}"

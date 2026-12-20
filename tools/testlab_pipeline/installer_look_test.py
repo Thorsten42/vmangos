@@ -15,10 +15,11 @@ def read(name):
 STEP_NAMES = [
     "00: Starting variable definitions",
     "00b: Preflight",
+    "01: Client Data Verification",
     "02: Dependency Check",
     "03: Git Source Management",
     "04: Compilation and Build",
-    "04a: Client Data Verification",
+    "04a: Client Data Extraction",
     "05: Database Generation & Imports",
     "13b: Self-Check Gates",
     "09: Installation and directory restructuring",
@@ -117,7 +118,7 @@ class InstallerLook(unittest.TestCase):
             first = re.search(r'(?:Write-PipelineHeader|Write-StepSkipped) -StepName "([^"]+)"', m.group(2))
             bodies[m.group(1)] = first.group(1) if first else None
         install = re.search(r"^function Invoke-Install \{\n(.*?)^\}", text, re.S | re.M).group(1)
-        order = ["00: Starting variable definitions", "00b: Preflight", "02: Dependency Check"]
+        order = ["00: Starting variable definitions", "00b: Preflight", "01: Client Data Verification", "02: Dependency Check"]
         for call in re.findall(r"^\s+(Invoke-\w+) ", install, re.M):
             if bodies.get(call):
                 order.append(bodies[call])
