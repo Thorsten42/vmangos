@@ -202,7 +202,8 @@ namespace
             handler->PSendSysMessage("Can't go below zero, the current balance is %i.", int32(current));
             return false;
         }
-        LoginDatabase.PExecute("UPDATE `shop_coins` SET `coins`=`coins`+%i WHERE `id`=%u", coinsArg, account);
+        // an account without a shop_coins row (a fresh lab seed) gets one: the UPDATE alone matched nothing yet the reply above reported success
+        LoginDatabase.PExecute("INSERT INTO `shop_coins` (`id`, `coins`) VALUES (%u, %i) ON DUPLICATE KEY UPDATE `coins` = `coins` + %i", account, coinsArg, coinsArg);
         handler->PSendSysMessage("You've successfully added %i coins to %s.", coinsArg, accountName.c_str());
         handler->PSendSysMessage("Account %s now has %i coins.", accountName.c_str(), int32(updated));
         return true;
