@@ -335,6 +335,11 @@ struct LabCommandAccess
             if (uint32 const skill = proto->GetProficiencySkill())
                 if (!target->HasSkill(uint16(skill)))
                     target->SetSkill(uint16(skill), 1, 300);
+        // a copy of it already worn (an earlier run) is removed first: the new equip then teaches the look to the modules again
+        for (uint8 slot = EQUIPMENT_SLOT_START; slot < EQUIPMENT_SLOT_END; ++slot)
+            if (Item* const worn = target->GetItemByPos(INVENTORY_SLOT_BAG_0, slot))
+                if (worn->GetEntry() == itemId)
+                    target->DestroyItem(INVENTORY_SLOT_BAG_0, slot, true);
         uint16 dest = 0;
         InventoryResult const res = target->CanEquipNewItem(NULL_SLOT, dest, itemId, false);
         if (res != EQUIP_ERR_OK)
