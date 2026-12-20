@@ -1809,7 +1809,7 @@ function Invoke-Preflight {
     $gateConf = ConvertTo-ConfigBool -Value (Get-JsonValue $gatesCfg "conf_lab_keys" $null) -Default $true -Name "gates.conf_lab_keys"
     $gateGsai = ConvertTo-ConfigBool -Value (Get-JsonValue $gatesCfg "generic_spell_ai" $null) -Default $true -Name "gates.generic_spell_ai"
     $gateLive = ConvertTo-ConfigBool -Value (Get-JsonValue $gatesCfg "live_overlay" $null) -Default $true -Name "gates.live_overlay"
-    $gateBootMaxErrors = -1
+    $gateBootMaxErrors = 0
     $gateBootMaxRaw = Get-JsonValue $gatesCfg "boot_max_errors" $null
     if ($null -ne $gateBootMaxRaw) { $gateBootMaxErrors = [int]$gateBootMaxRaw }
     $gateBootWait = 300

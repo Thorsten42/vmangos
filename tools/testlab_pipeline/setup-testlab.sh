@@ -716,7 +716,7 @@ values = {
     "CFG_GATE_FER": 1 if boolean(gates, "flags_extra_remap", True) else 0,
     "CFG_GATE_ANB": 1 if boolean(gates, "ai_name_blank", True) else 0,
     "CFG_GATE_LIVE": 1 if boolean(gates, "live_overlay", True) else 0,
-    "CFG_GATE_BOOT_MAX_ERRORS": integer(gates, "boot_max_errors", -1),
+    "CFG_GATE_BOOT_MAX_ERRORS": integer(gates, "boot_max_errors", 0),
     "CFG_GATE_BOOT_WAIT": integer(gates, "boot_wait", 300),
     "CFG_GATE_CARRY_SOURCE_DB": text(gates, "carry_source_db", "").strip(),
     "CFG_GATE_FER_SOURCE_DB": (text(gates, "flags_extra_source_db", "").strip() or text(gates, "carry_source_db", "").strip()),
@@ -1384,6 +1384,7 @@ print_install_plan() {
         [[ "$CFG_GATE_CARRY" == "1" ]] && gate_names+=("carry_src")
         [[ "$CFG_GATE_FER" == "1" ]] && gate_names+=("flags_extra_remap")
         [[ "$CFG_GATE_ANB" == "1" ]] && gate_names+=("ai_name_blank")
+        gate_names+=("dead_rows")
         [[ "$CFG_GATE_LIVE" == "1" ]] && gate_names+=("live_overlay")
         gate_names+=("bots_rows_excluded")
         [[ "$CFG_GATE_BG" == "1" ]] && gate_names+=("bg_safe_locs")
@@ -1696,10 +1697,10 @@ test_db_tools_present() {
     local tools_dir="$CFG_DB_DIR/tools/db"
     local needed=() missing=() name path
     if [[ "$CFG_WORLD_SOURCE" == "pipeline" ]]; then
-        needed+=(live_overlay.py convert_c0.py widen_to_source.py convert_run.py carry_src.py generic_spell_ai.py flags_extra_remap.py ai_name_blank.py health_multiplier.py)
+        needed+=(live_overlay.py convert_c0.py widen_to_source.py convert_run.py carry_src.py generic_spell_ai.py flags_extra_remap.py ai_name_blank.py health_multiplier.py dead_rows.py)
     fi
     if [[ "$GATES_ON" == "1" ]]; then
-        for name in bg_safe_locs.py areatrigger_scripts_bound.py boot_gate.py carry_src.py generic_spell_ai.py flags_extra_remap.py ai_name_blank.py; do
+        for name in bg_safe_locs.py areatrigger_scripts_bound.py boot_gate.py carry_src.py generic_spell_ai.py flags_extra_remap.py ai_name_blank.py dead_rows.py; do
             if (( ${#needed[@]} == 0 )) || ! in_list "$name" "${needed[@]}"; then
                 needed+=("$name")
             fi
@@ -2524,6 +2525,9 @@ invoke_world_pipeline() {
     # creature_template.health_multiplier: DOUBLE column + the float32 whose core product is exactly Tortoise's maximum health
     # (a FLOAT column dumps with 6 digits). After the last creature_template writer, before carry_src; the reference is the staged source.
     invoke_db_tool health_multiplier.py health-multiplier.log 0 apply --db "$WORK_TARGET" --ref-db "$WORK_SRCLIVE"
+    # rows whose parent does not exist and references to missing menus, traps and conditions: the core skips them with an ERROR line at every boot;
+    # they go to mcm_dead_<table> (lossless, idempotent) before the last write
+    invoke_db_tool dead_rows.py dead-rows-apply.log 0 apply --db "$WORK_TARGET"
     sub "7/8 carry_src apply (last write of the conversion) and the conversion gates"
     invoke_db_tool carry_src.py carry-apply.log 0 apply --source-db "$WORK_VM" --db "$WORK_TARGET"
     # creature_template.flags_extra in this core's numbering: the converter already remaps what it imports, so this changes nothing on a fresh conversion
@@ -2548,6 +2552,7 @@ invoke_world_pipeline() {
         if [[ "$CFG_GATE_ANB" == "1" ]]; then
             invoke_gate_tool "ai_name_blank" ai_name_blank.py gate-ai-name-blank.log check --db "$WORK_TARGET" --src "$WORK_VM"
         fi
+        invoke_gate_tool "dead_rows" dead_rows.py gate-dead-rows.log check --db "$WORK_TARGET"
         if [[ "$CFG_GATE_LIVE" == "1" ]]; then
             if [[ -n "$CFG_PIPE_LIVE_DB" ]]; then
                 invoke_gate_tool "live_overlay" live_overlay.py gate-live-overlay.log check --db "$WORK_TARGET" --cur "$CFG_PIPE_LIVE_DB" --src "$PIPE_SOURCE_DB"
@@ -2618,7 +2623,10 @@ invoke_world_dump() {
     fi
     # a dump made before the ai_name blanking still names EventAI on entries the reference leaves empty (idempotent on a dump that has it)
     invoke_db_tool ai_name_blank.py ai-name-blank-apply.log 0 apply --db "$world"
+    # a dump made before the dead-row stage still carries the rows the core skips with an ERROR line (idempotent on a dump that has it)
+    invoke_db_tool dead_rows.py dead-rows-apply.log 0 apply --db "$world"
     if [[ "$GATES_ON" == "1" ]]; then
+        invoke_gate_tool "dead_rows" dead_rows.py gate-dead-rows.log check --db "$world"
         if [[ "$CFG_GATE_GSAI" == "1" ]]; then
             invoke_gate_tool "generic_spell_ai" generic_spell_ai.py gate-generic-spell-ai.log check --db "$world"
         fi

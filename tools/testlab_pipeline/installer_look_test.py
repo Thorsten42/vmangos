@@ -332,5 +332,27 @@ class DataFolderTest(unittest.TestCase):
             self.assertTrue(os.path.exists(keep), "the target file survived the removal of the link")
 
 
+class DeadRowsStage(unittest.TestCase):
+    """MCM-1472: the Linux installer runs the dead-row stage the Windows one does, and the boot gate counts only unexplained lines."""
+
+    def test_both_installers_apply_and_check_dead_rows_on_a_converted_world_and_on_a_dump(self):
+        ps1, sh = read("Install-Testlab.ps1"), read("setup-testlab.sh")
+        self.assertEqual(ps1.count('"dead_rows.py" -ToolArgs @("apply"'), 2)
+        self.assertEqual(sh.count("invoke_db_tool dead_rows.py dead-rows-apply.log 0 apply"), 2)
+        self.assertEqual(sh.count("invoke_gate_tool \"dead_rows\" dead_rows.py gate-dead-rows.log check"), 2)
+        self.assertIn("dead_rows.py", sh.split("needed+=(live_overlay.py")[1].split(")")[0])
+
+    def test_dead_rows_apply_comes_before_carry_src_apply_like_on_windows(self):
+        sh = read("setup-testlab.sh")
+        self.assertLess(sh.index("dead_rows.py dead-rows-apply.log 0 apply --db \"$WORK_TARGET\""),
+                        sh.index("carry_src.py carry-apply.log 0 apply"))
+
+    def test_boot_gate_default_counts_unexplained_lines_not_unlimited(self):
+        ps1, sh = read("Install-Testlab.ps1"), read("setup-testlab.sh")
+        self.assertIn('integer(gates, "boot_max_errors", 0)', sh)
+        self.assertIn("$gateBootMaxErrors = 0", ps1)
+        self.assertIn('"boot_max_errors": 0', read("testlab.config.example.json"))
+
+
 if __name__ == "__main__":
     unittest.main()

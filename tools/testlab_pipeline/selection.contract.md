@@ -119,7 +119,7 @@ module DLLs under `<source>/bin/modules/Release/`.
     "enabled": true,
     "boot_gate": true, "carry_src": true, "bg_safe_locs": true, "areatrigger_scripts_bound": true, "conf_lab_keys": true,
     "generic_spell_ai": true, "live_overlay": true,
-    "boot_max_errors": -1, "boot_wait": 300, "carry_source_db": ""
+    "boot_max_errors": 0, "boot_wait": 300, "carry_source_db": ""
   },
   "backup": { "enabled": true, "dir": "C:/WOW/testlab/backups" },
   "ports": { "world": 8085, "realm": 3724, "soap": 7878 },
