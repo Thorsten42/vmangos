@@ -479,6 +479,7 @@ EXPORTS
     ??0World@@QEAA@XZ
     ??0WorldObject@@IEAA@XZ
     ??0WorldSession@@QEAA@IV?$shared_ptr@VWorldSocket@@@std@@W4AccountTypes@@_JW4LocaleConstant@@@Z
+    ??0WorldSession@@QEAA@IV?$shared_ptr@VWorldSocket@@@std@@W4AccountTypes@@_JW4LocaleConstant@@AEBV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@2@IW4SessionTransport@@@Z
     ??0ZoneScript@@QEAA@XZ
     ??0dtQueryFilter@@QEAA@XZ
     ??0npc_escortAI@@QEAA@PEAVCreature@@@Z
@@ -1213,6 +1214,7 @@ EXPORTS
     ?CreateBattleGround@BattleGroundMgr@@QEAAIW4BattleGroundTypeId@@IIIIIIIIPEBDIMMMMMMMMI@Z
     ?CreateBattleGroundMap@MapManager@@AEAAPEAVBattleGroundMap@@IIPEAVBattleGround@@@Z
     ?CreateBgMap@MapManager@@QEAAPEAVMap@@IPEAVBattleGround@@@Z
+    ?CreateCharacter@CharacterCreation@@YA?AUCharacterCreateOutcome@@IAEBUCharacterCreateInfo@@@Z
     ?CreateClientVisibleInstanceId@BattleGroundMgr@@QEAAIW4BattleGroundTypeId@@W4BattleGroundBracketId@@@Z
     ?CreateCorpse@Player@@QEAAPEAVCorpse@@XZ
     ?CreateDefaultChannels@ChannelMgr@@QEAAXXZ
