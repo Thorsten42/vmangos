@@ -7656,6 +7656,7 @@ void Player::CastItemCombatSpell(Unit* Target, WeaponAttackType attType, float c
 void Player::CastItemUseSpell(Item* item, SpellCastTargets const& targets)
 {
     ItemPrototype const* proto = item->GetProto();
+    ObjectGuid const itemGuid = item->GetObjectGuid();
 
     // use triggered flag only for items with many spell casts and for not first cast
     int count = 0;
@@ -7688,8 +7689,12 @@ void Player::CastItemUseSpell(Item* item, SpellCastTargets const& targets)
         ++count;
     }
 
+    // an instant cast has already consumed and destroyed a consumable inside prepare(): the hook only gets an item that still exists
     if (count > 0)
-        sScriptMgr.OnItemUseSpell(this, item, targets);
+    {
+        if (Item* liveItem = GetItemByGuid(itemGuid))
+            sScriptMgr.OnItemUseSpell(this, liveItem, targets);
+    }
 }
 
 ItemSetEffect* Player::GetItemSetEffect(uint32 setId)
