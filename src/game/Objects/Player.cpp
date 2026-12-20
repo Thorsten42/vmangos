@@ -7653,6 +7653,20 @@ void Player::CastItemCombatSpell(Unit* Target, WeaponAttackType attType, float c
     }
 }
 
+// The item of a use that an instant cast may have consumed: still in the inventory, or removed but kept alive in the
+// update queue until the next inventory save (as the last of a stack is). nullptr when it is gone.
+static Item* FindItemForUseHook(Player* player, ObjectGuid itemGuid)
+{
+    if (Item* inventoryItem = player->GetItemByGuid(itemGuid))
+        return inventoryItem;
+    for (Item* queued : player->GetItemUpdateQueue())
+    {
+        if (queued && queued->GetObjectGuid() == itemGuid)
+            return queued;
+    }
+    return nullptr;
+}
+
 void Player::CastItemUseSpell(Item* item, SpellCastTargets const& targets)
 {
     ItemPrototype const* proto = item->GetProto();
@@ -7664,6 +7678,10 @@ void Player::CastItemUseSpell(Item* item, SpellCastTargets const& targets)
     // item spells casted at use
     for (const auto& spellData : proto->Spells)
     {
+        // an earlier instant cast of this item may have consumed and destroyed it: never hand SetCastItem a dead pointer
+        if (count > 0 && !FindItemForUseHook(this, itemGuid))
+            break;
+
         // no spell
         if (!spellData.SpellId)
             continue;
@@ -7689,10 +7707,10 @@ void Player::CastItemUseSpell(Item* item, SpellCastTargets const& targets)
         ++count;
     }
 
-    // an instant cast has already consumed and destroyed a consumable inside prepare(): the hook only gets an item that still exists
+    // an instant cast may have consumed the item inside prepare(): the hook only gets an item that still exists
     if (count > 0)
     {
-        if (Item* liveItem = GetItemByGuid(itemGuid))
+        if (Item* liveItem = FindItemForUseHook(this, itemGuid))
             sScriptMgr.OnItemUseSpell(this, liveItem, targets);
     }
 }
