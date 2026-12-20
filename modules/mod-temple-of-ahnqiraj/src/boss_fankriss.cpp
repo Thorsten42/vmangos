@@ -8,6 +8,7 @@ Stryg comments:
 
 #include "scriptPCH.h"
 #include "temple_of_ahnqiraj.h"
+#include <limits>
 
 #include <algorithm>
 #include <utility>

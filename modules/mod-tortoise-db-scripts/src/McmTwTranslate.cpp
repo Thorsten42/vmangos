@@ -17,6 +17,7 @@
 #include <cstring>
 #include <memory>
 #include "Database/DatabaseEnv.h"
+#include <cstdio>
 
 #include "McmTwNumberingGen.inc"   // the pure id remaps, from tools/tw_numbering.json (shared with the import tool)
 

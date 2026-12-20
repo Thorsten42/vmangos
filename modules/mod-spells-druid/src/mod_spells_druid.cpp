@@ -9,6 +9,8 @@
 #include "Player.h"
 #include "SpellClassMask.h"
 #include "SpellModifier.h"
+#include <algorithm>
+#include <cstdlib>
 
 namespace mod_spells_druid
 {

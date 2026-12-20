@@ -9,6 +9,7 @@
 #include "Player.h"
 #include "SpellClassMask.h"
 #include "SpellModifier.h"
+#include <cmath>
 
 namespace mod_spells_item
 {

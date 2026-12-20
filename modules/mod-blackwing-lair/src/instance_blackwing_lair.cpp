@@ -26,6 +26,10 @@ EndScriptData */
 #include "blackwing_lair.h"
 #include "ScriptObjects.h"
 #include "Mcm/McmHooks.h"
+#include <cstdlib>
+#include <cstring>
+#include <map>
+#include <sstream>
 
 namespace mod_blackwing_lair
 {

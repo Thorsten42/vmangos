@@ -3,6 +3,7 @@
 // keeps them for the raid modules, which own their instance scripts (a lookup is left to the module that needs it).
 #include "scriptPCH.h"
 #include "ScriptObjects.h"
+#include <memory>
 
 namespace
 {

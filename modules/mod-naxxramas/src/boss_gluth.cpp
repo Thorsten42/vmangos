@@ -17,6 +17,7 @@
 #include "scriptPCH.h"
 #include "naxxramas.h"
 #include "LabScale.h"
+#include <algorithm>
 
 namespace mod_naxxramas
 {

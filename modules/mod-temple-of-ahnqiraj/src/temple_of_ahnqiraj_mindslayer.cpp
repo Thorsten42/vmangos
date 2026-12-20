@@ -1,6 +1,7 @@
 // The Qiraji Mindslayer.
 #include "scriptPCH.h"
 #include "temple_of_ahnqiraj.h"
+#include <limits>
 
 namespace mod_temple_of_ahnqiraj
 {

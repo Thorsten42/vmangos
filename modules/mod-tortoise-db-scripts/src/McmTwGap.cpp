@@ -20,6 +20,8 @@
 #include "Spells/Spell.h"
 #include "GridNotifiersImpl.h"
 #include "Conditions.h"
+#include <cmath>
+#include <ctime>
 
 namespace McmTw
 {

@@ -39,6 +39,8 @@ EndContentData */
 
 #include "scriptPCH.h"
 #include "Language.h"
+#include <ctime>
+#include <set>
 
 namespace mod_miscellaneous
 {

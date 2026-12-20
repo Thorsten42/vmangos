@@ -23,6 +23,8 @@ EndScriptData */
 
 #include "scriptPCH.h"
 #include "blackfathom_deeps.h"
+#include <cstring>
+#include <sstream>
 
 namespace mod_blackfathom_deeps
 {

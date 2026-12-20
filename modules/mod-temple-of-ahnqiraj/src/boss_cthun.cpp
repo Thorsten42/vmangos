@@ -29,6 +29,10 @@
 #include "temple_of_ahnqiraj.h"
 #include "ahnqiraj_test_scale.h"
 #include <algorithm>
+#include <cmath>
+#include <cstdlib>
+#include <functional>
+#include <limits>
 
 namespace mod_temple_of_ahnqiraj
 {

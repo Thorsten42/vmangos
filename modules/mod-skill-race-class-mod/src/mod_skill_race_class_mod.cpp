@@ -5,6 +5,7 @@
 #include "Mcm/McmExtensions.h"
 #include "Database/DBCStores.h"
 #include "Database/DBCStructure.h"
+#include <memory>
 
 #include <map>
 

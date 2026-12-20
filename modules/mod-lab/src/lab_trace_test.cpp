@@ -4,6 +4,7 @@
  */
 
 #include "lab_trace.h"
+#include <memory>
 
 #include "Cell.h"
 #include "CellImpl.h"

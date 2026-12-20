@@ -1,6 +1,7 @@
 #include <cinttypes>
 #include <utility>
 #include <vector>
+#include <cstdint>
 
 namespace mod_miscellaneous
 {

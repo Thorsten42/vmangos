@@ -1,6 +1,10 @@
 #include "scriptPCH.h"
 #include "HardcodedEvents.h"
 #include <array>
+#include <algorithm>
+#include <cstdio>
+#include <map>
+#include <memory>
 
 namespace mod_event_mirage_raceway
 {

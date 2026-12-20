@@ -3,6 +3,9 @@
  */
 
 #include "lab_trace.h"
+#include <cstdio>
+#include <ctime>
+#include <mutex>
 
 #include "Map.h"
 #include "Mcm/McmLab.h"

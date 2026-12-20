@@ -5,6 +5,8 @@
 #include "Chat.h"
 #include "WorldSession.h"
 #include "Config/Config.h"
+#include <algorithm>
+#include <ctime>
 
 namespace mod_shell_coin
 {

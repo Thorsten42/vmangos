@@ -23,6 +23,8 @@ EndScriptData */
 
 #include "scriptPCH.h"
 #include "blackrock_depths.h"
+#include <cstring>
+#include <sstream>
 
 namespace mod_blackrock_depths
 {

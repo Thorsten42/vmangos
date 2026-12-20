@@ -30,6 +30,7 @@ the default, static, callForHelp radius.
 
 #include "scriptPCH.h"
 #include "naxxramas.h"
+#include <algorithm>
 
 namespace mod_naxxramas
 {

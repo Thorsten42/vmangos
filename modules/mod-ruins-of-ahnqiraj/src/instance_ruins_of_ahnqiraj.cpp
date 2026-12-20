@@ -26,6 +26,10 @@ EndScriptData */
 #include "CreatureGroups.h"
 #include "ruins_of_ahnqiraj.h"
 #include <random>
+#include <algorithm>
+#include <cmath>
+#include <cstring>
+#include <sstream>
 
 namespace mod_ruins_of_ahnqiraj
 {

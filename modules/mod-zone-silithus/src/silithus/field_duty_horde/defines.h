@@ -1,6 +1,7 @@
 #pragma once
 #include "scriptPCH.h"
 #include "../location.h"
+#include <cstdint>
 
 namespace mod_zone_silithus
 {

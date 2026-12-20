@@ -1,4 +1,6 @@
 #include <chrono>
+#include <ctime>
+#include <memory>
 // mod-hardcore: the status of a character and what the rules keep per character.
 #include "mod_hardcore_internal.h"
 #include "Config/Config.h"

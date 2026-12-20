@@ -5,6 +5,7 @@
 #include "Mcm/McmHooks.h"
 #include "Movement/WaypointManager.h"
 #include "Movement/MotionMaster.h"
+#include <memory>
 
 #include <set>
 #include <utility>

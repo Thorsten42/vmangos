@@ -18,6 +18,8 @@
 
 #include "scriptPCH.h"
 #include "razorfen_downs.h"
+#include <cstring>
+#include <sstream>
 
 namespace mod_razorfen_downs
 {

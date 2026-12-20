@@ -11,6 +11,7 @@
 #include "Spells/SpellMgr.h"
 #include "Conditions.h"
 #include "World.h"
+#include <ctime>
 class CreatureEventAI;
 #define DEBUG_LOG(...) sLog.Out(LOG_BASIC, LOG_LVL_DEBUG, __VA_ARGS__)
 namespace McmTw

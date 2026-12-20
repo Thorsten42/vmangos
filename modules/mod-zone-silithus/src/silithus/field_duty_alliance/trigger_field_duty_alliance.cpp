@@ -1,4 +1,5 @@
 #include "trigger_field_duty_alliance.h"
+#include <cstdint>
 
 #include "npc_arcanist_nozzlespring.h"
 #include "npc_captain_blackanvil.h"

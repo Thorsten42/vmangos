@@ -5,6 +5,7 @@
 // types the same slots -- and finds Naralex and its summons itself.
 #include "scriptPCH.h"
 #include "def_wailing_caverns.h"
+#include <algorithm>
 
 namespace mod_wailing_caverns
 {

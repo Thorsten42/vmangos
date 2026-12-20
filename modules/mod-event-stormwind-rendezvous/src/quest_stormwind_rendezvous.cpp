@@ -1,5 +1,7 @@
 ﻿#include "scriptPCH.h"
 #include "quest_stormwind_rendezvous.h"
+#include <cmath>
+#include <ctime>
 
 namespace mod_event_stormwind_rendezvous
 {

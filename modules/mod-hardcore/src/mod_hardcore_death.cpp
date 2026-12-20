@@ -9,6 +9,7 @@
 #include "AuctionHouseMgr.h"
 #include <cstdarg>
 #include <sstream>
+#include <memory>
 
 namespace mod_hardcore
 {

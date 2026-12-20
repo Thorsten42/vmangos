@@ -4,6 +4,8 @@
 #include "ScriptObjects.h"
 #include "Chat.h"
 #include "WorldSession.h"
+#include <cstring>
+#include <memory>
 
 #include <map>
 #include <string>

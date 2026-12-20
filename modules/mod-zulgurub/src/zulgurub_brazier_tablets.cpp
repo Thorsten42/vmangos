@@ -2,6 +2,7 @@
 // mod-zulgurub and their rows, while the instance stays in the core (trt A25 second pass, AM1).
 #include "scriptPCH.h"
 #include "zulgurub.h"
+#include <cstdlib>
 
 namespace mod_zulgurub
 {

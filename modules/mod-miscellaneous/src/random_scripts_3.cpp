@@ -10,6 +10,9 @@
 #include "GuardAI.h"
 #include "PetAI.h"
 #include "Language.h"
+#include <algorithm>
+#include <ctime>
+#include <map>
 
 namespace mod_miscellaneous
 {

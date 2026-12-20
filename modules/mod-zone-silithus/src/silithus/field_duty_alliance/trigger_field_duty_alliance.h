@@ -1,6 +1,7 @@
 #pragma once
 #include <AI/AbilityTimer.h>
 #include "defines.h"
+#include <cstdint>
 
 #include "scriptPCH.h"
 

@@ -17,6 +17,7 @@
 
 #include "scriptPCH.h"
 #include "zulfarrak.h"
+#include <sstream>
 
 namespace mod_zulfarrak
 {

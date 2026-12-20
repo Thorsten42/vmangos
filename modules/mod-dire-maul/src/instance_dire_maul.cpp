@@ -4,6 +4,10 @@
 
 #include "scriptPCH.h"
 #include "dire_maul.h"
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+#include <sstream>
 
 namespace mod_dire_maul
 {

@@ -5,6 +5,8 @@
 #include "ScriptObjects.h"
 #include "Chat.h"
 #include "GuildMgr.h"
+#include <cmath>
+#include <memory>
 
 #include <mutex>
 #include <unordered_map>

@@ -26,6 +26,7 @@ npc_ringo
 EndContentData */
 
 #include "scriptPCH.h"
+#include <ctime>
 
 namespace mod_zone_ungoro_crater
 {

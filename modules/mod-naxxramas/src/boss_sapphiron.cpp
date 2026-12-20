@@ -21,6 +21,8 @@
 #include "naxxramas.h"
 #include "MovementGenerator.h"
 #include "LabScale.h"
+#include <algorithm>
+#include <cmath>
 
 namespace mod_naxxramas
 {

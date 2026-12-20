@@ -40,6 +40,9 @@
 #include "ScriptObjects.h"
 #include "ScriptMgr.h"
 #include "ScriptedInstance.h"
+#include <algorithm>
+#include <cmath>
+#include <ctime>
 
 // Actual evaluation of the condition done here.
 bool ConditionEntry::Evaluate(WorldObject const* target, Map const* map, WorldObject const* source, ConditionSource conditionSourceType) const

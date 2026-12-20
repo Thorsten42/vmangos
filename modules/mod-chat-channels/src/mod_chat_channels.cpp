@@ -4,6 +4,7 @@
 #include "ScriptObjects.h"
 #include "Mcm/McmExtensions.h"
 #include "Database/DBCStructure.h"
+#include <memory>
 
 #include <map>
 #include <string>

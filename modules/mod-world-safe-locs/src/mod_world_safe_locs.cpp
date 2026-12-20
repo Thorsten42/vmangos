@@ -5,6 +5,7 @@
 #include "Config/Config.h"
 #include "ScriptObjects.h"
 #include "Mcm/McmExtensions.h"
+#include <memory>
 
 namespace
 {

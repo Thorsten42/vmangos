@@ -2,6 +2,7 @@
 // (itemId -> spellId), teaches that spell and takes the item. Duplicate itemIds: the highest spellId wins (as the Tortoise map overwrote).
 #include "scriptPCH.h"
 #include "ScriptObjects.h"
+#include <memory>
 
 #include <map>
 

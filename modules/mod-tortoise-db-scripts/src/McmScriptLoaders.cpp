@@ -36,6 +36,7 @@
 #include "GameEventMgr.h"
 #include "CreatureGroups.h"
 #include "GridSearchers.h"                                  // AllCreaturesInRange, CreatureListSearcher
+#include <memory>
 #ifdef ENABLE_ELUNA
 #include "LuaEngine.h"
 #endif

@@ -23,6 +23,10 @@
 #include "McmScriptCommon.h"
 #include <map>
 #include <mutex>
+#include <algorithm>
+#include <atomic>
+#include <cmath>
+#include <cstdlib>
 
 // The arrival script of a MOVE_TO point movement (SF_MOVETO_ARRIVAL_SCRIPT): one record per creature, kept until the point movement ends
 // (the core's pointArrived hook) or another MOVE_TO step of the creature starts. The script then starts with the creature as source.

@@ -25,6 +25,8 @@ EndScriptData */
 
 #include "scriptPCH.h"
 #include "def_wailing_caverns.h"
+#include <cstring>
+#include <sstream>
 
 namespace mod_wailing_caverns
 {

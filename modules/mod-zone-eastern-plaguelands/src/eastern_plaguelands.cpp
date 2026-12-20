@@ -33,6 +33,8 @@ npc_caravan_mule
 EndContentData */
 
 #include "scriptPCH.h"
+#include <cmath>
+#include <cstdlib>
 
 namespace mod_zone_eastern_plaguelands
 {

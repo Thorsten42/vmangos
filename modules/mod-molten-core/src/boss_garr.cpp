@@ -5,6 +5,8 @@
 #include "scriptPCH.h"
 #include "molten_core.h"
 #include "Config/Config.h"
+#include <cstdlib>
+#include <sstream>
 
 namespace mod_molten_core
 {

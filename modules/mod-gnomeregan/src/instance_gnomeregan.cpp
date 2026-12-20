@@ -23,6 +23,8 @@ EndScriptData */
 
 #include "scriptPCH.h"
 #include "gnomeregan.h"
+#include <cstring>
+#include <sstream>
 namespace mod_gnomeregan
 {
 

@@ -36,6 +36,7 @@
 #include "ObjectMgr.h"
 #include "QuestDef.h"
 #include "../../mod-custom-merchant/src/mod_custom_merchant_currency.h"
+#include <memory>
 
 #include <algorithm>
 #include <cctype>

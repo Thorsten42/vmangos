@@ -5,6 +5,7 @@
 // to modules, GetDuration is not). Spells::IsPositiveSpell(id) is the inline SpellEntry::IsPositiveSpell() of the same entry.
 #include "scriptPCH.h"
 #include "GenericSpellAI.h"
+#include <memory>
 
 namespace mod_generic_spell_ai
 {

@@ -5,6 +5,7 @@
 #include "Chat.h"
 #include "mod_custom_character_skins_api.h"
 #include "../../mod-player-state/src/mod_player_state_api.h"
+#include <memory>
 
 #include <map>
 

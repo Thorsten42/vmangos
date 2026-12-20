@@ -7,6 +7,8 @@
 
 #include "scriptPCH.h"
 #include "scarlet_citadel.h"
+#include <cstring>
+#include <sstream>
 
 namespace mod_scarlet_citadel
 {

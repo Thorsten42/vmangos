@@ -29,6 +29,7 @@
 #include "MoveSplineInit.h"
 #include "MoveSpline.h"
 #include "MotionMaster.h"
+#include <cmath>
 
 #include <algorithm>
 #include <cctype>

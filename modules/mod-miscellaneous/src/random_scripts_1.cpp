@@ -7,6 +7,10 @@
 #include "Bag.h"
 #include "Utilities/EventProcessor.h"
 #include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <ctime>
 
 namespace mod_miscellaneous
 {

@@ -1,6 +1,7 @@
 // Grand Widow Faerlina.
 #include "scriptPCH.h"
 #include "naxxramas.h"
+#include <algorithm>
 
 namespace mod_naxxramas
 {

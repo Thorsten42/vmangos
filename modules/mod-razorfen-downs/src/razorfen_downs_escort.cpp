@@ -3,6 +3,7 @@
 // mod-razorfen-downs with the rest of map 129.
 #include "scriptPCH.h"
 #include "razorfen_downs.h"
+#include <algorithm>
 
 namespace mod_razorfen_downs
 {

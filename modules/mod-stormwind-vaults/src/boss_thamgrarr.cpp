@@ -1,4 +1,5 @@
 #include "scriptPCH.h"
+#include <cstdint>
 
 namespace mod_stormwind_vaults
 {

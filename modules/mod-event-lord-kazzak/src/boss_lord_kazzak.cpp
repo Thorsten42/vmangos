@@ -23,6 +23,7 @@ SDCategory: Dark-Portal
 EndScriptData */
 
 #include "scriptPCH.h"
+#include <cstdlib>
 
 namespace mod_event_lord_kazzak
 {

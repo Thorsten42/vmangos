@@ -7,6 +7,8 @@
 #include "Config/Config.h"
 #include "Player.h"
 #include "SpellClassMask.h"
+#include <algorithm>
+#include <cstdlib>
 
 namespace mod_spells_priest
 {

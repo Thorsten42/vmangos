@@ -5,6 +5,8 @@
 #include "SpellMgr.h"
 #include "Player.h"
 #include "Mcm/McmHooks.h"
+#include <cstdio>
+#include <memory>
 
 #include <map>
 #include <string>

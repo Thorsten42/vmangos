@@ -42,6 +42,8 @@
 #include "World.h"            // GuidObjectScaling.h calls sWorld
 #include "McmScriptCommon.h"
 #include "Mcm/McmLab.h"
+#include <cmath>
+#include <ctime>
 
 
 

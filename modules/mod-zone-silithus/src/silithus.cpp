@@ -31,6 +31,7 @@
 #include "scriptPCH.h"
 #include "Database/DatabaseEnv.h"
 #include "HardcodedEvents.h"
+#include <ctime>
 
 namespace mod_zone_silithus
 {

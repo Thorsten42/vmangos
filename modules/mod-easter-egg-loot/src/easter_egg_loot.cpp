@@ -3,6 +3,11 @@
 // (playerEggLoot, currentEggId) is loaded from character_egg_loot when the module registers its scripts.
 #include "scriptPCH.h"
 #include "Bag.h"
+#include <algorithm>
+#include <cmath>
+#include <functional>
+#include <map>
+#include <memory>
 
 namespace mod_easter_egg_loot
 {

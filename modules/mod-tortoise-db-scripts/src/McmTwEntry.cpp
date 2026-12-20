@@ -18,6 +18,7 @@
 #include "Mcm/McmHooks.h"
 #include "McmTwGenericInstance.h"
 #include "Spells/SpellAuras.h"
+#include <memory>
 
 // TwScriptInfo is the row the TW loader fills: the core's ScriptInfo must be no smaller, and the handlers read it in place.
 static_assert(sizeof(TwScriptInfo) <= sizeof(ScriptInfo), "TwScriptInfo does not fit the core's ScriptInfo");

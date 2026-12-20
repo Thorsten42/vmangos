@@ -4,6 +4,7 @@
 #include "Common.h"
 #include "Maps/ScriptCommands.h"
 #include "McmTwConstants.h"
+#include <cstring>
 #ifndef MAX_EMOTE_ID
 #define MAX_EMOTE_ID 4
 #endif

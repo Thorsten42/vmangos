@@ -3,6 +3,7 @@
 #include "scriptPCH.h"
 #include "../location.h"
 #include "Movement/spline/MoveSpline.h"
+#include <cstdint>
 
 namespace mod_zone_silithus
 {

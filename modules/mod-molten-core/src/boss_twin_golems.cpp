@@ -1,4 +1,5 @@
 #include "scriptPCH.h"
+#include <algorithm>
 
 namespace mod_molten_core
 {

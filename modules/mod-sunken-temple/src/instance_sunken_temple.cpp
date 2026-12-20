@@ -26,6 +26,8 @@ EndScriptData */
 
 #include "scriptPCH.h"
 #include "sunken_temple.h"
+#include <cstring>
+#include <sstream>
 
 namespace mod_sunken_temple
 {

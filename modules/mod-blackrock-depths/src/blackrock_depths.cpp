@@ -39,6 +39,7 @@ npc_GorShak
 
 #include "scriptPCH.h"
 #include "blackrock_depths.h"
+#include <cstdlib>
 
 namespace mod_blackrock_depths
 {

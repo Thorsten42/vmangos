@@ -25,6 +25,9 @@ EndScriptData */
 #include "molten_core.h"
 #include "ScriptObjects.h"
 #include "Mcm/McmHooks.h"
+#include <cstdlib>
+#include <cstring>
+#include <sstream>
 
 namespace mod_molten_core
 {

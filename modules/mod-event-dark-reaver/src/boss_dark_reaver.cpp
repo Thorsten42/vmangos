@@ -1,6 +1,7 @@
 // Dark Reaver of Karazhan
 // Author: Henhouse
 #include "scriptPCH.h"
+#include <ctime>
 
 namespace mod_event_dark_reaver
 {

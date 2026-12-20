@@ -4,6 +4,7 @@
 #include "scriptPCH.h"
 #include "ScriptObjects.h"
 #include "Mcm/McmExtensions.h"
+#include <memory>
 
 #include <unordered_map>
 

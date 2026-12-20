@@ -1,6 +1,7 @@
 #include "scriptPCH.h"
 #include "mcm_compat.h"
 #include <array>
+#include <map>
 
 namespace mod_miscellaneous
 {

@@ -11,6 +11,7 @@
 #include "Player.h"
 #include "SpellClassMask.h"
 #include "ThreatManager.h"
+#include <algorithm>
 
 namespace mod_spells_rogue
 {

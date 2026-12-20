@@ -16,6 +16,8 @@
 #include <atomic>
 #include <mutex>
 #include <set>
+#include <algorithm>
+#include <memory>
 
 namespace mod_arena
 {

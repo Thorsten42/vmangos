@@ -14,6 +14,11 @@
 #include "../../mod-shop/src/mod_shop_api.h"
 #include <set>
 #include <string>
+#include <algorithm>
+#include <climits>
+#include <cstdlib>
+#include <cstring>
+#include <memory>
 
 namespace mod_hardcore
 {

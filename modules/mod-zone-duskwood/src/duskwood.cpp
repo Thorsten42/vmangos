@@ -16,6 +16,7 @@ EndContentData */
 #include "scriptPCH.h"
 #include "CreatureGroups.h"
 #include "../../mod-hardcore/src/mod_hardcore_api.h"
+#include <cstdio>
 
 namespace mod_zone_duskwood
 {

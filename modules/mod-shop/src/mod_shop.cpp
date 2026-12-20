@@ -11,6 +11,9 @@
 #include "ObjectMgr.h"
 #include <climits>
 #include <memory>
+#include <cstdlib>
+#include <cstring>
+#include <ctime>
 
 #include <cstdio>
 #include <map>

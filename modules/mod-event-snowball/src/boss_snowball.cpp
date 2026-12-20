@@ -1,4 +1,5 @@
 #include "scriptPCH.h"
+#include <cmath>
 
 namespace mod_event_snowball
 {

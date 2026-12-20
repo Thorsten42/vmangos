@@ -10,6 +10,9 @@
 #include "Conditions.h"
 #include "HonorMgr.h"
 #include "mod_custom_merchant_currency.h"
+#include <cstdio>
+#include <cstdlib>
+#include <memory>
 
 #include <array>
 #include <map>

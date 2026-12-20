@@ -1,6 +1,7 @@
 // Tortoise item spell scripts, group procs_a: ported verbatim to the MCM core's spell and aura script API.
 // Each struct carries the Tortoise file and line it was taken from.
 #include "mod_spells_item.h"
+#include <algorithm>
 
 namespace mod_spells_item
 {

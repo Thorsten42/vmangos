@@ -24,6 +24,9 @@ EndScriptData */
 #include "scriptPCH.h"
 #include "blackrock_spire.h"
 #include "WaypointManager.h"
+#include <algorithm>
+#include <cstring>
+#include <sstream>
 
 namespace mod_blackrock_spire
 {

@@ -1,5 +1,7 @@
 #pragma once
 #include "defines.h"
+#include <cmath>
+#include <cstdint>
 
 #include "scriptPCH.h"
 

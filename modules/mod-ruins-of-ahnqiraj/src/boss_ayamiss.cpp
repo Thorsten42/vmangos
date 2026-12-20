@@ -23,6 +23,7 @@ EndScriptData */
 
 #include "scriptPCH.h"
 #include "ruins_of_ahnqiraj.h"
+#include <cstdlib>
 
 namespace mod_ruins_of_ahnqiraj
 {

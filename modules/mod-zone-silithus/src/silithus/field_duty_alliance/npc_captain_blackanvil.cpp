@@ -1,5 +1,6 @@
 #include "npc_captain_blackanvil.h"
 #include "defines.h"
+#include <cstdint>
 
 namespace mod_zone_silithus
 {

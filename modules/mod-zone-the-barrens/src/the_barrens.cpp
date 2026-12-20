@@ -30,6 +30,8 @@ npc_wizzlecrank_shredder
 EndContentData */
 
 #include "scriptPCH.h"
+#include <cstring>
+#include <ctime>
 
 namespace mod_zone_the_barrens
 {

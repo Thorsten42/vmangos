@@ -1,6 +1,8 @@
 #include "scriptPCH.h"
 #include "instance_gilneas_city.h"
 #include <random>
+#include <algorithm>
+#include <chrono>
 
 namespace mod_gilneas_city
 {

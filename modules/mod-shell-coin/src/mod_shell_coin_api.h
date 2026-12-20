@@ -7,6 +7,7 @@
 #include "scriptPCH.h"
 #include <algorithm>
 #include <climits>
+#include <memory>
 
 #define ITEM_SHELL_COIN 81118
 #define SHELL_COIN_BASE_PRICE 20

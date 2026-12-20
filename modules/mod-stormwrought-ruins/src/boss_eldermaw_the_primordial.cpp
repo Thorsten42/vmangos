@@ -1,5 +1,6 @@
 #include "scriptPCH.h"
 #include "stormwrought_ruins.h"
+#include <cmath>
 
 namespace mod_stormwrought_ruins
 {

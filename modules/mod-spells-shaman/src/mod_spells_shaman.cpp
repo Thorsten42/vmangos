@@ -12,6 +12,8 @@
 #include "Player.h"
 #include "SpellClassMask.h"
 #include "Totem.h"
+#include <algorithm>
+#include <cstdlib>
 
 namespace mod_spells_shaman
 {

@@ -1,6 +1,8 @@
 #include "scriptPCH.h"
 #include "emerald_sanctum.h"
 #include <random>
+#include <algorithm>
+#include <chrono>
 
 namespace mod_emerald_sanctum
 {

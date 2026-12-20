@@ -8,6 +8,7 @@
 #include "Pet.h"
 #include "Player.h"
 #include "SpellClassMask.h"
+#include <algorithm>
 
 namespace mod_spells_hunter
 {

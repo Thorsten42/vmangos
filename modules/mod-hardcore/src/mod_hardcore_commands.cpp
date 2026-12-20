@@ -5,6 +5,9 @@
 #include "SocialMgr.h"
 #include <cctype>
 #include <limits>
+#include <algorithm>
+#include <cstdlib>
+#include <cstring>
 
 namespace mod_hardcore
 {

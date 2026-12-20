@@ -8,6 +8,7 @@
 #include "Mcm/McmExtensions.h"
 #include "Conditions.h"
 #include "Spell.h"
+#include <memory>
 
 #include <algorithm>
 #include <unordered_map>

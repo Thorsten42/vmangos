@@ -5,6 +5,8 @@
 #include "Mcm/McmHooks.h"
 #include "Chat.h"
 #include "Maps/Map.h"
+#include <cstring>
+#include <memory>
 
 namespace
 {

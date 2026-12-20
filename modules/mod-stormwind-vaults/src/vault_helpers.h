@@ -3,6 +3,7 @@
 // Two WorldObject helpers of the Tortoise core (WorldObject::GetPointBehindObject, WorldObject::isFacing) that the
 // MCM core does not have, kept here with the same arithmetic.
 #include "scriptPCH.h"
+#include <cmath>
 
 namespace mod_stormwind_vaults
 {

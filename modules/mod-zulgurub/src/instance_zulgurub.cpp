@@ -23,6 +23,7 @@ EndScriptData */
 
 #include "scriptPCH.h"
 #include "zulgurub.h"
+#include <cstring>
 
 namespace mod_zulgurub
 {

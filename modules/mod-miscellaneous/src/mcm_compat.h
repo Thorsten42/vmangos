@@ -7,6 +7,7 @@
 #include <memory>
 #include <optional>
 #include <unordered_map>
+#include <algorithm>
 
 // What this module's scripts take from Tortoise's core and the MCM core does not give under the same name, rebuilt from the MCM core's own API.
 // Whatever needs a core-side change is not here; it is left unported and listed in the module's README.

@@ -7,6 +7,8 @@
 #include "Player.h"
 #include "SpellClassMask.h"
 #include "SpellModifier.h"
+#include <algorithm>
+#include <ctime>
 
 #include <map>
 #include <mutex>

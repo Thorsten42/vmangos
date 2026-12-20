@@ -28,6 +28,7 @@ EndScriptData */
 #include "scriptPCH.h"
 #include "temple_of_ahnqiraj.h"
 #include "ahnqiraj_test_scale.h"
+#include <algorithm>
 
 namespace mod_temple_of_ahnqiraj
 {

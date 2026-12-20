@@ -24,6 +24,8 @@
 
 #include "scriptPCH.h"
 #include "uldaman.h"
+#include <cstring>
+#include <sstream>
 
 namespace mod_uldaman
 {

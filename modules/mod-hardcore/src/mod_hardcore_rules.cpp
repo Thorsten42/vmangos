@@ -2,6 +2,7 @@
 #include "mod_hardcore_internal.h"
 #include "Mcm/McmHooks.h"
 #include "Config/Config.h"
+#include <cstdlib>
 
 namespace mod_hardcore
 {

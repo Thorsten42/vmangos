@@ -14,6 +14,8 @@
 #include "../../mod-hardcore/src/mod_hardcore_api.h"
 #include <cmath>
 #include <unordered_map>
+#include <algorithm>
+#include <memory>
 
 namespace mod_xp_rules
 {

@@ -1,5 +1,6 @@
 #include "scriptPCH.h"
 #include "lower_karazhan_halls.h"
+#include <sstream>
 
 namespace mod_lower_karazhan_halls
 {

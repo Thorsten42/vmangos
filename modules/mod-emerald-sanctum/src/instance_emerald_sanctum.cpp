@@ -1,5 +1,6 @@
 #include "scriptPCH.h"
 #include "emerald_sanctum.h"
+#include <cstring>
 
 namespace mod_emerald_sanctum
 {

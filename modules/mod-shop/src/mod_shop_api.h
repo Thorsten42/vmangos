@@ -8,6 +8,7 @@
 #include <memory>
 #include <optional>
 #include <vector>
+#include <ctime>
 
 // Strings of the world table mangos_string (1604-1609); the module cannot add values to the core's Language.h.
 enum ShopLanguage : int32

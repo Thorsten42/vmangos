@@ -23,6 +23,8 @@ EndScriptData */
 
 #include "scriptPCH.h"
 #include "scholomance.h"
+#include <cstring>
+#include <sstream>
 
 namespace mod_scholomance
 {

@@ -1,4 +1,6 @@
 #include "scriptPCH.h"
+#include <cstring>
+#include <sstream>
 
 namespace mod_shadowfang_keep
 {

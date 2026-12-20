@@ -2,6 +2,8 @@
 // Author: Henhouse
 #include "scriptPCH.h"
 #include "boss_ostarius.h"
+#include <algorithm>
+#include <ctime>
 
 namespace mod_event_ostarius
 {

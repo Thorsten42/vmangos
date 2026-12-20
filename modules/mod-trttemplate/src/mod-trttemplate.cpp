@@ -7,6 +7,7 @@
 #include "Chat.h"
 #include "Util.h"
 #include "Utilities/Random.h"
+#include <memory>
 
 #include <string>
 #include <vector>

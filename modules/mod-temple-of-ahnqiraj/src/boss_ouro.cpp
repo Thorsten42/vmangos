@@ -26,6 +26,8 @@ EndScriptData */
 
 #include "scriptPCH.h"
 #include "temple_of_ahnqiraj.h"
+#include <algorithm>
+#include <cstdint>
 
 namespace mod_temple_of_ahnqiraj
 {

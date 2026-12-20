@@ -1,4 +1,5 @@
 #include "npc_hivezora_abomination.h"
+#include <cstdint>
 
 #include "defines.h"
 

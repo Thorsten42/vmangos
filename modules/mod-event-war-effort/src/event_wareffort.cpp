@@ -22,6 +22,7 @@
 #include "scriptPCH.h"
 #include "war_effort_collector.h"
 #include <array>
+#include <cmath>
 
 namespace mod_event_war_effort
 {

@@ -1,6 +1,9 @@
 #include "scriptPCH.h"
 #include "stratholme.h"
 #include "LabScale.h"
+#include <cstring>
+#include <set>
+#include <sstream>
 
 namespace mod_stratholme
 {

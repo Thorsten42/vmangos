@@ -16,6 +16,7 @@
 #include "World.h"
 #include "WorldSession.h"
 #include "Database/DatabaseEnv.h"
+#include <algorithm>
 
 #include <cstdint>
 #include <memory>

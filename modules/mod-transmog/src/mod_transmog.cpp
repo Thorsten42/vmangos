@@ -7,6 +7,9 @@
 #include "Mcm/McmExtensions.h"
 #include "Mcm/McmHooks.h"
 #include "Chat.h"
+#include <cstdlib>
+#include <cstring>
+#include <memory>
 
 #include <map>
 #include <set>

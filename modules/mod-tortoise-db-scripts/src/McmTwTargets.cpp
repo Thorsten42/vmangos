@@ -18,6 +18,7 @@
 #include "GridNotifiers.h"
 #include "GridNotifiersImpl.h"
 #include "McmScriptCommon.h"
+#include <algorithm>
 
 namespace McmTw
 {

@@ -6,6 +6,7 @@
 // escort quest and a quest pet driven by a spell's dummy effect. AM1 kept them in the core (trt A8);
 // AM2 moved them into mod-razorfen-kraul with the rest of map 47.
 #include "scriptPCH.h"
+#include <cmath>
 
 namespace mod_razorfen_kraul
 {

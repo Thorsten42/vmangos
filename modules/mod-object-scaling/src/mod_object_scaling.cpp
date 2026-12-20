@@ -3,6 +3,7 @@
 #include "scriptPCH.h"
 #include "ScriptObjects.h"
 #include "Mcm/McmHooks.h"
+#include <memory>
 
 #include <unordered_map>
 

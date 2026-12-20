@@ -27,6 +27,7 @@ EndScriptData */
 #include <algorithm>
 #include <array>
 #include "Geometry.h"
+#include <cmath>
 
 namespace mod_naxxramas
 {

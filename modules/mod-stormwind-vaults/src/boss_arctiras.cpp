@@ -3,6 +3,7 @@
 // December 2021
 #include "scriptPCH.h"
 #include "GenericSpellAI.h"
+#include <cstdint>
 
 namespace mod_stormwind_vaults
 {

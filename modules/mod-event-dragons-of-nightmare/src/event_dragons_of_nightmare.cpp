@@ -7,6 +7,7 @@
 #include "event_dragons_of_nightmare.h"
 #include "ServerTrace.h"
 #include "HardcodedEvents.h"
+#include <algorithm>
 
 namespace mod_event_dragons_of_nightmare
 {

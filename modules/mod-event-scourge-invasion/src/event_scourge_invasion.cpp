@@ -6,6 +6,7 @@ Trad :
 ""
 */
 #include "scriptPCH.h"
+#include <set>
 
 namespace mod_event_scourge_invasion
 {

@@ -29,6 +29,11 @@ EndScriptData */
 #include "ahnqiraj_test_scale.h"
 #include "ScriptObjects.h"
 #include "Mcm/McmHooks.h"
+#include <algorithm>
+#include <cmath>
+#include <cstring>
+#include <limits>
+#include <sstream>
 
 namespace mod_temple_of_ahnqiraj
 {

@@ -2,6 +2,8 @@
 // Each struct carries the Tortoise file and line it was taken from.
 #include "scriptPCH.h"
 #include "Config/Config.h"
+#include <algorithm>
+#include <ctime>
 
 #include <cmath>
 #include <utility>

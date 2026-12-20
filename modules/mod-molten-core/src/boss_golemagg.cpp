@@ -27,6 +27,7 @@ EndScriptData */
 
 #include "scriptPCH.h"
 #include "molten_core.h"
+#include <cstdlib>
 
 namespace mod_molten_core
 {

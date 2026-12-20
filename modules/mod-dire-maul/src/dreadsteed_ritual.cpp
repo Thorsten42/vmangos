@@ -5,6 +5,7 @@
 #include "scriptPCH.h"
 #include "dire_maul.h"
 #include "npc_j_eevee.h"
+#include <cmath>
 
 namespace mod_dire_maul
 {

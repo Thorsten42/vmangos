@@ -1,4 +1,5 @@
 #include "scriptPCH.h"
+#include <algorithm>
 
 // Its spell and aura scripts are in upper_karazhan_halls_spells.cpp, in this module.
 

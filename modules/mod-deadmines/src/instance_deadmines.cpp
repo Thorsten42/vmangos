@@ -23,6 +23,7 @@ EndScriptData */
 
 #include "scriptPCH.h"
 #include "mod_deadmines.h"
+#include <cstring>
 
 namespace mod_deadmines
 {

@@ -17,6 +17,7 @@
 
 #include "scriptPCH.h"
 #include <array>
+#include <ctime>
 
 namespace mod_event_fireworks_show
 {

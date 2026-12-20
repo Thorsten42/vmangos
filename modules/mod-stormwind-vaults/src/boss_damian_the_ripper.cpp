@@ -1,5 +1,6 @@
 #include "scriptPCH.h"
 #include "vault_helpers.h"
+#include <cstdint>
 
 namespace mod_stormwind_vaults
 {

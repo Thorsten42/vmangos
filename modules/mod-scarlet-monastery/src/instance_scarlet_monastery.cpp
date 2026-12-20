@@ -23,6 +23,9 @@ EndScriptData */
 
 #include "scriptPCH.h"
 #include "scarlet_monastery.h"
+#include <algorithm>
+#include <cstring>
+#include <set>
 
 namespace mod_scarlet_monastery
 {

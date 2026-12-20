@@ -17,6 +17,7 @@
 #include "Mcm/McmHooks.h"
 #include <atomic>
 #include <sstream>
+#include <cmath>
 
 namespace mod_sunnyglade
 {

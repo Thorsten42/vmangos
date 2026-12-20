@@ -28,6 +28,8 @@ EndContentData */
 
 #include "scriptPCH.h"
 #include "ruins_of_ahnqiraj.h"
+#include <algorithm>
+#include <cstdlib>
 
 namespace mod_ruins_of_ahnqiraj
 {

@@ -23,6 +23,7 @@ EndScriptData */
 
 #include "scriptPCH.h"
 #include "blackrock_spire.h"
+#include <set>
 
 namespace mod_blackrock_spire
 {

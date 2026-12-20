@@ -22,6 +22,7 @@ SDCategory: Stratholme
 EndScriptData */
 
 #include "scriptPCH.h"
+#include <cstdlib>
 
 namespace mod_stratholme
 {

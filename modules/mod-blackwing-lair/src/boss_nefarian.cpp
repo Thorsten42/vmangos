@@ -1,6 +1,7 @@
 #include "scriptPCH.h"
 #include "blackwing_lair.h"
 #include "blackwing_lair_test_scale.h"
+#include <cmath>
 
 namespace mod_blackwing_lair
 {

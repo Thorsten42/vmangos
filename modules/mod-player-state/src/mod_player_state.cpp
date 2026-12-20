@@ -2,6 +2,7 @@
 // the variable FreeTalentResets grants. The API other modules use is mod_player_state_api.h.
 #include "mod_player_state_api.h"
 #include "Config/Config.h"
+#include <set>
 
 namespace mod_player_state
 {

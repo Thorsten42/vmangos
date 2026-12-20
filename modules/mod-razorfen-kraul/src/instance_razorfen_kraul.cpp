@@ -23,6 +23,8 @@ EndScriptData */
 
 #include "scriptPCH.h"
 #include "razorfen_kraul.h"
+#include <cstring>
+#include <sstream>
 
 namespace mod_razorfen_kraul
 {

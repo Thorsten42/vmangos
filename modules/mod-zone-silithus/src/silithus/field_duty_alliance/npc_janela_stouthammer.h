@@ -1,6 +1,7 @@
 #pragma once
 #include <AI/AbilityTimer.h>
 #include "trigger_field_duty_alliance.h"
+#include <cstdint>
 
 #include "scriptPCH.h"
 

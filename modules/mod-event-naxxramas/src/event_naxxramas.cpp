@@ -21,6 +21,10 @@
 
 #include "scriptPCH.h"
 #include "events/event_naxxramas.h"
+#include <algorithm>
+#include <cmath>
+#include <ctime>
+#include <set>
 
 namespace mod_event_naxxramas
 {

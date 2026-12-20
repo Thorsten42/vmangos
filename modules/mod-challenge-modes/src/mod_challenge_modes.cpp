@@ -8,6 +8,7 @@
 #include "mod_challenge_modes_api.h"
 #include "../../mod-player-state/src/mod_player_state_api.h"
 #include "Config/Config.h"
+#include <cstdlib>
 
 namespace mod_challenge_modes
 {

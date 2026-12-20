@@ -7,6 +7,7 @@
 #include "ObjectMgr.h"
 #include "SharedDefines.h"
 #include "Log.h"
+#include <memory>
 
 McmTwScripts* McmTwScriptsInstance()
 {

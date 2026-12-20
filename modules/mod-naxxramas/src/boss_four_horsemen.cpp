@@ -24,6 +24,7 @@ EndScriptData */
 #include "scriptPCH.h"
 #include "naxxramas.h"
 #include "Geometry.h"
+#include <algorithm>
 
 namespace mod_naxxramas
 {

@@ -26,6 +26,8 @@ EndScriptData */
 #include "ScriptObjects.h"
 #include "Mcm/McmHooks.h"
 #include "Geometry.h"
+#include <cstring>
+#include <sstream>
 
 namespace mod_naxxramas
 {

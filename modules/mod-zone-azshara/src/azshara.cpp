@@ -29,6 +29,7 @@ EndContentData */
 
 #include "scriptPCH.h"
 #include "World.h"
+#include <cstdlib>
 
 namespace mod_zone_azshara
 {

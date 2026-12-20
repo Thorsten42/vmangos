@@ -4,6 +4,7 @@
 
 #include "scriptPCH.h"
 #include <optional>
+#include <memory>
 
 // Tortoise CustomCharacterSkinEntry (ObjectMgr.h:455): the PLAYER_BYTES skin byte per gender, 0 = not for that gender.
 struct CustomCharacterSkinEntry

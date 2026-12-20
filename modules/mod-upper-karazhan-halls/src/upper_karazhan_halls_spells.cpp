@@ -1,6 +1,7 @@
 // The Upper Karazhan Halls' spell and aura scripts: a spell's hook, not a creature's AI. Arcane Bomb (spell_arcane_bomb)
 // is here too.
 #include "scriptPCH.h"
+#include <algorithm>
 
 namespace mod_upper_karazhan_halls
 {

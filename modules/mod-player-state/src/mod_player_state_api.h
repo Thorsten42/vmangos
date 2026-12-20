@@ -15,6 +15,8 @@
 #include <set>
 #include <string>
 #include <vector>
+#include <algorithm>
+#include <memory>
 
 #define MOD_PLAYER_STATE_KEY "mod-player-state.state"
 

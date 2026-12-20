@@ -1,4 +1,5 @@
 #include "npc_janela_stouthammer.h"
+#include <cstdint>
 
 #include "npc_captain_blackanvil.h"
 

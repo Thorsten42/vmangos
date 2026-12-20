@@ -5,6 +5,7 @@
 #include "ScriptObjects.h"
 #include "World.h"
 #include "WorldSession.h"
+#include <memory>
 
 #include <ctime>
 #include <string>

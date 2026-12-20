@@ -2,6 +2,8 @@
 // Each script carries the Tortoise file and line it was taken from.
 #include "mod_spells_special.h"
 #include "MoveSpline.h"
+#include <algorithm>
+#include <set>
 
 namespace mod_spells_special
 {

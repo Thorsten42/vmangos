@@ -4,6 +4,8 @@
 
 #include "scriptPCH.h"
 #include "maraudon.h"
+#include <cstring>
+#include <sstream>
 
 namespace mod_maraudon
 {

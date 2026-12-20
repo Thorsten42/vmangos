@@ -4,6 +4,7 @@
 
 #include "scriptPCH.h"
 #include "boss_omen.h"
+#include <ctime>
 
 namespace mod_miscellaneous
 {

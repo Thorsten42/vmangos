@@ -25,6 +25,8 @@ EndScriptData */
 #include "naxxramas.h"
 #include "LabScale.h"
 #include "Config/Config.h"
+#include <algorithm>
+#include <cstdlib>
 
 namespace mod_naxxramas
 {

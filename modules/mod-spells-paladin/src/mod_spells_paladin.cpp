@@ -8,6 +8,7 @@
 #include "Item.h"
 #include "Player.h"
 #include "SpellClassMask.h"
+#include <cmath>
 
 namespace mod_spells_paladin
 {
