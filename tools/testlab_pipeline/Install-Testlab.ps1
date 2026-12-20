@@ -1960,6 +1960,7 @@ function Invoke-Preflight {
         AccountStatus         = ""
         ServerStarted         = $false
         ServerPidInfo         = ""
+        ServerPidList         = ""
     }
 
     if (-not $ctx.NoDb) {
@@ -4042,6 +4043,7 @@ function Invoke-StartServers {
 
         $Context.ServerStarted = $true
         $Context.ServerPidInfo = ("realmd=" + $realmdProc.Id + " mangosd=" + $mangosdProc.Id)
+        $Context.ServerPidList = ([string]$realmdProc.Id + "," + [string]$mangosdProc.Id)
         Write-Ok ("Server started: realmd PID {0}, mangosd PID {1}" -f $realmdProc.Id, $mangosdProc.Id)
         Write-Sub ("Logs: {0}, {1}; server log: {2}" -f $realmdLog, $mangosdLog, $serverLogPath)
     } catch {
@@ -4140,12 +4142,43 @@ function Invoke-LauncherScripts {
     Write-PipelineHeader -StepName "15: SERVER LAUNCHER SCRIPTS"
     Write-Host "Verifying server launcher scripts..."
     Write-Skip ("1.Start mysql.bat: the install uses the MariaDB at {0}:{1} and owns none, so there is nothing to start." -f $Context.DbHost, $Context.DbPort)
-    $realm = "@echo off`r`n:: Run the realm (login) server against its configuration file; the DLLs it needs sit next to it in bin.`r`ncd /d `"%~dp0bin`"`r`nrealmd.exe -c ..\etc\realmd.conf`r`n`r`npause`r`n"
-    $world = "@echo off`r`n:: Run the world server against its configuration file; the DLLs it needs sit next to it in bin.`r`ncd /d `"%~dp0bin`"`r`nmangosd.exe -c ..\etc\mangosd.conf`r`n`r`npause`r`n"
+    # Each launcher refuses to start while its port is taken (a running server, the installer's own, another install): the bare
+    # "can not bind to 0.0.0.0:<port>" of the server says nothing about why. The check is netstat (cmd only, no policy to switch).
+    function New-LauncherText {
+        param([string]$What, [string]$Exe, [string]$Conf, [int]$Port)
+        $lines = @(
+            "@echo off",
+            (":: Run the {0} against its configuration file; the DLLs it needs sit next to it in bin." -f $What),
+            (":: testlab-launcher 2: refuses to start while TCP port {0} is already listening." -f $Port),
+            ('netstat -ano | findstr /R /C:":{0} .*LISTENING" >nul' -f $Port),
+            "if not errorlevel 1 (",
+            ("  echo TCP port {0} is already in use: the server is probably running already ^(the installer starts it when it ends^)." -f $Port),
+            ("  echo Do not start it a second time. Find the process with: netstat -ano ^| findstr :{0}" -f $Port),
+            "  echo Stop it by PID in PowerShell: Stop-Process -Id ^<pid^>. Never by image name.",
+            "  pause",
+            "  exit /b 1",
+            ")",
+            'cd /d "%~dp0bin"',
+            ("{0} -c ..\etc\{1}" -f $Exe, $Conf),
+            "",
+            "pause"
+        )
+        return (($lines -join "`r`n") + "`r`n")
+    }
+    $realm = New-LauncherText -What "realm (login) server" -Exe "realmd.exe" -Conf "realmd.conf" -Port ([int]$Context.RealmPort)
+    $world = New-LauncherText -What "world server" -Exe "mangosd.exe" -Conf "mangosd.conf" -Port ([int]$Context.WorldPort)
+    # the two texts the installer wrote before the port check: replaced, a hand-tuned launcher is still kept
+    $oldRealm = "@echo off`r`n:: Run the realm (login) server against its configuration file; the DLLs it needs sit next to it in bin.`r`ncd /d `"%~dp0bin`"`r`nrealmd.exe -c ..\etc\realmd.conf`r`n`r`npause`r`n"
+    $oldWorld = "@echo off`r`n:: Run the world server against its configuration file; the DLLs it needs sit next to it in bin.`r`ncd /d `"%~dp0bin`"`r`nmangosd.exe -c ..\etc\mangosd.conf`r`n`r`npause`r`n"
     foreach ($entry in @(@{ Name = "2.Realm server.bat"; Content = $realm }, @{ Name = "3.World server.bat"; Content = $world })) {
         $path = Join-Path $Context.ServerDir $entry.Name
-        if (Test-Path -LiteralPath $path -PathType Leaf) {
+        $old = if ($entry.Name -eq "2.Realm server.bat") { $oldRealm } else { $oldWorld }
+        $existing = if (Test-Path -LiteralPath $path -PathType Leaf) { [System.IO.File]::ReadAllText($path) } else { $null }
+        if ($null -ne $existing -and $existing -cne $old -and $existing -notmatch "testlab-launcher 2") {
             Write-Sub ("Launcher already exists, preserved: " + $entry.Name)
+        } elseif ($null -ne $existing -and $existing -cmatch "testlab-launcher 2") {
+            [System.IO.File]::WriteAllText($path, $entry.Content, (New-Object System.Text.UTF8Encoding($false)))
+            Write-Sub ("Launcher refreshed (port check): " + $entry.Name)
         } else {
             [System.IO.File]::WriteAllText($path, $entry.Content, (New-Object System.Text.UTF8Encoding($false)))
             Write-Sub ("Launcher created: " + $entry.Name)
@@ -4217,7 +4250,9 @@ function Show-FinalSummary {
         }
     }
     if ($Context.ServerStarted) {
-        Write-Host ("Server:           running (" + $Context.ServerPidInfo + ")")
+        Write-Host ("Server:           running (" + $Context.ServerPidInfo + ") on world port " + $Context.WorldPort + ", realm port " + $Context.RealmPort)
+        Write-Host "                  The server is ALREADY RUNNING: do not start 2.Realm server.bat or 3.World server.bat (the ports are taken)."
+        Write-Host ("                  Stop it by PID, never by image name:  Stop-Process -Id " + $Context.ServerPidList)
     } else {
         Write-Host "Server:           not started by installer"
     }
@@ -4228,9 +4263,13 @@ function Show-FinalSummary {
     }
     Write-Host "Next steps:"
     Write-Host ("  - Configs: " + (Join-Path $Context.ServerDir "etc") + " (mangosd.conf, realmd.conf, testlab.resolved.json)")
-    Write-Host "  - Start manually from the server bin folder:"
-    Write-Host "      realmd.exe -c ..\etc\realmd.conf"
-    Write-Host "      mangosd.exe -c ..\etc\mangosd.conf"
+    if ($Context.ServerStarted) {
+        Write-Host ("  - The server is running now (PIDs " + $Context.ServerPidList + "). To start it again later, stop it first, then run 2.Realm server.bat and 3.World server.bat.")
+    } else {
+        Write-Host "  - Start manually from the server bin folder (or 2.Realm server.bat and 3.World server.bat):"
+        Write-Host "      realmd.exe -c ..\etc\realmd.conf"
+        Write-Host "      mangosd.exe -c ..\etc\mangosd.conf"
+    }
     Write-Host ("  - Server logs folder: " + (Join-Path $Context.ServerDir "logs"))
     if (-not [string]::IsNullOrEmpty($Context.GeneratedAccountFile)) {
         Write-Host ("  - Generated account credentials file: " + $Context.GeneratedAccountFile)

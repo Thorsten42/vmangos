@@ -3944,7 +3944,12 @@ print_summary() {
     if [[ "$CFG_START" == "1" && "$NO_START" == "0" && "$result" == "PASS" ]]; then
         printf '  Servers are running from %s/bin; logs are in %s/logs.\n' \
             "$CFG_SERVER_DIR" "$CFG_SERVER_DIR"
+        printf '  The servers are ALREADY RUNNING (realmd pid %s on realm port %s, mangosd pid %s on world port %s): do not start them a second time, the ports are taken.\n' \
+            "$REALMD_PID" "$CFG_PORT_REALM" "$MANGOSD_PID" "$CFG_PORT_WORLD"
+        printf '  Stop them by pid, never by image name: kill %s %s\n' "$REALMD_PID" "$MANGOSD_PID"
     else
+        printf '  Before starting them, check that the ports are free (ss -ltn | grep -E ":(%s|%s) "); a busy port means a server is already running.\n' \
+            "$CFG_PORT_REALM" "$CFG_PORT_WORLD"
         printf '  cd "%s/bin" && ./realmd -c ../etc/realmd.conf & ./mangosd -c ../etc/mangosd.conf &\n' \
             "$CFG_SERVER_DIR"
     fi

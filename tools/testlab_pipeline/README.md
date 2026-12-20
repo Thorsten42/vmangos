@@ -130,6 +130,11 @@ closed window or a crash does too; Linux: the process trees of the pids it start
 `Stop-Testlab.bat -ConfigPath ...` / `stop-testlab.sh --config ...` kills the PID named in `install_running.lock` and its
 tree (never by image name) and removes the lock.
 
+**After the install the server is already running** (step 16 starts realmd and mangosd; the summary prints their PIDs and ports). Do not
+start `2.Realm server.bat` / `3.World server.bat` then: both launchers now test their TCP port first and say the server is running instead of the
+server's bare "can not bind". Stop the running server by PID (`Stop-Process -Id <pid>`; Linux `kill <pid>`), never by image name.
+`Stop-Testlab` is for an installer that is still running. An old launcher the installer wrote is refreshed on the next run; a hand-edited one is kept.
+
 A run (not `-CheckOnly`) keeps a transcript in `<testlab root>\install_console.log` and a lock file
 `<testlab root>\install_running.lock` (plus a named mutex on Windows, `flock` on Linux): a second install on the same
 machine stops with a clear message.
