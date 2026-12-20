@@ -45,6 +45,7 @@
 #include "AccountMgr.h"
 #include "ScriptObjects.h"
 #include "Mcm/McmHooks.h"
+#include "CharacterCreation.h"
 
 class LoginQueryHolder : public SqlQueryHolder
 {
@@ -192,146 +193,55 @@ void WorldSession::HandleCharCreateOpcode(WorldPackets::Character::CharCreate co
         SendPacket(std::move(response));
     };
 
-    if (GetSecurity() == SEC_PLAYER)
+    // the validation and the creation live in CharacterCreation::CreateCharacter (also called by modules); this is its packet adapter
+    CharacterCreateInfo info;
+    info.name = packet.name;
+    info.race = packet.race;
+    info.class_ = packet.class_;
+    info.gender = packet.gender;
+    info.skin = packet.skin;
+    info.face = packet.face;
+    info.hairStyle = packet.hairStyle;
+    info.hairColor = packet.hairColor;
+    info.facialHair = packet.facialHair;
+    info.outfitId = packet.outfitId;
+    info.challengeMask = packet.challengeMask;
+    info.remoteAddress = GetRemoteAddress();
+    info.currentRealmCharacterCount = m_charactersCount;
+    info.currentRealmCharacterCountProvided = true;
+
+    CharacterCreateOutcome const outcome = CharacterCreation::CreateCharacter(GetAccountId(), info);
+
+    switch (outcome.failureReason)
     {
-        if (uint32 mask = sWorld.getConfig(CONFIG_UINT32_CHARACTERS_CREATING_DISABLED))
+        case CharacterCreateFailureReason::InvalidClassOrRace:
         {
-            bool disabled = false;
-
-            Team team = Player::TeamForRace(packet.race);
-            switch (team)
-            {
-                case ALLIANCE:
-                    disabled = mask & (1 << 0);
-                    break;
-                case HORDE:
-                    disabled = mask & (1 << 1);
-                    break;
-            }
-
-            if (disabled)
-            {
-                sendResponse(CHAR_CREATE_DISABLED);
-                return;
-            }
+            std::stringstream oss;
+            oss << "Attempt to create character of invalid Class (" << int(packet.class_) << ") or Race (" << int(packet.race) << ")";
+            ProcessAnticheatAction("PassiveAnticheat", oss.str().c_str(), CHEAT_ACTION_LOG);
+            break;
         }
-    }
-
-    ChrClassesEntry const* classEntry = sChrClassesStore.LookupEntry(packet.class_);
-    ChrRacesEntry const* raceEntry = sChrRacesStore.LookupEntry(packet.race);
-
-    if (!classEntry || !raceEntry)
-    {
-        sendResponse(CHAR_CREATE_FAILED);
-        std::stringstream oss;
-        oss << "Attempt to create character of invalid Class (" << int(packet.class_) << ") or Race (" << int(packet.race) << ")";
-        ProcessAnticheatAction("PassiveAnticheat", oss.str().c_str(), CHEAT_ACTION_LOG);
-        return;
-    }
-
-    if (raceEntry->HasFlag(CHRRACES_FLAGS_NOT_PLAYABLE))
-    {
-        sendResponse(CHAR_CREATE_DISABLED);
-        std::stringstream oss;
-        oss << "Attempt to create character of non-playable Race (" << int(packet.race) << ")";
-        ProcessAnticheatAction("PassiveAnticheat", oss.str().c_str(), CHEAT_ACTION_LOG);
-        return;
-    }
-
-    if (!Player::ValidateAppearance(packet.race, packet.gender, packet.hairStyle, packet.hairColor, packet.face, packet.facialHair, packet.skin))
-    {
-        sendResponse(CHAR_CREATE_FAILED);
-        ProcessAnticheatAction("PassiveAnticheat", "Attempt to create character with invalid appearance attributes", CHEAT_ACTION_LOG);
-        return;
-    }
-
-    std::string safeName = packet.name;
-
-    // prevent character creating with invalid name
-    if (!normalizePlayerName(safeName))
-    {
-        sendResponse(CHAR_NAME_NO_NAME);
-        ProcessAnticheatAction("PassiveAnticheat", "Attempt to create character with invalid name", CHEAT_ACTION_LOG);
-        return;
-    }
-
-    // check name limitations
-    uint8 res = ObjectMgr::CheckPlayerName(safeName, true);
-    if (res != CHAR_NAME_SUCCESS)
-    {
-        sendResponse(res);
-        return;
-    }
-
-    if (GetSecurity() == SEC_PLAYER && sObjectMgr.IsReservedName(safeName))
-    {
-        sendResponse(CHAR_NAME_RESERVED);
-        return;
-    }
-
-    if (sObjectMgr.GetPlayerGuidByName(safeName))
-    {
-        sendResponse(CHAR_CREATE_NAME_IN_USE);
-        return;
-    }
-
-    if (m_charactersCount >= sWorld.getConfig(CONFIG_UINT32_CHARACTERS_PER_REALM))
-    {
-        sendResponse(CHAR_CREATE_SERVER_LIMIT);
-        return;
-    }
-
-    bool AllowTwoSideAccounts = !sWorld.IsPvPRealm() || sWorld.getConfig(CONFIG_BOOL_ALLOW_TWO_SIDE_ACCOUNTS) || GetSecurity() > SEC_PLAYER;
-
-    if (!AllowTwoSideAccounts)
-    {
-        std::vector<PlayerCacheData const*> characters;
-        sObjectMgr.GetPlayerDataForAccount(GetAccountId(), characters);
-
-        if (!characters.empty())
+        case CharacterCreateFailureReason::NonPlayableRace:
         {
-            PlayerCacheData const* cData = characters.front();
-            Team team_ = Player::TeamForRace(packet.race);
-
-            uint8 acc_race = cData->uiRace;
-
-            // need to check team only for first character
-            // TODO: what to if account already has characters of both races?
-            if (!AllowTwoSideAccounts)
-            {
-                if (acc_race == 0 || Player::TeamForRace(acc_race) != team_)
-                {
-                    sendResponse(CHAR_CREATE_PVP_TEAMS_VIOLATION);
-                    return;
-                }
-            }
+            std::stringstream oss;
+            oss << "Attempt to create character of non-playable Race (" << int(packet.race) << ")";
+            ProcessAnticheatAction("PassiveAnticheat", oss.str().c_str(), CHEAT_ACTION_LOG);
+            break;
         }
+        case CharacterCreateFailureReason::InvalidAppearance:
+            ProcessAnticheatAction("PassiveAnticheat", "Attempt to create character with invalid appearance attributes", CHEAT_ACTION_LOG);
+            break;
+        case CharacterCreateFailureReason::InvalidName:
+            ProcessAnticheatAction("PassiveAnticheat", "Attempt to create character with invalid name", CHEAT_ACTION_LOG);
+            break;
+        case CharacterCreateFailureReason::None:
+            break;
     }
 
-    uint32 const guidLow = sObjectMgr.GeneratePlayerLowGuid();
-    if (Player::SaveNewPlayer(this, guidLow, safeName, packet.race, packet.class_, packet.gender, packet.skin, packet.face, packet.hairStyle, packet.hairColor, packet.facialHair))
-    {
-        m_charactersCount += 1;
+    if (outcome.result == CHAR_CREATE_SUCCESS)
+        m_charactersCount = outcome.newCharactersCount;
 
-        LoginDatabase.PExecute("REPLACE INTO `realmcharacters` (`numchars`, `acctid`, `realmid`) VALUES (%u, %u, %u)", m_charactersCount, GetAccountId(), realmID);
-
-        // MCM: modules learn the new character and the create-screen challenge mask (MCM_HOOK_CHAR_CREATE_EXTRA, Mcm/McmHooks.h)
-        {
-            McmHookCharCreateExtra mcmHook;
-            mcmHook.size = sizeof(mcmHook);
-            mcmHook.id = MCM_HOOK_CHAR_CREATE_EXTRA;
-            mcmHook.account_id = GetAccountId();
-            mcmHook.guid_low = guidLow;
-            mcmHook.challenge_mask = packet.challengeMask;
-            ScriptRegistry<WorldScript>::ForEach([&](WorldScript* script) { script->OnMcmHook(mcmHook.id, &mcmHook); });
-        }
-
-        sendResponse(CHAR_CREATE_SUCCESS);
-    }
-    else
-    {
-        sendResponse(CHAR_CREATE_ERROR);
-    }
+    sendResponse(outcome.result);
 }
 
 void WorldSession::HandleCharDeleteOpcode(WorldPackets::Character::CharDelete const& packet)
