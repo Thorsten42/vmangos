@@ -4,8 +4,8 @@ The Turtle-minus-upstream script rows, conditions, hook tables and references, g
 (the generator stays for maintainers; this folder is its committed output).
 
 - **Pristine base:** official vmangos world dump db-89a0aef plus the six tables of `../module_tables.sql` (181 tables; "p5clean_base").
-- **Turtle source:** the TW lab world DB `w1_world` as of 2026-12-15, read by the importer at mod-tortoise-db-scripts 7d9ca13. Condition ids that collide with upstream are renumbered to 11000000+id (`mcm_condition_map`, 267 rows).
+- **Turtle source:** the TW lab world DB `w1_world` as of 2026-12-15 (its generic_scripts repeat rows, 98,170 for 15,124 distinct; the generator keeps each row once, with the multiplicity of the Tortoise source: `--raw tw_world_src`, MCM-1447), read by the importer at mod-tortoise-db-scripts 7d9ca13. Condition ids that collide with upstream are renumbered to 11000000+id (`mcm_condition_map`, 267 rows).
 - **Apply** (to a fresh copy of the base, once): `python apply.py --db p5fresh --host 127.0.0.1 --port 3306 --user mangos --password ...`
-  It verifies MD5SUMS, applies 00,10,20,30,40,45,46,90 in order and compares conditions / generic_scripts / mcm_condition_map with EXPECTED.txt (6704 / 99588 / 267). `tw_ids.txt` lists the Turtle-layer script ids (3549) and condition entries (5952) for the audit (`--tw-ids-file`); the clean-base rows outside it are upstream's, not the package's.
+  It verifies MD5SUMS, applies 00,10,20,30,40,45,46,90 in order and compares conditions / generic_scripts / mcm_condition_map with EXPECTED.txt (6704 / 16542 / 267). `tw_ids.txt` lists the Turtle-layer script ids (3549) and condition entries (5952) for the audit (`--tw-ids-file`); the clean-base rows outside it are upstream's, not the package's.
 - **Regenerate** after every change of the import (maintainers, needs the Turtle DB): see docs/p5-clean-install.md, then replace these files, rewrite MD5SUMS.txt and re-commit.
 - Private: Turtle content. This repo only; nothing goes to a public or upstream repo without the director's go.

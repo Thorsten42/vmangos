@@ -1,7 +1,7 @@
 04421629ae503084cb453b14f1ef0da6 *47_legacy_shadow_rows.sql
 e25ae75e2d94b7251469299aa83dee1c *00_schema.sql
 9f05ff295e82f869b1a094e3178d893e *10_conditions.sql
-20f13c22dfb5e5a7544ee2bd35ab0d18 *20_generic_scripts.sql
+d2000a9ccb7e093dddf883a796e6331f *20_generic_scripts.sql
 2eb69cf92fcc9a5c874a12bf8215695b *30_hook_tables.sql
 e3af635c13872f9b81a6f46640a77651 *40_references.sql
 03b4973b28ed37240fba9343cc3ec8d2 *45_condition_content.sql
