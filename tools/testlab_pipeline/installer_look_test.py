@@ -98,6 +98,13 @@ class InstallerLook(unittest.TestCase):
         self.assertIn("exit 2", read("setup-testlab.sh"))
         self.assertNotIn("Complete-PipelineRun", read("Install-Testlab.ps1"))
 
+    def test_cmake_flags_are_collapsed(self):
+        ps1, sh = read("Install-Testlab.ps1"), read("setup-testlab.sh")
+        self.assertEqual(ps1.count("Get-CmakeFlagSummary -CmakeArgs"), 3)
+        self.assertNotIn('(@($Context.CmakeArgs) -join " ")', ps1)
+        self.assertIn("cmake_flag_summary", sh)
+        self.assertNotIn('for flag in "${CMAKE_FLAGS[@]}"; do\n        printf', sh)
+
     def test_wrapper_matches_original_contract(self):
         bat = read("Run-Testlab.bat")
         self.assertIn("Install-Testlab.ps1", bat)

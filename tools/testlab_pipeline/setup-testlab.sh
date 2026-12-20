@@ -150,6 +150,23 @@ cmd_logged() {
     return "$rc"
 }
 
+# The CMake flags for the console: the non-module flags in full, the per-module -DMODULE_<NAME>=<mode> flags as one count.
+cmake_flag_summary() {
+    local flag other="" total=0 dynamic=0
+    for flag in "${CMAKE_FLAGS[@]}"; do
+        if [[ "$flag" == -DMODULE_* ]]; then
+            total=$(( total + 1 ))
+            [[ "$flag" == *=dynamic ]] && dynamic=$(( dynamic + 1 ))
+        else
+            other+="${other:+ }$flag"
+        fi
+    done
+    if (( total > 0 )); then
+        other+=" + $total -DMODULE_<NAME>=<mode> flags (dynamic: $dynamic, other: $(( total - dynamic )))"
+    fi
+    printf '%s' "$other"
+}
+
 # For commands whose output is captured: print the two [cmd] lines around them.
 cmd_begin() {
     CMD_NAME="$(basename "$1")"
@@ -1059,11 +1076,7 @@ print_preflight_summary() {
         generator="Unix Makefiles"
     fi
     printf 'CMake generator:  %s\n' "$generator"
-    printf 'CMake flags:\n'
-    local flag
-    for flag in "${CMAKE_FLAGS[@]}"; do
-        printf '  %s\n' "$flag"
-    done
+    printf 'CMake flags:      %s\n' "$(cmake_flag_summary)"
     printf 'Source dir:       %s\n' "$CFG_SOURCE_DIR"
     printf 'DB repo dir:      %s\n' "$CFG_DB_DIR"
     printf 'Build dir:        %s\n' "$CFG_BUILD_DIR"

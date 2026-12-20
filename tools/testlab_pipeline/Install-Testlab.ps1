@@ -148,6 +148,19 @@ function Write-WrappedList {
     if ($line.Length -gt 0) { Write-Host ($pad + $line) }
 }
 
+# The CMake flags for the console: the non-module flags in full, the per-module -DMODULE_<NAME>=<mode> flags as one count.
+function Get-CmakeFlagSummary {
+    param([string[]]$CmakeArgs)
+    $module = @($CmakeArgs | Where-Object { $_ -like "-DMODULE_*" })
+    $other = @($CmakeArgs | Where-Object { $_ -notlike "-DMODULE_*" })
+    $text = ($other -join " ")
+    if ($module.Count -gt 0) {
+        $dynamic = @($module | Where-Object { $_ -match "=dynamic$" }).Count
+        $text += (" + {0} -DMODULE_<NAME>=<mode> flags (dynamic: {1}, other: {2})" -f $module.Count, $dynamic, ($module.Count - $dynamic))
+    }
+    return $text
+}
+
 function Write-Sub {
     param([string]$Message)
     Write-Host (" -> " + $Message)
@@ -1159,7 +1172,7 @@ function Show-PreflightSummary {
     }
     Write-Host ("CMake generator:  " + $Context.CmakeGenerator + " -A " + $Context.CmakeArch)
     $moduleFlags = @(@($Context.CmakeArgs) | Where-Object { $_ -like "-DMODULE_*" })
-    Write-Host ("CMake flags:      " + ((@($Context.CmakeArgs) | Where-Object { $_ -notlike "-DMODULE_*" }) -join " ") + (" + {0} -DMODULE_<NAME>=... flags (one per selected module)" -f $moduleFlags.Count))
+    Write-Host ("CMake flags:      " + (Get-CmakeFlagSummary -CmakeArgs @($Context.CmakeArgs)))
     Write-Host ("Source dir:       " + $Context.SourceDir)
     Write-Host ("DB repo dir:      " + $Context.DbRepoDir)
     Write-Host ("Build dir:        " + $Context.BuildDir)
@@ -1874,7 +1887,7 @@ function Invoke-Build {
     foreach ($flag in @($Context.CmakeArgs)) {
         [void]$configureArgs.Add($flag)
     }
-    Write-Sub ("CMake flags: " + (@($Context.CmakeArgs) -join " "))
+    Write-Sub ("CMake flags: " + (Get-CmakeFlagSummary -CmakeArgs @($Context.CmakeArgs)))
     Invoke-CommandChecked -FilePath $Context.CmakeExe -ArgumentItems $configureArgs.ToArray() -Label "CMake configure" -SuppressOutput | Out-Null
     Write-Ok "CMake configure completed."
 
@@ -3596,7 +3609,7 @@ function Show-FinalSummary {
     Write-Host ("Modules:          {0} selected, {1} off" -f @($Context.SelectedModules).Count, @($Context.OffModules).Count)
     Write-Host ("World source:     " + $Context.WorldSource)
     Write-Host ("Bots:             " + $Context.Bots)
-    Write-Host ("CMake flags:      " + (@($Context.CmakeArgs) -join " "))
+    Write-Host ("CMake flags:      " + (Get-CmakeFlagSummary -CmakeArgs @($Context.CmakeArgs)))
     Write-Host ("World port:       " + $Context.WorldPort)
     Write-Host ("Realm port:       " + $Context.RealmPort)
     Write-Host ("SOAP port:        " + $Context.SoapPort)
