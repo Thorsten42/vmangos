@@ -12,6 +12,7 @@
 #include "Mcm/McmLab.h"
 
 #include <algorithm>
+#include <map>
 #include <cctype>
 #include <cstdio>
 #include <mutex>
@@ -124,6 +125,20 @@ namespace LabRoll
             return false;
         // the instance's own rows first, then the ones that hold everywhere (as the scale: instance beats global)
         uint64 const key = McmLabRollKey();
+        // a creature that has rows but draws another range says so (a few lines per creature): the range of a row must be the draw's
+        bool anyRowOfEntry = false;
+        for (RollRow const& r : g_roll)
+            if (r.entry == McmLabRollEntry() && r.uses)
+                anyRowOfEntry = true;
+        if (anyRowOfEntry)
+        {
+            static std::map<uint32, uint32> s_missLogged;
+            if (s_missLogged[McmLabRollEntry()] < 6)
+            {
+                ++s_missLogged[McmLabRollEntry()];
+                sLog.Out(LOG_BASIC, LOG_LVL_BASIC, "LABROLL draw %u-%u of creature %u (instance key %u): rows of this creature are matched against it", lo, hi, McmLabRollEntry(), uint32(key & 0xffffffffu));
+            }
+        }
         for (int pass = key ? 0 : 1; pass < 2; ++pass)
             for (size_t i = 0; i < g_roll.size(); ++i)
             {
