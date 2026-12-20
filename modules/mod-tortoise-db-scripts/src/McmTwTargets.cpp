@@ -102,6 +102,16 @@ namespace McmTw
         }
         bool CheckRemembered(uint32 p1, uint32, char const*, uint32) { return p1 <= 1; }
 
+        // TW 32 and 41 take no parameters: a set one is logged (the step still runs), as the Tortoise loader does
+        bool CheckNoParameters(uint32 p1, uint32 p2, char const* table, uint32 entry)
+        {
+            if (p1)
+                sLog.Out(LOG_DBERROR, LOG_LVL_MINIMAL, "Table `%s` has target_param1 = %u for id %u, but this target type has no parameters.", table, p1, entry);
+            if (p2)
+                sLog.Out(LOG_DBERROR, LOG_LVL_MINIMAL, "Table `%s` has target_param2 = %u for id %u, but this target type has no parameters.", table, p2, entry);
+            return true;
+        }
+
         // TW 41 TARGET_T_OWNING_PLAYER: the charming or owning player, else the source itself when it is a player; only one on the source's map
         WorldObject* ResolveOwningPlayer(WorldObject* source, WorldObject*, Map*, uint32, uint32, SpellEntry const*)
         {
@@ -305,10 +315,10 @@ namespace McmTw
         McmRegisterTargetTypeStep(MCMT(36), &ResolveUnitPassingCondition, &CheckUnitPassing);
         McmRegisterTargetType(MCMT(30), &ResolvePlayerInRange, &CheckPlayerInRange);
         McmRegisterTargetType(MCMT(31), &ResolveRemembered, &CheckRemembered);
-        McmRegisterTargetType(MCMT(32), &ResolveSummoner);
+        McmRegisterTargetType(MCMT(32), &ResolveSummoner, &CheckNoParameters);
         McmRegisterTargetType(MCMT(33), &ResolveGoUser, &CheckGoUser);
         McmRegisterTargetType(MCMT(42), &ResolveNthCreature, &CheckNthCreature);
-        McmRegisterTargetType(MCMT(41), &ResolveOwningPlayer);
+        McmRegisterTargetType(MCMT(41), &ResolveOwningPlayer, &CheckNoParameters);
         McmRegisterTargetType(MCMT(43), &ResolveFriendlyHpMissing);
         McmRegisterTargetType(MCMT(44), &ResolveRandomUnfriendly, &CheckRandomUnfriendly);
     }

@@ -326,6 +326,12 @@ void WorldSession::HandleSendMailCallback(WorldSession::AsyncMailSendRequest* re
                 return;
             }
         }
+        else if (receiverAccount != GetAccountId())
+        {
+            // an account-bound item goes only to a character of the sender's account
+            SendMailResult(0, MAIL_SEND, MAIL_ERR_INTERNAL_ERROR);
+            return;
+        }
 
         if ((item->GetProto()->Flags & ITEM_FLAG_CONJURED) || item->GetUInt32Value(ITEM_FIELD_DURATION))
         {
