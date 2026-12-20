@@ -42,16 +42,115 @@ NO_GATES=0
 FORCE_DB=0
 
 die() {
+    if [[ -n "$CURRENT_STEP_NAME" ]]; then
+        printf "%sStep '%s' ran for %s before this failure.%s\n" "$C_GRAY" "$CURRENT_STEP_NAME" \
+            "$(format_duration $(( $(date +%s%N) - CURRENT_STEP_NS )))" "$C_OFF"
+    fi
     printf 'ERROR: %s\n' "$*" >&2
     exit 1
+}
+
+# Console look: the same banners, step numbering and [OK] / [SKIP] / [cmd] / " -> " lines as Install-Testlab.ps1 and the
+# original Instalation_pipeline.ps1. Colours (Cyan, Yellow, DarkGray, Green) are ANSI only on a terminal; piped or logged
+# output is plain text with the same words.
+if [[ -t 1 ]]; then
+    C_CYAN=$'\033[36m'; C_YELLOW=$'\033[33m'; C_GRAY=$'\033[90m'; C_GREEN=$'\033[32m'; C_RED=$'\033[31m'; C_OFF=$'\033[0m'
+else
+    C_CYAN=''; C_YELLOW=''; C_GRAY=''; C_GREEN=''; C_RED=''; C_OFF=''
+fi
+PIPELINE_START_NS="$(date +%s%N)"
+CURRENT_STEP_NAME=""
+CURRENT_STEP_NS=0
+LOCK_FILE=""
+LOCK_OWNED=0
+LOCK_FD=""
+
+format_duration() {
+    # $1 = nanoseconds; "N.Ns" under a minute, "Xm Ys" from a minute on (same as Format-Duration)
+    local ns="$1" secs
+    secs=$(( ns / 1000000000 ))
+    if (( secs >= 60 )); then
+        printf '%dm %ds' $(( secs / 60 )) $(( secs % 60 ))
+    else
+        printf '%d.%ds' "$secs" $(( (ns % 1000000000) / 100000000 ))
+    fi
+}
+
+close_step() {
+    if [[ -n "$CURRENT_STEP_NAME" ]]; then
+        printf "%s[OK] Step '%s' completed in %s.%s\n" "$C_GRAY" "$CURRENT_STEP_NAME" \
+            "$(format_duration $(( $(date +%s%N) - CURRENT_STEP_NS )))" "$C_OFF"
+        CURRENT_STEP_NAME=""
+    fi
+}
+
+step_header() {
+    local name="$1" line upper
+    close_step
+    line="$(printf '%80s' '' | tr ' ' '=')"
+    upper="$(printf '%s' "$name" | tr '[:lower:]' '[:upper:]')"
+    printf '\n%s%s%s\n' "$C_CYAN" "$line" "$C_OFF"
+    printf '%s>>> PIPELINE STEP %s - %s%s\n' "$C_YELLOW" "$upper" "$(date +%H:%M:%S)" "$C_OFF"
+    printf '%s%s%s\n\n' "$C_CYAN" "$line" "$C_OFF"
+    CURRENT_STEP_NAME="$name"
+    CURRENT_STEP_NS="$(date +%s%N)"
+}
+
+step_skipped() {
+    # $1 = step name, $2 = reason; no banner, as in the original
+    close_step
+    printf '%s%s - skipped (%s).%s\n' "$C_GRAY" "$1" "$2" "$C_OFF"
 }
 
 note() {
     printf '%s\n' "$*"
 }
 
+sub() {
+    printf ' -> %s\n' "$*"
+}
+
 ok() {
-    printf 'OK: %s\n' "$*"
+    printf '%s[OK] %s%s\n' "$C_GREEN" "$*" "$C_OFF"
+}
+
+skip_line() {
+    printf '%s[SKIP] %s%s\n' "$C_GRAY" "$*" "$C_OFF"
+}
+
+# [cmd] <exe> - HH:mm:ss ... [cmd] <exe> finished in <duration>. around an external command; arguments are never printed.
+cmd_logged() {
+    local exe_name started rc
+    exe_name="$(basename "$1")"
+    started="$(date +%s%N)"
+    printf '%s[cmd] %s - %s%s\n' "$C_GRAY" "$exe_name" "$(date +%H:%M:%S)" "$C_OFF"
+    rc=0
+    "$@" || rc=$?
+    printf '%s[cmd] %s finished in %s.%s\n' "$C_GRAY" "$exe_name" "$(format_duration $(( $(date +%s%N) - started )))" "$C_OFF"
+    return "$rc"
+}
+
+release_lock() {
+    if [[ "$LOCK_OWNED" == "1" && -n "$LOCK_FILE" ]]; then
+        rm -f "$LOCK_FILE"
+    fi
+    LOCK_OWNED=0
+}
+
+# One install per machine and testlab root: flock on the lock file (the kernel drops it when the process dies, so a
+# killed run never leaves a stale lock) plus a lock file that says who runs and since when.
+acquire_lock() {
+    LOCK_FILE="$CFG_TESTLAB_ROOT/install_running.lock"
+    exec {LOCK_FD}>>"$LOCK_FILE" || die "Could not open the run lock file $LOCK_FILE; the testlab root has to be writable."
+    if ! flock -n "$LOCK_FD"; then
+        LOCK_FILE=""
+        die "Another install is already in progress on this machine (lock $CFG_TESTLAB_ROOT/install_running.lock). Wait for it to finish, then start again."
+    fi
+    : > "$LOCK_FILE"
+    printf 'Pid=%s\nStarted=%s\nUser=%s\nMachine=%s\nConfigPath=%s\nScript=%s\n' \
+        "$$" "$(date '+%Y-%m-%d %H:%M:%S')" "${USER:-unknown}" "$(hostname)" "$CONFIG_PATH" "${BASH_SOURCE[0]}" > "$LOCK_FILE"
+    LOCK_OWNED=1
+    echo "Single-instance lock acquired: $LOCK_FILE (PID $$)"
 }
 
 usage() {
@@ -79,6 +178,7 @@ Windows-style switch names (-CheckOnly, -NoExtract, -NoBuild, -NoDb, -NoStart,
 USAGE
 }
 
+INVOKED_ARGS="$*"
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --config)
@@ -906,7 +1006,7 @@ pipeline_work_dbs() {
 }
 
 print_preflight_summary() {
-    printf '\n================ TESTLAB PREFLIGHT ================\n'
+    printf '\n'
     printf 'Config:           %s\n' "$CFG_CONFIG_ABS"
     printf 'Testlab root:     %s\n' "$CFG_TESTLAB_ROOT"
     printf 'Selection:        %s\n' "$CFG_SELECTION"
@@ -953,7 +1053,7 @@ print_preflight_summary() {
 
 print_install_plan() {
     # The dry-run plan: what the install would build, load and write, in order.
-    printf '\n================ INSTALL PLAN ================\n'
+    printf '\nInstall plan:\n'
     if [[ "$MODULES_DEFERRED" == "1" ]]; then
         printf 'Modules:          resolved after the clone (selection all, every module except modules.off)\n'
     else
@@ -1546,9 +1646,10 @@ run_build() {
         if [[ "$CFG_BOTS" == "off" ]]; then
             stage_bots_link
         fi
-        note "Build skipped (--no-build)."
+        step_skipped "08: Compilation and Build" "--no-build"
         return 0
     fi
+    step_header "08: Compilation and Build"
     stage_bots_link
     local generator="$CFG_CMAKE_GENERATOR"
     if [[ -z "$generator" ]]; then
@@ -1651,7 +1752,7 @@ ensure_data_layout() {
 
 run_extraction() {
     if [[ "$CFG_EXTRACT_ENABLED" != "1" ]]; then
-        note "Extraction disabled in config (extract.enabled=false); using existing data layout."
+        step_skipped "01: Client Data Verification" "extract.enabled=false, the existing data layout is verified"
         return 0
     fi
     if [[ "$NO_EXTRACT" == "1" ]]; then
@@ -1998,8 +2099,7 @@ import_pipeline_source_dump() {
 invoke_world_pipeline() {
     # Stock vmangos world (setup_databases.ps1) -> conversion of the Tortoise source -> world database.
     # Same chain as tools/db/regen_world_live.sh of the database repository, on the configured server.
-    note ""
-    note "== World content: conversion pipeline (source '$PIPE_SOURCE_DB') =="
+    step_header "05a: World Content - conversion pipeline"
     local world="$DB_WORLD"
     pipeline_work_dbs
     ensure_run_dir
@@ -2024,11 +2124,11 @@ invoke_world_pipeline() {
         import_pipeline_source_dump
     fi
 
-    note "1/8 live-only rows staged into the source copy"
+    sub "1/8 live-only rows staged into the source copy"
     invoke_db_tool live_overlay.py live-stage.log 0 stage --src "$PIPE_SOURCE_DB" --dst "$WORK_SRCLIVE"
-    note "2/8 C0 schema layer"
+    sub "2/8 C0 schema layer"
     invoke_db_tool convert_c0.py c0.log 0 --src "$WORK_SRCLIVE" --base "$world" --dst "$WORK_VM" --out "$RUN_DIR/c0"
-    note "3/8 clone of the stock world, widened to the source shape"
+    sub "3/8 clone of the stock world, widened to the source shape"
     mysql_exec "" "CREATE DATABASE \`$WORK_TARGET\` DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;"
     copy_database_into "$world" "$WORK_TARGET"
     invoke_db_tool widen_to_source.py widen.log 0 --src "$WORK_VM" --dst "$WORK_TARGET"
@@ -2037,17 +2137,17 @@ invoke_world_pipeline() {
     mapfile -t package_files < <(rows_package_files)
     local pre_names=(00_schema.sql 10_conditions.sql 20_generic_scripts.sql 30_hook_tables.sql)
     local overlay_names=(40_references.sql 45_condition_content.sql 46_script_tables.sql 47_legacy_shadow_rows.sql 48_vmangos_parity_flags.sql 53_raid_script_name_shadow.sql 55_deal_damage_kill_datalong.sql 56_creature_ai_missing_conditions.sql 60_stock_conditions_repointed.sql 90_state.sql)
-    note "4/8 rows package schema layers (00-30)"
+    sub "4/8 rows package schema layers (00-30)"
     for name in "${pre_names[@]}"; do
         mysql_file "$WORK_TARGET" "$import_dir/$name"
     done
-    note "5/8 converters C1,C3,C2,C4,C5,C7,C6"
+    sub "5/8 converters C1,C3,C2,C4,C5,C7,C6"
     local convert_args=(--base-db "$world" --source-db "$WORK_VM" --target-db "$WORK_TARGET" --reuse --groups C1,C3,C2,C4,C5,C7,C6 --out "$RUN_DIR/convert")
     if [[ -n "$CFG_PIPE_TABLE_LIST" ]]; then
         convert_args+=(--table-list "$CFG_PIPE_TABLE_LIST")
     fi
     invoke_db_tool convert_run.py convert.log 0 "${convert_args[@]}"
-    note "6/8 package overlays, repo-newer values, package follow-ups"
+    sub "6/8 package overlays, repo-newer values, package follow-ups"
     for name in "${overlay_names[@]}"; do
         mysql_file "$WORK_TARGET" "$import_dir/$name"
     done
@@ -2062,7 +2162,7 @@ invoke_world_pipeline() {
     # creature_template.health_multiplier: DOUBLE column + the float32 whose core product is exactly Tortoise's maximum health
     # (a FLOAT column dumps with 6 digits). After the last creature_template writer, before carry_src; the reference is the staged source.
     invoke_db_tool health_multiplier.py health-multiplier.log 0 apply --db "$WORK_TARGET" --ref-db "$WORK_SRCLIVE"
-    note "7/8 carry_src apply (last write of the conversion) and the conversion gates"
+    sub "7/8 carry_src apply (last write of the conversion) and the conversion gates"
     invoke_db_tool carry_src.py carry-apply.log 0 apply --source-db "$WORK_VM" --db "$WORK_TARGET"
     # creature_template.flags_extra in this core's numbering: the converter already remaps what it imports, so this changes nothing on a fresh conversion
     invoke_db_tool flags_extra_remap.py flags-extra-apply.log 0 apply --db "$WORK_TARGET" --src "$WORK_VM"
@@ -2096,7 +2196,7 @@ invoke_world_pipeline() {
             fi
         fi
     fi
-    note "8/8 converted world moved into the world database"
+    sub "8/8 converted world moved into the world database"
     move_database_tables "$WORK_TARGET" "$world"
     if [[ "$CFG_PIPE_KEEP_WORK" != "1" ]]; then
         local drop_list=("$WORK_SRCLIVE" "$WORK_VM")
@@ -2115,8 +2215,7 @@ invoke_world_pipeline() {
 
 invoke_world_dump() {
     # Stock world -> replaced by a published converted world dump (a mysqldump of the pipeline result).
-    note ""
-    note "== World content: converted world dump $CFG_DUMP_FILE =="
+    step_header "05a: World Content - converted world dump"
     local world="$DB_WORLD"
     ensure_run_dir
     if [[ -n "$CFG_DUMP_SHA" ]]; then
@@ -2191,8 +2290,7 @@ invoke_world_dump() {
 
 invoke_world_stock() {
     # Plain vmangos world (installer v1 behaviour); the rows package is imported when mod-tortoise-db-scripts is selected.
-    note ""
-    note "== World content: stock vmangos world =="
+    step_header "05a: World Content - stock vmangos world"
     if [[ "$ROWS_SELECTED" == "1" ]]; then
         import_rows_package
     else
@@ -2210,6 +2308,7 @@ invoke_module_sql() {
     if (( ${#SELECTED_MODULES[@]} > 0 )); then
         mapfile -t modules < <(printf '%s\n' "${SELECTED_MODULES[@]}" | LC_ALL=C sort)
     fi
+    step_header "11: Importing module SQL data"
     note "Applying module SQL of ${#modules[@]} selected module(s)"
     local world_files=() other_files=() module_name kind kind_dir file sql_root
     for module_name in ${modules[@]+"${modules[@]}"}; do
@@ -2348,8 +2447,7 @@ invoke_server_gates() {
         note "Self-check gates skipped (gates.enabled=false or -NoGates): this install is UNCHECKED."
         return 0
     fi
-    note ""
-    note "== Self-check gates =="
+    step_header "13b: Self-Check Gates"
     local world="$DB_WORLD"
     ensure_run_dir
 
@@ -2487,9 +2585,10 @@ PYBOOT
 
 prep_database() {
     if [[ "$NO_DB" == "1" ]]; then
-        note "Database prep skipped (--no-db)."
+        step_skipped "05: Database Generation & Imports" "--no-db"
         return 0
     fi
+    step_header "05: Database Generation & Imports"
     local all_dbs=("$DB_WORLD" "$DB_CHARACTERS" "$DB_LOGON" "$DB_LOGS")
     local existing=()
     local db
@@ -2952,6 +3051,7 @@ PYJSON
 }
 
 layout_server() {
+    step_header "09: Installation and directory restructuring"
     if ! mkdir -p \
         "$CFG_SERVER_DIR/bin" \
         "$CFG_SERVER_DIR/etc" \
@@ -3048,6 +3148,7 @@ layout_server() {
 # --- Logon rows and first account -----------------------------------------------
 
 apply_logon_rows() {
+    step_header "13: Configuring local realmlist DB options..."
     if [[ "$NO_DB" == "1" ]]; then
         note "Logon rows skipped (--no-db)."
         return 0
@@ -3098,6 +3199,7 @@ PYROWS
 }
 
 create_first_account() {
+    step_header "13c: First Account"
     if [[ "$NO_DB" == "1" ]]; then
         note "First account skipped (--no-db)."
         ACCOUNT_STATUS="skipped (--no-db)"
@@ -3437,6 +3539,21 @@ PYTHON_BIN="$(command -v python3)"
 load_config "$CONFIG_PATH"
 validate_config
 
+# Console transcript (not for --check-only, which writes nothing): everything below is also kept in install_console.log.
+if [[ "$CHECK_ONLY" != "1" ]]; then
+    mkdir -p "$CFG_TESTLAB_ROOT"
+    exec > >(tee -a "$CFG_TESTLAB_ROOT/install_console.log") 2>&1
+    echo "Transcript started, output file is $CFG_TESTLAB_ROOT/install_console.log"
+fi
+step_header "00: Starting variable definitions"
+echo "Invoked as: setup-testlab.sh${INVOKED_ARGS:+ $INVOKED_ARGS}"
+echo "Setting up variables..."
+if [[ "$CHECK_ONLY" != "1" ]]; then
+    acquire_lock
+    trap release_lock EXIT
+fi
+step_header "00b: Preflight"
+
 preflight
 
 if [[ -d "$CFG_SOURCE_DIR" ]]; then
@@ -3447,12 +3564,16 @@ resolve_module_selection
 test_world_preflight
 compute_build_targets
 print_preflight_summary
+ok "Preflight passed - the run has everything it needs."
 
 if [[ "$CHECK_ONLY" == "1" ]]; then
+    close_step
     printf '\n'
     note "CheckOnly: validation passed; no files were written."
+    ok "Total pipeline run time: $(format_duration $(( $(date +%s%N) - PIPELINE_START_NS )))"
     exit 0
 fi
+step_header "03: Git Source Management"
 
 ensure_repos
 load_cpp_modules
@@ -3467,8 +3588,11 @@ note "Modules selected (${#SELECTED_MODULES[@]}): $(join_by ', ' ${SELECTED_MODU
 if (( ${#OFF_MODULES[@]} > 0 )); then
     note "Modules off (${#OFF_MODULES[@]}): $(join_by ', ' "${OFF_MODULES[@]}")"
 fi
+step_header "02: Dependency Check"
 test_db_tools_present
+ok "Dependency check passed - the database tools are present."
 compute_build_targets
+step_skipped "15: SERVER LAUNCHER SCRIPTS" "Linux: realmd and mangosd are started by the commands in the summary"
 
 run_build
 run_extraction
@@ -3480,7 +3604,7 @@ invoke_server_gates
 create_first_account
 
 if [[ "$CFG_START" == "1" && "$NO_START" == "0" ]]; then
-    note "Starting realmd and mangosd..."
+    step_header "16: Starting realmd and mangosd"
     if start_servers; then
         ok "Servers started"
     else
@@ -3497,4 +3621,7 @@ else
     fi
 fi
 
+close_step
 print_summary "PASS"
+ok "Total pipeline run time: $(format_duration $(( $(date +%s%N) - PIPELINE_START_NS )))"
+ok "Pipeline execution fully completed! Server environment is ready."

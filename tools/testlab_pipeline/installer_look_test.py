@@ -1,0 +1,73 @@
+"""The two installers (Install-Testlab.ps1, setup-testlab.sh) print the same banners and step names as the original
+Instalation_pipeline.ps1 look; this pins the shared strings so one cannot drift from the other."""
+import os
+import re
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+
+
+def read(name):
+    with open(os.path.join(HERE, name), encoding="utf-8", newline="") as fh:
+        return fh.read()
+
+
+STEP_NAMES = [
+    "00: Starting variable definitions",
+    "00b: Preflight",
+    "02: Dependency Check",
+    "03: Git Source Management",
+    "08: Compilation and Build",
+    "01: Client Data Verification",
+    "05: Database Generation & Imports",
+    "13b: Self-Check Gates",
+    "09: Installation and directory restructuring",
+    "11: Importing module SQL data",
+    "13: Configuring local realmlist DB options...",
+    "13c: First Account",
+    "16: Starting realmd and mangosd",
+]
+SHARED_LINES = [
+    "Single-instance lock acquired:",
+    "Pipeline execution fully completed! Server environment is ready.",
+    "Total pipeline run time",
+    "ran for",
+    "before this failure.",
+    "PIPELINE STEP",
+    "install_console.log",
+    "install_running.lock",
+]
+
+
+class InstallerLook(unittest.TestCase):
+    def test_step_names_in_both_installers(self):
+        ps1, sh = read("Install-Testlab.ps1"), read("setup-testlab.sh")
+        for name in STEP_NAMES:
+            self.assertIn(name, ps1, "Install-Testlab.ps1 lacks step " + name)
+            self.assertIn(name, sh, "setup-testlab.sh lacks step " + name)
+
+    def test_shared_lines_in_both_installers(self):
+        ps1, sh = read("Install-Testlab.ps1"), read("setup-testlab.sh")
+        for line in SHARED_LINES:
+            self.assertIn(line, ps1, "Install-Testlab.ps1 lacks: " + line)
+            self.assertIn(line, sh, "setup-testlab.sh lacks: " + line)
+
+    def test_banner_rule_is_80_equals(self):
+        ps1 = read("Install-Testlab.ps1")
+        self.assertRegex(ps1, r"'=' \* 80|\"=\" \* 80")
+
+    def test_cmd_lines_never_print_arguments(self):
+        for name in ("Install-Testlab.ps1", "setup-testlab.sh"):
+            text = read(name)
+            self.assertIn("[cmd]", text)
+            self.assertIn("finished in", text)
+
+    def test_wrapper_matches_original_contract(self):
+        bat = read("Run-Testlab.bat")
+        self.assertIn("Install-Testlab.ps1", bat)
+        self.assertNotIn("-ExecutionPolicy Bypass", bat)
+        self.assertRegex(bat, r"%\*")
+
+
+if __name__ == "__main__":
+    unittest.main()

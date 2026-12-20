@@ -88,6 +88,31 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\testlab_pipeline
   -ConfigPath .\testlab.config.json -CheckOnly
 ```
 
+### Look and behaviour (same as the original installer)
+
+The console output follows the original `Instalation_pipeline.ps1`: an 80-character `=` banner with
+`>>> PIPELINE STEP <NN: NAME> - HH:mm:ss` per step, ` -> ` sub-lines, `[OK]` / `[SKIP]` lines,
+`[cmd] <exe> - HH:mm:ss` / `[cmd] <exe> finished in X.` around external commands (arguments are never printed),
+`Step '<name>' ran for X before this failure.` on a failure, and `[OK] Total pipeline run time` plus
+`[OK] Pipeline execution fully completed! Server environment is ready.` at the end. Step numbers are the original
+numbers where the step exists there; ours adds 05a, 11, 13b, 13c and 16, and the numbers are not monotonic because our
+order differs. A run (not `-CheckOnly`) keeps a transcript in `<testlab root>\install_console.log` and a lock file
+`<testlab root>\install_running.lock` (plus a named mutex on Windows, `flock` on Linux): a second install on the same
+machine stops with a clear message.
+
+`Run-Testlab.bat` is the original-style wrapper (forwards its arguments, keeps the window open on failure, never
+overrides the execution policy):
+
+```bat
+Run-Testlab.bat -ConfigPath .\testlab.config.json -CheckOnly
+Run-Testlab.bat -ConfigPath .\testlab.config.json -NoBuild
+Run-Testlab.bat -ConfigPath .\testlab.config.json -ForceDb
+```
+
+After the install, `2.Realm server.bat` and `3.World server.bat` are written into the server directory (only when
+missing). `1.Start mysql.bat` is not written: the testlab owns no MariaDB. On Linux `setup-testlab.sh` prints the same
+banners and lines in plain text (colours only on a terminal) and states the start commands in the summary instead.
+
 Parameters:
 
 - `-ConfigPath <path>` — defaults to `.\testlab.config.json`.

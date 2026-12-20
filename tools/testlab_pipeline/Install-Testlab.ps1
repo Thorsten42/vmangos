@@ -65,6 +65,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+$script:BoundParameters = $PSBoundParameters
 $script:StartedProcesses = New-Object System.Collections.ArrayList
 $script:ScriptDir = $PSScriptRoot
 if ([string]::IsNullOrWhiteSpace($script:ScriptDir)) {
@@ -75,10 +76,228 @@ if ([string]::IsNullOrWhiteSpace($script:ScriptDir)) {
     }
 }
 
-function Write-Step {
-    param([string]$Message)
+# ------------------------------------------------------------------------------
+# Console look: the same banners, step numbering and [OK] / [SKIP] / [cmd] / " -> " lines as the original
+# Instalation_pipeline.ps1 (Write-PipelineHeader, Format-Duration, Invoke-NativeLogged, Stop-Pipeline).
+# ------------------------------------------------------------------------------
+
+# Timing. $script:PipelineStopwatch covers the whole run; CurrentStep* track the step in progress.
+$script:PipelineStopwatch    = [System.Diagnostics.Stopwatch]::StartNew()
+$script:CurrentStepName      = $null
+$script:CurrentStepStopwatch = $null
+$script:LockFile       = $null
+$script:LockOwned      = $false
+$script:SingletonMutex = $null
+$script:TranscriptOn   = $false
+
+function Format-Duration {
+    param([Parameter(Mandatory = $true)][TimeSpan]$Duration)
+    if ($Duration.TotalMinutes -ge 1) {
+        return "{0}m {1}s" -f [int]$Duration.TotalMinutes, $Duration.Seconds
+    }
+    return $Duration.TotalSeconds.ToString("N1", [System.Globalization.CultureInfo]::InvariantCulture) + "s"
+}
+
+function Close-PipelineStep {
+    if ($script:CurrentStepStopwatch) {
+        Write-Host ("[OK] Step '{0}' completed in {1}." -f $script:CurrentStepName, (Format-Duration $script:CurrentStepStopwatch.Elapsed)) -ForegroundColor DarkGray
+        $script:CurrentStepStopwatch = $null
+    }
+}
+
+function Write-PipelineHeader {
+    param([string]$StepName)
+    Close-PipelineStep
+    $Line = "=" * 80
     Write-Host ""
-    Write-Host ("==> " + $Message) -ForegroundColor Cyan
+    Write-Host $Line -ForegroundColor Cyan
+    Write-Host ">>> PIPELINE STEP $($StepName.ToUpper()) - $(Get-Date -Format 'HH:mm:ss')" -ForegroundColor Yellow
+    Write-Host $Line -ForegroundColor Cyan
+    Write-Host ""
+    $script:CurrentStepName      = $StepName
+    $script:CurrentStepStopwatch = [System.Diagnostics.Stopwatch]::StartNew()
+}
+
+# A step that does not run this time: the original prints "NN: NAME - skipped (reason)." in DarkGray, no banner.
+function Write-StepSkipped {
+    param([string]$StepName, [string]$Reason)
+    Close-PipelineStep
+    Write-Host ("{0} - skipped ({1})." -f $StepName, $Reason) -ForegroundColor DarkGray
+}
+
+function Write-Sub {
+    param([string]$Message)
+    Write-Host (" -> " + $Message)
+}
+
+function Write-Ok {
+    param([string]$Message)
+    Write-Host ("[OK] " + $Message) -ForegroundColor Green
+}
+
+function Write-Skip {
+    param([string]$Message)
+    Write-Host ("[SKIP] " + $Message) -ForegroundColor DarkGray
+}
+
+function Remove-PipelineSingleton {
+    if ($script:SingletonMutex) {
+        try { [void]$script:SingletonMutex.ReleaseMutex() } catch { }
+        $script:SingletonMutex.Dispose()
+        $script:SingletonMutex = $null
+    }
+}
+
+function Remove-PipelineLock {
+    if ($script:LockOwned -and $script:LockFile -and (Test-Path $script:LockFile)) {
+        Remove-Item -Path $script:LockFile -Force -ErrorAction SilentlyContinue
+    }
+    $script:LockOwned = $false
+}
+
+# Single exit path of a run that took the lock: timing line, lock released, transcript closed. The caller prints the error.
+function Complete-PipelineRun {
+    param([switch]$Failed)
+    if ($Failed -and $script:CurrentStepStopwatch) {
+        Write-Host ("Step '{0}' ran for {1} before this failure." -f $script:CurrentStepName, (Format-Duration $script:CurrentStepStopwatch.Elapsed)) -ForegroundColor DarkGray
+    }
+    Remove-PipelineLock
+    Remove-PipelineSingleton
+}
+
+function Stop-InstallTranscript {
+    if ($script:TranscriptOn) {
+        try { Stop-Transcript | Out-Null } catch { }
+        $script:TranscriptOn = $false
+    }
+}
+
+function Test-NamedMutexExists {
+    param([Parameter(Mandatory = $true)][string]$Name)
+    try {
+        $Existing = [System.Threading.Mutex]::OpenExisting($Name, [System.Security.AccessControl.MutexRights]::Synchronize)
+        $Existing.Dispose()
+        return $true
+    } catch [System.Threading.WaitHandleCannotBeOpenedException] {
+        return $false
+    } catch [System.UnauthorizedAccessException] {
+        return $true
+    } catch {
+        return $false
+    }
+}
+
+# One install per machine: a named mutex (authoritative) plus a lock file with who and since when.
+function Assert-SingleInstance {
+    $CreatedNew = $false
+    foreach ($MutexName in @("Global\TortoiseMCM-Testlab-Install", "Local\TortoiseMCM-Testlab-Install")) {
+        try {
+            $script:SingletonMutex = New-Object System.Threading.Mutex($true, $MutexName, [ref]$CreatedNew)
+            break
+        } catch [System.UnauthorizedAccessException] {
+            if (Test-NamedMutexExists -Name $MutexName) {
+                $script:SingletonMutex = $null
+                throw ("Another install already holds '$MutexName', and this session may not open it - it was most likely started elevated, " +
+                       "or by another user. Wait for it to finish, or start this run the same way.")
+            }
+            $script:SingletonMutex = $null
+        } catch {
+            $script:SingletonMutex = $null
+        }
+    }
+    if (-not $script:SingletonMutex) {
+        throw "Could not create the singleton mutex - refusing to run rather than risk a second concurrent install."
+    }
+    if (-not $CreatedNew) {
+        $script:SingletonMutex.Dispose()
+        $script:SingletonMutex = $null
+        throw ("Another install is already in progress on this machine. Only one run may execute at a time - it drops databases " +
+               "and rewrites the server directory. Wait for it to finish, then start again.")
+    }
+}
+
+function Assert-NoConcurrentRun {
+    if (-not (Test-Path $script:LockFile)) { return }
+    $LockLines = @()
+    try {
+        $LockLines = [System.IO.File]::ReadAllLines($script:LockFile)
+    } catch {
+        throw ("A lock file exists but cannot be read: $($script:LockFile)`n  $($_.Exception.Message)`n" +
+               "Refusing to assume it is stale. Close whatever is holding it, or delete it if you are certain no install is running.")
+    }
+    $LockData = @{}
+    foreach ($Line in $LockLines) {
+        if ($Line -match '^\s*([^=]+?)\s*=\s*(.*)$') { $LockData[$Matches[1]] = $Matches[2] }
+    }
+    $OwnerStarted = if ($LockData.ContainsKey('Started')) { $LockData['Started'] } else { 'unknown time' }
+    if (-not $LockData.ContainsKey('Pid')) {
+        throw ("A lock file exists but names no PID: $($script:LockFile)`nIt may belong to a run that is still writing it. " +
+               "Refusing to assume it is stale; delete it if you are certain no install is running.")
+    }
+    $OwnerMachine = if ($LockData.ContainsKey('Machine')) { $LockData['Machine'] } else { "" }
+    if ($OwnerMachine -and $OwnerMachine -ne $env:COMPUTERNAME) {
+        throw ("The lock file was written on '$OwnerMachine', not on this machine, so its PID means nothing here: $($script:LockFile)`n" +
+               "Wait for that run, or delete the file if you are certain it is gone.")
+    }
+    $OwnerPid = 0
+    [void][int]::TryParse($LockData['Pid'], [ref]$OwnerPid)
+    $OwnerAlive = $false
+    if ($OwnerPid -gt 0) {
+        $OwnerProcess = Get-Process -Id $OwnerPid -ErrorAction SilentlyContinue
+        if ($OwnerProcess -and @('powershell', 'pwsh') -contains $OwnerProcess.ProcessName) {
+            $OwnerAlive = $true
+            $OwnerStartedAt = [datetime]::MinValue
+            $ParsedStart = [datetime]::TryParseExact($OwnerStarted, 'yyyy-MM-dd HH:mm:ss',
+                                                     [System.Globalization.CultureInfo]::InvariantCulture,
+                                                     [System.Globalization.DateTimeStyles]::None, [ref]$OwnerStartedAt)
+            if ($ParsedStart) {
+                try {
+                    if ($OwnerProcess.StartTime -gt $OwnerStartedAt.AddSeconds(5)) { $OwnerAlive = $false }
+                } catch { }
+            }
+        }
+    }
+    if ($OwnerAlive) {
+        throw ("Another install is already in progress (PID $OwnerPid, started $OwnerStarted). Wait for it to finish. " +
+               "If you are certain it is gone, delete $($script:LockFile) and run again.")
+    }
+    Write-Warning "Stale lock found from PID $OwnerPid (started $OwnerStarted) - that run never finished cleanly. Taking over."
+    Remove-Item -Path $script:LockFile -Force -ErrorAction SilentlyContinue
+}
+
+function New-PipelineLock {
+    $LockContent = @(
+        "Pid=$PID"
+        "Started=$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')"
+        "User=$env:USERNAME"
+        "Machine=$env:COMPUTERNAME"
+        "ConfigPath=$ConfigPath"
+        "Script=$PSCommandPath"
+    ) -join "`r`n"
+    try {
+        [System.IO.File]::WriteAllText($script:LockFile, ($LockContent + "`r`n"), (New-Object System.Text.UTF8Encoding($false)))
+    } catch {
+        throw ("Could not write the run lock file at $($script:LockFile)`n  $($_.Exception.Message)`n" +
+               "The testlab root has to be writable for the installer to guard against a second run.")
+    }
+    $script:LockOwned = $true
+}
+
+# The command line of this run as the install bound it (passwords never appear: this script has none on the command line).
+function Write-InvokedAs {
+    $InvocationParts = @($PSCommandPath)
+    foreach ($ParamName in $script:BoundParameters.Keys) {
+        $ParamValue = $script:BoundParameters[$ParamName]
+        if ($ParamValue -is [switch]) {
+            if ($ParamValue.IsPresent) { $InvocationParts += "-$ParamName" }
+        } elseif ($ParamValue -is [string] -and $ParamValue -match '\s') {
+            $InvocationParts += "-$ParamName", "`"$ParamValue`""
+        } else {
+            $InvocationParts += "-$ParamName", "$ParamValue"
+        }
+    }
+    Write-Host "Invoked as: $($InvocationParts -join ' ')" -ForegroundColor DarkGray
+    Write-Host ""
 }
 
 function Stop-WithError {
@@ -331,7 +550,14 @@ function Invoke-CommandChecked {
         [string]$Label = "",
         [switch]$SuppressOutput
     )
+    # As the original's Invoke-NativeLogged: the executable and its timing, never the arguments (a SQL password can be one).
+    $cmdName = Split-Path -Leaf $FilePath
+    $commandStopwatch = [System.Diagnostics.Stopwatch]::StartNew()
+    Write-Host ("[cmd] {0} - {1}" -f $cmdName, (Get-Date -Format 'HH:mm:ss')) -ForegroundColor DarkGray
     $res = Invoke-External -FilePath $FilePath -ArgumentItems $ArgumentItems -WorkingDirectory $WorkingDirectory -Environment $Environment -StandardInputFile $StandardInputFile -AllowFailure
+    if ($res.ExitCode -eq 0 -and $SuppressOutput) {
+        Write-Host ("[cmd] {0} finished in {1}." -f $cmdName, (Format-Duration $commandStopwatch.Elapsed)) -ForegroundColor DarkGray
+    }
     if ($res.ExitCode -ne 0) {
         if ([string]::IsNullOrWhiteSpace($Label)) {
             $labelText = "Command"
@@ -352,6 +578,7 @@ function Invoke-CommandChecked {
         if (-not [string]::IsNullOrWhiteSpace($res.StdErr)) {
             Write-Host $res.StdErr.TrimEnd()
         }
+        Write-Host ("[cmd] {0} finished in {1}." -f $cmdName, (Format-Duration $commandStopwatch.Elapsed)) -ForegroundColor DarkGray
     }
     return $res
 }
@@ -906,8 +1133,6 @@ function Get-EffectiveExtractorDir {
 
 function Show-PreflightSummary {
     param($Context)
-    Write-Host ""
-    Write-Host "================ TESTLAB PREFLIGHT ================"
     Write-Host ("Config:           " + $Context.ConfigFullPath)
     Write-Host ("Testlab root:     " + $Context.TestlabRoot)
     Write-Host ("Selection:        " + $Context.Selection)
@@ -919,10 +1144,8 @@ function Show-PreflightSummary {
         Write-Host ("Bots:             " + $Context.Bots + " (" + $Context.BotsLink + " -> " + $Context.BotsDir + ")")
     }
     Write-Host ("CMake generator:  " + $Context.CmakeGenerator + " -A " + $Context.CmakeArch)
-    Write-Host "CMake flags:"
-    foreach ($flag in @($Context.CmakeArgs)) {
-        Write-Host ("  " + $flag)
-    }
+    $moduleFlags = @(@($Context.CmakeArgs) | Where-Object { $_ -like "-DMODULE_*" })
+    Write-Host ("CMake flags:      " + ((@($Context.CmakeArgs) | Where-Object { $_ -notlike "-DMODULE_*" }) -join " ") + (" + {0} -DMODULE_<NAME>=... flags (one per selected module)" -f $moduleFlags.Count))
     Write-Host ("Source dir:       " + $Context.SourceDir)
     Write-Host ("DB repo dir:      " + $Context.DbRepoDir)
     Write-Host ("Build dir:        " + $Context.BuildDir)
@@ -951,7 +1174,7 @@ function Show-InstallPlan {
     # The dry-run plan: what the install would build, load and write, in order.
     param($Context)
     Write-Host ""
-    Write-Host "================ INSTALL PLAN ================"
+    Write-Host "Install plan:"
     if ($Context.ModulesDeferred) {
         Write-Host "Modules:          resolved after the clone (selection all, every module except modules.off)"
     } else {
@@ -1012,7 +1235,7 @@ function Show-InstallPlan {
     if ($Context.NoStart) { [void]$lines.Add("start: skipped (-NoStart)") } else { [void]$lines.Add("start: realmd + mangosd, boot checks") }
     foreach ($line in $lines) {
         $step++
-        Write-Host ("  {0,2}. {1}" -f $step, $line)
+        Write-Host (" -> {0,2}. {1}" -f $step, $line)
     }
 }
 
@@ -1497,7 +1720,7 @@ function Invoke-Preflight {
 function Sync-Repository {
     param($Context, [string]$Label, [string]$Directory, [string]$RepoUrl, [string]$Ref)
     if ([string]::IsNullOrWhiteSpace($RepoUrl)) {
-        Write-Host ("Using existing {0}: {1}" -f $Label, $Directory)
+        Write-Sub ("Using existing {0}: {1}" -f $Label, $Directory)
         return
     }
     if ([string]::IsNullOrWhiteSpace($Context.GitExe)) {
@@ -1508,10 +1731,10 @@ function Sync-Repository {
         if (-not [string]::IsNullOrWhiteSpace($parent) -and -not (Test-Path -LiteralPath $parent)) {
             New-Item -ItemType Directory -Force -Path $parent | Out-Null
         }
-        Write-Host ("Cloning {0} into {1}..." -f $Label, $Directory)
+        Write-Sub ("Cloning {0} into {1}..." -f $Label, $Directory)
         Invoke-CommandChecked -FilePath $Context.GitExe -ArgumentItems @("clone", $RepoUrl, $Directory) -Label ("git clone for " + $Label) -SuppressOutput | Out-Null
         if (-not [string]::IsNullOrWhiteSpace($Ref)) {
-            Write-Host ("Checking out ref '{0}' in {1}..." -f $Ref, $Directory)
+            Write-Sub ("Checking out ref '{0}' in {1}..." -f $Ref, $Directory)
             Invoke-CommandChecked -FilePath $Context.GitExe -ArgumentItems @("-C", $Directory, "checkout", $Ref) -Label ("git checkout '" + $Ref + "' for " + $Label) -SuppressOutput | Out-Null
         }
         return
@@ -1519,7 +1742,7 @@ function Sync-Repository {
     if (-not (Test-Path -LiteralPath (Join-Path $Directory ".git"))) {
         throw ("{0} directory exists but is not a git repository: {1}" -f $Label, $Directory)
     }
-    Write-Host ("Fetching {0}: {1}..." -f $Label, $Directory)
+    Write-Sub ("Fetching {0}: {1}..." -f $Label, $Directory)
     Invoke-CommandChecked -FilePath $Context.GitExe -ArgumentItems @("-C", $Directory, "fetch", "origin") -Label ("git fetch for " + $Label) -SuppressOutput | Out-Null
     if (-not [string]::IsNullOrWhiteSpace($Ref)) {
         Invoke-CommandChecked -FilePath $Context.GitExe -ArgumentItems @("-C", $Directory, "checkout", $Ref) -Label ("git checkout '" + $Ref + "' for " + $Label) -SuppressOutput | Out-Null
@@ -1537,7 +1760,7 @@ function Sync-Repository {
 
 function Invoke-RepoPrep {
     param($Context)
-    Write-Step "Preparing source and database repositories"
+    Write-PipelineHeader -StepName "03: Git Source Management"
     Sync-Repository -Context $Context -Label "core source" -Directory $Context.SourceDir -RepoUrl $Context.SourceRepoUrl -Ref $Context.SourceRef
     Sync-Repository -Context $Context -Label "database repo" -Directory $Context.DbRepoDir -RepoUrl $Context.DbRepoUrl -Ref $Context.DbRepoRef
 
@@ -1563,7 +1786,7 @@ function Invoke-RepoPrep {
     if ($Context.Selection -ceq "cpp" -or $Context.Selection -ceq "both") {
         $Context.CppModules = @(Get-CppModules -SourceDir $Context.SourceDir)
         if (@($Context.CppModules).Count -eq 0) {
-            Write-Host "C++ module list (modules/COMPILES.txt) is empty; only core targets will be built."
+            Write-Sub "C++ module list (modules/COMPILES.txt) is empty; only core targets will be built."
         }
     } else {
         $Context.CppModules = @()
@@ -1572,9 +1795,9 @@ function Invoke-RepoPrep {
     if ($Context.ModulesDeferred) {
         throw ("Selection 'all' could not discover modules after the repository step under {0}." -f (Join-Path $Context.SourceDir "modules"))
     }
-    Write-Host ("Modules selected ({0}): {1}" -f @($Context.SelectedModules).Count, (@($Context.SelectedModules) -join ", "))
+    Write-Sub ("Modules selected ({0}): {1}" -f @($Context.SelectedModules).Count, (@($Context.SelectedModules) -join ", "))
     if (@($Context.OffModules).Count -gt 0) {
-        Write-Host ("Modules off ({0}): {1}" -f @($Context.OffModules).Count, (@($Context.OffModules) -join ", "))
+        Write-Sub ("Modules off ({0}): {1}" -f @($Context.OffModules).Count, (@($Context.OffModules) -join ", "))
     }
     Test-DbToolsPresent -Context $Context
 }
@@ -1590,7 +1813,7 @@ function Remove-StaleBotsLink {
     }
     $item = Get-Item -LiteralPath $linkPath -Force
     if (($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -eq 0) {
-        Write-Host ("Bots is off; leaving existing non-link path in place: {0}" -f $linkPath)
+        Write-Sub ("Bots is off; leaving existing non-link path in place: {0}" -f $linkPath)
         return
     }
     try {
@@ -1602,17 +1825,17 @@ function Remove-StaleBotsLink {
     if (Test-Path -LiteralPath $linkPath) {
         throw ("Bots is off but could not remove stale link: {0}" -f $linkPath)
     }
-    Write-Host ("Removed stale bots link (bots=off): {0}" -f $linkPath)
+    Write-Ok ("Removed stale bots link (bots=off): {0}" -f $linkPath)
 }
 
 function Invoke-Build {
     param($Context)
     Remove-StaleBotsLink -Context $Context
     if ($Context.NoBuild) {
-        Write-Step "Build skipped (-NoBuild)."
+        Write-StepSkipped -StepName "08: Compilation and Build" -Reason "-NoBuild"
         return
     }
-    Write-Step "Building testlab selection '$($Context.Selection)'"
+    Write-PipelineHeader -StepName "08: Compilation and Build"
     if ($Context.Bots -cne "off") {
         if (-not (Test-Path -LiteralPath $Context.BotsDir -PathType Container)) {
             throw ("bots_dir not found: {0}" -f $Context.BotsDir)
@@ -1621,7 +1844,7 @@ function Invoke-Build {
             throw ("bots_dir does not contain src/: {0}" -f $Context.BotsDir)
         }
         Ensure-Junction -LinkPath $Context.BotsLink -TargetPath $Context.BotsDir
-        Write-Host ("Linked bots checkout: {0} -> {1}" -f $Context.BotsLink, $Context.BotsDir)
+        Write-Ok ("Linked bots checkout: {0} -> {1}" -f $Context.BotsLink, $Context.BotsDir)
     }
 
     if (-not (Test-Path -LiteralPath $Context.BuildDir -PathType Container)) {
@@ -1638,9 +1861,9 @@ function Invoke-Build {
     foreach ($flag in @($Context.CmakeArgs)) {
         [void]$configureArgs.Add($flag)
     }
-    Write-Host ("CMake flags: " + (@($Context.CmakeArgs) -join " "))
+    Write-Sub ("CMake flags: " + (@($Context.CmakeArgs) -join " "))
     Invoke-CommandChecked -FilePath $Context.CmakeExe -ArgumentItems $configureArgs.ToArray() -Label "CMake configure" -SuppressOutput | Out-Null
-    Write-Host "CMake configure completed."
+    Write-Ok "CMake configure completed."
 
     $targets = @(Get-BuildTargets -Context $Context)
     if ($Context.Selection -ceq "all") {
@@ -1652,7 +1875,7 @@ function Invoke-Build {
             $targets = @("all")
         }
     }
-    Write-Host ("Build targets (Release): " + ($targets -join " "))
+    Write-Sub ("Build targets (Release): " + ($targets -join " "))
     $buildArgs = New-Object System.Collections.ArrayList
     [void]$buildArgs.Add("--build"); [void]$buildArgs.Add($Context.BuildDir)
     [void]$buildArgs.Add("--config"); [void]$buildArgs.Add("Release")
@@ -1661,7 +1884,7 @@ function Invoke-Build {
         [void]$buildArgs.Add($targetName)
     }
     Invoke-CommandChecked -FilePath $Context.CmakeExe -ArgumentItems $buildArgs.ToArray() -Label "CMake build" -SuppressOutput | Out-Null
-    Write-Host "CMake build completed."
+    Write-Ok "CMake build completed."
 
     $releaseDir = Join-Path $Context.SourceDir "bin\Release"
     foreach ($exeName in @("mangosd.exe", "realmd.exe")) {
@@ -1680,25 +1903,25 @@ function Invoke-Build {
     if ($missingDlls.Count -gt 0) {
         throw ("Build did not produce the DLL of {0} selected module(s) in {1}: {2}" -f $missingDlls.Count, $modulesRelease, (@($missingDlls) -join ", "))
     }
-    Write-Host ("Module DLLs present: {0} of {0} selected." -f @($Context.SelectedModules).Count)
+    Write-Ok ("Module DLLs present: {0} of {0} selected." -f @($Context.SelectedModules).Count)
 }
 
 function Invoke-Extraction {
     param($Context)
     if (-not $Context.ExtractEnabled) {
-        Write-Step "Client-data extraction disabled (extract.enabled=false)."
+        Write-StepSkipped -StepName "01: Client Data Verification" -Reason "extract.enabled=false, the existing data layout is verified"
         return
     }
     if ($Context.NoExtract) {
-        Write-Step "Client-data extraction skipped (-NoExtract)."
+        Write-StepSkipped -StepName "01: Client Data Verification" -Reason "-NoExtract"
         if (Test-Path -LiteralPath $Context.DataDir -PathType Container) {
             Complete-DataLayout -Context $Context
         } else {
-            Write-Host ("Data directory not found; skipping 5875 data layout links: {0}" -f $Context.DataDir)
+            Write-Sub ("Data directory not found; skipping 5875 data layout links: {0}" -f $Context.DataDir)
         }
         return
     }
-    Write-Step "Preparing client data in $($Context.DataDir)"
+    Write-PipelineHeader -StepName "01: Client Data Verification"
     $expected = [ordered]@{ dbc = 158; maps = 2805; vmaps = 6940; mmaps = 2029 }
     $allMatch = $true
     foreach ($key in @("dbc", "maps", "vmaps", "mmaps")) {
@@ -1709,7 +1932,7 @@ function Invoke-Extraction {
     }
 
     if ($allMatch) {
-        Write-Host "Extraction output already has the expected counts (dbc=158 maps=2805 vmaps=6940 mmaps=2029); skipping extract_all.ps1."
+        Write-Ok "Extraction output already has the expected counts (dbc=158 maps=2805 vmaps=6940 mmaps=2029); skipping extract_all.ps1."
     } else {
         $extractorScript = Join-Path $Context.SourceDir "tools\extract_all.ps1"
         if (-not (Test-Path -LiteralPath $extractorScript -PathType Leaf)) {
@@ -1719,7 +1942,7 @@ function Invoke-Extraction {
         if (-not (Test-Path -LiteralPath $effectiveExtractorDir -PathType Container)) {
             throw ("ExtractorDir not found or not a directory: {0}" -f $effectiveExtractorDir)
         }
-        Write-Host ("Running extract_all.ps1 (threads={0}, flags='{1}', extractor dir={2})..." -f $Context.ExtractThreads, $Context.ExtractFlags, $effectiveExtractorDir)
+        Write-Sub ("Running extract_all.ps1 (threads={0}, flags='{1}', extractor dir={2})..." -f $Context.ExtractThreads, $Context.ExtractFlags, $effectiveExtractorDir)
         $extractArgs = @(
             "-NoProfile",
             "-ExecutionPolicy", "Bypass",
@@ -1744,7 +1967,7 @@ function Invoke-Extraction {
     foreach ($name in @("dbc", "maps", "vmaps", "mmaps")) {
         $counts[$name] = Get-FileCount -Path (Join-Path $Context.DataDir $name)
     }
-    Write-Host ("Data layout ready: 5875/{{dbc,maps,vmaps,mmaps}} -> top-level folders. Counts: dbc={0} maps={1} vmaps={2} mmaps={3}" -f $counts["dbc"], $counts["maps"], $counts["vmaps"], $counts["mmaps"])
+    Write-Ok ("Data layout ready: 5875/{{dbc,maps,vmaps,mmaps}} -> top-level folders. Counts: dbc={0} maps={1} vmaps={2} mmaps={3}" -f $counts["dbc"], $counts["maps"], $counts["vmaps"], $counts["mmaps"])
 }
 
 # ---------------------------------------------------------------------------------------------
@@ -2029,7 +2252,7 @@ function Move-DatabaseTables {
         throw ("Moving tables {0} -> {1} left {2} table(s) behind." -f $From, $Into, $left)
     }
     Invoke-MySql -Context $Context -Sql ("DROP DATABASE ``" + $From + "``;") | Out-Null
-    Write-Host ("World database '{0}' now holds the {1} converted tables." -f $Into, $tables.Count)
+    Write-Sub ("World database '{0}' now holds the {1} converted tables." -f $Into, $tables.Count)
 }
 
 function Get-RowsPackageFiles {
@@ -2049,7 +2272,7 @@ function Build-PipelineSourceDb {
     param($Context)
     $db = $Context.PipeSourceDb
     $runDir = Get-PipelineRunDir -Context $Context
-    Write-Host ("Building the Tortoise source database '{0}' from {1}..." -f $db, $Context.PipeSqlDir)
+    Write-Sub ("Building the Tortoise source database '{0}' from {1}..." -f $db, $Context.PipeSqlDir)
     $res = Invoke-DbTool -Context $Context -Tool "build_repo_world.py" -ToolArgs @("--sql-dir", $Context.PipeSqlDir, "--dst", $db, "--log", (Join-Path $runDir "source-build-errors.log")) -LogName "source-build.log"
     Write-Host ("  " + (Get-LastLine -Text $res.Output))
 }
@@ -2062,7 +2285,7 @@ function Import-PipelineSourceDump {
     $db = $Context.PipeSourceDb
     $file = $Context.PipeSourceDump
     $runDir = Get-PipelineRunDir -Context $Context
-    Write-Host ("Importing the Tortoise source database '{0}' from {1}..." -f $db, $file)
+    Write-Sub ("Importing the Tortoise source database '{0}' from {1}..." -f $db, $file)
     $want = $Context.PipeSourceDumpSha
     $shaFile = $file + ".sha256"
     if ($want -eq "" -and (Test-Path -LiteralPath $shaFile -PathType Leaf)) {
@@ -2119,7 +2342,7 @@ function Invoke-WorldPipeline {
     # Stock vmangos world (setup_databases.ps1) -> conversion of the Tortoise source -> world database.
     # Same chain as tools/db/regen_world_live.sh of the database repository, on the configured server.
     param($Context)
-    Write-Step "World content: conversion pipeline (source '$($Context.PipeSourceDb)')"
+    Write-PipelineHeader -StepName "05a: World Content - conversion pipeline"
     $world = $Context.DbNames[0]
     $work = Get-PipelineWorkDbs -Context $Context
     $runDir = Get-PipelineRunDir -Context $Context
@@ -2133,7 +2356,7 @@ function Invoke-WorldPipeline {
                 throw ("Pipeline work database '{0}' already exists (left by an earlier run). Re-run with -ForceDb to drop it, or set database.world.pipeline.work_prefix." -f $db)
             }
             Invoke-MySql -Context $Context -Sql ("DROP DATABASE ``" + $db + "``;") | Out-Null
-            Write-Host ("Dropped leftover pipeline work database {0} (-ForceDb)." -f $db)
+            Write-Ok ("Dropped leftover pipeline work database {0} (-ForceDb)." -f $db)
         }
     }
     if ($Context.PipeSourceMode -ceq "build") {
@@ -2142,11 +2365,11 @@ function Invoke-WorldPipeline {
         Import-PipelineSourceDump -Context $Context
     }
 
-    Write-Host "1/8 live-only rows staged into the source copy"
+    Write-Sub "1/8 live-only rows staged into the source copy"
     Invoke-DbTool -Context $Context -Tool "live_overlay.py" -ToolArgs @("stage", "--src", $Context.PipeSourceDb, "--dst", $work.SrcLive) -LogName "live-stage.log" | Out-Null
-    Write-Host "2/8 C0 schema layer"
+    Write-Sub "2/8 C0 schema layer"
     Invoke-DbTool -Context $Context -Tool "convert_c0.py" -ToolArgs @("--src", $work.SrcLive, "--base", $world, "--dst", $work.Vm, "--out", (Join-Path $runDir "c0")) -LogName "c0.log" | Out-Null
-    Write-Host "3/8 clone of the stock world, widened to the source shape"
+    Write-Sub "3/8 clone of the stock world, widened to the source shape"
     Invoke-MySql -Context $Context -Sql ("CREATE DATABASE ``" + $work.Target + "`` DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;") | Out-Null
     Copy-DatabaseInto -Context $Context -From $world -Into $work.Target
     Invoke-DbTool -Context $Context -Tool "widen_to_source.py" -ToolArgs @("--src", $work.Vm, "--dst", $work.Target) -LogName "widen.log" | Out-Null
@@ -2154,11 +2377,11 @@ function Invoke-WorldPipeline {
     $packageFiles = @(Get-RowsPackageFiles -Context $Context)
     $preNames = @("00_schema.sql", "10_conditions.sql", "20_generic_scripts.sql", "30_hook_tables.sql")
     $overlayNames = @("40_references.sql", "45_condition_content.sql", "46_script_tables.sql", "47_legacy_shadow_rows.sql", "48_vmangos_parity_flags.sql", "53_raid_script_name_shadow.sql", "55_deal_damage_kill_datalong.sql", "56_creature_ai_missing_conditions.sql", "60_stock_conditions_repointed.sql", "90_state.sql")
-    Write-Host "4/8 rows package schema layers (00-30)"
+    Write-Sub "4/8 rows package schema layers (00-30)"
     foreach ($name in $preNames) {
         Invoke-MySql -Context $Context -Database $work.Target -InputFile (Join-Path $importDir $name) | Out-Null
     }
-    Write-Host "5/8 converters C1,C3,C2,C4,C5,C7,C6"
+    Write-Sub "5/8 converters C1,C3,C2,C4,C5,C7,C6"
     $convertArgs = New-Object System.Collections.ArrayList
     foreach ($a in @("--base-db", $world, "--source-db", $work.Vm, "--target-db", $work.Target, "--reuse", "--groups", "C1,C3,C2,C4,C5,C7,C6", "--out", (Join-Path $runDir "convert"))) {
         [void]$convertArgs.Add($a)
@@ -2167,7 +2390,7 @@ function Invoke-WorldPipeline {
         [void]$convertArgs.Add("--table-list"); [void]$convertArgs.Add($Context.PipeTableList)
     }
     Invoke-DbTool -Context $Context -Tool "convert_run.py" -ToolArgs $convertArgs.ToArray() -LogName "convert.log" | Out-Null
-    Write-Host "6/8 package overlays, repo-newer values, package follow-ups"
+    Write-Sub "6/8 package overlays, repo-newer values, package follow-ups"
     foreach ($name in $overlayNames) {
         Invoke-MySql -Context $Context -Database $work.Target -InputFile (Join-Path $importDir $name) | Out-Null
     }
@@ -2182,7 +2405,7 @@ function Invoke-WorldPipeline {
     # creature_template.health_multiplier: DOUBLE column + the float32 whose core product is exactly Tortoise's maximum health
     # (a FLOAT column dumps with 6 digits). After the last creature_template writer, before carry_src; the reference is the staged source.
     Invoke-DbTool -Context $Context -Tool "health_multiplier.py" -ToolArgs @("apply", "--db", $work.Target, "--ref-db", $work.SrcLive) -LogName "health-multiplier.log" | Out-Null
-    Write-Host "7/8 carry_src apply (last write of the conversion) and the conversion gates"
+    Write-Sub "7/8 carry_src apply (last write of the conversion) and the conversion gates"
     Invoke-DbTool -Context $Context -Tool "carry_src.py" -ToolArgs @("apply", "--source-db", $work.Vm, "--db", $work.Target) -LogName "carry-apply.log" | Out-Null
     # creature_template.flags_extra in this core's numbering: the converter already remaps what it imports, so this changes nothing on a fresh conversion
     Invoke-DbTool -Context $Context -Tool "flags_extra_remap.py" -ToolArgs @("apply", "--db", $work.Target, "--src", $work.Vm) -LogName "flags-extra-apply.log" | Out-Null
@@ -2214,7 +2437,7 @@ function Invoke-WorldPipeline {
             }
         }
     }
-    Write-Host "8/8 converted world moved into the world database"
+    Write-Ok "8/8 converted world moved into the world database"
     Move-DatabaseTables -Context $Context -From $work.Target -Into $world
     if (-not $Context.PipeKeepWork) {
         $dropList = @($work.SrcLive, $work.Vm)
@@ -2222,7 +2445,7 @@ function Invoke-WorldPipeline {
         foreach ($db in $dropList) {
             Invoke-MySql -Context $Context -Sql ("DROP DATABASE IF EXISTS ``" + $db + "``;") | Out-Null
         }
-        Write-Host ("Dropped pipeline work databases: {0} (keep_work_dbs=false)." -f ($dropList -join ", "))
+        Write-Ok ("Dropped pipeline work databases: {0} (keep_work_dbs=false)." -f ($dropList -join ", "))
     }
     if (-not (Test-TableExists -Context $Context -Database $world -Table "migrations")) {
         throw ("Converted world '{0}' has no migrations table." -f $world)
@@ -2244,7 +2467,7 @@ function Expand-GzipFile {
 function Invoke-WorldDump {
     # Stock world -> replaced by a published converted world dump (a mysqldump of the pipeline result).
     param($Context)
-    Write-Step "World content: converted world dump $($Context.DumpFile)"
+    Write-PipelineHeader -StepName "05a: World Content - converted world dump"
     $world = $Context.DbNames[0]
     $runDir = Get-PipelineRunDir -Context $Context
     if ($Context.DumpSha256 -ne "") {
@@ -2252,19 +2475,19 @@ function Invoke-WorldDump {
         if ($hash -ne $Context.DumpSha256) {
             throw ("World dump SHA-256 mismatch: file {0}, expected {1}." -f $hash, $Context.DumpSha256)
         }
-        Write-Host "Dump SHA-256 verified."
+        Write-Ok "Dump SHA-256 verified."
     } else {
         Write-Host "No database.world.dump.sha256 configured; the dump is not verified." -ForegroundColor Yellow
     }
     $manifest = $Context.DumpFile + ".manifest.json"
     if (Test-Path -LiteralPath $manifest -PathType Leaf) {
-        Write-Host ("Dump manifest: " + ([System.IO.File]::ReadAllText($manifest).Trim()))
+        Write-Sub ("Dump manifest: " + ([System.IO.File]::ReadAllText($manifest).Trim()))
     }
     $sqlFile = $Context.DumpFile
     $tempFile = ""
     if ($Context.DumpFile -match '\.gz$') {
         $tempFile = Join-Path $runDir "world-dump.sql"
-        Write-Host ("Decompressing to {0}..." -f $tempFile)
+        Write-Sub ("Decompressing to {0}..." -f $tempFile)
         Expand-GzipFile -Source $Context.DumpFile -Destination $tempFile
         $sqlFile = $tempFile
     }
@@ -2275,7 +2498,7 @@ function Invoke-WorldDump {
     if (-not (Test-TableExists -Context $Context -Database $world -Table "migrations")) {
         throw ("World dump loaded into '{0}' ({1} tables) has no migrations table: not a converted world dump." -f $world, $tables)
     }
-    Write-Host ("World dump loaded: {0} tables in {1}." -f $tables, $world)
+    Write-Ok ("World dump loaded: {0} tables in {1}." -f $tables, $world)
     if ($Context.GateFerSourceDb -ne "") {
         # a dump made before the flags_extra remap holds the reference numbering: remap the rows still equal to the source's
         Invoke-DbTool -Context $Context -Tool "flags_extra_remap.py" -ToolArgs @("apply", "--db", $world, "--src", $Context.GateFerSourceDb) -LogName "flags-extra-apply.log" | Out-Null
@@ -2317,9 +2540,9 @@ function Invoke-WorldDump {
 function Invoke-WorldStock {
     # Plain vmangos world (installer v1 behaviour); the rows package is imported when mod-tortoise-db-scripts is selected.
     param($Context)
-    Write-Step "World content: stock vmangos world"
+    Write-PipelineHeader -StepName "05a: World Content - stock vmangos world"
     if (-not (Test-ModuleSelected -Context $Context -ModuleName "mod-tortoise-db-scripts")) {
-        Write-Host "Rows package not imported (mod-tortoise-db-scripts is not selected)."
+        Write-Skip "Rows package not imported (mod-tortoise-db-scripts is not selected)."
         return
     }
     $moduleTables = Join-Path $Context.SourceDir "modules\mod-tortoise-db-scripts\sql\module_tables.sql"
@@ -2327,7 +2550,7 @@ function Invoke-WorldStock {
         throw ("Rows SQL schema not found: {0}" -f $moduleTables)
     }
     Invoke-MySql -Context $Context -Database $Context.DbNames[0] -InputFile $moduleTables | Out-Null
-    Write-Host "Imported rows module tables from $moduleTables."
+    Write-Ok "Imported rows module tables from $moduleTables."
 
     $importDir = Join-Path $Context.SourceDir "modules\mod-tortoise-db-scripts\sql\import"
     $applyPy = Join-Path $importDir "apply.py"
@@ -2355,18 +2578,18 @@ function Invoke-WorldStock {
         }
         [void]$checked.Add($tableName + "=" + $actualCount)
     }
-    Write-Host ("Rows package verified: PACKAGE PASS, " + (@($checked) -join " ") + ".")
+    Write-Ok ("Rows package verified: PACKAGE PASS, " + (@($checked) -join " ") + ".")
 }
 
 function Invoke-ModuleSql {
     # data/sql of every selected module: world files first, then character(s) and auth files, each pass sorted by path.
     param($Context)
     if (-not $Context.ModuleSql) {
-        Write-Step "Module SQL skipped (database.world.module_sql=false)."
+        Write-StepSkipped -StepName "11: Importing module SQL data" -Reason "database.world.module_sql=false"
         return
     }
     $modules = @(Get-OrdinalSorted -Items @($Context.SelectedModules))
-    Write-Step ("Applying module SQL of {0} selected module(s)" -f $modules.Count)
+    Write-PipelineHeader -StepName "11: Importing module SQL data"
     $worldFiles = New-Object System.Collections.ArrayList
     $otherFiles = New-Object System.Collections.ArrayList
     foreach ($moduleName in $modules) {
@@ -2398,7 +2621,7 @@ function Invoke-ModuleSql {
         }
         $applied++
     }
-    Write-Host ("Module SQL applied: {0} file(s) ({1} world, {2} character/auth)." -f $applied, $worldFiles.Count, $otherFiles.Count)
+    Write-Ok ("Module SQL applied: {0} file(s) ({1} world, {2} character/auth)." -f $applied, $worldFiles.Count, $otherFiles.Count)
 }
 
 function Invoke-ServerGates {
@@ -2406,14 +2629,14 @@ function Invoke-ServerGates {
     # gates (carry_src, generic_spell_ai, live_overlay) already ran in the world step.
     param($Context)
     if ($Context.NoDb) {
-        Write-Step "Self-check gates skipped (-NoDb)."
+        Write-StepSkipped -StepName "13b: Self-Check Gates" -Reason "-NoDb"
         return
     }
     if (-not $Context.GatesEnabled) {
-        Write-Step "Self-check gates skipped (gates.enabled=false or -NoGates): this install is UNCHECKED."
+        Write-StepSkipped -StepName "13b: Self-Check Gates" -Reason "gates.enabled=false or -NoGates: this install is UNCHECKED"
         return
     }
-    Write-Step "Self-check gates"
+    Write-PipelineHeader -StepName "13b: Self-Check Gates"
     $world = $Context.DbNames[0]
     $runDir = Get-PipelineRunDir -Context $Context
 
@@ -2518,7 +2741,7 @@ function Invoke-ServerGates {
     Show-GateTable -Context $Context
     $gatesJson = Join-Path $Context.ServerDir "etc\testlab.gates.json"
     Write-Utf8Text -Path $gatesJson -Text (ConvertTo-Json -InputObject @($Context.GateResults) -Depth 4)
-    Write-Host ("Gate results written to {0}" -f $gatesJson)
+    Write-Ok ("Gate results written to {0}" -f $gatesJson)
     $failed = @($Context.GateResults | Where-Object { $_.Status -eq "FAIL" })
     if ($failed.Count -gt 0) {
         throw ("Self-check failed: {0} gate(s) FAIL ({1}). Logs in {2}." -f $failed.Count, (@($failed | ForEach-Object { $_.Name }) -join ", "), $runDir)
@@ -2541,10 +2764,10 @@ function Show-GateTable {
 function Invoke-DatabasePrep {
     param($Context)
     if ($Context.NoDb) {
-        Write-Step "Database preparation skipped (-NoDb)."
+        Write-StepSkipped -StepName "05: Database Generation & Imports" -Reason "-NoDb"
         return
     }
-    Write-Step "Preparing databases for prefix '$($Context.DbPrefix)'"
+    Write-PipelineHeader -StepName "05: Database Generation & Imports"
     $existing = New-Object System.Collections.ArrayList
     foreach ($dbName in @($Context.DbNames)) {
         $sql = "SELECT SCHEMA_NAME FROM information_schema.SCHEMATA WHERE SCHEMA_NAME='" + $dbName + "';"
@@ -2557,7 +2780,7 @@ function Invoke-DatabasePrep {
     if ($existing.Count -gt 0) {
         $existingText = (@($existing) -join ", ")
     }
-    Write-Host ("Existing target databases: " + $existingText)
+    Write-Sub ("Existing target databases: " + $existingText)
 
     # Guard: any target database that holds at least one table is protected, not only
     # those with a migrations table (a hand-made or half-imported database has none).
@@ -2596,14 +2819,14 @@ function Invoke-DatabasePrep {
             if (-not (Test-Path -LiteralPath $outFile -PathType Leaf)) {
                 throw ("Backup failed for database '{0}': expected dump file was not created: {1}" -f $dbName, $outFile)
             }
-            Write-Host ("Backed up {0} -> {1}" -f $dbName, $outFile)
+            Write-Ok ("Backed up {0} -> {1}" -f $dbName, $outFile)
         }
     } elseif ($existing.Count -gt 0 -and $Context.ForceDb) {
-        Write-Host "backup.enabled is false; existing target databases were not backed up."
+        Write-Skip "backup.enabled is false; existing target databases were not backed up."
     }
 
     if ($Context.ForceDb) {
-        Write-Host "ForceDb: dropping the four configured target databases before setup..."
+        Write-Sub "ForceDb: dropping the four configured target databases before setup..."
         foreach ($dbName in @($Context.DbNames)) {
             Invoke-MySql -Context $Context -Sql ("DROP DATABASE IF EXISTS ``" + $dbName + "``;") | Out-Null
         }
@@ -2630,7 +2853,7 @@ function Invoke-DatabasePrep {
     if (-not (Test-TableExists -Context $Context -Database $Context.DbNames[0] -Table "migrations")) {
         throw ("World database '{0}' does not contain a migrations table after setup_databases.ps1." -f $Context.DbNames[0])
     }
-    Write-Host "setup_databases.ps1 completed and migrations table verified."
+    Write-Ok "setup_databases.ps1 completed and migrations table verified."
     Invoke-CoreMigrationSync -Context $Context
 
     switch -CaseSensitive ($Context.WorldSource) {
@@ -2667,7 +2890,7 @@ function Invoke-BotsSql {
     # bots_sql_tolerated.tsv may fail with the listed text (it is harmless on this core); any other failure stops.
     param($Context)
     if ($Context.Bots -ceq "off") {
-        Write-Host "bots-sql: skipped (optional, bots is off)."
+        Write-Sub "bots-sql: skipped (optional, bots is off)."
         return
     }
     $tolerated = @(Read-BotsSqlTolerated)
@@ -2683,14 +2906,14 @@ function Invoke-BotsSql {
             if ($res.ExitCode -eq 0) { $imported++; continue }
             $entry = $tolerated | Where-Object { $_.Side -ceq $side.Name -and $_.File -ceq $file.Name } | Select-Object -First 1
             if ($null -ne $entry -and $res.Output.Contains($entry.Marker)) {
-                Write-Host ("bots-sql: tolerated failure in {0}/{1} ({2}): {3}" -f $side.Name, $file.Name, $entry.Marker, $entry.Reason)
+                Write-Sub ("bots-sql: tolerated failure in {0}/{1} ({2}): {3}" -f $side.Name, $file.Name, $entry.Marker, $entry.Reason)
                 $skipped++
                 continue
             }
             throw ("bots-sql: {0}/{1} failed and is not a tolerated failure: {2}" -f $side.Name, $file.Name, $res.Output.Trim())
         }
     }
-    Write-Host ("bots-sql: imported {0} file(s), {1} tolerated failure(s) (bots_sql_tolerated.tsv), from {2}." -f $imported, $skipped, (Join-Path $Context.BotsDir "data\sql"))
+    Write-Ok ("bots-sql: imported {0} file(s), {1} tolerated failure(s) (bots_sql_tolerated.tsv), from {2}." -f $imported, $skipped, (Join-Path $Context.BotsDir "data\sql"))
 }
 
 function Set-ConfigLines {
@@ -2767,7 +2990,7 @@ function Copy-ModuleConfigs {
             }
             Copy-Item -LiteralPath $confFile.FullName -Destination (Join-Path $serverEtcModules $destName) -Force
             $copied++
-            Write-Host ("Copied module config: {0} -> etc/modules/{1}" -f $confFile.Name, $destName)
+            Write-Ok ("Copied module config: {0} -> etc/modules/{1}" -f $confFile.Name, $destName)
         }
     }
     if ($Context.Bots -cne "off") {
@@ -2781,19 +3004,19 @@ function Copy-ModuleConfigs {
             }
             Copy-Item -LiteralPath $aiDist -Destination $aiLive -Force
             $copied++
-            Write-Host "Copied module config: aiplayerbot.conf.dist.in -> etc/aiplayerbot.conf"
+            Write-Ok "Copied module config: aiplayerbot.conf.dist.in -> etc/aiplayerbot.conf"
         }
         $botsConf = Join-Path $serverEtcModules "tortoise_bots.conf"
         if (-not (Test-Path -LiteralPath $botsConf -PathType Leaf)) {
             throw ("bots: etc/modules/tortoise_bots.conf is missing ({0}); the world would wait at start with nothing on screen. Check that bots_dir has conf/tortoise_bots.conf.dist." -f $botsConf)
         }
     }
-    Write-Host ("Module config files copied: {0}" -f $copied)
+    Write-Ok ("Module config files copied: {0}" -f $copied)
 }
 
 function Invoke-ServerLayout {
     param($Context)
-    Write-Step "Staging server layout and generated configs"
+    Write-PipelineHeader -StepName "09: Installation and directory restructuring"
     foreach ($dirPath in @(
         $Context.ServerDir,
         (Join-Path $Context.ServerDir "bin"),
@@ -2857,7 +3080,7 @@ function Invoke-ServerLayout {
     foreach ($stale in @(Get-ChildItem -LiteralPath $serverBinModules -Filter "*.dll" -File -ErrorAction SilentlyContinue)) {
         if ($keepNames -notcontains $stale.Name.ToLowerInvariant()) {
             Remove-Item -LiteralPath $stale.FullName -Force
-            Write-Host ("Removed module DLL not selected any more: {0}" -f $stale.Name)
+            Write-Ok ("Removed module DLL not selected any more: {0}" -f $stale.Name)
         }
     }
     foreach ($dllPath in @($moduleDlls)) {
@@ -2866,7 +3089,7 @@ function Invoke-ServerLayout {
             $destName = "TortoiseBots.dll"
         }
         Copy-Item -LiteralPath $dllPath -Destination (Join-Path $serverBinModules $destName) -Force
-        Write-Host ("Copied module DLL: {0}" -f $destName)
+        Write-Ok ("Copied module DLL: {0}" -f $destName)
     }
 
     foreach ($runtimeDll in @($Context.RuntimeLibeay, $Context.RuntimeLibmysql)) {
@@ -3025,17 +3248,17 @@ function Invoke-ServerLayout {
     }
     $json = $resolved | ConvertTo-Json -Depth 8
     Write-Utf8Text -Path $resolvedPath -Text ($json + "`r`n")
-    Write-Host "Wrote resolved non-secret values: $resolvedPath"
-    Write-Host "Wrote configs: $(Join-Path $serverEtc 'mangosd.conf'), $(Join-Path $serverEtc 'realmd.conf')"
+    Write-Ok "Wrote resolved non-secret values: $resolvedPath"
+    Write-Ok "Wrote configs: $(Join-Path $serverEtc 'mangosd.conf'), $(Join-Path $serverEtc 'realmd.conf')"
 }
 
 function Invoke-LogonRows {
     param($Context)
     if ($Context.NoDb) {
-        Write-Step "Logon rows skipped (-NoDb)."
+        Write-StepSkipped -StepName "13: Configuring local realmlist DB options" -Reason "-NoDb"
         return
     }
-    Write-Step "Writing realmlist and allowed_clients rows"
+    Write-PipelineHeader -StepName "13: Configuring local realmlist DB options..."
     $logonDb = $Context.DbNames[2]
     $realmEscaped = ConvertTo-SqlString $Context.RealmName
     $realmlistSql = "REPLACE INTO realmlist (id, name, address, localAddress, localSubnetMask, port, icon, realmflags, timezone, allowedSecurityLevel, population, gamebuild_min, gamebuild_max, flag, realmbuilds) VALUES (1, '" + $realmEscaped + "', '127.0.0.1', '127.0.0.1', '255.255.255.0', " + $Context.WorldPort + ", 1, 0, 1, 0, 0, 0, 0, 2, '5875 6005 6141  7272');"
@@ -3045,7 +3268,7 @@ function Invoke-LogonRows {
     $allowedInsertSql = "REPLACE INTO allowed_clients (major_version, minor_version, bugfix_version, hotfix_version, build, os, platform, integrity_hash) VALUES (1, 18, 1, '', 7272, 'Win', 'x86', '95EDB27C7823B363CBDDAB56A392E7CB73FCCA20');"
     Invoke-MySql -Context $Context -Database $logonDb -Sql $allowedDeleteSql | Out-Null
     Invoke-MySql -Context $Context -Database $logonDb -Sql $allowedInsertSql | Out-Null
-    Write-Host ("Updated realmlist id 1 (name='{0}', world port {1}) and ensured allowed_clients 1.18.1/7272 Win x86 row." -f $Context.RealmName, $Context.WorldPort)
+    Write-Ok ("Updated realmlist id 1 (name='{0}', world port {1}) and ensured allowed_clients 1.18.1/7272 Win x86 row." -f $Context.RealmName, $Context.WorldPort)
 }
 
 function New-RandomPassword {
@@ -3082,15 +3305,15 @@ function Ensure-AccountAccess {
 function Invoke-FirstAccount {
     param($Context)
     if ($Context.NoDb) {
-        Write-Step "First account skipped (-NoDb)."
+        Write-StepSkipped -StepName "13c: First Account" -Reason "-NoDb"
         return
     }
     if ([string]::IsNullOrEmpty($Context.AccountUsername)) {
-        Write-Step "First account skipped (first_account.username is empty)."
+        Write-StepSkipped -StepName "13c: First Account" -Reason "first_account.username is empty"
         $Context.AccountStatus = "skipped"
         return
     }
-    Write-Step "Configuring first account"
+    Write-PipelineHeader -StepName "13c: First Account"
     $logonDb = $Context.DbNames[2]
     $normalizedUsername = ConvertTo-CoreUpperAscii -Value $Context.AccountUsername
     $escapedUser = ConvertTo-SqlString $normalizedUsername
@@ -3098,7 +3321,7 @@ function Invoke-FirstAccount {
     $lookup = Invoke-MySql -Context $Context -Database $logonDb -Sql $lookupSql
     $existingId = $lookup.StdOut.Trim()
     if ($existingId -match '^\d+$') {
-        Write-Host ("Account '{0}' already exists (id {1}); leaving the account row and password unchanged." -f $normalizedUsername, $existingId)
+        Write-Ok ("Account '{0}' already exists (id {1}); leaving the account row and password unchanged." -f $normalizedUsername, $existingId)
         Ensure-AccountAccess -Context $Context -AccountId $existingId -Gmlevel $Context.AccountGmlevel
         $Context.AccountStatus = "existing"
         return
@@ -3151,9 +3374,9 @@ function Invoke-FirstAccount {
         Write-Utf8Text -Path $accountFile -Text $content
         $Context.GeneratedAccountPassword = $passwordToUse
         $Context.GeneratedAccountFile = $accountFile
-        Write-Host ("Created account '{0}' (gmlevel {1}); generated password saved to {2} (printed once in the final summary)." -f $helperUserName, $Context.AccountGmlevel, $accountFile)
+        Write-Ok ("Created account '{0}' (gmlevel {1}); generated password saved to {2} (printed once in the final summary)." -f $helperUserName, $Context.AccountGmlevel, $accountFile)
     } else {
-        Write-Host ("Created account '{0}' (gmlevel {1})." -f $helperUserName, $Context.AccountGmlevel)
+        Write-Ok ("Created account '{0}' (gmlevel {1})." -f $helperUserName, $Context.AccountGmlevel)
     }
 }
 
@@ -3166,7 +3389,7 @@ function Stop-StartedProcesses {
         if ($null -eq $proc) { continue }
         try {
             if (-not $proc.HasExited) {
-                Write-Host ("Stopping {0} (PID {1})..." -f $entry.Name, $proc.Id)
+                Write-Sub ("Stopping {0} (PID {1})..." -f $entry.Name, $proc.Id)
                 $proc.Kill()
                 [void]$proc.WaitForExit(5000)
             }
@@ -3178,14 +3401,14 @@ function Stop-StartedProcesses {
 function Invoke-StartServers {
     param($Context)
     if (-not $Context.Start) {
-        Write-Step "Server start skipped (start=false)."
+        Write-StepSkipped -StepName "16: Starting realmd and mangosd" -Reason "start=false"
         return
     }
     if ($Context.NoStart) {
-        Write-Step "Server start skipped (-NoStart)."
+        Write-StepSkipped -StepName "16: Starting realmd and mangosd" -Reason "-NoStart"
         return
     }
-    Write-Step "Starting realmd and mangosd"
+    Write-PipelineHeader -StepName "16: Starting realmd and mangosd"
     $serverBin = Join-Path $Context.ServerDir "bin"
     $serverLogs = Join-Path $Context.ServerDir "logs"
     $realmdExe = Join-Path $serverBin "realmd.exe"
@@ -3277,14 +3500,60 @@ function Invoke-StartServers {
 
         $Context.ServerStarted = $true
         $Context.ServerPidInfo = ("realmd=" + $realmdProc.Id + " mangosd=" + $mangosdProc.Id)
-        Write-Host ("Server started: realmd PID {0}, mangosd PID {1}" -f $realmdProc.Id, $mangosdProc.Id)
-        Write-Host ("Logs: {0}, {1}; server log: {2}" -f $realmdLog, $mangosdLog, $serverLogPath)
+        Write-Ok ("Server started: realmd PID {0}, mangosd PID {1}" -f $realmdProc.Id, $mangosdProc.Id)
+        Write-Sub ("Logs: {0}, {1}; server log: {2}" -f $realmdLog, $mangosdLog, $serverLogPath)
     } catch {
         Stop-StartedProcesses
         throw
     }
 }
 
+
+function Show-PreflightChecks {
+    # What the preflight verified, one " -> " line per requirement, then the closing [OK] of the original.
+    param($Context)
+    Write-Host "Verifying the tools and services this run depends on..."
+    Write-Sub ("config: " + $Context.ConfigFullPath + " parsed, selection '" + $Context.Selection + "' valid")
+    Write-Sub ("PowerShell: " + $Context.PowershellExe)
+    if ($Context.GitExe -ne "") { Write-Sub ("git: " + $Context.GitExe) } else { Write-Sub "git: not needed (source already in place or -NoBuild)" }
+    Write-Sub ("cmake: " + $Context.CmakeExe)
+    if ($Context.MysqlExe -ne "") { Write-Sub ("mysql client: " + $Context.MysqlExe) } else { Write-Sub "mysql client: not needed (-NoDb)" }
+    if ($Context.PythonExe -ne "") { Write-Sub ("python: " + $Context.PythonExe) }
+    Write-Sub ("ports: world={0} realm={1} soap={2} (checked free before the start)" -f $Context.WorldPort, $Context.RealmPort, $Context.SoapPort)
+    Write-Ok "Preflight passed - the run has everything it needs."
+}
+
+function Show-DependencyCheck {
+    param($Context)
+    Write-PipelineHeader -StepName "02: Dependency Check"
+    Write-Host "Verifying the build toolchain..."
+    Write-Sub ("CMake generator: " + $Context.CmakeGenerator + " -A " + $Context.CmakeArch)
+    Write-Sub ("CMake: " + $Context.CmakeExe)
+    Write-Sub ("Runtime DLLs: " + $Context.RuntimeLibeay + " ; " + $Context.RuntimeLibmysql)
+    Write-Ok "Dependencies verified."
+}
+
+# The three double-click launchers of the original (1.Start mysql.bat, 2.Realm server.bat, 3.World server.bat) in the
+# server folder. Written only when missing, so a hand-tuned set survives a re-run. This install uses an existing
+# MariaDB (database.host/port) and never owns one: the mysql launcher is therefore not written, which is said.
+function Invoke-LauncherScripts {
+    param($Context)
+    Write-PipelineHeader -StepName "15: SERVER LAUNCHER SCRIPTS"
+    Write-Host "Verifying server launcher scripts..."
+    Write-Skip ("1.Start mysql.bat: the install uses the MariaDB at {0}:{1} and owns none, so there is nothing to start." -f $Context.DbHost, $Context.DbPort)
+    $realm = "@echo off`r`n:: Run the realm (login) server against its configuration file; the DLLs it needs sit next to it in bin.`r`ncd /d `"%~dp0bin`"`r`nrealmd.exe -c ..\etc\realmd.conf`r`n`r`npause`r`n"
+    $world = "@echo off`r`n:: Run the world server against its configuration file; the DLLs it needs sit next to it in bin.`r`ncd /d `"%~dp0bin`"`r`nmangosd.exe -c ..\etc\mangosd.conf`r`n`r`npause`r`n"
+    foreach ($entry in @(@{ Name = "2.Realm server.bat"; Content = $realm }, @{ Name = "3.World server.bat"; Content = $world })) {
+        $path = Join-Path $Context.ServerDir $entry.Name
+        if (Test-Path -LiteralPath $path -PathType Leaf) {
+            Write-Sub ("Launcher already exists, preserved: " + $entry.Name)
+        } else {
+            [System.IO.File]::WriteAllText($path, $entry.Content, (New-Object System.Text.UTF8Encoding($false)))
+            Write-Sub ("Launcher created: " + $entry.Name)
+        }
+    }
+    Write-Ok "Server launcher scripts are in place."
+}
 
 function Invoke-Install {
     param($Context)
@@ -3297,6 +3566,7 @@ function Invoke-Install {
     Invoke-LogonRows -Context $Context
     Invoke-ServerGates -Context $Context
     Invoke-FirstAccount -Context $Context
+    Invoke-LauncherScripts -Context $Context
     Invoke-StartServers -Context $Context
 }
 
@@ -3359,18 +3629,44 @@ function Show-FinalSummary {
 $ctx = $null
 $exitCode = 1
 try {
+    # The preflight reads and validates the config and every tool without printing or writing anything, so the
+    # transcript and the lock can be placed in the testlab root it resolves.
     $ctx = Invoke-Preflight
+    if (-not $CheckOnly) {
+        New-Item -ItemType Directory -Force -Path $ctx.TestlabRoot | Out-Null
+        $transcriptPath = Join-Path $ctx.TestlabRoot "install_console.log"
+        try { Start-Transcript -Path $transcriptPath -Append -ErrorAction Stop | Out-Null; $script:TranscriptOn = $true } catch { }
+    }
+    Write-PipelineHeader -StepName "00: Starting variable definitions"
+    Write-InvokedAs
+    Write-Host "Setting up variables"
     Show-PreflightSummary -Context $ctx
+    if (-not $CheckOnly) {
+        # Singleton first (the authoritative machine-wide guard), then the descriptive lock file.
+        Assert-SingleInstance
+        $script:LockFile = Join-Path $ctx.TestlabRoot "install_running.lock"
+        Assert-NoConcurrentRun
+        New-PipelineLock
+        Write-Host "Single-instance lock acquired: $($script:LockFile) (PID $PID)"
+    }
+    Write-PipelineHeader -StepName "00b: Preflight"
+    Show-PreflightChecks -Context $ctx
+    Show-DependencyCheck -Context $ctx
     if ($CheckOnly) {
+        Close-PipelineStep
         Write-Host ""
-        Write-Host "CheckOnly: validation passed; no files were written."
+        Write-Ok "CheckOnly: validation passed; no files were written."
         $exitCode = 0
     } else {
         Invoke-Install -Context $ctx
+        Close-PipelineStep
         $exitCode = 0
     }
 } catch {
     Write-Host ""
+    if ($script:CurrentStepStopwatch) {
+        Write-Host ("Step '{0}' ran for {1} before this failure." -f $script:CurrentStepName, (Format-Duration $script:CurrentStepStopwatch.Elapsed)) -ForegroundColor DarkGray
+    }
     Write-Host ("ERROR: " + $_.Exception.Message) -ForegroundColor Red
     Stop-StartedProcesses
     $exitCode = 1
@@ -3379,5 +3675,15 @@ try {
 if ((-not $CheckOnly) -and ($null -ne $ctx)) {
     Show-FinalSummary -Context $ctx -Success ($exitCode -eq 0)
 }
+
+Remove-PipelineLock
+Remove-PipelineSingleton
+if ($exitCode -eq 0) {
+    Write-Host ("[OK] Total pipeline run time: {0}." -f (Format-Duration $script:PipelineStopwatch.Elapsed)) -ForegroundColor Green
+    if (-not $CheckOnly) {
+        Write-Host "[OK] Pipeline execution fully completed! Server environment is ready." -ForegroundColor Green
+    }
+}
+Stop-InstallTranscript
 
 exit $exitCode
