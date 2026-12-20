@@ -1572,6 +1572,7 @@ function Show-InstallPlan {
         if ($Context.GateAnb) { [void]$gateNames.Add("ai_name_blank") }
         if ($Context.GateLive) { [void]$gateNames.Add("live_overlay") }
         [void]$gateNames.Add("bots_rows_excluded")
+        [void]$gateNames.Add("numbering_state")
         if ($Context.GateBg) { [void]$gateNames.Add("bg_safe_locs") }
         if ($Context.GateAt) { [void]$gateNames.Add("areatrigger_scripts_bound") }
         if ($Context.GateConf) { [void]$gateNames.Add("conf_lab_keys") }
@@ -3047,6 +3048,14 @@ function Invoke-ServerGates {
             Add-GateResult -Context $Context -Name "health_exact" -Status $hpStatus -Detail (Get-LastLine -Text $hpRes.Output) -Log (Join-Path $runDir $hpLog)
         }
     }
+
+    # The db repo's script numbering (c4/c1) is valid only with mcm_import_state numbering_version 1: else the module translates those rows again.
+    $nvLog = "gate-numbering-state.log"
+    $nvRes = Invoke-External -FilePath $Context.MysqlExe -ArgumentItems @("-h", $Context.DbHost, "-P", [string]$Context.DbPort, "-u", $Context.DbUser, "-N", "-e", "SELECT numbering_version FROM mcm_import_state", $world) -Environment (Get-MySqlEnvironment -Context $Context) -AllowFailure
+    Write-Utf8Text -Path (Join-Path $runDir $nvLog) -Text $nvRes.Output
+    $nvStatus = "PASS"
+    if ($nvRes.ExitCode -ne 0 -or ($nvRes.Output -notmatch '(?m)^\s*1\s*$')) { $nvStatus = "FAIL" }
+    Add-GateResult -Context $Context -Name "numbering_state" -Status $nvStatus -Detail ("mcm_import_state.numbering_version: " + (Get-LastLine -Text $nvRes.Output)) -Log (Join-Path $runDir $nvLog)
 
     if ($Context.GateConf) {
         # FAIL = the generated mangosd.conf lacks a gameplay key the cards run under (conf_lab_keys.py lists them).
