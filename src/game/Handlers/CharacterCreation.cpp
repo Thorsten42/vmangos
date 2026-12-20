@@ -39,19 +39,38 @@
 // becomes an adapter and a module (the bots' hire, seller account and random bots) creates a character without a
 // client packet.
 //
-// Differences from the Tortoise file, each forced by this core:
-//  - no IsFactionImbalanced / IncreaseActivePlayersCount: ObjectMgr has no faction balance here;
+// Differences from the Tortoise file. Forced ones: this core does not have the thing.
+//  - no IsFactionImbalanced / IncreaseActivePlayersCount: ObjectMgr has no faction balance in this core;
 //  - no DeletePlayerNameFromCache on a stale name: this core's name check is GetPlayerGuidByName alone (as its handler);
-//  - appearance validation (Player::ValidateAppearance) is kept: it is a step of this core's handler, Tortoise has none
-//    (failure reason InvalidAppearance, appended to the enum);
+//  - no SetCinematic / AT_LOGIN_FIRST / skip-cinematics modes: CONFIG_UINT32_SKIP_CINEMATICS does not exist here;
+//  - no PlayerVariables::PendingChallengeMask: the challenge mask reaches modules through MCM_HOOK_CHAR_CREATE_EXTRA.
+// Chosen ones (Player::Create exists in this core, Player.cpp:408, but is not used):
 //  - the character is written by Player::SaveNewPlayer (a direct row insert with the starting-item cache string, the
-//    world mask, the tutorials and MasterPlayer), not by Player::Create + SaveToDB; outfitId is carried but unused,
-//    as in this core's packet path;
-//  - no SetCinematic / AT_LOGIN_FIRST / skip-cinematics modes (CONFIG_UINT32_SKIP_CINEMATICS does not exist here);
-//  - the challenge mask reaches modules through MCM_HOOK_CHAR_CREATE_EXTRA (no PlayerVariables::PendingChallengeMask);
-//  - no PLAYERHOOK_ON_CREATE and no sDBLogger.LogCharAction: neither is called from this core's packet path either;
-//  - the per-realm count limit and the realmcharacters row use the same SQL as the handler;
-//  - the anticheat log severity stays CHEAT_ACTION_LOG (the adapter in CharacterHandler.cpp).
+//    world mask, the tutorials and MasterPlayer) to keep the existing packet path of this core unchanged;
+//    outfitId is carried but unused, as in this core's packet path;
+//  - PLAYERHOOK_ON_CREATE exists but is not called: SaveNewPlayer builds no Player object to hand to it, so module
+//    code (the bots) gets no OnCreate for a character made this way;
+//  - appearance validation (Player::ValidateAppearance) is kept: it is a step of this core's handler, Tortoise has
+//    none (failure reason InvalidAppearance, appended to the enum);
+//  - no sDBLogger.LogCharAction: this core's packet path does not call it either; the anticheat severity of the
+//    adapter stays CHEAT_ACTION_LOG;
+//  - the per-realm count limit and the realmcharacters row use the same SQL as the handler.
+// Observable changes of the NORMAL client path against the handler before this extraction:
+//  1. the client IP is carried (info.remoteAddress = GetRemoteAddress()) into the transient session, so LOG_CHAR and
+//     logs_player keep the real address; a module caller without an address logs 127.0.0.1;
+//  2. the account existence check (sAccountMgr.GetName) is new, as in Tortoise;
+//  3. the tutorial flags of the real session are now written at its first SaveToDB, the transient session writes its own;
+//  4. the security level comes from sAccountMgr.GetSecurity(accountId), no longer from the session;
+//  5. failures of the count query and of SaveNewPlayer log an error line; Tortoise's other log lines are not ported;
+//  6. the gender / player-info checks run inside SaveNewPlayer after GeneratePlayerLowGuid, so a failure there has
+//     used a low guid;
+//  7. the anticheat log is written after the response order was flipped to Tortoise's (decision first, log after);
+//  8. m_charactersCount of the session is assigned directly from the outcome (CharacterHandler.cpp);
+//  9. MCM_HOOK_CHAR_CREATE_EXTRA now also fires for module-created characters (mod-hardcore, mod-challenge-modes);
+// 10. the faction switch has a default: label (Tortoise has none).
+// Caveats: call from the world thread only. The database writes are queued until the transaction commits, they are not
+// synchronous: back-to-back creates on one account may read a stale COUNT, and a just-created character must not be
+// logged in through a headless session at once.
 
 namespace CharacterCreation
 {
@@ -63,6 +82,17 @@ namespace CharacterCreation
         {
             outcome.result = uint8(CHAR_CREATE_ERROR);
             return outcome;
+        }
+
+        // an unknown account id would leave a security entry and a character row behind (Tortoise checks the same)
+        {
+            std::string accountName;
+            if (!sAccountMgr.GetName(accountId, accountName))
+            {
+                sLog.outError("CharacterCreation: account %u does not exist, character '%s' not created", accountId, info.name.c_str());
+                outcome.result = uint8(CHAR_CREATE_ERROR);
+                return outcome;
+            }
         }
 
         AccountTypes const sec = sAccountMgr.GetSecurity(accountId);
@@ -82,6 +112,8 @@ namespace CharacterCreation
                         break;
                     case HORDE:
                         disabled = mask & (1 << 1);
+                        break;
+                    default:
                         break;
                 }
 
@@ -154,6 +186,7 @@ namespace CharacterCreation
             std::unique_ptr<QueryResult> countResult = CharacterDatabase.PQuery("SELECT COUNT(`guid`) FROM `characters` WHERE `account` = '%u'", accountId);
             if (!countResult)
             {
+                sLog.outError("CharacterCreation: the character count query of account %u failed, character '%s' not created", accountId, info.name.c_str());
                 outcome.result = uint8(CHAR_CREATE_ERROR);
                 return outcome;
             }
@@ -196,6 +229,7 @@ namespace CharacterCreation
         uint32 const guidLow = sObjectMgr.GeneratePlayerLowGuid();
         if (!Player::SaveNewPlayer(&dummySession, guidLow, safeName, info.race, info.class_, info.gender, info.skin, info.face, info.hairStyle, info.hairColor, info.facialHair))
         {
+            sLog.outError("CharacterCreation: SaveNewPlayer failed for '%s' on account %u (guid %u was generated)", safeName.c_str(), accountId, guidLow);
             outcome.result = uint8(CHAR_CREATE_ERROR);
             return outcome;
         }

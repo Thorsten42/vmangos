@@ -30,8 +30,8 @@
 // CMSG_CHAR_CREATE (except packet framing). All validation is reused from the
 // real packet path.
 // remoteAddress is optional: packet path should pass GetRemoteAddress(),
-// module default is generic safe dummy (keeps module calls generic while
-// preserving original packet IP in LOG_CHAR).
+// module default is 127.0.0.1; the packet adapter always passes the client IP,
+// which the transient session keeps for LOG_CHAR / logs_player.
 struct CharacterCreateInfo
 {
     std::string name;
@@ -79,16 +79,13 @@ struct CharacterCreateOutcome
 
 namespace CharacterCreation
 {
-    // Synchronous, world-thread only. Reuses Player::SaveNewPlayer (this core writes the row directly, it has no Player::Create) and the
-    // exact validation path of HandleCharCreateOpcode. Must not be called from
+    // Synchronous, world-thread only. Reuses Player::SaveNewPlayer (chosen to keep this core's packet path; Player::Create
+    // exists but is not used) and the validation path of HandleCharCreateOpcode. Database writes are queued, not synchronous. Must not be called from
     // a DB worker and must not use a fake registered WorldSession.
     // The per-realm count is either supplied by a packet caller or queried
     // synchronously for a module caller. Database failure is fail-closed.
-    // Transient-session OnCreate limitation: Player passed to
-    // PlayerScript::OnCreate is not yet in world and the session is a
-    // transient helper not registered in World nor tied to a network socket;
-    // hooks must not assume FindSession/online/world presence and must handle
-    // that the Player is valid only during the synchronous call.
+    // PLAYERHOOK_ON_CREATE is not called: SaveNewPlayer builds no Player object for it, so bots get no OnCreate.
+    // The session handed to SaveNewPlayer is a transient helper, not registered in World and without a socket.
     CharacterCreateOutcome CreateCharacter(uint32 accountId, CharacterCreateInfo const& info);
 }
 

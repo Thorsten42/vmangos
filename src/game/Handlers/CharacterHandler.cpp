@@ -206,6 +206,7 @@ void WorldSession::HandleCharCreateOpcode(WorldPackets::Character::CharCreate co
     info.facialHair = packet.facialHair;
     info.outfitId = packet.outfitId;
     info.challengeMask = packet.challengeMask;
+    info.remoteAddress = GetRemoteAddress();
     info.currentRealmCharacterCount = m_charactersCount;
     info.currentRealmCharacterCountProvided = true;
 
