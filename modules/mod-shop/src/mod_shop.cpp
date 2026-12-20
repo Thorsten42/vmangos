@@ -62,9 +62,15 @@ namespace
             e.displayId = f[4].GetUInt32(); e.price = f[5].GetUInt32();
             uint32 regionLocked = f[6].GetUInt32();
             e.x = f[7].GetFloat(); e.y = f[8].GetFloat(); e.z = f[9].GetFloat(); e.rotation = f[10].GetFloat();
-            if (!e.price || (regionLocked && regionLocked != g_region) || !g_categories.count(e.category) || !sObjectMgr.GetItemPrototype(e.item))
+            // an item locked to another region is a normal filter of the data, not a data error
+            if (regionLocked && regionLocked != g_region)
             {
-                sLog.outErrorDb("mod-shop: shop item %u skipped (no price, other region, unknown category or item).", e.id);
+                sLog.Out(LOG_BASIC, LOG_LVL_DETAIL, "mod-shop: shop item %u hidden (locked to region %u, this server is region %u).", e.id, regionLocked, g_region);
+                continue;
+            }
+            if (!e.price || !g_categories.count(e.category) || !sObjectMgr.GetItemPrototype(e.item))
+            {
+                sLog.outErrorDb("mod-shop: shop item %u skipped (no price, unknown category or item).", e.id);
                 continue;
             }
             all.push_back(e);
