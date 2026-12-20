@@ -1,5 +1,6 @@
 #include "ScriptObjects.h"
 #include "Log.h"
+#include "Config/Config.h"
 #include "ObjectMgr.h"
 #include "Mcm/McmExtensions.h"
 #include "Mcm/McmStore.h"
@@ -18,6 +19,10 @@ namespace
     };
 
     bool RunNothing(Map*, ScriptInfo const&, WorldObject*, WorldObject*) { return true; }
+    // The refusals below are proofs of the registry guards, and each one logs an ERROR line by design. A normal boot must not carry them:
+    // they run only on a lab that sets mod-real.GuardSelfTest = 1.
+    static bool GuardSelfTest() { return sConfig.GetBoolDefault("mod-real.GuardSelfTest", false); }
+
     class RealWorldScript : public WorldScript
     {
     public:
@@ -36,21 +41,26 @@ namespace
                 return;
             m_ticked = true;
             sLog.Out(LOG_BASIC, LOG_LVL_MINIMAL, "[mod-real] first world tick");
-            McmRegisterScriptCommand(1003, RunNothing);       // after start-up: refused, the registries are sealed
+            if (GuardSelfTest())
+                McmRegisterScriptCommand(1003, RunNothing);   // after start-up: refused, the registries are sealed
         }
         bool m_ticked = false;
         void OnShutdown() override
         {
             sLog.Out(LOG_BASIC, LOG_LVL_MINIMAL, "[mod-real] shutdown hook");
-            McmRegisterScriptCommand(1002, RunNothing);       // after start-up: refused, the registries are sealed
+            if (GuardSelfTest())
+                McmRegisterScriptCommand(1002, RunNothing);   // after start-up: refused, the registries are sealed
         }
         void OnStartup() override
         {
             // engine call 1: a non-inline ObjectMgr member; engine call 2: an MCM registry function
             CreatureInfo const* ci = sObjectMgr.GetCreatureTemplate(1);
             McmRegisterScriptCommand(1001, RunNothing);
-            McmRegisterScriptCommand(1001, RunNothing);       // the same id again: refused, the first stands
-            McmRegisterScriptCommand(9999, RunNothing);       // the core's disabled-row marker: refused, the id is reserved
+            if (GuardSelfTest())
+            {
+                McmRegisterScriptCommand(1001, RunNothing);   // the same id again: refused, the first stands
+                McmRegisterScriptCommand(9999, RunNothing);   // the core's disabled-row marker: refused, the id is reserved
+            }
             if (ci && ci->entry == 0xFFFFFFFF) { Unit* u = nullptr; u->CastSpell(u, 1u, true); u->SetHealth(1); }
             sLog.Out(LOG_BASIC, LOG_LVL_MINIMAL, "[mod-real] template %p", (void const*)ci);
 
