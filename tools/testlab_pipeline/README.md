@@ -302,6 +302,8 @@ Windows installer flow:
 
 ## Linux status (first real run PASS on lab-dev, 2026-12-16)
 
+On Linux the build runs with a capped job count (`cmake --build --parallel N`): min(cores, MemAvailable GiB / 2), at least 1, printed in the "Building targets" line. `MCM_BUILD_JOBS=N` overrides it. A bare `--parallel` is an unlimited `-j` under GNU make and ran a 150-module build out of memory. The Windows installer passes no `--parallel` (Visual Studio builds one project at a time), so it needs no cap.
+
 `setup-testlab.sh` implements the same selection contract and config schema in Bash, reading
 the JSON config through one `python3` helper. **It is written for parity and has NOT been
 run; Windows is the tested path.** It requires `pwsh` for the Windows PowerShell companion

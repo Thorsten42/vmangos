@@ -1949,9 +1949,21 @@ run_build() {
             build_list=(all)
         fi
     fi
-    note "Building targets: ${build_list[*]}"
+    # A bare --parallel is an unlimited -j under GNU make: 150 modules start hundreds of compilers and the
+    # box runs out of memory. Default: min(cores, MemAvailable in GiB / 2), at least 1; MCM_BUILD_JOBS overrides.
+    local build_jobs="${MCM_BUILD_JOBS:-}"
+    if [[ ! "$build_jobs" =~ ^[1-9][0-9]*$ ]]; then
+        local cores mem_gib
+        cores="$(nproc 2>/dev/null || echo 4)"
+        [[ "$cores" =~ ^[1-9][0-9]*$ ]] || cores=4
+        mem_gib="$(awk '/^MemAvailable:/ {print int($2 / 1048576 / 2)}' /proc/meminfo 2>/dev/null)"
+        [[ "$mem_gib" =~ ^[0-9]+$ ]] || mem_gib="$cores"
+        build_jobs=$(( mem_gib < cores ? mem_gib : cores ))
+        (( build_jobs < 1 )) && build_jobs=1
+    fi
+    note "Building targets: ${build_list[*]} (parallel jobs: $build_jobs)"
     CMD_PROBE=probe_build
-    if ! cmd_logged cmake --build "$CFG_BUILD_DIR" --config Release --parallel --target "${build_list[@]}"; then
+    if ! cmd_logged cmake --build "$CFG_BUILD_DIR" --config Release --parallel "$build_jobs" --target "${build_list[@]}"; then
         CMD_PROBE=""
         die "CMake build failed"
     fi
