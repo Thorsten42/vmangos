@@ -612,6 +612,20 @@ namespace
                     sLog.Out(LOG_BASIC, LOG_LVL_ERROR, "MCM module %s: refused before loading (nothing of it ran): %s", moduleName.c_str(), why.c_str());
                     return false;
                 }
+                // A module built before API 1.74 may have its script registration compiled in: a runtime load of it could not be taken
+                // back out (RuntimeCloseModule refuses it). The gate has just read its identity from the file, so it is refused here,
+                // before the library is opened and any static initializer or DllMain of it runs.
+                if (g_runtimeLoad)
+                {
+                    auto const built = BuiltMinors().find(LowerCase(moduleName));
+                    if (built != BuiltMinors().end() && built->second < 74)
+                    {
+                        if (!copy.empty())
+                            RemoveFile(copy);
+                        sLog.Out(LOG_BASIC, LOG_LVL_ERROR, "MCM module %s was built for API 1.%u, before the runtime swap (1.74): it is not loaded while the server runs (nothing of it ran); rebuild it.", moduleName.c_str(), built->second);
+                        return false;
+                    }
+                }
             }
             ModuleHandle handle = OpenLibrary(openFrom.c_str());
             if (!handle)
@@ -628,21 +642,6 @@ namespace
                 if (openFrom != modulePath)
                     RemoveFile(openFrom);
                 return false;
-            }
-
-            // A module built before API 1.74 may have its script registration compiled in: a runtime load of it could not be taken back
-            // out (RuntimeCloseModule refuses it), so it is refused before anything of it runs.
-            if (g_runtimeLoad)
-            {
-                auto const built = BuiltMinors().find(LowerCase(moduleName));
-                if (built != BuiltMinors().end() && built->second < 74)
-                {
-                    sLog.Out(LOG_BASIC, LOG_LVL_ERROR, "MCM module %s was built for API 1.%u, before the runtime swap (1.74): it is not loaded while the server runs; rebuild it.", moduleName.c_str(), built->second);
-                    CloseLibrary(handle);
-                    if (openFrom != modulePath)
-                        RemoveFile(openFrom);
-                    return false;
-                }
             }
 
             // MCM: an optional early entry registers the module's extensions (script commands, conditions, row translators, target types,

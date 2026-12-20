@@ -233,8 +233,9 @@ bool ChatHandler::HandleNpcAIInfoCommand(char* /*args*/)
         TempSummonType despawnType = static_cast<TemporarySummon*>(pTarget)->GetDespawnType();
         PSendSysMessage("Despawn Type: %s (%u)", TempSummonTypeToString(despawnType), despawnType);
     }
-    if (McmLabScale() != 1.0f)
-        PSendSysMessage("Lab timer scale: %.2f", McmLabScale());
+    float const labScale = McmLabScaleFor(pTarget->GetMap());
+    if (labScale != 1.0f)
+        PSendSysMessage("Lab timer scale: %.3f", labScale);
     targetAi->GetAIInformation(*this);
 
     return true;

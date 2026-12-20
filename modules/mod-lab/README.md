@@ -49,6 +49,7 @@ Opt-in GM commands that bring a character into a state no ordinary command reach
 - `.lab pick force <entry> <name> [here]`: a player whose name is `Here` is read as the word, not as the name.
 - The C++ boss timers of mod-naxxramas and mod-stratholme (`LabScale.h` in each module) still follow the global scale only; creature event AI, script delays, the script schedule and the mod-tortoise-db-scripts script commands follow the instance scale.
 - The core resets the lab hooks when `mod-lab` is unloaded while the server runs; loading it again installs them again.
+- After `module unload mod-lab` the core keeps the scales that were set (global and per instance) and keeps applying them, but the `.debug timescale` and `.lab` commands are gone until the module is loaded again.
 
 Forced rows are kept in memory only; a restart clears them. When the module loads it installs its hooks into the core and logs `[mod-lab] module loaded: .lab, .trace, .debug clock|timescale.` .
 

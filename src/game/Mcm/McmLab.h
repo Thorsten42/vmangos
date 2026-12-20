@@ -76,7 +76,8 @@ void McmLabSetPickHook(McmLabPickHook fn);
 Unit* McmLabTryForcePick(std::vector<Unit*> const& suitable);
 Unit* McmLabTryForcePick(std::vector<Unit*> const& suitable, Creature const* picker);
 
-// The core only (not exported): the lab module is unloaded while running, so its hooks no longer point into it.
+// Called by the core when the lab module is unloaded while running, so its hooks no longer point into it. No module calls it; it is
+// in the export list (gen_exports lists it with the other McmLab symbols and the list is append-only).
 void McmLabResetHooks();
 
 #endif
