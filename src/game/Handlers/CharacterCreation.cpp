@@ -69,7 +69,7 @@
 //  9. MCM_HOOK_CHAR_CREATE_EXTRA now also fires for module-created characters (mod-hardcore, mod-challenge-modes);
 // 10. the faction switch has a default: label (Tortoise has none).
 // Caveats: call from the world thread only. The database writes are queued until the transaction commits, they are not
-// synchronous: back-to-back creates on one account may read a stale COUNT, and a just-created character must not be
+// synchronous, the character count of a module caller comes from the player cache so back-to-back creates stay exact, and a just-created character must not be
 // logged in through a headless session at once.
 
 namespace CharacterCreation
@@ -182,15 +182,12 @@ namespace CharacterCreation
         uint32 charCount = info.currentRealmCharacterCount;
         if (!info.currentRealmCharacterCountProvided)
         {
-            // module caller: count synchronously, fail closed
-            std::unique_ptr<QueryResult> countResult = CharacterDatabase.PQuery("SELECT COUNT(`guid`) FROM `characters` WHERE `account` = '%u'", accountId);
-            if (!countResult)
-            {
-                sLog.outError("CharacterCreation: the character count query of account %u failed, character '%s' not created", accountId, info.name.c_str());
-                outcome.result = uint8(CHAR_CREATE_ERROR);
-                return outcome;
-            }
-            charCount = (*countResult)[0].GetUInt32();
+            // module caller: count from the player cache. SaveNewPlayer inserts every new character into the cache at once,
+            // while its rows are queued in a transaction: a COUNT on `characters` does not see a character created a moment
+            // ago and let back-to-back creates write a stale numchars (devops-1454: 2 instead of 4).
+            std::vector<PlayerCacheData const*> accountCharacters;
+            sObjectMgr.GetPlayerDataForAccount(accountId, accountCharacters);
+            charCount = uint32(accountCharacters.size());
         }
 
         if (charCount >= sWorld.getConfig(CONFIG_UINT32_CHARACTERS_PER_REALM))
