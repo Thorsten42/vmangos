@@ -124,6 +124,10 @@ namespace
     // checksum of the file each module was opened from (by lower-case name) and of the build that made each retired script object
     std::map<std::string, unsigned long long> g_buildOfModule;
     std::map<void const*, unsigned long long> g_buildOfRetired;
+    // the legacy scripts a module held when it went, by script id and the build that made them: an instance made by that build
+    // goes on running its code, and what it summons later needs the script of the same build
+    struct RetiredLegacyScript { Script* script; unsigned long long build; };
+    std::map<uint32, std::vector<RetiredLegacyScript>> g_retiredLegacy;
     // the module that owns a script id now (database-bound objects and legacy scripts); rebuilt after every load and unload
     std::unordered_map<uint32, std::string> g_idOwner;
     // every id a module ever held, a core script it replaced included: the scripts of these ids run beside instance data of
@@ -189,7 +193,10 @@ namespace
             ids.insert(legacy.id);
             g_unregistered.insert(legacy.script);
             if (build)
+            {
                 g_buildOfRetired[legacy.script] = build;
+                g_retiredLegacy[legacy.id].push_back({ legacy.script, build });
+            }
             if (legacy.id < m_scripts.size() && m_scripts[legacy.id] == legacy.script)
             {
                 // the one it replaced, unless that one went too
@@ -288,11 +295,49 @@ namespace
         return count;
     }
 
-    // the legacy script of a creature or object for a hook, none when the module hook is skipped there
+    // The script of the generation that made an instance's data: a creature made in a stale instance (a summon of a boss that runs
+    // there) must be of the class its boss's code expects, not of the generation that answers at the id now. The instance made
+    // by a retired build gets that build's script; one made by the core script a module stands over (made while the module
+    // was off) gets that core script. None when no such script is known: the creature then has no script, as before.
+    Script* GenerationScript(uint32 id, WorldObject const* where)
+    {
+        Map const* const map = where ? where->FindMap() : nullptr;
+        void const* const maker = map ? McmMapDataFind(map, kInstanceMaker) : nullptr;
+        if (!maker)
+            return nullptr;
+        auto const retired = g_buildOfRetired.find(maker);
+        if (retired != g_buildOfRetired.end())
+        {
+            auto const scripts = g_retiredLegacy.find(id);
+            if (scripts != g_retiredLegacy.end())
+                for (RetiredLegacyScript const& entry : scripts->second)
+                    if (entry.build == retired->second)
+                        return entry.script;
+            return nullptr;
+        }
+        // an instance of the core's own making (the module was off): the core's script of that id, i.e. the replaced
+        // script that no module made -- not the one an earlier module generation had put in front of it
+        std::set<Script const*> moduleMade;
+        for (auto const& module : g_moduleRecords)
+            for (ModuleLegacyScript const& legacy : module.second.legacy)
+                moduleMade.insert(legacy.script);
+        for (auto const& scripts : g_retiredLegacy)
+            for (RetiredLegacyScript const& entry : scripts.second)
+                moduleMade.insert(entry.script);
+        for (auto const& module : g_moduleRecords)
+            for (ModuleLegacyScript const& legacy : module.second.legacy)
+                if (legacy.id == id && legacy.previous && !moduleMade.count(legacy.previous) && !g_unregistered.count(legacy.previous))
+                    return legacy.previous;
+        return nullptr;
+    }
+
+    // the legacy script of a creature or object for a hook: the one of the generation that made the instance where the module
+    // hook is skipped
     Script* ScriptFor(uint32 id, WorldObject const* where)
     {
-        Script* const script = id < m_scripts.size() ? m_scripts[id] : nullptr;
-        return script && ModuleHookSkipped(id, where) ? nullptr : script;
+        if (ModuleHookSkipped(id, where))
+            return GenerationScript(id, where);
+        return id < m_scripts.size() ? m_scripts[id] : nullptr;
     }
 
     template<class TScript>
