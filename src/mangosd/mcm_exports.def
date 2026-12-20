@@ -662,6 +662,7 @@ EXPORTS
     ?AddGroup@ObjectMgr@@QEAAXPEAVGroup@@@Z
     ?AddGuardian@Unit@@QEAAXPEAVPet@@@Z
     ?AddGuild@GuildMgr@@QEAAXPEAVGuild@@@Z
+    ?AddHardcodedEvent@GameEventMgr@@QEAA_NPEAUWorldEvent@@AEBV?$vector@GV?$allocator@G@std@@@std@@@Z
     ?AddHatedBy@Unit@@QEAAXPEAVHostileReference@@@Z
     ?AddInstanceEnterTime@Player@@QEBAXI_J@Z
     ?AddInvite@Group@@QEAA_NPEAVPlayer@@@Z
@@ -1504,6 +1505,7 @@ EXPORTS
     ?Empty@GossipMenu@@QEBA_NXZ
     ?Empty@ObjectGuid@@2V1@B DATA
     ?EnableCheatOption@Player@@QEAAXW4PlayerCheatOptions@@@Z
+    ?EnableEvent@GameEventMgr@@QEAAXG_N0@Z
     ?EnableEvent@GameEventMgr@@QEAAXG_N@Z
     ?EnableMoveInLosEvent@Creature@@QEAAXXZ
     ?EndBattleGround@BattleGround@@UEAAXW4Team@@@Z
@@ -1887,6 +1889,7 @@ EXPORTS
     ?GetContactPoint@WorldObject@@QEBAXPEBV1@AEAM11M@Z
     ?GetContainer@Item@@QEBAPEAVBag@@XZ
     ?GetContentPatch@World@@QEBAEXZ
+    ?GetContentPhase@World@@QEBAIXZ
     ?GetContinentInstanceId@MapManager@@QEAAIIMMPEA_N@Z
     ?GetCooldownMap@SpellCaster@@QEBAAEBVCooldownContainer@@XZ
     ?GetCorpse@Map@@QEAAPEAVCorpse@@VObjectGuid@@@Z
@@ -2656,6 +2659,7 @@ EXPORTS
     ?GetSaveTimer@Player@@QEBAIXZ
     ?GetSavedVariable@ObjectMgr@@QEAAIIIPEA_N@Z
     ?GetScaleForDisplayId@Unit@@SAMI@Z
+    ?GetScriptData@WorldObject@@QEBAHI@Z
     ?GetScriptEscort@Creature@@QEBAAEBVObjectGuid@@XZ
     ?GetScriptEscortAssistRange@Creature@@QEBAMXZ
     ?GetScriptId@Creature@@QEBAIXZ
@@ -6790,6 +6794,7 @@ EXPORTS
     ?SetRun@npc_escortAI@@QEAAX_N@Z
     ?SetSaveTimer@Player@@QEAAXI@Z
     ?SetSavedVariable@ObjectMgr@@QEAAXII_N@Z
+    ?SetScriptData@WorldObject@@QEAAXIH@Z
     ?SetScriptEscort@Creature@@QEAAXAEBVObjectGuid@@@Z
     ?SetSecurity@WorldSession@@QEAAXW4AccountTypes@@@Z
     ?SetSecurityLevel@Channel@@QEAAXE@Z

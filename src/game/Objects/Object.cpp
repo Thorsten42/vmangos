@@ -20,6 +20,7 @@
  */
 
 #include "Mcm/McmExtensions.h"
+#include "Mcm/McmStore.h"
 #include "Object.h"
 #include "SharedDefines.h"
 #include "WorldPacket.h"
@@ -1514,6 +1515,30 @@ float WorldObject::GetVisibilityModifier() const
 void WorldObject::SetVisibilityModifier(float f)
 {
     m_visibilityModifier = f;
+}
+
+namespace
+{
+    struct CoreScriptData
+    {
+        int32 slots[WorldObject::SCRIPT_DATA_SLOTS]{};
+    };
+}
+
+int32 WorldObject::GetScriptData(uint32 index) const
+{
+    if (index >= SCRIPT_DATA_SLOTS)
+        return 0;
+    CoreScriptData const* data = static_cast<CoreScriptData const*>(McmObjectDataFind(this, "core.script_data"));
+    return data ? data->slots[index] : 0;
+}
+
+void WorldObject::SetScriptData(uint32 index, int32 value)
+{
+    if (index >= SCRIPT_DATA_SLOTS)
+        return;
+    CoreScriptData& data = McmObjectData<CoreScriptData>(this, "core.script_data");
+    data.slots[index] = value;
 }
 
 WorldObject::WorldObject()

@@ -95,6 +95,14 @@ enum WorldTimers
     WUPDATE_COUNT       = 6
 };
 
+enum ContentPhase
+{
+    CONTENT_PHASE_1 = 0,
+    CONTENT_PHASE_2 = 1,
+    CONTENT_PHASE_3 = 2,
+    CONTENT_PHASE_4 = 3,
+};
+
 // Configuration elements
 enum eConfigUInt32Values
 {
@@ -725,6 +733,7 @@ class World
         uint8 GetWowPatch() const { return m_wowPatch; }
         // The phase the database rows see: phases above the core's own list (a module's, McmRegisterPatchName) have no rows of their own, so they read as the last one.
         uint8 GetContentPatch() const { return m_wowPatch > MAX_CONTENT_PATCH ? uint8(MAX_CONTENT_PATCH) : m_wowPatch; }
+        uint32 GetContentPhase() const;
         void ResolveWowPatch();
         char const* GetPatchName() const;
 

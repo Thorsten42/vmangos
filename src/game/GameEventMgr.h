@@ -122,6 +122,7 @@ class GameEventMgr
         void StartEvent(uint16 event_id, bool overwrite = false, bool resume = false);
         void StopEvent(uint16 event_id, bool overwrite = false);
         void EnableEvent(uint16 event_id, bool enable);
+        void EnableEvent(uint16 event_id, bool enable, bool updateDB);
         bool IsEnabled(uint16 event_id);
         template<typename T>
         int16 GetGameEventId(uint32 guid_or_poolid);
@@ -129,6 +130,7 @@ class GameEventMgr
         GameEventCreatureData const* GetCreatureUpdateDataForActiveEvent(uint32 lowguid) const;
         HardcodedEventList mGameEventHardcodedList;
         void LoadHardcodedEvents(HardcodedEventList& eventList);
+        bool AddHardcodedEvent(WorldEvent* event, std::vector<uint16> const& alsoDriven = {});
     private:
         bool m_IsSilithusEventCompleted;
         void ApplyNewEvent(uint16 event_id, bool resume);

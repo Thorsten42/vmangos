@@ -121,6 +121,11 @@ World& GetSWorld()
     return sWorld;
 }
 
+namespace
+{
+    uint32 s_contentPhase = CONTENT_PHASE_4;
+}
+
 // World constructor
 World::World():
     m_playerLimit(0),
@@ -495,6 +500,7 @@ void World::LoadConfigSettings(bool reload)
     // a value above the core's list stays until the modules have registered their phase names (ResolveWowPatch)
     int const wowPatch = sConfig.GetIntDefault("WowPatch", WOW_PATCH_102);
     m_wowPatch = uint8(wowPatch < 0 ? 0 : (wowPatch > 255 ? 255 : wowPatch));
+    s_contentPhase = uint32(sConfig.GetIntDefault("Progression.ContentPhase", CONTENT_PHASE_4));
 
     // Read the player limit and the Message of the day from the config file
     SetPlayerLimit(sConfig.GetIntDefault("PlayerLimit", DEFAULT_PLAYER_LIMIT), true);
@@ -1293,6 +1299,11 @@ void CharactersDatabaseWorkerThread()
         }
     }
     CharacterDatabase.ThreadEnd();
+}
+
+uint32 World::GetContentPhase() const
+{
+    return s_contentPhase;
 }
 
 void World::ResolveWowPatch()
