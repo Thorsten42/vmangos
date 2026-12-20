@@ -251,5 +251,84 @@ class InstallerLook(unittest.TestCase):
         self.assertRegex(bat, r"%\*")
 
 
+class DataFolderTest(unittest.TestCase):
+    """data_dir lives inside the server folder by default; data_source is copied or linked and is never deleted through a link."""
+
+    def test_default_data_dir_is_inside_the_server_dir(self):
+        self.assertIn('Join-Path $serverDir "data"', read("Install-Testlab.ps1"))
+        self.assertIn('os.path.join(server_dir, "data")', read("setup-testlab.sh"))
+        example = read("testlab.config.example.json")
+        self.assertIn('"data_source_mode": "copy"', example)
+        self.assertRegex(read("README.md"), r"`data_dir`.*<server_dir>/data")
+
+    def test_both_installers_know_data_source(self):
+        for name in ("Install-Testlab.ps1", "setup-testlab.sh"):
+            text = read(name)
+            for needle in ("data_source", "data_source_mode", "Data source:"):
+                self.assertIn(needle, text, name)
+
+    def test_no_recursive_delete_reaches_the_data_folders(self):
+        for name in ("Install-Testlab.ps1", "setup-testlab.sh"):
+            for number, line in enumerate(read(name).splitlines(), 1):
+                low = line.lower()
+                removes = ("remove-item" in low and "-recurse" in low) or re.search(r"\brm\s+(-[a-z]*r|--recursive)", low) or "rmtree" in low
+                if removes:
+                    self.assertNotRegex(low, r"datadir|data_dir|data_source|datasource|cfg_data", "%s:%d deletes recursively near the data folders: %s" % (name, number, line.strip()))
+
+    def _function_text(self, name, start):
+        text = read(name)
+        match = re.search(start + r".*?\n\}\n", text, re.S)
+        self.assertIsNotNone(match, start)
+        return match.group(0)
+
+    def test_powershell_remove_link_only_keeps_the_target(self):
+        import shutil
+        import subprocess
+        import tempfile
+        if os.name != "nt" or not shutil.which("powershell"):
+            self.skipTest("Windows PowerShell only")
+        func = self._function_text("Install-Testlab.ps1", r"function Remove-LinkOnly")
+        with tempfile.TemporaryDirectory() as tmp:
+            target = os.path.join(tmp, "source", "dbc")
+            os.makedirs(target)
+            keep = os.path.join(target, "keep.dbc")
+            with open(keep, "w") as fh:
+                fh.write("x")
+            link = os.path.join(tmp, "data")
+            real = os.path.join(tmp, "realdir")
+            os.makedirs(real)
+            script = func + "\nNew-Item -ItemType Junction -Path '%s' -Target '%s' | Out-Null\nRemove-LinkOnly -Path '%s'\n" % (link, os.path.join(tmp, "source"), link)
+            script += "try { Remove-LinkOnly -Path '%s'; 'REAL_REMOVED' } catch { 'REAL_REFUSED' }\n" % real
+            out = subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", script], capture_output=True, text=True)
+            self.assertIn("REAL_REFUSED", out.stdout, out.stderr)
+            self.assertFalse(os.path.exists(link), "the junction itself is removed")
+            self.assertTrue(os.path.exists(keep), "the target file survived the removal of the link")
+            self.assertTrue(os.path.isdir(real), "a real folder is refused, not removed")
+
+    def test_shell_remove_link_only_keeps_the_target(self):
+        import shutil
+        import subprocess
+        import tempfile
+        bash = shutil.which("bash")
+        if not bash:
+            self.skipTest("bash needed")
+        func = self._function_text("setup-testlab.sh", r"remove_link_only\(\)")
+        with tempfile.TemporaryDirectory() as tmp:
+            source = os.path.join(tmp, "source")
+            os.makedirs(os.path.join(source, "dbc"))
+            keep = os.path.join(source, "dbc", "keep.dbc")
+            with open(keep, "w") as fh:
+                fh.write("x")
+            script = "set -u\ndie() { echo \"DIE:$*\"; exit 3; }\n" + func + "\n"
+            script += "cd \"%s\"\nln -s \"%s\" data || exit 9\n[ -L data ] || exit 9\nremove_link_only data\n[ ! -e data ] && echo LINK_GONE\n" % (tmp.replace("\\", "/"), source.replace("\\", "/"))
+            script += "mkdir realdir; (remove_link_only realdir) | grep -q DIE && echo REAL_REFUSED\n"
+            out = subprocess.run([bash, "-c", script], capture_output=True, text=True)
+            if out.returncode == 9:
+                self.skipTest("symlinks are not available here")
+            self.assertIn("LINK_GONE", out.stdout, out.stderr)
+            self.assertIn("REAL_REFUSED", out.stdout, out.stderr)
+            self.assertTrue(os.path.exists(keep), "the target file survived the removal of the link")
+
+
 if __name__ == "__main__":
     unittest.main()

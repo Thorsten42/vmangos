@@ -1499,6 +1499,9 @@ function Show-PreflightSummary {
     Write-Host ("DB repo dir:      " + $Context.DbRepoDir)
     Write-Host ("Build dir:        " + $Context.BuildDir)
     Write-Host ("Data dir:         " + $Context.DataDir)
+    if ($Context.DataSource -ne "") {
+        Write-Host ("Data source:      " + $Context.DataSource + " (" + $Context.DataSourceMode + ")")
+    }
     Write-Host ("Server dir:       " + $Context.ServerDir)
     if ($Context.ExtractEnabled) {
         Write-Host ("Client dir:       " + $Context.ClientDir)
@@ -1710,10 +1713,6 @@ function Invoke-Preflight {
     $clientDirRaw = [string](Get-JsonValue $config "client_dir" "")
     $clientDir = Resolve-ConfigPath -Path $clientDirRaw -Root $root
 
-    $dataDirRaw = [string](Get-JsonValue $config "data_dir" "")
-    if ([string]::IsNullOrWhiteSpace($dataDirRaw)) { throw "data_dir is required." }
-    $dataDir = Resolve-ConfigPath -Path $dataDirRaw -Root $root
-
     $buildDirRaw = [string](Get-JsonValue $config "build_dir" "")
     if ([string]::IsNullOrWhiteSpace($buildDirRaw)) { throw "build_dir is required." }
     $buildDir = Resolve-ConfigPath -Path $buildDirRaw -Root $root
@@ -1721,6 +1720,27 @@ function Invoke-Preflight {
     $serverDirRaw = [string](Get-JsonValue $config "server_dir" "")
     if ([string]::IsNullOrWhiteSpace($serverDirRaw)) { throw "server_dir is required." }
     $serverDir = Resolve-ConfigPath -Path $serverDirRaw -Root $root
+
+    # data_dir defaults to <server_dir>/data (inside the server folder, as in the original pipeline); a configured value still wins
+    $dataDirRaw = [string](Get-JsonValue $config "data_dir" "")
+    if ([string]::IsNullOrWhiteSpace($dataDirRaw)) {
+        $dataDir = [System.IO.Path]::GetFullPath((Join-Path $serverDir "data"))
+    } else {
+        $dataDir = Resolve-ConfigPath -Path $dataDirRaw -Root $root
+    }
+    # data_source: an existing complete data set (dbc/maps/vmaps/mmaps) that is copied into data_dir, or linked as data_dir (data_source_mode = link)
+    $dataSourceRaw = [string](Get-JsonValue $config "data_source" "")
+    $dataSource = Resolve-ConfigPath -Path $dataSourceRaw -Root $root
+    $dataSourceMode = ([string](Get-JsonValue $config "data_source_mode" "copy")).Trim().ToLowerInvariant()
+    if ($dataSourceMode -ne "copy" -and $dataSourceMode -ne "link") {
+        throw ("data_source_mode must be 'copy' or 'link' (got '{0}')." -f $dataSourceMode)
+    }
+    if ($dataSource -ne "") {
+        $srcCmp = $dataSource.TrimEnd('\', '/'); $dstCmp = $dataDir.TrimEnd('\', '/')
+        if ($srcCmp -ieq $dstCmp -or $srcCmp.StartsWith($dstCmp + "\", [System.StringComparison]::OrdinalIgnoreCase) -or $dstCmp.StartsWith($srcCmp + "\", [System.StringComparison]::OrdinalIgnoreCase)) {
+            throw ("data_source and data_dir must be different folders, neither inside the other: {0} / {1}" -f $dataSource, $dataDir)
+        }
+    }
 
     $dbCfg = Get-JsonValue $config "database" $null
     $dbHost = [string](Get-JsonValue $dbCfg "host" "")
@@ -1851,6 +1871,8 @@ function Invoke-Preflight {
         DbRepoRef             = $dbRepoRef
         ClientDir             = $clientDir
         DataDir               = $dataDir
+        DataSource            = $dataSource
+        DataSourceMode        = $dataSourceMode
         BuildDir              = $buildDir
         ServerDir             = $serverDir
         Selection             = $selection
@@ -1976,7 +1998,13 @@ function Invoke-Preflight {
         }
     }
 
-    if ($extractEnabled) {
+    if ($dataSource -ne "") {
+        $issues = @(Get-DataSourceIssues -DataSource $dataSource)
+        if ($issues.Count -gt 0) {
+            throw ("data_source check failed: " + ($issues -join "; "))
+        }
+        Write-Host ("data_source {0} is used as the data set ({1}); client_dir/Data check skipped." -f $dataSource, $dataSourceMode)
+    } elseif ($extractEnabled) {
         if ($ctx.NoExtract) {
             Write-Host "Client-data extraction will be skipped (-NoExtract); client_dir/Data check skipped."
         } else {
@@ -2258,8 +2286,106 @@ function Invoke-Build {
     Write-Ok ("Module DLLs present: {0} of {0} selected." -f @($Context.SelectedModules).Count)
 }
 
+function Get-DataSourceIssues {
+    param([string]$DataSource)
+    $issues = New-Object System.Collections.ArrayList
+    if (-not (Test-Path -LiteralPath $DataSource -PathType Container)) {
+        [void]$issues.Add("data_source not found: $DataSource")
+        return $issues.ToArray()
+    }
+    foreach ($name in @("dbc", "maps", "vmaps", "mmaps")) {
+        if (-not (Test-Path -LiteralPath (Join-Path $DataSource $name) -PathType Container)) {
+            [void]$issues.Add("missing $name under data_source $DataSource")
+        }
+    }
+    return $issues.ToArray()
+}
+
+function Test-DataLayoutCounts {
+    param([string]$Path)
+    return ((Get-FileCount -Path (Join-Path $Path "dbc")) -eq 158 -and (Get-FileCount -Path (Join-Path $Path "maps")) -eq 2805 -and
+            (Get-FileCount -Path (Join-Path $Path "vmaps")) -eq 6940 -and (Get-FileCount -Path (Join-Path $Path "mmaps")) -eq 2029)
+}
+
+# Removes ONLY the link (junction) itself: Directory.Delete(path, $false) on a reparse point never follows it, so nothing of the target is deleted.
+# Refuses a path that is not a link. Every removal of data_dir goes through here; the installer has no recursive delete of data_dir or data_source.
+function Remove-LinkOnly {
+    param([string]$Path)
+    $item = Get-Item -LiteralPath $Path -Force -ErrorAction Stop
+    if (($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -eq 0) {
+        throw ("Refusing to remove {0}: it is not a link (junction/symlink)." -f $Path)
+    }
+    [System.IO.Directory]::Delete($item.FullName, $false)
+}
+
+function Test-IsLink {
+    param([string]$Path)
+    if (-not (Test-Path -LiteralPath $Path)) { return $false }
+    $item = Get-Item -LiteralPath $Path -Force
+    return (($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0)
+}
+
+function Install-DataFromSource {
+    param($Context)
+    $src = $Context.DataSource
+    $dst = $Context.DataDir
+    Write-Sub ("data_source: {0} (mode {1}) -> data_dir {2}" -f $src, $Context.DataSourceMode, $dst)
+    if (-not (Test-DataLayoutCounts -Path $src)) {
+        throw ("data_source is not a complete data set (expected dbc=158 maps=2805 vmaps=6940 mmaps=2029): {0}" -f $src)
+    }
+    if ((Test-Path -LiteralPath $dst) -and (Test-DataLayoutCounts -Path $dst)) {
+        Write-Ok "data_dir already has the expected counts (dbc=158 maps=2805 vmaps=6940 mmaps=2029); nothing to copy or link."
+        return
+    }
+    if ($Context.DataSourceMode -eq "link") {
+        if (Test-Path -LiteralPath $dst) {
+            if (Test-IsLink -Path $dst) {
+                Remove-LinkOnly -Path $dst
+            } else {
+                $children = @(Get-ChildItem -LiteralPath $dst -Force -ErrorAction SilentlyContinue)
+                if ($children.Count -gt 0) {
+                    throw ("data_dir {0} exists with files and is not a link; refusing to replace it by a link to data_source (move it away first)." -f $dst)
+                }
+                [System.IO.Directory]::Delete($dst, $false)
+            }
+        }
+        $parent = Split-Path -Parent $dst
+        if (-not (Test-Path -LiteralPath $parent -PathType Container)) { New-Item -ItemType Directory -Force -Path $parent | Out-Null }
+        New-Item -ItemType Junction -Path $dst -Target $src | Out-Null
+        Write-Ok ("data_dir is a junction to {0} (the source is used in place; the 5875 layout folder is added inside it)." -f $src)
+        return
+    }
+    # copy: never copy through a link left by an earlier link run (that would write into data_source)
+    if (Test-IsLink -Path $dst) { Remove-LinkOnly -Path $dst }
+    New-Item -ItemType Directory -Force -Path $dst | Out-Null
+    $top = @(Get-ChildItem -LiteralPath $src -Force | Where-Object { ($_.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -eq 0 })
+    $n = 0
+    foreach ($entry in $top) {
+        $n++
+        if ($entry.PSIsContainer) {
+            Write-Sub ("copying {0} ({1}/{2}) ..." -f $entry.Name, $n, $top.Count)
+            $null = & robocopy $entry.FullName (Join-Path $dst $entry.Name) /E /XJ /NFL /NDL /NJH /NJS /NP /R:1 /W:1
+            if ($LASTEXITCODE -ge 8) { throw ("robocopy of {0} failed (exit {1})." -f $entry.Name, $LASTEXITCODE) }
+        } else {
+            Copy-Item -LiteralPath $entry.FullName -Destination (Join-Path $dst $entry.Name) -Force
+        }
+    }
+    $global:LASTEXITCODE = 0
+    if (-not (Test-DataLayoutCounts -Path $dst)) {
+        throw ("The copy in {0} does not have the expected counts (dbc=158 maps=2805 vmaps=6940 mmaps=2029)." -f $dst)
+    }
+    Write-Ok ("Copied the data set into {0}." -f $dst)
+}
+
 function Invoke-Extraction {
     param($Context)
+    if ($Context.DataSource -ne "") {
+        Write-PipelineHeader -StepName "08a: Client Data Extraction"
+        Write-Sub "extraction is not run: a data_source is configured"
+        Install-DataFromSource -Context $Context
+        Complete-DataLayout -Context $Context
+        return
+    }
     if (-not $Context.ExtractEnabled) {
         Write-StepSkipped -StepName "08a: Client Data Extraction" -Reason "extract.enabled=false, the existing data layout is verified"
         return
