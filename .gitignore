@@ -122,3 +122,7 @@ Progression.h
 # Modules are part of this repository (see modules/README.md and modules/ORIGINS.md):
 # both the module system and every content/rows module under modules/ are tracked.
 /modules/TortoiseBots/
+
+# Python bytecode
+__pycache__/
+*.pyc
