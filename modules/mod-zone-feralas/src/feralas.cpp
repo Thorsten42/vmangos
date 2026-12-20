@@ -17,7 +17,8 @@
 /* ScriptData
 SDName: Feralas
 SD%Complete: 100
-SDComment: Quest support: 3520. Special vendor Gregan Brewspewer
+SDComment: Quest support: 2845 (Shay Leafrunner), 2969 (Kindal Moonweaver, the Captured Sprite Darters), 3520 (Screecher Spirit).
+Special vendor Gregan Brewspewer (3909). The Maul arena bosses Mushgog, The Razza and Skarr the Unbreakable
 SDCategory: Feralas
 EndScriptData */
 
@@ -101,12 +102,10 @@ struct npc_shay_leafrunnerAI : public FollowerAI
 
     uint32 m_uiWanderTimer;
     uint32 m_uiDespawnTimer;
-    bool m_bIsRecalled;
     bool m_bIsComplete;
 
     void Reset() override
     {
-        m_bIsRecalled = false;
         m_bIsComplete = false;
     }
 
@@ -142,26 +141,6 @@ struct npc_shay_leafrunnerAI : public FollowerAI
             pWho->GetContactPoint(m_creature, fX, fY, fZ, INTERACTION_DISTANCE);
             m_creature->GetMotionMaster()->MovePoint(0, fX, fY, fZ);
         }
-        else if (m_bIsRecalled && pWho->GetTypeId() == TYPEID_PLAYER && pWho->IsWithinDistInMap(pWho, INTERACTION_DISTANCE))
-        {
-            if(HasFollowState(STATE_FOLLOW_INPROGRESS) || HasFollowState(STATE_FOLLOW_PAUSED))
-                m_uiWanderTimer = 60000;
-
-            m_bIsRecalled = false;
-
-            switch (urand(0, 2))
-            {
-                case 0:
-                    DoScriptText(SAY_WANDER_DONE_1, m_creature);
-                    break;
-                case 1:
-                    DoScriptText(SAY_WANDER_DONE_2, m_creature);
-                    break;
-                case 2:
-                    DoScriptText(SAY_WANDER_DONE_3, m_creature);
-                    break;
-            }
-        }
     }
     void JustDied(Unit* killer) override
     {
@@ -177,11 +156,30 @@ struct npc_shay_leafrunnerAI : public FollowerAI
         m_uiDespawnTimer = 910000;
     }
 
+    // the bell: only while she escorts (before the accept and after Rockbiter it does nothing)
     void ResumeFollowing()
     {
-        m_bIsRecalled = true;
+        if (!HasFollowState(STATE_FOLLOW_INPROGRESS) || m_bIsComplete)
+            return;
+
         m_creature->SetWalk(false);
         SetFollowPaused(false);
+
+        // her line and the next wander 60 s off come with the bell itself
+        m_uiWanderTimer = 60000;
+
+        switch (urand(0, 2))
+        {
+            case 0:
+                DoScriptText(SAY_WANDER_DONE_1, m_creature);
+                break;
+            case 1:
+                DoScriptText(SAY_WANDER_DONE_2, m_creature);
+                break;
+            case 2:
+                DoScriptText(SAY_WANDER_DONE_3, m_creature);
+                break;
+        }
     }
 
     void UpdateFollowerAI(const uint32 uiDiff) override
@@ -280,7 +278,6 @@ enum
     SPELL_ROOTS          =   12747,
     SPELL_THORN_VOLLEY   =   21748,
     SPELL_ENRAGE         =   8599,
-    SPELL_INVOCATION     =   26446,
 };
 
 /******************/
@@ -370,10 +367,11 @@ struct MushgogAI : public ScriptedAI
         else
         	m_uiThornVolley_Timer -= uiDiff;
 
+        // asked again every update until the cast is taken
         if (m_creature->GetHealthPercent() < 20.0f && !m_bEnrage)
         {
-            m_creature->CastSpell(m_creature, SPELL_ENRAGE, false);
-            m_bEnrage = true;
+            if (DoCastSpellIfCan(m_creature, SPELL_ENRAGE) == CAST_OK)
+                m_bEnrage = true;
         }
 
         /** Invoque player in front of him */
@@ -492,7 +490,7 @@ enum
 {
     SPELL_CLEAVE        =   15496,
     SPELL_MORTAL_STRIKE =   15708,
-    SPELL_KNOCKDOWN     =   16033,
+    SPELL_KNOCKDOWN     =   11428,
 };
 
 /******************/
@@ -524,10 +522,10 @@ struct SkarrTheUnbreakableAI : public ScriptedAI
         {
             std::list<Creature*> m_AggroList;
             GetCreatureListWithEntryInGrid(m_AggroList, m_creature, 14395, 1800.0f);
-        for (const auto& it : m_AggroList)
-        {
-            if (it->IsAlive())
-                it->MonsterYell("Looks like Skarr has found his next challenger! Wouldn't want to be in that poor fool's shoes!");
+            for (const auto& it : m_AggroList)
+            {
+                if (it->IsAlive())
+                    it->MonsterYell("Looks like Skarr has found his next challenger! Wouldn't want to be in that poor fool's shoes!");
             }
             m_bAggro = true;
         }
@@ -821,8 +819,9 @@ struct npc_captured_sprite_darterAI : public ScriptedAI
                         {
                             if (auto pKindalAI = static_cast<npc_kindal_moonweaverAI*>(pKindal->AI()))
                                 pKindalAI->SpriteSaved();
-                            m_creature->ForcedDespawn();
                         }
+                        // gone at its end point, found Kindal or not
+                        m_creature->ForcedDespawn();
                         break;
                     }
                 }
@@ -879,6 +878,8 @@ void npc_kindal_moonweaverAI::BeginEvent()
 
 void npc_kindal_moonweaverAI::SpriteSaved()
 {
+    if (!m_eventStarted) return;
+
     ++m_uiSavedSpriteDarter;
 
     if (m_uiSavedSpriteDarter >= REQUEST_SAVED_SPRITE_DARTER)
@@ -943,6 +944,10 @@ bool QuestAccept_npc_kindal_moonweaver(Player* pPlayer, Creature* pCreature, Que
     {
         if (auto pKindalAI = dynamic_cast<npc_kindal_moonweaverAI*>(pCreature->AI()))
         {
+            // StartFollow refuses in combat and while she follows already: then nothing of the escort either
+            if (pCreature->GetVictim() || pKindalAI->HasFollowState(STATE_FOLLOW_INPROGRESS))
+                return true;
+
             pCreature->SetStandState(UNIT_STAND_STATE_STAND);
             pCreature->SetFacingToObject(pPlayer);
             pCreature->RemoveFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_IMMUNE_TO_NPC);

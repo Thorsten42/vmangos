@@ -231,7 +231,8 @@ struct instance_sunken_temple : public ScriptedInstance
                 break;
             case NPC_ATALARION:
                 m_uiAtalarionGUID = pCreature->GetGUID();
-                if (m_auiEncounter[0] != SPECIAL)
+                // Hidden until the encounter is DONE, after a reload too
+                if (m_auiEncounter[0] != DONE)
                 {
                     pCreature->SetVisibility(VISIBILITY_OFF);
                     pCreature->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_NOT_SELECTABLE);
@@ -353,13 +354,18 @@ struct instance_sunken_temple : public ScriptedInstance
                                 break;
                         }
                     }
+                    // the sixth statue's nested SetData(DONE) already wrote and saved DONE; keep it
+                    if (m_auiEncounter[0] == DONE)
+                        break;
                 }
                 m_auiEncounter[0] = uiData;
                 break;
             case TYPE_PROTECTORS:
-                m_auiEncounter[1] = uiData;
                 if (uiData == DONE)
                 {
+                    // Each protector's death row sends DONE; the slot is DONE (and saved) only when all six are dead.
+                    // Storing it at the first death would save DONE before this check, and a reload after one kill
+                    // would spawn Jammal'an's barrier open (OnObjectCreate).
                     bool bAllDead = true;
                     for (uint64 guid : m_luiProtectorGUIDs)
                     {
@@ -373,17 +379,29 @@ struct instance_sunken_temple : public ScriptedInstance
                         }
                     }
 
-                    if (bAllDead)
+                    if (!bAllDead)
                     {
-                        if (GameObject* pGob = instance->GetGameObject(m_uiJammalanBarrierGUID))
-                            if (pGob->GetGoState() != GO_STATE_ACTIVE) // Fermée
-                                DoUseDoorOrButton(m_uiJammalanBarrierGUID);
-
-                        // Intro yell
-                        if (Creature* pJam = instance->GetCreature(m_uiJammalanGUID))
-                            DoScriptText(SAY_JAMMALAN_INTRO, pJam);
+                        // Some protector still lives: the fight is under way. Nothing is saved (return skips the
+                        // DONE save below) and a DONE already held is not downgraded. IN_PROGRESS is not kept by
+                        // Load (it reads back as NOT_STARTED); the kills are not counted, they are found again from
+                        // the live creatures at the next death.
+                        if (m_auiEncounter[1] != DONE)
+                            m_auiEncounter[1] = IN_PROGRESS;
+                        return;
                     }
+
+                    m_auiEncounter[1] = DONE;
+
+                    if (GameObject* pGob = instance->GetGameObject(m_uiJammalanBarrierGUID))
+                        if (pGob->GetGoState() != GO_STATE_ACTIVE) // Fermée
+                            DoUseDoorOrButton(m_uiJammalanBarrierGUID);
+
+                    // Intro yell
+                    if (Creature* pJam = instance->GetCreature(m_uiJammalanGUID))
+                        DoScriptText(SAY_JAMMALAN_INTRO, pJam);
                 }
+                else
+                    m_auiEncounter[1] = uiData;
                 break;
             case TYPE_JAMMALAN:
                 m_auiEncounter[2] = uiData;
@@ -493,7 +511,7 @@ struct instance_sunken_temple : public ScriptedInstance
         {
             OUT_SAVE_INST_DATA;
 
-            // trt B221: token k = type k (positions 0-5 hold types 4-9); the flame counter (10) is not saved.
+            // token k = type k (positions 0-5 hold types 4-9); the flame counter (10) is not saved.
             strInstData = GenSaveDataByType({
                 { TYPE_ATALARION, m_auiEncounter[0] }, { TYPE_PROTECTORS, m_auiEncounter[1] },
                 { TYPE_JAMMALAN, m_auiEncounter[2] }, { TYPE_MALFURION, m_auiEncounter[3] },
@@ -601,7 +619,7 @@ struct instance_sunken_temple : public ScriptedInstance
 
         OUT_LOAD_INST_DATA(chrIn);
 
-        // trt B221: a marked string is read by type; an unmarked one is the legacy layout, by position.
+        // a marked string is read by type; an unmarked one is the legacy layout, by position.
         std::vector<uint32> t;
         std::vector<uint64> tail;
         if (LoadSaveDataByType(chrIn, t, tail))

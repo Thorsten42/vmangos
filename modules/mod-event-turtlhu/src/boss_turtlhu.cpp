@@ -135,7 +135,8 @@ struct boss_concaviusAI : public ScriptedAI
             m_creature->PMonsterYell("Bask in the power of the infinite void!");
             m_creature->InterruptNonMeleeSpells(false);
             DoCast(m_creature, SPELL_SHADOWFORM);
-            DoCast(m_creature, SPELL_PERIODIC_SHADOW_STORM);
+            // Triggered: Shadowform is the current spell until the next spell update, so an untriggered cast here is skipped.
+            DoCast(m_creature, SPELL_PERIODIC_SHADOW_STORM, true);
             in_shadow_form = true;
         }
 
@@ -290,7 +291,8 @@ struct concavius_summonerAI : public ScriptedAI
 
     void UpdateAI(const uint32 diff)
     {
-        if (!m_creature->IsInCombat())
+        // Dark Channeling only when it is not on: a new cast replaces the running channel.
+        if (!m_creature->IsInCombat() && !m_creature->HasAura(21157))
         {
             m_creature->CastSpell((Unit*)nullptr, 21157, true);
         }

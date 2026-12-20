@@ -25,14 +25,22 @@ EndScriptData */
 #include "gnomeregan.h"
 #include <cstring>
 #include <sstream>
+#include <algorithm>
+#include <string>
+#include <vector>
 namespace mod_gnomeregan
 {
 
 instance_gnomeregan::instance_gnomeregan(Map* pMap) : ScriptedInstance(pMap),
     m_uiBlastmasterShortfuseGUID(0),
+    m_uiAlarmABomb2600GUID(0),
     m_uiCaveInNorthGUID(0),
     m_uiCaveInSouthGUID(0),
-    m_uiDoorFinalChamberGUID(0)
+    m_uiDoorFinalChamberGUID(0),
+    m_sCaveInNorthPosition{0.0f, 0.0f, 0.0f},
+    m_sCaveInSouthPosition{0.0f, 0.0f, 0.0f},
+    m_bCaveInNorthSeen(false),
+    m_bCaveInSouthSeen(false)
 {
     Initialize();
 }
@@ -61,20 +69,25 @@ void instance_gnomeregan::OnObjectCreate(GameObject* pGo)
 {
     switch (pGo->GetEntry())
     {
-        case GO_RED_ROCKET:
-            m_lRedRocketGUIDs.push_back(pGo->GetGUID());
-            break;
         case GO_CAVE_IN_NORTH:
             m_uiCaveInNorthGUID = pGo->GetGUID();
+            m_sCaveInNorthPosition = {pGo->GetPositionX(), pGo->GetPositionY(), pGo->GetPositionZ()};
+            m_bCaveInNorthSeen = true;
             break;
         case GO_CAVE_IN_SOUTH:
             m_uiCaveInSouthGUID = pGo->GetGUID();
+            m_sCaveInSouthPosition = {pGo->GetPositionX(), pGo->GetPositionY(), pGo->GetPositionZ()};
+            m_bCaveInSouthSeen = true;
             break;
         case GO_EXPLOSIVE_CHARGE:
-            m_lExplosiveCharges.push_back(pGo);
+            m_mExplosiveChargePositions[pGo->GetGUID()] = {pGo->GetPositionX(), pGo->GetPositionY(), pGo->GetPositionZ()};
             break;
         case GO_THE_FINAL_CHAMBER:
             m_uiDoorFinalChamberGUID = pGo->GetGUID();
+            // Load() ran before the grids: with Thermaplugg dead the door stands open, as his
+            // death left it (SetData DONE below), not in its template's closed state.
+            if (m_auiEncounter[TYPE_THERMAPLUGG] == DONE)
+                pGo->SetGoState(GO_STATE_ACTIVE);
             break;
 
         case GO_GNOME_FACE_1:
@@ -98,9 +111,41 @@ void instance_gnomeregan::OnObjectCreate(GameObject* pGo)
     }
 }
 
-static bool sortFromEastToWest(GameObject* pFirst, GameObject* pSecond)
+static float DistSq(float fX, float fY, float fZ, float fToX, float fToY, float fToZ)
 {
-    return pFirst && pSecond && pFirst->GetPositionY() < pSecond->GetPositionY();
+    float const dx = fX - fToX;
+    float const dy = fY - fToY;
+    float const dz = fZ - fToZ;
+    return dx * dx + dy * dy + dz * dz;
+}
+
+// The charges' order from the positions they were created at: from east to west (by y), each to the nearer
+// cave-in (3D), two a side. Run at every start of the event, so a cave-in seen only later still gets its
+// charges sorted the next time.
+void instance_gnomeregan::SortExplosiveCharges()
+{
+    if (m_mExplosiveChargePositions.empty() || !m_bCaveInSouthSeen || !m_bCaveInNorthSeen)
+        return;
+
+    std::vector<std::pair<uint64, sGoPosition>> vCharges(m_mExplosiveChargePositions.begin(), m_mExplosiveChargePositions.end());
+    std::stable_sort(vCharges.begin(), vCharges.end(), [](std::pair<uint64, sGoPosition> const& a, std::pair<uint64, sGoPosition> const& b)
+    {
+        return a.second.fY < b.second.fY;
+    });
+
+    memset(&m_auiExplosiveSortedGUIDs, 0, sizeof(m_auiExplosiveSortedGUIDs));
+    uint8 uiCounterSouth = 0;
+    uint8 uiCounterNorth = 0;
+    for (auto const& charge : vCharges)
+    {
+        sGoPosition const& p = charge.second;
+        bool const bSouth = DistSq(p.fX, p.fY, p.fZ, m_sCaveInSouthPosition.fX, m_sCaveInSouthPosition.fY, m_sCaveInSouthPosition.fZ)
+                          < DistSq(p.fX, p.fY, p.fZ, m_sCaveInNorthPosition.fX, m_sCaveInNorthPosition.fY, m_sCaveInNorthPosition.fZ);
+        if (bSouth && uiCounterSouth < MAX_EXPLOSIVES_PER_SIDE)
+            m_auiExplosiveSortedGUIDs[0][uiCounterSouth++] = charge.first;
+        else if (uiCounterNorth < MAX_EXPLOSIVES_PER_SIDE)
+            m_auiExplosiveSortedGUIDs[1][uiCounterNorth++] = charge.first;
+    }
 }
 
 void instance_gnomeregan::SetData(uint32 uiType, uint32 uiData)
@@ -110,46 +155,11 @@ void instance_gnomeregan::SetData(uint32 uiType, uint32 uiData)
         case TYPE_GRUBBIS:
             m_auiEncounter[TYPE_GRUBBIS] = uiData;
             if (uiData == IN_PROGRESS)
-            {
-                // Sort the explosive charges if needed
-                if (!m_lExplosiveCharges.empty())
-                {
-                    // Sort from east to west
-                    m_lExplosiveCharges.sort(sortFromEastToWest);
-
-                    // Sort to south and north
-                    uint8 uiCounterSouth = 0;
-                    uint8 uiCounterNorth = 0;
-                    GameObject* pCaveInSouth = instance->GetGameObject(m_uiCaveInSouthGUID);
-                    GameObject* pCaveInNorth = instance->GetGameObject(m_uiCaveInNorthGUID);
-                    if (pCaveInSouth && pCaveInNorth)
-                    {
-                        for (const auto& pGo : m_lExplosiveCharges)
-                        {
-                            if (pGo->GetDistanceOrder(pCaveInSouth, pCaveInNorth) && uiCounterSouth < MAX_EXPLOSIVES_PER_SIDE)
-                            {
-                                m_auiExplosiveSortedGUIDs[0][uiCounterSouth] = pGo->GetGUID();
-                                uiCounterSouth++;
-                            }
-                            else if (uiCounterNorth < MAX_EXPLOSIVES_PER_SIDE)
-                            {
-                                m_auiExplosiveSortedGUIDs[1][uiCounterNorth] = pGo->GetGUID();
-                                uiCounterNorth++;
-                            }
-                        }
-                        m_lExplosiveCharges.clear();
-                    }
-                }
-            }
+                SortExplosiveCharges();
             if (uiData == FAIL)
             {
                 // Despawn possible spawned explosive charges
                 SetData(TYPE_EXPLOSIVE_CHARGE, DATA_EXPLOSIVE_CHARGE_USE);
-            }
-            if (uiData == DONE)
-            {
-                for (const auto& guid : m_lRedRocketGUIDs)
-                    DoRespawnGameObject(guid, HOUR);
             }
             break;
         case TYPE_EXPLOSIVE_CHARGE:
@@ -194,7 +204,7 @@ void instance_gnomeregan::SetData(uint32 uiType, uint32 uiData)
                     if (pDoor->getLootState() == GO_ACTIVATED)
                         pDoor->ResetDoorOrButton();
 
-                    // Doesn't work here, because the flags are to be reseted on next tick in GO::Update
+                    // Kept: in an instance GO::Update's reset keeps GO_FLAG_LOCKED
                     pDoor->SetFlag(GAMEOBJECT_FLAGS, GO_FLAG_LOCKED);
                 }
 
@@ -248,6 +258,12 @@ void instance_gnomeregan::Load(const char* chrIn)
     for (uint32 & i : m_auiEncounter)
         if (i == IN_PROGRESS)
             i = NOT_STARTED;
+
+    // Save() returns strInstData: refill it, or a save before the next DONE write (the persistent state's,
+    // a crash unload's) would store an empty string over the loaded one.
+    std::ostringstream saveStream;
+    saveStream << m_auiEncounter[0] << " " << m_auiEncounter[1];
+    strInstData = saveStream.str();
 
     OUT_LOAD_INST_DATA_COMPLETE;
 }

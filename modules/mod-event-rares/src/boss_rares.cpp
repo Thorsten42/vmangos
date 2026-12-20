@@ -3,6 +3,13 @@
 namespace mod_event_rares
 {
 
+// The open world has no zone combat: SetInCombatWithZone only logs an error outside an instance.
+static void PullZoneIfInstance(Creature* creature)
+{
+    if (creature->GetMap()->IsDungeon())
+        creature->SetInCombatWithZone();
+}
+
 
 /* boss_taranaszz */
 
@@ -118,7 +125,7 @@ struct boss_tarangosAI : public ScriptedAI
 
     void Aggro(Unit* pWho) override
     {
-        m_creature->SetInCombatWithZone();
+        PullZoneIfInstance(m_creature);
 
         m_events.ScheduleEvent(EVENT_ICE_BREATH, Seconds(urand(15, 60)));
         m_events.ScheduleEvent(EVENT_REND, Seconds(urand(10, 45)));
@@ -177,7 +184,7 @@ struct boss_blademaster_kargronAI : public ScriptedAI
 
     void Aggro(Unit* pWho) override
     {
-        m_creature->SetInCombatWithZone();
+        PullZoneIfInstance(m_creature);
 
         m_events.ScheduleEvent(EVENT_THRASH, Seconds(urand(5, 30)));
     }
@@ -245,7 +252,7 @@ struct boss_mallon_the_moontouchedAI : public ScriptedAI
 
     void Aggro(Unit* pWho) override
     {
-        m_creature->SetInCombatWithZone();
+        PullZoneIfInstance(m_creature);
 
         m_events.ScheduleEvent(EVENT_MOONFIRE_AOE, Seconds(15));
         m_events.ScheduleEvent(EVENT_WRATH, Seconds(urand(5, 20)));
@@ -337,7 +344,7 @@ struct boss_grugthok_the_seerAI : public ScriptedAI
 
     void Aggro(Unit* pWho) override
     {
-        m_creature->SetInCombatWithZone();
+        PullZoneIfInstance(m_creature);
 
         m_events.ScheduleEvent(EVENT_LIGHTNING_BOLT, Seconds(urand(2, 10)));
         m_events.ScheduleEvent(EVENT_LIGHTNING_SHIELD, Seconds(urand(10, 30)));
@@ -404,7 +411,7 @@ struct boss_twilight_watcher_crendusAI : public ScriptedAI
 
     void Aggro(Unit* pWho) override
     {
-        m_creature->SetInCombatWithZone();
+        PullZoneIfInstance(m_creature);
 
         m_events.ScheduleEvent(EVENT_BIG_FIREBALL, Seconds(urand(20, 40)));
         m_events.ScheduleEvent(EVENT_IMMOLATE, Seconds(urand(5, 25)));
@@ -473,7 +480,7 @@ struct boss_the_wandering_knightAI : public ScriptedAI
 
     void Aggro(Unit* pWho) override
     {
-        m_creature->SetInCombatWithZone();
+        PullZoneIfInstance(m_creature);
 
         m_events.ScheduleEvent(EVENT_CLEAVE, Seconds(urand(10, 20)));
         m_events.ScheduleEvent(EVENT_SHIELD_BLOCK, Seconds(urand(5, 15)));
@@ -550,7 +557,7 @@ struct boss_crusader_larsariusAI : public ScriptedAI
 
     void Aggro(Unit* pWho) override
     {
-        m_creature->SetInCombatWithZone();
+        PullZoneIfInstance(m_creature);
         DoCast(m_creature, SPELL_DEVOTION_AURA, true);
 
         m_events.ScheduleEvent(EVENT_HOLY_STRIKE, Seconds(urand(8, 20)));
@@ -660,7 +667,7 @@ struct boss_kintozoAI : public ScriptedAI
 
     void Aggro(Unit* pWho) override
     {
-        m_creature->SetInCombatWithZone();
+        PullZoneIfInstance(m_creature);
 
         m_events.ScheduleEvent(EVENT_RAGE, Seconds(urand(20, 45)));
         m_events.ScheduleEvent(EVENT_SUNDER_ARMOR, Seconds(urand(10, 20)));
@@ -696,7 +703,7 @@ struct boss_kintozoAI : public ScriptedAI
                 }
                 case EVENT_SUNDER_ARMOR:
                 {
-                    if (DoCastSpellIfCan(m_creature->GetVictim(), SPELL_SUNDER_ARMOR) == CAST_OK)
+                    if (DoCastSpellIfCan(m_creature->GetVictim(), SPELL_SUNDER_ARMOR, CF_TRIGGERED) == CAST_OK)
                         m_events.Repeat(Seconds(20));
                     else
                         m_events.Repeat(100);
@@ -727,7 +734,7 @@ struct boss_zareth_terrorbladeAI : public ScriptedAI
 
     void Aggro(Unit* pWho) override
     {
-        m_creature->SetInCombatWithZone();
+        PullZoneIfInstance(m_creature);
 
         m_creature->AddAura(SPELL_FIRE_SHIELD);
         m_events.ScheduleEvent(EVENT_EVASION, Seconds(urand(20, 45)));
@@ -766,7 +773,7 @@ struct boss_zareth_terrorbladeAI : public ScriptedAI
                 }
                 case EVENT_SWEEPING_STRIKES:
                 {
-                    if (DoCastSpellIfCan(m_creature, SPELL_SWEEPING_STRIKES, CF_FORCE_CAST) == CAST_OK)
+                    if (DoCastSpellIfCan(m_creature, SPELL_SWEEPING_STRIKES, CF_TRIGGERED | CF_FORCE_CAST) == CAST_OK)
                         m_events.Repeat(Seconds(45));
                     else
                         m_events.Repeat(100);
@@ -810,7 +817,7 @@ struct boss_jalakarAI : public ScriptedAI
 
     void Aggro(Unit* pWho) override
     {
-        m_creature->SetInCombatWithZone();
+        PullZoneIfInstance(m_creature);
 
         m_events.ScheduleEvent(EVENT_THUNDER_CLAP, Seconds(urand(5, 15)));
         m_events.ScheduleEvent(EVENT_KNOCKBACK, Seconds(urand(10, 20)));
@@ -838,7 +845,7 @@ struct boss_jalakarAI : public ScriptedAI
             {
                 case EVENT_THUNDER_CLAP:
                 {
-                    if (DoCastSpellIfCan(m_creature, SPELL_THUNDER_CLAP) == CAST_OK)
+                    if (DoCastSpellIfCan(m_creature, SPELL_THUNDER_CLAP, CF_TRIGGERED) == CAST_OK)
                         m_events.Repeat(Seconds(15));
                     else
                         m_events.Repeat(100);
@@ -856,7 +863,7 @@ struct boss_jalakarAI : public ScriptedAI
                 }
                 case EVENT_DEM_SHOUT:
                 {
-                    if (DoCastSpellIfCan(m_creature->GetVictim(), SPELL_DEM_SHOUT) == CAST_OK)
+                    if (DoCastSpellIfCan(m_creature->GetVictim(), SPELL_DEM_SHOUT, CF_TRIGGERED) == CAST_OK)
                         m_events.Repeat(Seconds(35));
                     else
                         m_events.Repeat(100);
@@ -888,7 +895,7 @@ struct boss_explorer_ashbeardAI : public ScriptedAI
 
     void Aggro(Unit* pWho) override
     {
-        m_creature->SetInCombatWithZone();
+        PullZoneIfInstance(m_creature);
 
         m_events.ScheduleEvent(EVENT_DEM_SHOUT, Seconds(urand(15, 35)));
     }
@@ -914,7 +921,7 @@ struct boss_explorer_ashbeardAI : public ScriptedAI
             {
                 case EVENT_DEM_SHOUT:
                 {
-                    if (DoCastSpellIfCan(m_creature->GetVictim(), SPELL_DEM_SHOUT) == CAST_OK)
+                    if (DoCastSpellIfCan(m_creature->GetVictim(), SPELL_DEM_SHOUT, CF_TRIGGERED) == CAST_OK)
                         m_events.Repeat(Seconds(35));
                     else
                         m_events.Repeat(100);

@@ -52,6 +52,13 @@ void npc_hivezora_abomination::OnCombatStop()
         return;
     }
 
+    // A killed abomination stops combat on its way to death, with its health already 0: it stays as a corpse
+    if (m_creature->GetHealth() == 0)
+    {
+        ScriptedAI::OnCombatStop();
+        return;
+    }
+
     m_combatStopping = true;
     ScriptedAI::OnCombatStop();
     m_creature->DisappearAndDie();
@@ -128,16 +135,12 @@ void npc_hivezora_abomination::UpdateAI(const uint32 delta)
 
 void npc_hivezora_abomination::BecomeAttackable() const
 {
-    m_creature->RemoveFlag(UNIT_NPC_FLAGS, UNIT_FLAG_IMMUNE);
-    m_creature->RemoveFlag(UNIT_NPC_FLAGS, UNIT_FLAG_SPAWNING);
     m_creature->RemoveFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_IMMUNE);
     m_creature->RemoveFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_SPAWNING);
 }
 
 void npc_hivezora_abomination::BecomeImmune() const
 {
-    m_creature->SetFlag(UNIT_NPC_FLAGS, UNIT_FLAG_IMMUNE);
-    m_creature->SetFlag(UNIT_NPC_FLAGS, UNIT_FLAG_SPAWNING);
     m_creature->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_IMMUNE);
     m_creature->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_SPAWNING);
 }

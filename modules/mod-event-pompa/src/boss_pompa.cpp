@@ -19,7 +19,7 @@ enum
     // Causes an explosion of divine light, inflicting (7.1% of Spell power) Holy damage
     SPELL_HOLY_NOVA = 23858,
 
-    // Cleave - Attacks a number of melee range players around him with a cleaving strike that deals 1000-2000 damage to each. Since a 'blind spot' has not been found, Cleave might be capped to a certain number of players affected.
+    // Cleave - Cast on the victim 3 s into the fight, then 6-12 s after each cast.
     SPELL_CLEAVE = 16044,
 
     // Thunderclap - A point blank area of effect spell, hardly dealing any damage, but slowing movement speed. Some have reported 200 damage, some say it doesn't deal damage at all. Doesn't seem to affect attacking speed either.
@@ -43,11 +43,9 @@ struct boss_avatar_of_pompaAI : public ScriptedAI
     uint32 Cleave_Timer;
     uint32 ThunderClap_Timer;
     uint32 HolySmite_Timer;
-    bool first_aggro;
 
     void Reset() override
     {
-        first_aggro = true;
         HolyNova_Timer = urand(8000, 12000);
         Cleave_Timer = 3000;
         ThunderClap_Timer = urand(4000, 8000);
@@ -56,17 +54,12 @@ struct boss_avatar_of_pompaAI : public ScriptedAI
 
     void Aggro(Unit *who) override
     {
-        if (first_aggro)
-        {
-            first_aggro = false;
-        }
-
         m_creature->PMonsterYell("Who dares challenge the powerful Pompa!?");
     }
 
-    /* Avatar of Pompa abilities to heal himself ( 75K heal ) when he kills an enemy:
-        Should only be triggered on enemy above lvl 50.
-        (To prevent exploit by summoning low lvl player and make them die via the shadow bolt volley to heal Kazzak).
+    /* Avatar of Pompa heals himself with Capture Soul (70000 health) when he kills:
+        a player of level 50 or more who wears at least 10 items, or a pet or totem (not a guardian) of level 50 or more.
+        (The gates stop a low level or naked character from being brought to him and killed to heal him.)
      */
     void KilledUnit(Unit* victim) override
     {
@@ -86,10 +79,10 @@ struct boss_avatar_of_pompaAI : public ScriptedAI
                 if (affectedPlayer->GetLevel() < 50)
                     return;
 
-                // Don't heal if player doesn't have at least 10 items
+                // Don't heal if player doesn't wear at least 10 items
                 int32 countOfEquippedItems = 0;
 
-                for (int i = INVENTORY_SLOT_ITEM_START; i < INVENTORY_SLOT_ITEM_END; ++i)
+                for (int i = EQUIPMENT_SLOT_START; i < EQUIPMENT_SLOT_END; ++i)
                     if (Item* pItem = affectedPlayer->GetItemByPos(INVENTORY_SLOT_BAG_0, i))
                         countOfEquippedItems++;
 
@@ -133,8 +126,9 @@ struct boss_avatar_of_pompaAI : public ScriptedAI
         /** DRRS */
         if (m_creature->GetSpawnFlags() & SPAWN_FLAG_DYNAMIC_RESPAWN_TIME &&
             sWorld.GetActiveSessionCount() > BLIZZLIKE_REALM_POPULATION)
-
-        m_respawn_delay_Timer *= float(BLIZZLIKE_REALM_POPULATION) / float(sWorld.GetActiveSessionCount());
+        {
+            m_respawn_delay_Timer *= float(BLIZZLIKE_REALM_POPULATION) / float(sWorld.GetActiveSessionCount());
+        }
 
         m_creature->SetRespawnDelay(m_respawn_delay_Timer);
         m_creature->SetRespawnTime(m_respawn_delay_Timer);

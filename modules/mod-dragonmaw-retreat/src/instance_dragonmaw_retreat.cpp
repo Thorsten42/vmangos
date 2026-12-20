@@ -1,6 +1,9 @@
 #include "scriptPCH.h"
 #include "dragonmaw_retreat.h"
 #include <algorithm>
+#include <sstream>
+#include <string>
+#include <vector>
 
 namespace mod_dragonmaw_retreat
 {
@@ -13,19 +16,23 @@ struct instance_dragonmaw_retreat : public ScriptedInstance
         Initialize();
     }
 
-    uint64 m_uiSearistraszGUID;
+    ObjectGuid m_searistraszGuid;
+    // The Enchanters seen dying since the instance was loaded; the count is what is saved.
     std::vector<ObjectGuid> m_vDeadDragonmawEnchanters;
+    uint32 m_uiDragonmawEnchantersDead;
+    std::string m_strInstData;
 
     void Initialize() override
     {
-        m_uiSearistraszGUID = 0;
+        m_searistraszGuid.Clear();
         m_vDeadDragonmawEnchanters.clear();
+        m_uiDragonmawEnchantersDead = 0;
     }
 
     void OnCreatureCreate(Creature* pCreature) override
     {
         if (pCreature->GetEntry() == NPC_SEARISTRASZ)
-            m_uiSearistraszGUID = pCreature->GetGUID();
+            m_searistraszGuid = pCreature->GetObjectGuid();
     }
 
     void OnCreatureDeath(Creature* pCreature) override
@@ -55,28 +62,65 @@ struct instance_dragonmaw_retreat : public ScriptedInstance
         return 0;
     }
 
-    uint64 GetData64(uint32 uiType) override
+    // The count is saved as the generic store's slot 2 ("0 0 N T"), the slot the rows count in,
+    // so a save made with the module loaded or unloaded loads on either side.
+    void SaveDragonmawEnchantersDead()
     {
-        if (uiType == DATA_SEARISTRASZ_GUID)
-            return m_uiSearistraszGUID;
+        OUT_SAVE_INST_DATA;
+        m_strInstData = GenSaveDataByType({ { DATA_DRAGONMAW_ENCHANTERS_DEAD, m_uiDragonmawEnchantersDead } });
+        SaveToDB();
+        OUT_SAVE_INST_DATA_COMPLETE;
+    }
 
-        return 0;
+    const char* Save() override { return m_strInstData.c_str(); }
+
+    // Runs before the grids load: Searistrasz's first Reset reads the loaded count.
+    void Load(const char* chrIn) override
+    {
+        if (!chrIn)
+        {
+            OUT_LOAD_INST_DATA_FAIL;
+            return;
+        }
+
+        OUT_LOAD_INST_DATA(chrIn);
+
+        // A marked string is read by type; an unmarked one (an older generic store) by position, slot k = type k.
+        std::vector<uint32> t;
+        std::vector<uint64> tail;
+        if (!LoadSaveDataByType(chrIn, t, tail))
+        {
+            std::istringstream loadStream(chrIn);
+            uint32 uiValue;
+            while (t.size() <= DATA_DRAGONMAW_ENCHANTERS_DEAD && (loadStream >> uiValue))
+                t.push_back(uiValue);
+        }
+        m_uiDragonmawEnchantersDead = DATA_DRAGONMAW_ENCHANTERS_DEAD < t.size() ? t[DATA_DRAGONMAW_ENCHANTERS_DEAD] : 0;
+
+        // Save() returns m_strInstData: refill it, or a save before the next death would store "" over the loaded one.
+        m_strInstData = GenSaveDataByType({ { DATA_DRAGONMAW_ENCHANTERS_DEAD, m_uiDragonmawEnchantersDead } });
+
+        OUT_LOAD_INST_DATA_COMPLETE;
     }
 
     Creature* GetSearistrasz()
     {
-        return m_uiSearistraszGUID ? instance->GetCreature(m_uiSearistraszGUID) : nullptr;
+        return !m_searistraszGuid.IsEmpty() ? instance->GetCreature(m_searistraszGuid) : nullptr;
     }
 
     void MarkDragonmawEnchanterDead(ObjectGuid guid)
     {
         if (std::find(m_vDeadDragonmawEnchanters.begin(), m_vDeadDragonmawEnchanters.end(), guid) == m_vDeadDragonmawEnchanters.end())
+        {
             m_vDeadDragonmawEnchanters.push_back(guid);
+            ++m_uiDragonmawEnchantersDead;
+            SaveDragonmawEnchantersDead();
+        }
     }
 
     uint32 GetDragonmawEnchantersDeadCount() const
     {
-        return static_cast<uint32>(m_vDeadDragonmawEnchanters.size());
+        return m_uiDragonmawEnchantersDead;
     }
 };
 

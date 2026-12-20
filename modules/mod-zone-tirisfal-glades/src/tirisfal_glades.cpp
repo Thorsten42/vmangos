@@ -17,14 +17,13 @@
 /* ScriptData
 SDName: Tirisfal_Glades
 SD%Complete: 100
-SDComment: Quest support: 590, 1819
+SDComment: Quest support: 1819
 SDCategory: Tirisfal Glades
 EndScriptData */
 
 /* ContentData
 go_mausoleum_door
 go_mausoleum_trigger
-npc_calvin_montague
 EndContentData */
 
 #include "scriptPCH.h"
@@ -55,9 +54,9 @@ bool GOHello_go_mausoleum_door(Player* pPlayer, GameObject* pGo)
     {
         pTrigger->SetGoState(GO_STATE_READY);
 
-        Creature* ulag = pPlayer->FindNearestCreature(NPC_ULAG, 100.0f);
-        if (!ulag || ulag->IsDead())
-            pPlayer->SummonCreature(NPC_ULAG, 2390.26f, 336.47f, 40.01f, 2.26f, TEMPSUMMON_TIMED_OR_DEAD_DESPAWN, 300000);       
+        // One Ulag at a time: the search finds living units only, so a dead Ulag lets a new one come.
+        if (!pPlayer->FindNearestCreature(NPC_ULAG, 100.0f))
+            pPlayer->SummonCreature(NPC_ULAG, 2390.26f, 336.47f, 40.01f, 2.26f, TEMPSUMMON_TIMED_OR_DEAD_DESPAWN, 300000);
         return false;
     }
 
@@ -72,6 +71,9 @@ bool GOHello_go_mausoleum_trigger(Player* pPlayer, GameObject* pGo)
     if (GameObject* pDoor = GetClosestGameObjectWithEntry(pPlayer, GO_DOOR, 30.0f))
     {
         pGo->SetGoState(GO_STATE_ACTIVE);
+        // The door's template does not carry this flag, so the door can be used without the trigger
+        // and this line changes nothing as the data stands. Whether the door should wait for the
+        // trigger is a game-design question; the line is kept as the original author wrote it.
         pDoor->RemoveFlag(GAMEOBJECT_FLAGS, GO_FLAG_INTERACT_COND);
         return true;
     }

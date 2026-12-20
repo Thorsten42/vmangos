@@ -46,6 +46,10 @@ private:
     ObjectGuid m_cachedAbominationGuid = 0;
     ObjectGuid m_cachedArcanistGuid = 0;
     ObjectGuid m_cachedBlackanvilGuid = 0;
+    // The database Blackanvil, kept away while the summoned one runs the event
+    ObjectGuid m_spawnedBlackanvilGuid = 0;
+    // The abomination was killed (its corpse stands), not lost by an evade or Blackanvil's death
+    bool m_abominationKilled = false;
     ObjectGuid m_cachedJanelaGuid = 0;
     ObjectGuid m_cachedSergeantGuid = 0;
     ObjectGuid m_commandedSoldier = 0;

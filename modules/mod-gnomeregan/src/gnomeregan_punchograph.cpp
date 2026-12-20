@@ -1,5 +1,4 @@
-// The Matrix Punchographs, taken out of gnomeregan.cpp: their gossip goes to mod-gnomeregan and its
-// rows, while Emi Shortfuse, Kernobee, Thermaplugg and the instance stayed in the core until AM2 (trt A13, AM1).
+// The Matrix Punchographs' gossip.
 #include "scriptPCH.h"
 
 namespace mod_gnomeregan
@@ -16,7 +15,6 @@ bool GOHello_matrix_punchograph(Player* pPlayer, GameObject* pGo)
             if (pPlayer->HasItemCount(9279, 1, false) && !pPlayer->HasItemCount(9280, 1, false)) // White Punch Card and !Yellow Punch Card
             {
                 pPlayer->ADD_GOSSIP_ITEM(GOSSIP_ICON_TALK, "Acquire Higher Level Access Card", GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 1);
-                pPlayer->SEND_GOSSIP_MENU(1753, pGo->GetGUID());
             }
             pPlayer->SEND_GOSSIP_MENU(1643, pGo->GetGUID());
             break;
@@ -24,7 +22,6 @@ bool GOHello_matrix_punchograph(Player* pPlayer, GameObject* pGo)
             if (pPlayer->HasItemCount(9280, 1, false) && !pPlayer->HasItemCount(9282, 1, false)) // Yellow Punch Card and !Blue Punch Card
             {
                 pPlayer->ADD_GOSSIP_ITEM(GOSSIP_ICON_TALK, "Acquire Higher Level Access Card", GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 2);
-                pPlayer->SEND_GOSSIP_MENU(1754, pGo->GetGUID());
             }
             pPlayer->SEND_GOSSIP_MENU(1647, pGo->GetGUID());
             break;
@@ -32,7 +29,6 @@ bool GOHello_matrix_punchograph(Player* pPlayer, GameObject* pGo)
             if (pPlayer->HasItemCount(9282, 1, false) && !pPlayer->HasItemCount(9281, 1, false)) // Blue Punch Card and !Red Punch Card
             {
                 pPlayer->ADD_GOSSIP_ITEM(GOSSIP_ICON_TALK, "Acquire Higher Level Access Card", GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 3);
-                pPlayer->SEND_GOSSIP_MENU(1755, pGo->GetGUID());
             }
             pPlayer->SEND_GOSSIP_MENU(1649, pGo->GetGUID());
             break;
@@ -42,7 +38,6 @@ bool GOHello_matrix_punchograph(Player* pPlayer, GameObject* pGo)
                 pPlayer->ADD_GOSSIP_ITEM(GOSSIP_ICON_TALK, "Acquire Higher Level Access Card", GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 4);
                 if (pPlayer->HasItemCount(9327) && pPlayer->GetSkillValue(SKILL_ENGINEERING) >= 160 && !pPlayer->HasSpell(3959)) // Security DELTA Data Access Card
                     pPlayer->ADD_GOSSIP_ITEM(GOSSIP_ICON_TALK, "Use engineering to access hidden schematics!", GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 5);
-                pPlayer->SEND_GOSSIP_MENU(1756, pGo->GetGUID());
             }
             pPlayer->SEND_GOSSIP_MENU(1651, pGo->GetGUID());
             break;

@@ -38,7 +38,6 @@ enum
     SPELL_ACTIVATE_BOMB_B = 11795,            // Target Dest = -530.754 670.571 -313.784
     SPELL_KNOCK_AWAY = 10101,
     SPELL_KNOCK_AWAY_AOE = 11130,
-    SPELL_WALKING_BOMB_EFFECT = 11504,
 
     NPC_WALKING_BOMB = 7915,
 };
@@ -49,7 +48,7 @@ struct boss_thermapluggAI : public ScriptedAI
 {
     boss_thermapluggAI(Creature* pCreature) : ScriptedAI(pCreature)
     {
-        m_pInstance = (instance_gnomeregan*)pCreature->GetInstanceData();
+        m_pInstance = dynamic_cast<instance_gnomeregan*>(pCreature->GetInstanceData());
         Reset();
     }
 
@@ -62,6 +61,18 @@ struct boss_thermapluggAI : public ScriptedAI
     sBombFace* m_asBombFaces;
     float m_afSpawnPos[3];
 
+    void DespawnSummonedBombs()
+    {
+        // Walked on a copy: a despawn can come back through SummonedCreatureDespawn, which edits the list
+        std::list<uint64> lBombGUIDs;
+        lBombGUIDs.swap(m_lSummonedBombGUIDs);
+        for (const auto& guid : lBombGUIDs)
+        {
+            if (Creature* pBomb = m_creature->GetMap()->GetCreature(guid))
+                pBomb->ForcedDespawn();
+        }
+    }
+
     std::list<uint64> m_lSummonedBombGUIDs;
     std::list<uint64> m_lLandedBombGUIDs;
 
@@ -72,13 +83,15 @@ struct boss_thermapluggAI : public ScriptedAI
         m_bIsPhaseTwo = false;
         m_asBombFaces = nullptr;
 
-        memset(&m_afSpawnPos, 0.0f, sizeof(m_afSpawnPos));
+        m_afSpawnPos[0] = m_afSpawnPos[1] = m_afSpawnPos[2] = 0.0f;
         m_lLandedBombGUIDs.clear();
     }
 
     void KilledUnit(Unit* pVictim) override
     {
-        DoScriptText(SAY_SLAY, m_creature);
+        // "...and stay dead!" is for players, not for a pet or a creature he kills
+        if (pVictim && pVictim->IsPlayer())
+            DoScriptText(SAY_SLAY, m_creature);
     }
 
     void JustDied(Unit* pKiller) override
@@ -86,7 +99,8 @@ struct boss_thermapluggAI : public ScriptedAI
         if (m_pInstance)
             m_pInstance->SetData(TYPE_THERMAPLUGG, DONE);
 
-        m_lSummonedBombGUIDs.clear();
+        // His Walking Bombs go with him, as at his evade (JustReachedHome)
+        DespawnSummonedBombs();
     }
 
     void Aggro(Unit* pWho) override
@@ -110,12 +124,7 @@ struct boss_thermapluggAI : public ScriptedAI
             m_pInstance->SetData(TYPE_THERMAPLUGG, FAIL);
 
         // Remove remaining bombs
-        for (const auto& guid : m_lSummonedBombGUIDs)
-        {
-            if (Creature* pBomb = m_creature->GetMap()->GetCreature(guid))
-                pBomb->ForcedDespawn();
-        }
-        m_lSummonedBombGUIDs.clear();
+        DespawnSummonedBombs();
     }
 
     void JustSummoned(Creature* pSummoned) override
@@ -207,14 +216,14 @@ struct boss_thermapluggAI : public ScriptedAI
                         GetCreatureListWithEntryInGrid(m_BombList, m_creature, NPC_WALKING_BOMB, 250.0f);
                         if (m_BombList.size() < MAX_GNOME_FACES)
                         {
-                            // Calculate the spawning position as 90% between face and thermaplugg spawn-pos, and hight hardcoded
-                            float fX = 0.0f, fY = 0.0f;
+                            // Calculate the spawning position as 65% from thermaplugg's aggro point toward the face, and height hardcoded;
+                            // no face object, no bomb (it would come at x = y = 0)
                             if (GameObject* pFace = m_creature->GetMap()->GetGameObject(m_asBombFaces[i].m_uiGnomeFaceGUID))
                             {
-                                fX = 0.35 * m_afSpawnPos[0] + 0.65 * pFace->GetPositionX();
-                                fY = 0.35 * m_afSpawnPos[1] + 0.65 * pFace->GetPositionY();
+                                float const fX = 0.35f * m_afSpawnPos[0] + 0.65f * pFace->GetPositionX();
+                                float const fY = 0.35f * m_afSpawnPos[1] + 0.65f * pFace->GetPositionY();
+                                m_creature->SummonCreature(NPC_WALKING_BOMB, fX, fY, fBombSpawnZ, 0.0f, TEMPSUMMON_CORPSE_DESPAWN, 0);
                             }
-                            m_creature->SummonCreature(NPC_WALKING_BOMB, fX, fY, fBombSpawnZ, 0.0f, TEMPSUMMON_CORPSE_DESPAWN, 0);
                         }
                         m_asBombFaces[i].m_uiBombTimer = urand(10000, 25000);   // TODO
                     }
@@ -239,7 +248,9 @@ bool EffectDummyCreature_spell_boss_thermaplugg(WorldObject* /*pCaster*/, uint32
         return false;
 
     // This spell should select a random Bomb-Face and activate it if needed
-    if (instance_gnomeregan* pInstance = (instance_gnomeregan*)pCreatureTarget->GetInstanceData())
+    // dynamic_cast: outside Gnomeregan (or on an instance made while the module was off) the
+    // map's instance data is another class
+    if (instance_gnomeregan* pInstance = dynamic_cast<instance_gnomeregan*>(pCreatureTarget->GetInstanceData()))
         pInstance->DoActivateBombFace(urand(0, MAX_GNOME_FACES - 1));
 
     return true;
@@ -247,7 +258,7 @@ bool EffectDummyCreature_spell_boss_thermaplugg(WorldObject* /*pCaster*/, uint32
 
 bool GOHello_go_gnomeface_button(Player* pPlayer, GameObject* pGo)
 {
-    instance_gnomeregan* pInstance = (instance_gnomeregan*)pPlayer->GetInstanceData();
+    instance_gnomeregan* pInstance = dynamic_cast<instance_gnomeregan*>(pPlayer->GetInstanceData());
     if (!pInstance)
         return false;
 

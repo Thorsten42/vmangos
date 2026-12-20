@@ -82,6 +82,8 @@ struct npc_rinjiAI : public npc_escortAI
     {
         m_bIsByOutrunner = false;
         m_iSpawnId = 0;
+        m_uiPostEventCount = 0;
+        m_uiPostEventTimer = 3000;
         Reset();
     }
 
@@ -90,16 +92,16 @@ struct npc_rinjiAI : public npc_escortAI
     uint32 m_uiPostEventTimer;
     int m_iSpawnId;
 
-    void Reset() override
-    {
-        m_uiPostEventCount = 0;
-        m_uiPostEventTimer = 3000;
-    }
+    // The post texts after point 17 are not reset here: an evade calls Reset, and a fight on the run to the end
+    // must not lose them. Their timer only counts out of combat, so a fight pauses them.
+    void Reset() override {}
 
     void JustRespawned() override
     {
         m_bIsByOutrunner = false;
         m_iSpawnId = 0;
+        m_uiPostEventCount = 0;
+        m_uiPostEventTimer = 3000;
         m_creature->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_IMMUNE_TO_NPC);
         npc_escortAI::JustRespawned();
     }
@@ -246,7 +248,8 @@ enum LardsPicnicBasketData
 
 bool GOHello_go_lards_picnic_basket(Player* pPlayer, GameObject* pGo)
 {
-    if (pPlayer->GetQuestStatus(7840) == QUEST_STATUS_INCOMPLETE)
+    // the basket open (the 60 s after a click): a second click does nothing
+    if (pPlayer->GetQuestStatus(7840) == QUEST_STATUS_INCOMPLETE && pGo->GetGoState() == GO_STATE_READY)
     {
         pGo->UseDoorOrButton();
         pPlayer->HandleEmote(EMOTE_ONESHOT_KNEEL);
@@ -371,18 +374,22 @@ struct go_corrupted_crystal : public GameObjectAI
                 {
                     kheynaGuid = kheyna->GetObjectGuid(); // save guid for ObjectGuid access
 
+                    // one move, then a fixed time for her run (11.2 yd at her run speed)
                     kheyna->MonsterMove(669.26f, -4105.60f, 99.43f);
-
-                    if (kheyna->GetPositionX() == 669.26f)
-                        m_uiTick++;
-                    //m_uiDialogueTimer = 250;
+                    m_uiDialogueTimer = 1500;
+                    m_uiTick++;
                 }
-                else Reset();
+                else { Reset(); return; }
                 break;
             case 1:
                 if (Creature* kheyna = me->GetMap()->GetCreature(kheynaGuid))
                 {
                     Player* pPlayer = me->GetMap()->GetPlayer(m_player);
+                    if (!pPlayer)
+                    {
+                        Reset();
+                        return;
+                    }
 
                     kheyna->MonsterMove(669.70f, -4094.36f, 100.70f);
                     kheyna->PMonsterSay("%s, you're early! What fortune! I believe I've finally tracked-", pPlayer->GetName());
@@ -390,7 +397,7 @@ struct go_corrupted_crystal : public GameObjectAI
                     m_uiDialogueTimer = 5000;
                     m_uiTick++;
                 }
-                else Reset();
+                else { Reset(); return; }
                 break;
             case 2:
                 if (Creature* chromie = me->SummonCreature(NPC_CHROMIE, 667.73f, -4086.49f, 100.71f, 0, TEMPSUMMON_TIMED_OR_DEAD_DESPAWN, 5 * MINUTE * IN_MILLISECONDS))
@@ -404,7 +411,7 @@ struct go_corrupted_crystal : public GameObjectAI
                     m_uiDialogueTimer = 5000;
                     m_uiTick++;
                 }
-                else Reset();
+                else { Reset(); return; }
                 break;
             case 3:
             {
@@ -424,10 +431,10 @@ struct go_corrupted_crystal : public GameObjectAI
                         drakonidTwoptr->SetFacingToObject(kheyna);
                         GameObject* forceField = drakonidOneptr->SummonGameObject(GOB_FORCEFIELD, kheyna->GetPositionX(), kheyna->GetPositionY(), kheyna->GetPositionZ() + .25, 0);
                     }
+                    m_uiDialogueTimer = 2500;
+                    m_uiTick++;
                 }
-                else Reset();
-                m_uiDialogueTimer = 2500;
-                m_uiTick++;
+                else { Reset(); return; }
                 break;
             }
             case 4:
@@ -437,7 +444,7 @@ struct go_corrupted_crystal : public GameObjectAI
                     m_uiDialogueTimer = 7500;
                     m_uiTick++;
                 }
-                else Reset();
+                else { Reset(); return; }
                 break;
 
             case 5:
@@ -450,16 +457,13 @@ struct go_corrupted_crystal : public GameObjectAI
                     if (antnormiPortalSummon)
                         antnormiPortal = antnormiPortalSummon->GetObjectGuid();
 
-                    Creature* drakonidOnePtr = me->GetMap()->GetCreature(drakonidOne);
-                    drakonidOnePtr->PMonsterEmote("");
-
                     antnormi->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_IMMUNE_TO_PLAYER);
                     antnormi->MonsterMove(702.14f, -4090.37f, 100.71f);
                     m_uiDialogueTimer = 5000;
                     m_uiTick++;
                     break;
                 }
-                else Reset();
+                else { Reset(); return; }
             case 6:
             {
                 Creature* drakonidOneptr = me->GetMap()->GetCreature(drakonidOne);
@@ -491,7 +495,7 @@ struct go_corrupted_crystal : public GameObjectAI
                     m_uiTick++;
                     break;
                 }
-                else Reset();
+                else { Reset(); return; }
                 }
             case 7:
                 if (Creature* chromie = me->GetMap()->GetCreature(chromieGuid))
@@ -501,7 +505,7 @@ struct go_corrupted_crystal : public GameObjectAI
                     m_uiTick++;
                     break;
                 }
-                else Reset();
+                else { Reset(); return; }
             case 8:
                 if (Creature* antnormi = me->GetMap()->GetCreature(antnormiGuid))
                 {
@@ -512,7 +516,7 @@ struct go_corrupted_crystal : public GameObjectAI
                     m_uiTick++;
                     break;
                 }
-                else Reset();
+                else { Reset(); return; }
             case 9:
                 if (Creature* kheyna = me->GetMap()->GetCreature(kheynaGuid))
                 {
@@ -524,7 +528,7 @@ struct go_corrupted_crystal : public GameObjectAI
                     m_uiDialogueTimer = 7500;
                     m_uiTick++;
                 }
-                else Reset();
+                else { Reset(); return; }
                 break;
             case 10:
                 if (Creature* chromie = me->GetMap()->GetCreature(chromieGuid))
@@ -540,7 +544,7 @@ struct go_corrupted_crystal : public GameObjectAI
                     m_uiDialogueTimer = 5000;
                     m_uiTick++;
                 }
-                else Reset();
+                else { Reset(); return; }
                 break;
             case 11:
                 if (Creature* kheyna = me->GetMap()->GetCreature(kheynaGuid))
@@ -566,7 +570,7 @@ struct go_corrupted_crystal : public GameObjectAI
                     m_uiTick++;
                     m_uiDialogueTimer = 1000;
                 }
-                else Reset();
+                else { Reset(); return; }
                 break;
             case 12:
                 if (Creature* antnormi = me->GetMap()->GetCreature(antnormiGuid))
@@ -640,7 +644,7 @@ struct go_corrupted_crystal : public GameObjectAI
                         m_uiDialogueTimer = 1000;
                     }
                 }
-                else Reset();
+                else { Reset(); return; }
 
                 break;
             case 13:
@@ -666,36 +670,35 @@ struct go_corrupted_crystal : public GameObjectAI
 
                         kheyna->MonsterMove(chromie->GetPositionX() + 1, chromie->GetPositionY() + 1, chromie->GetPositionZ());
 
-                        Player* pPlayer = sObjectMgr.GetPlayer(m_player);
-
-                        if (pPlayer && pPlayer->GetQuestStatus(QUEST_AN_INFINITE_HUNT) == QUEST_STATUS_INCOMPLETE)
-                        {
-                            CreatureInfo const* cInfo = sObjectMgr.GetCreatureTemplate(60373); // dummy
-                            if (cInfo != nullptr)
-                                pPlayer->KilledMonster(cInfo, ObjectGuid());
-                        }
+                        // the starter and his group within reward distance, each on the quest
+                        if (Player* pPlayer = me->GetMap()->GetPlayer(m_player))
+                            pPlayer->RewardPlayerAndGroupAtEvent(60373, pPlayer); // dummy
 
                         m_uiDialogueTimer = 5000;
                         m_uiTick++;
                     }
-                    else Reset();
+                    else { Reset(); return; }
                 }
-                else Reset();
+                else { Reset(); return; }
                 break;
             case 15:
             {
                 Creature* portal = me->GetMap()->GetCreature(chromiePortalGuid);
                 Creature* chromie = me->GetMap()->GetCreature(chromieGuid);
                 Creature* kheyna = me->GetMap()->GetCreature(kheynaGuid);
-                if (!portal || !chromie || !kheyna)
+                // the show ends when the rift is gone, when one of them is gone before her own teleport,
+                // or when both have teleported and gone
+                if (!portal || (!chromie && !chromieTeleported) || (!kheyna && !kheynaTeleported) || (!chromie && !kheyna))
                 {
                     Reset();
                     return;
                 }
 
-                chromie->MonsterMoveWithSpeed(portal->GetPositionX(), portal->GetPositionY(), portal->GetPositionZ(), 0, chromie->GetSpeed(MOVE_WALK), MOVE_PATHFINDING | MOVE_WALK_MODE | MOVE_FORCE_DESTINATION);
-                kheyna->MonsterMoveWithSpeed(portal->GetPositionX(), portal->GetPositionY(), portal->GetPositionZ(), 0, kheyna->GetSpeed(MOVE_WALK), MOVE_PATHFINDING | MOVE_WALK_MODE | MOVE_FORCE_DESTINATION);
-                
+                if (!chromieTeleported)
+                    chromie->MonsterMoveWithSpeed(portal->GetPositionX(), portal->GetPositionY(), portal->GetPositionZ(), 0, chromie->GetSpeed(MOVE_WALK), MOVE_PATHFINDING | MOVE_WALK_MODE | MOVE_FORCE_DESTINATION);
+                if (!kheynaTeleported)
+                    kheyna->MonsterMoveWithSpeed(portal->GetPositionX(), portal->GetPositionY(), portal->GetPositionZ(), 0, kheyna->GetSpeed(MOVE_WALK), MOVE_PATHFINDING | MOVE_WALK_MODE | MOVE_FORCE_DESTINATION);
+
                 if (!chromieTeleported && portal->IsWithinDist(chromie, 1))
                 {
                     chromie->CastSpell(chromie, SPELL_TELEPORT, false);
@@ -703,7 +706,7 @@ struct go_corrupted_crystal : public GameObjectAI
                     chromieTeleported = true;
                 }
 
-                if (!kheynaEmoted && portal->IsWithinDist(kheyna, 3))
+                if (!kheynaTeleported && !kheynaEmoted && portal->IsWithinDist(kheyna, 3))
                 {
                     kheyna->HandleEmote(3);
                     kheynaEmoted = true;

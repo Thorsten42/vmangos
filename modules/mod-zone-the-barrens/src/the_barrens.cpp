@@ -17,16 +17,27 @@
 /* ScriptData
 SDName: The_Barrens
 SD%Complete: 90
-SDComment: Quest support: 863, 898, 1719, 2458, 6981
+SDComment: Quest support: 863, 898, 1719, 2381, 2458, 2478, 4021, 6127
 SDCategory: Barrens
 EndScriptData */
 
 /* ContentData
 npc_gilthares
 npc_taskmaster_fizzule
+npc_polly
 npc_twiggy_flathead
 at_twiggy_flathead
-npc_wizzlecrank_shredder
+npc_wizzlecranks_shredder
+npc_regthar_deathgate
+npc_kolkar_invader
+npc_axe_thrower
+npc_warlord_kromzar
+npc_razormane_stalker
+npc_mission_possible_but_not_probable
+npc_sarilus_foulborne
+event_the_principle_source
+npc_jorn_skyseer
+go_bubbling_fissure
 EndContentData */
 
 #include "scriptPCH.h"
@@ -324,12 +335,26 @@ struct npc_twiggy_flatheadAI : public ScriptedAI
     uint32 ChallengerDeath_Timer;
     uint32 Emote_Timer;
 
-    uint64 PlayerGUID;
-    uint64 BigWillGUID;
-    uint64 AffrayChallenger[6];
+    uint64 PlayerGUID = 0;
+    uint64 BigWillGUID = 0;
+    uint64 AffrayChallenger[6] = {};
+
+    void DespawnIfAlive(uint64 guid)
+    {
+        if (!guid)
+            return;
+        if (Creature* pSummon = m_creature->GetMap()->GetCreature(guid))
+            if (pSummon->IsAlive())
+                pSummon->DespawnOrUnsummon();
+    }
 
     void Reset() override
     {
+        // The wave and Big Will leave with the event (their corpses stay to be looted).
+        DespawnIfAlive(BigWillGUID);
+        for (uint64 guid : AffrayChallenger)
+            DespawnIfAlive(guid);
+
         EventInProgress = false;
 
         Event_Timer = 2000;
@@ -414,7 +439,10 @@ struct npc_twiggy_flatheadAI : public ScriptedAI
             Player* pPlayer = m_creature->GetMap()->GetPlayer(PlayerGUID);
 
             if (!pPlayer || pPlayer->IsDead())
+            {
                 Reset();
+                return;
+            }
 
             switch (Step)
             {
@@ -428,7 +456,11 @@ struct npc_twiggy_flatheadAI : public ScriptedAI
                     DoScriptText(SAY_TWIGGY_FRAY, m_creature);
                     if (Unit *challenger = m_creature->GetMap()->GetUnit(AffrayChallenger[Challenger_Count]))
                         SetChallengerReady(challenger);
-                    else Reset();
+                    else
+                    {
+                        Reset();
+                        return;
+                    }
                     ++Challenger_Count;
                     Event_Timer = 25000;
                     if (Challenger_Count == 6)
@@ -512,7 +544,8 @@ bool AreaTrigger_at_twiggy_flathead(Player* pPlayer, const AreaTriggerEntry* pAt
         if (!pCreature)
             return true;
 
-        if (((npc_twiggy_flatheadAI*)pCreature->AI())->CanStartEvent(pPlayer))
+        npc_twiggy_flatheadAI* pTwiggyAI = dynamic_cast<npc_twiggy_flatheadAI*>(pCreature->AI());
+        if (pTwiggyAI && pTwiggyAI->CanStartEvent(pPlayer))
             return false;                                   //ok to let mangos process further
         else
             return true;
@@ -763,13 +796,15 @@ struct npc_regthar_deathgateAI : public ScriptedAI
         memset(&GuidPhaseTwoGuards, 0x0, sizeof(GuidPhaseTwoGuards));
         guardAttackTimer = 0;
         kromzarGUID = ObjectGuid();
+        kromzarAdds[0].Clear();
+        kromzarAdds[1].Clear();
         AllKolkars.clear();
     }
     uint8 eventPhase;//0:nothing, 1: phase1 being the first half.
     //2: phase2 being the second half 3: phase3 being the boss
     //4: phase4 after boss dies
     uint32 phaseTimer;
-    uint8 deadKolkarCount;
+    uint32 deadKolkarCount;   // deaths of the 12 slot kolkars only
     uint64 GuidKolkar[12];
     GuidList AllKolkars;
     uint32 TimerTable[12];
@@ -777,6 +812,7 @@ struct npc_regthar_deathgateAI : public ScriptedAI
     uint64 GuidPhaseTwoGuards[8];
     uint32 guardAttackTimer;
     ObjectGuid kromzarGUID;
+    ObjectGuid kromzarAdds[2];
 
     void DoSummonKolkars()
     {
@@ -835,13 +871,15 @@ struct npc_regthar_deathgateAI : public ScriptedAI
     void SecondPhaseGuards()
     {
         float fX, fY, fZ;
-        Creature * a;
+        Creature* a;
+        Creature* pSayer = nullptr;
         for (uint8 i = 0; i < 4; ++i)
         {
             m_creature->GetRandomPoint(-287.28f, -1874.94f, 92.76f, 5.0f, fX, fY, fZ);
             if (a = m_creature->SummonCreature(NPC_DEFENDER, asSummonDefenderPositions[i].fX, asSummonDefenderPositions[i].fY, asSummonDefenderPositions[i].fZ, asSummonDefenderPositions[i].fO, TEMPSUMMON_MANUAL_DESPAWN, 0))
             {
                 GuidPhaseTwoGuards[i] = a->GetGUID();
+                pSayer = a;
                 a->SetRespawnTime(30);
                 a->SetWanderDistance(20.0f);
                 a->GetMotionMaster()->Initialize();
@@ -850,13 +888,15 @@ struct npc_regthar_deathgateAI : public ScriptedAI
             if (a = m_creature->SummonCreature(NPC_AXE_THROWER, asSummonDefenderPositions[i].fX - 1, asSummonDefenderPositions[i].fY, asSummonDefenderPositions[i].fZ, asSummonDefenderPositions[i].fO, TEMPSUMMON_MANUAL_DESPAWN, 0))
             {
                 GuidPhaseTwoGuards[7 - i] = a->GetGUID();
+                pSayer = a;
                 a->SetRespawnTime(30);
                 a->SetWanderDistance(20.0f);
                 a->GetMotionMaster()->Initialize();
                 a->GetMotionMaster()->MovePoint(0, fX - 1, fY, fZ);
             }
         }
-        DoScriptText(SAY_DEFEND, a);
+        if (pSayer)
+            DoScriptText(SAY_DEFEND, pSayer);
     }
     bool CanStartEvent()
     {
@@ -905,6 +945,13 @@ struct npc_regthar_deathgateAI : public ScriptedAI
             kromzarGUID.Clear();
         }
 
+        for (ObjectGuid& addGuid : kromzarAdds)
+        {
+            if (Creature* pAdd = m_creature->GetMap()->GetCreature(addGuid))
+                pAdd->DespawnOrUnsummon();
+            addGuid.Clear();
+        }
+
         ResetVars();
     }
     void SummonedCreatureJustDied(Creature* pSummoned) override
@@ -915,24 +962,25 @@ struct npc_regthar_deathgateAI : public ScriptedAI
             DoScriptText(SAY_DEFENDER_FALLEN, m_creature);
         else if (pSummoned->GetEntry() == NPC_KOLKAR_STORMSEER || pSummoned->GetEntry() == NPC_KOLKAR_INVADER)
         {
-            deadKolkarCount ++;
+            // Only the 12 slot kolkars count; the off-position ones and Krom'zar's adds do not.
             for (int i = 0; i < 12; i++)
             {
                 if (pSummoned->GetGUID() == GuidKolkar[i])
                 {
                     TimerTable[i] = 60000;
                     GuidKolkar[i] = 0;
+                    ++deadKolkarCount;
                     break;
                 }
             }
 
-            if (deadKolkarCount == 10)
+            if (eventPhase == 1 && deadKolkarCount >= 10)
             {
                 eventPhase = 2;
                 if (Creature* lantigah = m_creature->FindNearestCreature(NPC_LANTIGAH, 100.0f))
                     DoScriptText(YELL_HALF_WAY, lantigah);
             }
-            if (deadKolkarCount == 20)
+            if (eventPhase == 2 && deadKolkarCount >= 20)
             {
                 eventPhase = 3;
                 //enlever le respawn des guardes de la phase1
@@ -958,6 +1006,7 @@ struct npc_regthar_deathgateAI : public ScriptedAI
                     {
                         if (Creature* c = m_creature->SummonCreature(NPC_KOLKAR_INVADER, -288.344f + i, -1852.846f + i, 92.497f, 4.64f, TEMPSUMMON_TIMED_DESPAWN, 10 * MINUTE * IN_MILLISECONDS))
                         {
+                            kromzarAdds[i] = c->GetObjectGuid();
                             c->JoinCreatureGroup(kromzar, 3.0f, (3.0f + i) - kromzar->GetOrientation(), (OPTION_FORMATION_MOVE | OPTION_AGGRO_TOGETHER | OPTION_EVADE_TOGETHER | OPTION_RESPAWN_ALL_ON_ANY_EVADE));
                             c->SetRespawnDelay(120);
                             c->GetMotionMaster()->Clear(false, true);
@@ -1014,8 +1063,8 @@ struct npc_regthar_deathgateAI : public ScriptedAI
                             {
                                 AllKolkars.push_back(a->GetGUID());
                                 GuidKolkar[i] = a->GetGUID();
-                                a->SetRespawnTime(600000);
-                                a->SetRespawnDelay(600000);
+                                a->SetRespawnTime(600);
+                                a->SetRespawnDelay(600);
                             }
                         }
                         else
@@ -1068,8 +1117,11 @@ CreatureAI* GetAI_npc_regthar_deathgate(Creature* pCreature)
 
 bool GossipSelect_npc_regthar_deathgate(Player* pPlayer, Creature* pCreature, uint32 /*uiSender*/, uint32 uiAction)
 {
-    //if (uiAction == GOSSIP_ACTION_INFO_DEF + 1)
-    //{
+    // The core passes the option's option_id as the action: only the gossip option
+    // ("Where is Warlord Krom'zar?") starts the event; any other goes to the core.
+    if (uiAction != GOSSIP_OPTION_GOSSIP)
+        return false;
+
     if (pPlayer->GetQuestStatus(QUEST_COUNTERATTACK) == QUEST_STATUS_INCOMPLETE)
     {
         if (npc_regthar_deathgateAI* pEmiAI = dynamic_cast<npc_regthar_deathgateAI*>(pCreature->AI()))
@@ -1078,28 +1130,10 @@ bool GossipSelect_npc_regthar_deathgate(Player* pPlayer, Creature* pCreature, ui
                 DoScriptText(SAY_BEWARE, pCreature, pPlayer);
         }
     }
-    //}
     pPlayer->CLOSE_GOSSIP_MENU();
 
     return true;
-    //return false;//was hoping to DB continue it's thing here (ah page is supposed to show) ... so then tried differently with an event... can't!
 }
-//NOT OVERIDING DB!!!!!
-// bool ProcessEventId_event_the_conterattack(uint32 eventId, Object* source, Object* target, bool isStart)
-// {
-// if( target->IsCreature())
-// {
-// if (npc_regthar_deathgateAI* pMoundAI = dynamic_cast<npc_regthar_deathgateAI*>(((Creature*) target)->AI()))
-// {
-// pMoundAI->StartEvent();
-// if(source->IsPlayer())
-// DoScriptText(SAY_BEWARE, (Creature*)target,(Unit*)source);
-// else
-// sLog.nostalrius("pbm avec  source!!!");
-// }
-// }
-// return true;
-// }
 bool QuestAccept_npc_regthar_deathgate(Player* pPlayer, Creature* pCreature, const Quest* pQuest)
 {
     if (pQuest->GetQuestId() == QUEST_COUNTERATTACK)
@@ -1383,6 +1417,10 @@ struct npc_mission_possible_but_not_probableAI : ScriptedAI
             return;
         }
 
+        // only the named rogue spell earns the answer; any other hit leaves the creature alone
+        if (!spellId)
+            return;
+
         DoCastSpellIfCan(m_creature, spellId);
     }
 };
@@ -1521,6 +1559,7 @@ bool GossipHello_npc_jorn_skyseer(Player* pPlayer, Creature* pCreature)
         {
             pPlayer->ADD_GOSSIP_ITEM(GOSSIP_ICON_CHAT, "Jorn, I need another Blessing of the Wind!", GOSSIP_SENDER_MAIN, GOSSIP_SENDER_INFO);
             pPlayer->SEND_GOSSIP_MENU(90152, pCreature->GetObjectGuid());
+            return true;
         }
     }
 
@@ -1533,8 +1572,10 @@ bool GossipSelect_npc_jorn_skyseer(Player* pPlayer, Creature* pCreature, uint32 
     switch (uiAction)
     {
     case GOSSIP_SENDER_INFO:
+        // The blessing lands on the next spell update, so a page sent now would still list the
+        // option: close the dialog instead.
         pPlayer->CastSpell(pPlayer, SPIRIT_OF_THE_WIND, false);
-        pPlayer->SEND_GOSSIP_MENU(pPlayer->GetGossipTextId(pCreature), pCreature->GetObjectGuid());
+        pPlayer->CLOSE_GOSSIP_MENU();
         break;
     }
     return true;
@@ -1601,12 +1642,6 @@ void AddSC_the_barrens()
     newscript->GetAI = &GetAI_npc_wizzlecranks_shredder;
     newscript->pQuestAcceptNPC = &QuestAccept_npc_wizzlecranks_shredder;
     newscript->RegisterSelf();
-    //Alita
-    //would rather go through an event... but I can't :'( snif snif
-    // newscript = new Script;
-    // newscript->Name = "event_the_conterattack";
-    // newscript->pProcessEventId = &ProcessEventId_event_the_conterattack;
-    // newscript->RegisterSelf();
 
     newscript = new Script;
     newscript->Name = "npc_regthar_deathgate";

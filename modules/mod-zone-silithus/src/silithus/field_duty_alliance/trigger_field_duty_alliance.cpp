@@ -9,6 +9,9 @@
 namespace mod_zone_silithus
 {
 
+// How long the database Blackanvil stays away when the event starts; the reset brings him back sooner
+static constexpr uint32 BLACKANVIL_AWAY_SECONDS = 3600;
+
 
 npc_hivezora_abomination* trigger_field_duty_alliance::FindHiveZoraAbomination()
 {
@@ -127,6 +130,19 @@ void trigger_field_duty_alliance::SetEventStateWaitingForStart()
     {
         captainBlackanvil->m_creature->DisappearAndDie();
     }
+    if (!m_spawnedBlackanvilGuid.IsEmpty())
+    {
+        if (Creature* spawned = m_creature->GetMap()->GetCreature(m_spawnedBlackanvilGuid))
+        {
+            if (!spawned->IsAlive())
+            {
+                spawned->Respawn();
+            }
+        }
+        m_spawnedBlackanvilGuid.Clear();
+    }
+    m_cachedBlackanvilGuid.Clear();
+    m_abominationKilled = false;
     if (auto const arcanistNozzlespring = FindArcanistNozzlespring())
     {
         if (arcanistNozzlespring->m_creature->IsAlive())
@@ -154,7 +170,7 @@ void trigger_field_duty_alliance::SetEventStateWaitingForStart()
         {
             const auto pos = footman->GetCreatureData()->position;
             footman->GetMotionMaster()->MovePoint(0, pos.x, pos.y, pos.z, MOVE_RUN_MODE, 0, pos.o);
-            SetCallsForHelp(footman, true);
+            footman->SetCallsForHelp(true);
             footman->SetNoCallAssistance(false);
         }
     }
@@ -184,7 +200,16 @@ Creature* trigger_field_duty_alliance::SpawnCaptainBlackanvil()
 {
     if (auto const blackanvil = FindCaptainBlackanvil())
     {
-        blackanvil->m_creature->DisappearAndDie();
+        if (blackanvil->m_creature->IsTemporarySummon())
+        {
+            blackanvil->m_creature->DisappearAndDie();
+        }
+        else
+        {
+            // The database Blackanvil stays away until the event resets (its 25 s respawn would make two)
+            m_spawnedBlackanvilGuid = blackanvil->m_creature->GetObjectGuid();
+            blackanvil->m_creature->ForcedDespawn(0, BLACKANVIL_AWAY_SECONDS);
+        }
     }
     const auto blackanvil = m_creature->SummonCreature(
         Silithus::Creatures::ENTRY_CAPTAIN_BLACKANVIL,
@@ -199,7 +224,7 @@ Creature* trigger_field_duty_alliance::SpawnCaptainBlackanvil()
     m_cachedBlackanvilGuid = blackanvil->GetGUID();
     blackanvil->RemoveFlag(UNIT_NPC_FLAGS, UNIT_NPC_FLAG_GOSSIP);
     blackanvil->RemoveFlag(UNIT_NPC_FLAGS, UNIT_NPC_FLAG_QUESTGIVER);
-    SetCallsForHelp(blackanvil, false);
+    blackanvil->SetCallsForHelp(false);
     blackanvil->SetNoCallAssistance(true);
     return blackanvil;
 }
@@ -310,7 +335,7 @@ void trigger_field_duty_alliance::UpdateAI(const uint32_t delta)
                 {
                     const auto pos = footman->GetCreatureData()->position;
                     footman->GetMotionMaster()->MovePoint(0, pos.x, pos.y, pos.z, MOVE_RUN_MODE, 0, pos.o);
-                    SetCallsForHelp(footman, true);
+                    footman->SetCallsForHelp(true);
                     footman->SetNoCallAssistance(false);
                     footman->CombatStop(true);
                 }
@@ -420,6 +445,8 @@ void trigger_field_duty_alliance::UpdateAI(const uint32_t delta)
             else
             {
                 // If we can't find an alive abomination, we killed it, or we need to let the event reset.
+                Creature* abominationUnit = m_cachedAbominationGuid.IsEmpty() ? nullptr : m_creature->GetMap()->GetCreature(m_cachedAbominationGuid);
+                m_abominationKilled = blackanvil && !abomination && abominationUnit && abominationUnit->GetDeathState() == CORPSE;
                 m_eventPulseTimer.SetCooldown(3000);
                 m_eventStage = CombatDone;
             }
@@ -432,6 +459,11 @@ void trigger_field_duty_alliance::UpdateAI(const uint32_t delta)
                 abomination->m_creature->DisappearAndDie();
             }
             m_eventForceResetTimer.Reset();
+            if (!m_abominationKilled)
+            {
+                SetEventStateWaitingForStart();
+                return;
+            }
             m_eventStage = FinishedReturnToSpawnPositions;
             m_eventState = Silithus::EventState::FINISHED;
         }
@@ -664,7 +696,7 @@ void trigger_field_duty_alliance::UpdateAI(const uint32_t delta)
                     {
                         continue;
                     }
-                    SetCallsForHelp(footman, false);
+                    footman->SetCallsForHelp(false);
                     footman->SetNoCallAssistance(true);
                     footman->EnterCombatWithTarget(abomination->m_creature);
                 }

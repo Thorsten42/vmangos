@@ -3,33 +3,29 @@
 namespace mod_zone_alahthalas
 {
 
-
-template <typename Functor>
-void DoAfterTime(Player* player, uint32 p_time, Functor&& function)
-{
-    player->m_Events.AddEvent(new LambdaBasicEvent<Functor>(std::move(function)), player->m_Events.CalculateTime(p_time));
-}
-
 enum
 {
     NPC_VESTIA = 60666,
     NPC_FURIOUS_OGRE = 60430,
     NPC_TUWHAK = 60431,
-    NPC_INVISIBLE_CONTROLLER = 10
+    NPC_INVISIBLE_CONTROLLER = 10,
+    NPC_BOWL_CREDIT = 60318,
+    QUEST_SACRED_WATER = 40382
 };
+
+// The bowl is free for a player with the quest when no controller of an earlier use is within 40 yd of him: the controller
+// lives 110 s, past the credit at 103 s, so a second use cannot start while one runs.
+static bool IsBowlFree(Player* pPlayer)
+{
+    return pPlayer->GetQuestStatus(QUEST_SACRED_WATER) == QUEST_STATUS_INCOMPLETE && !pPlayer->FindNearestCreature(NPC_INVISIBLE_CONTROLLER, 40.0F);
+}
 
 bool GOHello_go_sacred_water(Player* pPlayer, GameObject* pGo)
 {
-    if (pGo->GetEntry() == 2010815)
+    if (pGo->GetEntry() == 2010815 && IsBowlFree(pPlayer))
     {
-        if (pGo->FindNearestCreature(NPC_INVISIBLE_CONTROLLER, 10.0f, false))
-            return false;
-
-        if (pPlayer->GetQuestStatus(40382) == QUEST_STATUS_INCOMPLETE && !pPlayer->FindNearestCreature(10, 40.0F))
-        {
-            pPlayer->ADD_GOSSIP_ITEM(GOSSIP_ICON_DOT, "Use Bowl of Sacred Water.", GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 1);
-            pPlayer->SEND_GOSSIP_MENU(100304, pGo->GetGUID());
-        }
+        pPlayer->ADD_GOSSIP_ITEM(GOSSIP_ICON_DOT, "Use Bowl of Sacred Water.", GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 1);
+        pPlayer->SEND_GOSSIP_MENU(100304, pGo->GetGUID());
     }
     return true;
 }
@@ -40,16 +36,21 @@ bool GOSelect_go_sacred_water(Player* pPlayer, GameObject* pGo, uint32 sender, u
     {
         if (pGo->GetEntry() == 2010815)
         {
-            if (pGo->FindNearestCreature(NPC_INVISIBLE_CONTROLLER, 10.0f, false))
+            if (!IsBowlFree(pPlayer))
+            {
+                pPlayer->CLOSE_GOSSIP_MENU();
                 return false;
+            }
 
-            pGo->SummonCreature(NPC_INVISIBLE_CONTROLLER, pGo->GetPositionX(), pGo->GetPositionY(), pGo->GetPositionZ(), pPlayer->GetOrientation(), TEMPSUMMON_TIMED_COMBAT_OR_CORPSE_DESPAWN, 1 * MINUTE * IN_MILLISECONDS);
+            // an active controller keeps the bowl's cells updated for the whole event, with or without a player near
+            pGo->SummonCreature(NPC_INVISIBLE_CONTROLLER, pGo->GetPositionX(), pGo->GetPositionY(), pGo->GetPositionZ(), pGo->GetOrientation(), TEMPSUMMON_TIMED_COMBAT_OR_CORPSE_DESPAWN, 110 * IN_MILLISECONDS, true);
 
             Creature* vestia = pGo->SummonCreature(NPC_VESTIA, -4496.34F, 1281.63F, 127.91F, 4.25F, TEMPSUMMON_TIMED_DESPAWN, 180 * IN_MILLISECONDS);
             if (!vestia)
-                vestia = pPlayer->FindNearestCreature(NPC_VESTIA, 30.0F);
-            if (!vestia)
+            {
+                pPlayer->CLOSE_GOSSIP_MENU();
                 return false;
+            }
 
             vestia->m_Events.AddLambdaEventAtOffset([vestia]()
                 {
@@ -82,7 +83,7 @@ bool GOSelect_go_sacred_water(Player* pPlayer, GameObject* pGo, uint32 sender, u
             vestia->m_Events.AddLambdaEventAtOffset([vestia]()
                 {
                     vestia->CastSpell(vestia, 23017, false); // Arcane Channeling
-                    vestia->MonsterSay("Mother moon, I call upon you to restore this sacred water, our negligence caused this defilement to happen and we humbly beg your giveness.");
+                    vestia->MonsterSay("Mother moon, I call upon you to restore this sacred water, our negligence caused this defilement to happen and we humbly beg your forgiveness.");
                 }, 31000);
             pGo->m_Events.AddLambdaEventAtOffset([pGo]()
                 {
@@ -111,31 +112,22 @@ bool GOSelect_go_sacred_water(Player* pPlayer, GameObject* pGo, uint32 sender, u
                 {
                     vestia->CastSpell(vestia, 1449, false);
                 }, 100000);
-            DoAfterTime(pPlayer, 103 * IN_MILLISECONDS, [player = pPlayer]()
+            // the credit runs from the bowl's queue with the user's guid: it does not depend on his own event queue, and it
+            // reaches the members of his group inside the group reward distance only
+            pGo->m_Events.AddLambdaEventAtOffset([pGo, playerGuid = pPlayer->GetObjectGuid()]()
                 {
+                    Player* player = pGo->GetMap()->GetPlayer(playerGuid);
+                    if (!player)
+                        return;
+
                     Creature* vestia = player->FindNearestCreature(NPC_VESTIA, 30.0F);
                     if (vestia)
                     {
                         vestia->HandleEmote(EMOTE_ONESHOT_KNEEL);
                         vestia->MonsterSay("It is done. Please go back to Feathermoon Stronghold. I shall meet you there.");
                     }
-                    if (CreatureInfo const* cInfo = sObjectMgr.GetCreatureTemplate(60318))
-                    {
-                        player->KilledMonster(cInfo, ObjectGuid());
-
-                        if (Group* pGroup = player->GetGroup())
-                        {
-                            for (GroupReference* itr = pGroup->GetFirstMember(); itr != nullptr; itr = itr->next())
-                            {
-                                if (Player* pMember = itr->getSource())
-                                {
-                                    if (pMember->GetObjectGuid() != player->GetObjectGuid())
-                                        pMember->KilledMonster(cInfo, ObjectGuid());
-                                }
-                            }
-                        }
-                    }
-                });
+                    player->RewardPlayerAndGroupAtEvent(NPC_BOWL_CREDIT, player);
+                }, 103000);
         }
     }
     pPlayer->CLOSE_GOSSIP_MENU();
@@ -149,11 +141,10 @@ enum
     NPC_DRALOX_FELSTAR = 60425,
     QUEST_BREAKING_THE_FELSTAR = 40377,
     GO_CORRUPTED_FELSTONE = 2010883,
-    GO_IVENT_TRIGGER_1 = 2010698,
-    GO_IVENT_TRIGGER_2 = 2010699,
     NPC_EVENT_TRIGGER = 604250,
     NPC_HELPER = 60429,
-    //60429
+    FELSTONE_PHASE_LIMIT = 600,     // seconds a wave or Dra'lox may stand before the event resets
+    FELSTONE_PLAYER_RANGE = 100     // yards from the trigger in which a player with the quest keeps the event going
 };
 
 static float firstWaveCoords[2][5] =
@@ -176,229 +167,192 @@ static float lastWaveCoords[3][5] =
 };
 
 /*####
-# npc_triggerQuest5321
+# npc_triggerQuest40377
 ####*/
 
+// The event's phases: 1 and 2 the guardian waves, 3 Dra'lox. Once a second the trigger moves on when the phase's units are
+// gone, and resets when no living player with the quest is within 100 yd or a phase has stood 600 s. The wave units and
+// Dra'lox are summoned active, so the trigger's cells keep updating while they stand.
 struct npc_triggerQuest40377AI : public ScriptedAI
 {
-    npc_triggerQuest40377AI(Creature* pCreature) : ScriptedAI(pCreature)
+    explicit npc_triggerQuest40377AI(Creature* pCreature) : ScriptedAI(pCreature), m_phase(0), m_helpersCalled(false), m_checkTimer(1000), m_phaseSeconds(0) {}
+
+    uint32 m_phase;
+    bool m_helpersCalled;
+    uint32 m_checkTimer;
+    uint32 m_phaseSeconds;
+    ObjectGuid m_starterGuid;
+    GuidList m_waveGuids;
+    GuidList m_helperGuids;
+    ObjectGuid m_draloxGuid;
+
+    void Reset() override {}
+
+    bool IsEventActive() const { return m_phase != 0; }
+
+    // the player who started the event, while he is alive with the quest incomplete
+    Player* GetStarter()
     {
-        Reset();
+        Player* pPlayer = m_creature->GetMap()->GetPlayer(m_starterGuid);
+        if (pPlayer && pPlayer->IsAlive() && pPlayer->IsCurrentQuest(QUEST_BREAKING_THE_FELSTAR, 1))
+            return pPlayer;
+        return nullptr;
     }
 
-    bool eventInProggress;
-    bool firstWave;
-    bool secondWave;
-    bool thirdWave;
-    bool lastWave;
-
-    GuidList m_lSummonedCreatureFirstWave;
-    GuidList m_lSummonedCreatureSecondWave;
-    GuidList m_lSummonedCreatureLastWave;
-    ObjectGuid m_DraloxFelstart;
-
-    bool GetEventInProggress()
+    bool IsQuestPlayerNear()
     {
-        return eventInProggress;
-    }
-
-    bool GetFirstWave()
-    {
-        return firstWave;
-    }
-
-    bool GetSecondWave()
-    {
-        return secondWave;
-    }
-
-    bool GetThirdWave()
-    {
-        return thirdWave;
-    }
-
-    bool GetLastWave()
-    {
-        return lastWave;
-    }
-
-    void SetEventInProggress(bool value)
-    {
-        eventInProggress = value;
-    }
-
-    void SetFirstWave(bool value)
-    {
-        firstWave = value;
-    }
-
-    void SetSecondWave(bool value)
-    {
-        secondWave = value;
-    }
-
-    void SetThirdWave(bool value)
-    {
-        thirdWave = value;
-    }
-
-    void SetLastWave(bool value)
-    {
-        lastWave = value;
-    }
-
-    void JustSummoned(Creature* pSummoned) override
-    {
-        if (pSummoned->GetEntry() == NPC_FELSTONE_GUARDINA_1 || pSummoned->GetEntry() == NPC_FELSTONE_GUARDINA_2 || pSummoned->GetEntry() == NPC_HELPER)
+        for (auto const& ref : m_creature->GetMap()->GetPlayers())
         {
-            if (firstWave)
-            {
-                m_lSummonedCreatureFirstWave.push_back(pSummoned->GetObjectGuid());
-            }
+            Player* pPlayer = ref.getSource();
+            if (pPlayer && pPlayer->IsAlive() && pPlayer->IsCurrentQuest(QUEST_BREAKING_THE_FELSTAR, 0) && m_creature->IsWithinDistInMap(pPlayer, float(FELSTONE_PLAYER_RANGE)))
+                return true;
+        }
+        return false;
+    }
 
-            if (secondWave)
-            {
-                m_lSummonedCreatureSecondWave.push_back(pSummoned->GetObjectGuid());
-            }
+    // a phase goes on with the starter of the last one only while he is in the world (on any map); one who has logged out
+    // is forgotten, so the waves after his return do not seek him
+    void KeepStarterIfInWorld()
+    {
+        if (!ObjectAccessor::FindPlayer(m_starterGuid))
+            m_starterGuid.Clear();
+    }
 
-            if (lastWave)
+    void SummonWave(float (&coords)[2][5])
+    {
+        KeepStarterIfInWorld();
+        m_waveGuids.clear();
+        Player* pStarter = GetStarter();
+        for (auto const& coord : coords)
+        {
+            if (Creature* pSummoned = m_creature->SummonCreature(uint32(coord[0]), coord[1], coord[2], coord[3], coord[4], TEMPSUMMON_CORPSE_DESPAWN, 0, true))
             {
-                m_lSummonedCreatureLastWave.push_back(pSummoned->GetObjectGuid());
+                m_waveGuids.push_back(pSummoned->GetObjectGuid());
+                if (pStarter)
+                    pSummoned->AI()->AttackStart(pStarter);
             }
         }
     }
 
-    void SummonedCreatureDespawn(Creature* pSummoned) override
+    bool IsWaveDead()
     {
-        if (firstWave)
-        {
-            m_lSummonedCreatureFirstWave.remove(pSummoned->GetObjectGuid());
-
-            if (m_lSummonedCreatureFirstWave.empty())
-            {
-                StartSecondWave();
-            }
-        }
-        else if (secondWave)
-        {
-            m_lSummonedCreatureSecondWave.remove(pSummoned->GetObjectGuid());
-
-            if (m_lSummonedCreatureSecondWave.empty())
-            {
-                StartThirdWave();
-            }
-        }
-        else if (lastWave)
-        {
-            m_lSummonedCreatureLastWave.remove(pSummoned->GetObjectGuid());
-        }
-
-        if (pSummoned->GetObjectGuid() == m_DraloxFelstart)
-            Reset();
+        for (auto const& guid : m_waveGuids)
+            if (Creature* pSummoned = m_creature->GetMap()->GetCreature(guid))
+                if (pSummoned->IsAlive())
+                    return false;
+        return true;
     }
 
     void StartEvent(Player* pPlayer)
     {
-        eventInProggress = true;
-        firstWave = true;
+        m_starterGuid = pPlayer->GetObjectGuid();
+        m_phase = 1;
+        m_phaseSeconds = 0;
+        m_checkTimer = 1000;
+        m_helpersCalled = false;
+        SummonWave(firstWaveCoords);
+    }
 
-        for (auto& firstWaveCoord : firstWaveCoords)
+    void StartDralox()
+    {
+        KeepStarterIfInWorld();
+        m_phase = 3;
+        m_phaseSeconds = 0;
+        m_waveGuids.clear();
+        Creature* pDralox = m_creature->SummonCreature(NPC_DRALOX_FELSTAR, 3553.80F, -1561.09F, 170.19F, 4.09F, TEMPSUMMON_CORPSE_TIMED_DESPAWN, 9 * IN_MILLISECONDS, true);
+        if (!pDralox)
         {
-            if (Creature* summonedCreature = m_creature->SummonCreature(firstWaveCoord[0], firstWaveCoord[1], firstWaveCoord[2], firstWaveCoord[3], firstWaveCoord[4], TEMPSUMMON_CORPSE_DESPAWN))
+            EndEvent();
+            return;
+        }
+
+        m_draloxGuid = pDralox->GetObjectGuid();
+        if (Player* pStarter = GetStarter())
+        {
+            pDralox->AI()->AttackStart(pStarter);
+            pDralox->MonsterSay("Get away from that Felstone! It is crucial to my plans!");
+        }
+    }
+
+    // Dra'lox's health is below 75 %: the three helpers come, once per event
+    void CallHelpers(Creature* pDralox)
+    {
+        if (m_phase != 3 || m_helpersCalled)
+            return;
+
+        m_helpersCalled = true;
+        for (uint32 i = 0; i < 3; ++i)
+        {
+            if (Creature* pSummoned = m_creature->SummonCreature(NPC_HELPER, lastWaveCoords[i][1], lastWaveCoords[i][2], lastWaveCoords[i][3], lastWaveCoords[i][4], TEMPSUMMON_TIMED_OR_CORPSE_DESPAWN, 120 * IN_MILLISECONDS))
             {
-                summonedCreature->AI()->AttackStart(pPlayer);
+                m_helperGuids.push_back(pSummoned->GetObjectGuid());
+                pSummoned->AI()->AttackStart(pDralox);
+                if (i == 0)
+                    pSummoned->MonsterSay("You do not stand alone friend! Let's take this creature down!");
             }
         }
     }
 
-    void StartSecondWave()
+    void EndEvent()
     {
-        firstWave = false;
-        secondWave = true;
-        Player* pPlayer = m_creature->FindNearestPlayer(100.0f);
-        for (auto& secondWaveCoord : secondWaveCoords)
-        {
-            if (Creature* summonedCreature = m_creature->SummonCreature(secondWaveCoord[0], secondWaveCoord[1], secondWaveCoord[2], secondWaveCoord[3], secondWaveCoord[4], TEMPSUMMON_CORPSE_DESPAWN))
-            {
-                if (pPlayer && pPlayer->GetQuestStatus(QUEST_BREAKING_THE_FELSTAR) == QUEST_STATUS_INCOMPLETE)
-                    summonedCreature->AI()->AttackStart(pPlayer);
-            }
-        }
+        m_waveGuids.push_back(m_draloxGuid);
+        for (auto const& guid : m_waveGuids)
+            if (Creature* pSummoned = m_creature->GetMap()->GetCreature(guid))
+                pSummoned->DespawnOrUnsummon();
+
+        if (Creature* pHelper = m_creature->FindNearestCreature(NPC_HELPER, 200.0f))
+            pHelper->MonsterSay("We will warn the Sentinels about the Felstone, go now!");
+        for (auto const& guid : m_helperGuids)
+            if (Creature* pHelper = m_creature->GetMap()->GetCreature(guid))
+                pHelper->DespawnOrUnsummon(5000);
+
+        m_phase = 0;
+        m_phaseSeconds = 0;
+        m_helpersCalled = false;
+        m_starterGuid.Clear();
+        m_draloxGuid.Clear();
+        m_waveGuids.clear();
+        m_helperGuids.clear();
     }
 
-    void StartThirdWave()
+    void UpdateAI(uint32 const diff) override
     {
-        secondWave = false;
-        thirdWave = true;
-        if (Creature* summonedCreature = m_creature->SummonCreature(NPC_DRALOX_FELSTAR, 3553.80F, -1561.09F, 170.19F, 4.09F, TEMPSUMMON_CORPSE_TIMED_DESPAWN, 0.15 * MINUTE * IN_MILLISECONDS))
-        {
-            m_DraloxFelstart = summonedCreature->GetObjectGuid();
+        if (!m_phase)
+            return;
 
-            if (Player* pPlayer = m_creature->FindNearestPlayer(100.0f))
-            {
-                if (pPlayer && pPlayer->GetQuestStatus(QUEST_BREAKING_THE_FELSTAR) == QUEST_STATUS_INCOMPLETE)
+        if (m_checkTimer > diff)
+        {
+            m_checkTimer -= diff;
+            return;
+        }
+        m_checkTimer = 1000;
+
+        if (++m_phaseSeconds > FELSTONE_PHASE_LIMIT || !IsQuestPlayerNear())
+        {
+            EndEvent();
+            return;
+        }
+
+        switch (m_phase)
+        {
+            case 1:
+                if (IsWaveDead())
                 {
-                    summonedCreature->AI()->AttackStart(pPlayer);
-                    summonedCreature->MonsterSayToPlayer("Get away from that Felstone! It is crucial to my plans!", pPlayer);
+                    m_phase = 2;
+                    m_phaseSeconds = 0;
+                    SummonWave(secondWaveCoords);
                 }
-
-            }
+                break;
+            case 2:
+                if (IsWaveDead())
+                    StartDralox();
+                break;
+            case 3:
+                // Dra'lox's corpse goes 9 s after his death
+                if (!m_creature->GetMap()->GetCreature(m_draloxGuid))
+                    EndEvent();
+                break;
         }
-    }
-
-    void StartLastWave(Creature* pCreature)
-    {
-        thirdWave = false;
-        lastWave = true;
-        bool yell = false;
-        for (auto& lastWaveCoord : lastWaveCoords)
-        {
-            if (Creature* summonedCreature = m_creature->SummonCreature(lastWaveCoord[0], lastWaveCoord[1], lastWaveCoord[2], lastWaveCoord[3], lastWaveCoord[4], TEMPSUMMON_TIMED_OR_CORPSE_DESPAWN, 120 * IN_MILLISECONDS))
-            {
-                if (Creature* pdraloxFelstart = m_creature->GetMap()->GetCreature(m_DraloxFelstart))
-                {
-                    summonedCreature->AI()->AttackStart(pdraloxFelstart);
-
-                    if (!yell)
-                    {
-                        summonedCreature->MonsterSay("You do not stand alone friend! Let's take this creature down!");
-                        yell = true;
-                    }
-                }
-            }
-        }
-    }
-
-    void DespawnHelper()
-    {
-        bool yell = false;
-        for (auto& helperGUID : m_lSummonedCreatureLastWave)
-        {
-            if (Creature* helper = m_creature->GetMap()->GetCreature(helperGUID))
-            {
-                if (!yell)
-                {
-                    helper->MonsterSay("We will warn the Sentinels about the Felstone, go now!");
-                    yell = true;
-                }
-
-                helper->DespawnOrUnsummon(5000);
-            }
-        }
-        m_lSummonedCreatureLastWave.clear();
-    }
-
-    void Reset() override 
-    {
-        eventInProggress = false;
-        firstWave = false;
-        secondWave = false;
-        thirdWave = false;
-        lastWave = false;
-        m_lSummonedCreatureFirstWave.clear();
-        m_lSummonedCreatureSecondWave.clear();
-        m_DraloxFelstart.Clear();
-        DespawnHelper();
     }
 };
 
@@ -428,9 +382,7 @@ bool GOSelect_go_felstone(Player* pPlayer, GameObject* pGo, uint32 sender, uint3
         {
             if (npc_triggerQuest40377AI* pTriggerAI = dynamic_cast<npc_triggerQuest40377AI*>(pCreature->AI()))
             {
-                bool eventInProggress = pTriggerAI->GetEventInProggress();
-
-                if (eventInProggress)
+                if (pTriggerAI->IsEventActive())
                 {
                     pPlayer->GetSession()->SendNotification("Event in progress!");
                     return false;
@@ -457,20 +409,13 @@ struct npc_dralox_felstarAI : public ScriptedAI
         if (!m_creature->SelectHostileTarget() || !m_creature->GetVictim())
             return;
 
-        if (m_creature->GetHealthPercent() > 50 && m_creature->GetHealthPercent() < 75)
+        // below 75 % the trigger calls the helpers; it calls them once per event
+        if (m_creature->GetHealthPercent() < 75.0f)
         {
             if (Creature* pCreature = m_creature->FindNearestCreature(NPC_EVENT_TRIGGER, 100.0f))
             {
                 if (npc_triggerQuest40377AI* pTriggerAI = dynamic_cast<npc_triggerQuest40377AI*>(pCreature->AI()))
-                {
-                    bool eventInProggress = pTriggerAI->GetEventInProggress();
-                    bool thirdWave = pTriggerAI->GetThirdWave();
-
-                    if (eventInProggress && thirdWave)
-                    {
-                        pTriggerAI->StartLastWave(m_creature);
-                    }
-                }
+                    pTriggerAI->CallHelpers(m_creature);
             }
         }
         DoMeleeAttackIfReady();

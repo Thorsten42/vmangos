@@ -47,7 +47,8 @@ bool GossipSelect_npc_arena_vendor(Player *player, Creature *creature, uint32 se
         }
         else
         {
-            player->GetSession()->SendNotification("Not enough Blood Coins.");
+            player->GetSession()->SendNotification("Not enough Bloody Coins.");
+            player->CLOSE_GOSSIP_MENU();
             return false;
         }
     }
@@ -63,7 +64,8 @@ bool GossipSelect_npc_arena_vendor(Player *player, Creature *creature, uint32 se
         }
         else
         {
-            player->GetSession()->SendNotification("Not enough Blood Coins.");
+            player->GetSession()->SendNotification("Not enough Bloody Coins.");
+            player->CLOSE_GOSSIP_MENU();
             return false;
         }
     }
@@ -79,7 +81,8 @@ bool GossipSelect_npc_arena_vendor(Player *player, Creature *creature, uint32 se
         }
         else
         {
-            player->GetSession()->SendNotification("Not enough Blood Coins.");
+            player->GetSession()->SendNotification("Not enough Bloody Coins.");
+            player->CLOSE_GOSSIP_MENU();
             return false;
         }
     }
@@ -95,7 +98,8 @@ bool GossipSelect_npc_arena_vendor(Player *player, Creature *creature, uint32 se
         }
         else
         {
-            player->GetSession()->SendNotification("Not enough Blood Coins.");
+            player->GetSession()->SendNotification("Not enough Bloody Coins.");
+            player->CLOSE_GOSSIP_MENU();
             return false;
         }
     }
@@ -111,7 +115,8 @@ bool GossipSelect_npc_arena_vendor(Player *player, Creature *creature, uint32 se
         }
         else
         {
-            player->GetSession()->SendNotification("Not enough Blood Coins.");
+            player->GetSession()->SendNotification("Not enough Bloody Coins.");
+            player->CLOSE_GOSSIP_MENU();
             return false;
         }
     }
@@ -127,7 +132,8 @@ bool GossipSelect_npc_arena_vendor(Player *player, Creature *creature, uint32 se
         }
         else
         {
-            player->GetSession()->SendNotification("Not enough Blood Coins.");
+            player->GetSession()->SendNotification("Not enough Bloody Coins.");
+            player->CLOSE_GOSSIP_MENU();
             return false;
         }
     }

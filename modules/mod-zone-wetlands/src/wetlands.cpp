@@ -219,14 +219,19 @@ struct npc_tapoke_slim_jahnAI : public npc_escortAI
         npc_escortAI::JustDied(pKiller);
     }
 
-    void JustRespawned() override
+    void RestoreDefaults()
     {
-        npc_escortAI::JustRespawned(); // calls Reset()
-
         // restore original respawn delay.
         m_creature->SetRespawnDelay(m_respawnDelay);
         // restore faction, which usually getting restored automatically, but in rare cases it still can fail.
         m_creature->SetFactionTemplateId(FACTION_FRIENDLY);
+    }
+
+    void JustRespawned() override
+    {
+        npc_escortAI::JustRespawned(); // calls Reset()
+
+        RestoreDefaults();
         // "announce" that Tapoke Slim Jahn is back and event is ready to start.
         // distance between Mikhail and Tapoke "Slim" Jahn is about 16 yards, 20 used for "safety".
         Creature* npcMikhail = GetClosestCreatureWithEntry(m_creature, NPC_MIKHAIL, 20.0f);
@@ -261,6 +266,10 @@ struct npc_tapoke_slim_jahnAI : public npc_escortAI
 
     void Aggro(Unit* pWho) override
     {
+        // A first blow that already beat him is the surrender, not a call for help.
+        if (m_isBeaten)
+            return;
+
         // This function is also called when Tapoke Slim Jahn has been defeated!
         if (Pet *slimsFriend = m_creature->FindGuardianWithEntry(NPC_SLIMS_FRIEND))
             return;
@@ -285,7 +294,9 @@ struct npc_tapoke_slim_jahnAI : public npc_escortAI
         if (m_justCreated)
         {
             m_justCreated = false;
-            JustRespawned();
+            // The base respawn arms the first waypoint delay; the announcement belongs to a real respawn.
+            npc_escortAI::JustRespawned(); // calls Reset()
+            RestoreDefaults();
         }
 
         if (m_isBeaten)
@@ -436,23 +447,21 @@ bool QuestAccept_npc_mikhail(Player* pPlayer, Creature* pCreature, const Quest* 
     {
         // distance between Mikhail and Tapoke "Slim" Jahn is about 16 yards, 20 used for "safety".
         Creature* pSlim = GetClosestCreatureWithEntry(pCreature, NPC_TAPOKE_SLIM_JAHN, 20.0f);
-        if (!pSlim)
+        npc_tapoke_slim_jahnAI* tapokeSlimJahnAI = pSlim ? dynamic_cast<npc_tapoke_slim_jahnAI*>(pSlim->AI()) : nullptr;
+
+        // No Slim in reach (rare: he became unavailable while the quest text was read), he is fighting,
+        // or an escort is already running: the quest cannot start, so do not leave it in the log.
+        if (!tapokeSlimJahnAI || pSlim->IsInCombat() || tapokeSlimJahnAI->HasEscortState(STATE_ESCORT_ESCORTING))
         {
-            // Rare case: This will happen, when Tapoke "Slim" Jahn become not available, during reading a quest text.
-            return false;
+            pPlayer->FailQuest(QUEST_MISSING_DIPLOMAT_PART11);
+            return true;
         }
 
-        npc_tapoke_slim_jahnAI* tapokeSlimJahnAI = dynamic_cast<npc_tapoke_slim_jahnAI*>(pSlim->AI());
-        if (tapokeSlimJahnAI)
-        {
-            // despawn Slim's friend if he was summoned previously(attacked by the opposite faction)
-            tapokeSlimJahnAI->DespawnFriendIfExists();
+        // despawn Slim's friend if he was summoned previously(attacked by the opposite faction)
+        tapokeSlimJahnAI->DespawnFriendIfExists();
 
-            // start escort
-            tapokeSlimJahnAI->Start(false, pPlayer->GetGUID(), pQuest);
-        }
-        else
-            return false;
+        // start escort
+        tapokeSlimJahnAI->Start(false, pPlayer->GetGUID(), pQuest);
     }
     return true;
 }

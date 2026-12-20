@@ -17,15 +17,23 @@
 /* ScriptData
 SDName: Darkshore
 SD%Complete: 100
-SDComment: Quest support: 731, 2078, 5321, 4740
+SDComment: Quest support: 731, 945, 985, 994, 995, 2078, 2118, 4740, 5321, the beached sea creatures
 SDCategory: Darkshore
 EndScriptData */
 
 /* ContentData
 npc_kerlonian
+npc_triggerQuest5321
 npc_prospector_remtravel
 npc_threshwackonator
-npc_chasseur_grisebrume
+npc_therylune
+npc_volcor
+npc_rabid_thistle_bear
+npc_tharnariun_treetender
+npc_terenthis
+go_beached_quest
+npc_murkdeep
+at_murloc_camp
 EndContentData */
 
 #include "scriptPCH.h"
@@ -156,7 +164,7 @@ struct npc_kerlonianAI : public FollowerAI
     {
         FollowerAI::MoveInLineOfSight(pWho);
 
-        if (!m_creature->GetVictim() && !HasFollowState(STATE_FOLLOW_COMPLETE) && pWho->GetEntry() == NPC_LILADRIS)
+        if (!m_creature->GetVictim() && !HasFollowState(STATE_FOLLOW_COMPLETE) && !m_reached && pWho->GetEntry() == NPC_LILADRIS)
         {
             if (m_creature->IsWithinDistInMap(pWho, INTERACTION_DISTANCE * 5))
             {
@@ -215,7 +223,8 @@ struct npc_kerlonianAI : public FollowerAI
         }
 
         m_creature->SetStandState(UNIT_STAND_STATE_SLEEP);
-        m_creature->CastSpell(m_creature, SPELL_SLEEP_VISUAL, false);
+        // triggered: he lies down first, and an untriggered cast is refused while not standing
+        m_creature->CastSpell(m_creature, SPELL_SLEEP_VISUAL, true);
     }
 
     void ClearSleeping()
@@ -773,7 +782,11 @@ struct npc_volcorAI : public npc_escortAI
     }
     void MovementInform(uint32 uiMoveType, uint32 uiPointId) override
     {
-        npc_escortAI::MovementInform(uiMoveType, uiPointId);
+        // The stealth walk's points 0-5 are not escort waypoints: the paused escort would log them out of order.
+        bool const bStealthPoint = m_uiQuestId == QUEST_ESCAPE_THROUGH_STEALTH && uiMoveType == POINT_MOTION_TYPE &&
+            uiPointId < sizeof(aVolcorLocations) / sizeof(aVolcorLocations[0]);
+        if (!bStealthPoint)
+            npc_escortAI::MovementInform(uiMoveType, uiPointId);
 
         if (uiMoveType != POINT_MOTION_TYPE)
             return;
@@ -911,7 +924,6 @@ struct npc_volcorAI : public npc_escortAI
                             {
                                 m_bEscortFinished = false;
                                 m_creature->ForcedDespawn();
-                                m_creature->SetFlag(UNIT_NPC_FLAGS, UNIT_NPC_FLAG_QUESTGIVER | UNIT_NPC_FLAG_GOSSIP);
                             }
                             break;
                         case 2:
@@ -927,7 +939,6 @@ struct npc_volcorAI : public npc_escortAI
                             {
                                 m_bEscortFinished = false;
                                 m_creature->ForcedDespawn();
-                                m_creature->SetFlag(UNIT_NPC_FLAGS, UNIT_NPC_FLAG_QUESTGIVER | UNIT_NPC_FLAG_GOSSIP);
                             }
                             break;
                         case 3:
@@ -940,7 +951,6 @@ struct npc_volcorAI : public npc_escortAI
                             if (Creature * pGrimClaw = m_creature->FindNearestCreature(NPC_GRIMCLAW, 40))
                                 pGrimClaw->ForcedDespawn();
                             m_creature->ForcedDespawn();
-                            m_creature->SetFlag(UNIT_NPC_FLAGS, UNIT_NPC_FLAG_QUESTGIVER | UNIT_NPC_FLAG_GOSSIP);
                             break;
                     }
                 }
@@ -1083,20 +1093,21 @@ struct npc_tharnariun_treetenderAI : public ScriptedAI
     bool m_bPlaguedLandsEvent;
     uint32 m_uiPlaguedLandsTimer;
     uint8 PlaguedLandsCount;
-    Player* pPlaguedLandsPlayer = nullptr;
-    Creature* pPlaguedLandsBear = nullptr;
+    ObjectGuid m_plaguedLandsPlayerGuid;
+    ObjectGuid m_plaguedLandsBearGuid;
 
     void Reset() override
     {
         m_bPlaguedLandsEvent = false;
         PlaguedLandsCount = 0;
-        pPlaguedLandsPlayer = nullptr;
-        pPlaguedLandsBear = nullptr;
+        m_plaguedLandsPlayerGuid.Clear();
+        m_plaguedLandsBearGuid.Clear();
     }
 
     void StartPlaguedLandsEvent(Player* pPlayer)
     {
-        pPlaguedLandsPlayer = pPlayer;
+        m_plaguedLandsPlayerGuid = pPlayer->GetObjectGuid();
+        m_plaguedLandsBearGuid.Clear();
         m_bPlaguedLandsEvent = true;
         PlaguedLandsCount = 1;
         m_uiPlaguedLandsTimer = 1100;
@@ -1126,25 +1137,25 @@ struct npc_tharnariun_treetenderAI : public ScriptedAI
                     }
                     case 3:
                     {
-                        if (pPlaguedLandsPlayer)
-                            pPlaguedLandsBear = pPlaguedLandsPlayer->FindNearestCreature(NPC_CAPTURED_RABID_THISTLE_BEAR, 10);
+                        Creature* pBear = nullptr;
+                        if (Player* pPlayer = m_creature->GetMap()->GetPlayer(m_plaguedLandsPlayerGuid))
+                            pBear = pPlayer->FindNearestCreature(NPC_CAPTURED_RABID_THISTLE_BEAR, 10);
 
-                        if (pPlaguedLandsBear)
+                        if (pBear)
                         {
-                            pPlaguedLandsBear->CastSpell(pPlaguedLandsBear, SPELL_THARNARIUN_HEAL, true);
+                            m_plaguedLandsBearGuid = pBear->GetObjectGuid();
+                            pBear->CastSpell(pBear, SPELL_THARNARIUN_HEAL, true);
                             m_uiPlaguedLandsTimer = 3500;
                             PlaguedLandsCount++;
-                            break;
                         }
                         else
-                        {
                             m_bPlaguedLandsEvent = false;
-                        }
+                        break;
                     }
                     case 4:
                     {
-                        if (pPlaguedLandsBear)
-                            pPlaguedLandsBear->DisappearAndDie();
+                        if (Creature* pBear = m_creature->GetMap()->GetCreature(m_plaguedLandsBearGuid))
+                            pBear->DisappearAndDie();
 
                         m_bPlaguedLandsEvent = false;
                         break;
@@ -1213,7 +1224,13 @@ bool QuestComplete_npc_terenthis(Player* pPlayer, Creature* pQuestGiver, Quest c
         else if (Creature* pSentinel = pQuestGiver->SummonCreature(NPC_SENTINEL_SELARIN, 6409.01f, 381.597f, 13.7997f, 1, TEMPSUMMON_TIMED_COMBAT_OR_DEAD_DESPAWN, 120000))
         {
             pQuestGiver->RemoveFlag(UNIT_NPC_FLAGS, UNIT_NPC_FLAG_QUESTGIVER);
-            pQuestGiver->m_Events.AddLambdaEventAtOffset([pQuestGiver]() { pQuestGiver->SetFlag(UNIT_NPC_FLAGS, UNIT_NPC_FLAG_QUESTGIVER); }, 1000);
+            ObjectGuid giverGuid = pQuestGiver->GetObjectGuid();
+            Map* pMap = pQuestGiver->GetMap();
+            pQuestGiver->m_Events.AddLambdaEventAtOffset([giverGuid, pMap]()
+            {
+                if (Creature* pGiver = pMap->GetCreature(giverGuid))
+                    pGiver->SetFlag(UNIT_NPC_FLAGS, UNIT_NPC_FLAG_QUESTGIVER);
+            }, 1000);
             pSentinel->SetWalk(false);
             return false; // let quest_end_script take over from here
         }
@@ -1230,33 +1247,11 @@ bool QuestComplete_npc_terenthis(Player* pPlayer, Creature* pQuestGiver, Quest c
     return false;
 }
 
-//would have thought taking it out of quest_template would have been necessary
-//but turns out the quest adds the item afterwards with its check(so never adds),
-//so it's fine to leave it in quest_template.
-bool QuestAcceptGO_beached_sea(Player* player, GameObject* pGo, const Quest* pQuest)
+// The core gives each beached quest its own source item when the quest is accepted
+// (Player::GiveQuestSourceItemIfNeed), so the hook gives nothing.
+bool QuestAcceptGO_beached_sea(Player* /*player*/, GameObject* /*pGo*/, const Quest* /*pQuest*/)
 {
-    uint32 id = 0;
-    uint32 count = 1;
-    // Beached Sea turtle (12289)
-    if (pQuest->GetQuestId() == 4722 ||  pQuest->GetQuestId() == 4727 ||  pQuest->GetQuestId() == 4732)
-        id = 12289;
-    //Beached Sea turtle, different item. (12292)
-    else if (pQuest->GetQuestId() == 4725 || pQuest->GetQuestId() == 4731)
-        id = 12292;
-    //Beached Sea Creature (12242)
-    else if (pQuest->GetQuestId() == 4723 || pQuest->GetQuestId() == 4728 || pQuest->GetQuestId() == 4730 || pQuest->GetQuestId() == 4733)
-        id = 12242;
-    if (!id)
-        return true;
-    //uint32 curItemCount = player->GetItemCount(id, true); //the whole point is to NOT check.
-    ItemPosCountVec dest;
-    uint8 msg = player->CanStoreNewItem(NULL_BAG, NULL_SLOT, dest, id, count /*- curItemCount*/);
-    if (msg == EQUIP_ERR_OK)
-    {
-        Item* item = player->StoreNewItem(dest, id, true);
-        player->SendNewItem(item, count /*- curItemCount*/, true, false);
-    }
-    return true;
+    return false;
 }
 
 /*
@@ -1314,8 +1309,8 @@ struct npc_murkdeepAI : public ScriptedAI
         m_uiEventPhase = 0;
         m_bEventState = false;
 
-        m_uiSunderArmorTimer = urand(0, 5);
-        m_uiNetTimer = urand(0, 20);
+        m_uiSunderArmorTimer = urand(0, 5000);
+        m_uiNetTimer = urand(0, 20000);
     }
 
     void BeginEvent(Player *pPlayer)
@@ -1451,13 +1446,13 @@ struct npc_murkdeepAI : public ScriptedAI
 
             if (m_uiEventPhase)
             {
-                if (!m_bEventState)
+                if (!m_bEventState || (m_uiEventTimer < uiDiff && !GetPlayer()))
                 {
                     m_creature->ForcedDespawn();
                     m_creature->RemoveCorpse();
                 }
-
-                if (m_uiEventTimer < uiDiff)
+                // a phase with no player fit: he is gone before its wave, nothing is summoned only to be despawned
+                else if (m_uiEventTimer < uiDiff)
                 {
                     switch (m_uiEventPhase)
                     {
@@ -1510,10 +1505,10 @@ bool at_murloc_camp(Player* pPlayer, AreaTriggerEntry const *pAt)
 {
     if (pAt->id == AREATRIGGER_MURKDEEP)
     {
-        if (pPlayer->IsGameMaster() || pPlayer->IsDead())
+        if (!pPlayer || pPlayer->IsGameMaster() || pPlayer->IsDead())
             return false;
 
-        if (pPlayer && pPlayer->GetQuestStatus(QUEST_WANTED_MURKDEEP) == QUEST_STATUS_INCOMPLETE)
+        if (pPlayer->GetQuestStatus(QUEST_WANTED_MURKDEEP) == QUEST_STATUS_INCOMPLETE)
         {
             Creature *pCreature = GetClosestCreatureWithEntry(pPlayer, NPC_MURKDEEP, DEFAULT_VISIBILITY_DISTANCE);
             if (pCreature && pCreature->IsAlive())

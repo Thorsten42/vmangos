@@ -180,6 +180,7 @@ struct genn_greymaneAI : public ScriptedAI
     }
 
     bool event50PercentHP;
+    bool m_bFearPending;
     uint32 m_DrainLifeTimer;
     uint32 m_MortalStrikeTimer;
     uint32 m_CurseOfAgonyTimer;
@@ -187,6 +188,7 @@ struct genn_greymaneAI : public ScriptedAI
     void Reset() override
     {
         event50PercentHP = false;
+        m_bFearPending = false;
         m_DrainLifeTimer = 4 * IN_MILLISECONDS;
         m_MortalStrikeTimer = 2 * IN_MILLISECONDS;
         m_CurseOfAgonyTimer = 1 * IN_MILLISECONDS;
@@ -196,6 +198,22 @@ struct genn_greymaneAI : public ScriptedAI
     {
         if (!m_creature->SelectHostileTarget() || !m_creature->GetVictim())
             return;
+
+        if (m_creature->GetHealthPercent() < 50.0f && !event50PercentHP)
+        {
+            event50PercentHP = true;
+            m_bFearPending = true;
+            DoScriptText(81055, m_creature);
+        }
+
+        // Fear, once under 50 %: it breaks the spell in progress (Drain Life's channel) and is tried
+        // again each update until it is cast (a range, line of sight or stun refusal)
+        if (m_bFearPending)
+        {
+            if (Unit* pTarget = m_creature->SelectAttackingTarget(ATTACKING_TARGET_RANDOM, 0, nullptr, SELECT_FLAG_PLAYER))
+                if (DoCastSpellIfCan(pTarget, 22678, CF_INTERRUPT_PREVIOUS) == CAST_OK)
+                    m_bFearPending = false;
+        }
 
         // Drain Life
         if (m_DrainLifeTimer < uiDiff)
@@ -226,15 +244,6 @@ struct genn_greymaneAI : public ScriptedAI
         }
         else
             m_CurseOfAgonyTimer -= uiDiff;
-
-        if (m_creature->GetHealthPercent() < 50.0f && !event50PercentHP)
-        {
-            event50PercentHP = true;
-            DoScriptText(81055, m_creature);
-            // Fear
-            if (Unit* pTarget = m_creature->SelectAttackingTarget(ATTACKING_TARGET_RANDOM, 0, nullptr, SELECT_FLAG_PLAYER))
-                DoCastSpellIfCan(pTarget, 22678);
-        }
 
         DoMeleeAttackIfReady();
     }

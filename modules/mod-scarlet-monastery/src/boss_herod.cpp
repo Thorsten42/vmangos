@@ -267,14 +267,31 @@ struct mob_scarlet_traineeAI : ScriptedAI
         Start_Timer = urand(1000, 6000);
         group1 = false;
         group2 = false;
+        bFought = false;
         mob_scarlet_traineeAI::Reset();
     }
 
     uint32 Start_Timer;
     bool group1;
     bool group2;
+    bool bFought;
 
     void Reset() override { }
+
+    void Aggro(Unit* /*pWho*/) override
+    {
+        bFought = true;
+    }
+
+    void StartWalk()
+    {
+        m_creature->SetSpeedRate(MOVE_WALK, 2.20f);
+
+        if (group1)
+            m_creature->GetMotionMaster()->MovePoint(1, 1946.433594f, -435.955109f, 16.367277f);
+        else if (group2)
+            m_creature->GetMotionMaster()->MovePoint(101, 1940.257080f, -434.454315f, 17.094456f);
+    }
 
     void UpdateAI(const uint32 diff) override
     {
@@ -282,13 +299,7 @@ struct mob_scarlet_traineeAI : ScriptedAI
         {
             if (Start_Timer <= diff)
             {
-                m_creature->SetSpeedRate(MOVE_WALK, 2.20f);
-
-                if (group1)
-                    m_creature->GetMotionMaster()->MovePoint(1, 1946.433594f, -435.955109f, 16.367277f);
-                else if (group2)
-                    m_creature->GetMotionMaster()->MovePoint(101, 1940.257080f, -434.454315f, 17.094456f);
-
+                StartWalk();
                 Start_Timer = 0;
             }
             else
@@ -307,11 +318,17 @@ struct mob_scarlet_traineeAI : ScriptedAI
         {
             switch (id)
             {
+                // the gather point; a timer that ran out on the way starts the walk from here (a trainee
+                // that has fought walks no flank afterwards)
                 case 0:
                     group1 = true;
+                    if (!Start_Timer && !bFought)
+                        StartWalk();
                     break;
                 case 100:
                     group2 = true;
+                    if (!Start_Timer && !bFought)
+                        StartWalk();
                     break;
                 case 1:
                     m_creature->GetMotionMaster()->MovePoint(2, 1952.834717f, -447.514130f, 13.804327f);

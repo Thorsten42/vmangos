@@ -4,6 +4,8 @@
 
 #ifndef DEF_GNOMEREGAN_H
 #define DEF_GNOMEREGAN_H
+
+#include <map>
 namespace mod_gnomeregan
 {
 
@@ -26,7 +28,6 @@ enum
     NPC_BLASTMASTER_SHORTFUSE   = 7998,
     NPC_ALARM_A_BOMB_2600       = 7897,
 
-    GO_RED_ROCKET               = 103820,
     GO_CAVE_IN_NORTH            = 146085,
     GO_CAVE_IN_SOUTH            = 146086,
     GO_EXPLOSIVE_CHARGE         = 144065,
@@ -89,9 +90,21 @@ class instance_gnomeregan : public ScriptedInstance
         uint64 m_uiCaveInSouthGUID;
         uint64 m_uiDoorFinalChamberGUID;
 
-        std::list<GameObject*> m_lExplosiveCharges;
+        // Where an object stood when it was created: the charges are sorted from these, so the sort
+        // needs neither a loaded charge nor a loaded cave-in, and no GameObject* is kept past its grid.
+        struct sGoPosition
+        {
+            float fX, fY, fZ;
+        };
+        std::map<uint64, sGoPosition> m_mExplosiveChargePositions;  // keyed by guid: a grid reload creates a charge again
+        sGoPosition m_sCaveInNorthPosition;
+        sGoPosition m_sCaveInSouthPosition;
+        bool m_bCaveInNorthSeen;
+        bool m_bCaveInSouthSeen;
+
+        void SortExplosiveCharges();
+
         std::list<uint64> m_luiSpawnedExplosiveChargeGUIDs;
-        std::list<uint64> m_lRedRocketGUIDs;
 };
 } // namespace mod_gnomeregan
 

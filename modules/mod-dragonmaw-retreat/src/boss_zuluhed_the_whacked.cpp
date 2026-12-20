@@ -52,11 +52,10 @@ struct boss_zuluhed_the_whackedAI : public ScriptedAI
 
         if (m_uiSoulDominationTimer < uiDiff)
         {
+            // A player only: no fallback to his victim, which can be a pet. With none in sight
+            // the try waits for one, as a refused cast does.
             Unit* pTarget = m_creature->SelectAttackingTarget(ATTACKING_TARGET_RANDOM, 0, SPELL_SOUL_DOMINATION, SELECT_FLAG_PLAYER | SELECT_FLAG_IN_LOS | SELECT_FLAG_NO_TOTEM);
-            if (!pTarget)
-                pTarget = m_creature->GetVictim();
-
-            if (DoCastSpellIfCan(pTarget, SPELL_SOUL_DOMINATION) == CAST_OK)
+            if (pTarget && DoCastSpellIfCan(pTarget, SPELL_SOUL_DOMINATION) == CAST_OK)
             {
                 DoScriptText(SAY_DRAGONMAW_ZULUHED_SOUL_DOMINATION, m_creature);
                 m_uiSoulDominationTimer = urand(14 * IN_MILLISECONDS, 18 * IN_MILLISECONDS);
@@ -79,8 +78,11 @@ struct boss_zuluhed_the_whackedAI : public ScriptedAI
         {
             if (m_uiSoulSequenceTimer < uiDiff)
             {
-                if (DoCastSpellIfCan(m_creature, SPELL_DEBILITATED_SOUL) == CAST_OK)
+                // Triggered and tried once, as the rows do: a silence does not hold the souls back. It
+                // waits for Withering Soul's channel to end.
+                if (!m_creature->IsNonMeleeSpellCasted(false))
                 {
+                    m_creature->CastSpell(m_creature, SPELL_DEBILITATED_SOUL, true);
                     m_creature->CastSpell(m_creature, SPELL_EMPOWERED_SOUL, true);
                     m_bSoulSequenceFinished = true;
                 }

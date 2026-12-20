@@ -22,9 +22,9 @@ SDCategory: Azshara
 EndScriptData */
 
 /* ContentData
-go_southfury_moonstone
 mobs_spitelashes
 npc_loramus_thalipedes
+mob_maws
 EndContentData */
 
 #include "scriptPCH.h"
@@ -62,8 +62,7 @@ struct mobs_spitelashesAI : public ScriptedAI
             if (((Player*)Hitter)->GetQuestStatus(9364) == QUEST_STATUS_INCOMPLETE &&
                     (Spellkind->Id == 118 || Spellkind->Id == 12824 || Spellkind->Id == 12825 || Spellkind->Id == 12826))
             {
-                spellhit = true;
-                DoCastSpellIfCan(m_creature, 29124);                      //become a sheep
+                spellhit = true;                                          // the player's Polymorph is the sheep
             }
         }
     }
@@ -83,8 +82,7 @@ struct mobs_spitelashesAI : public ScriptedAI
             morphtimer += diff;
             if (morphtimer >= 5000)
             {
-                DoCastSpellIfCan(m_creature, 28406); //summon copies
-                DoCastSpellIfCan(m_creature, 6924); //visual explosion
+                DoCastSpellIfCan(m_creature, 6924, CF_TRIGGERED); //visual explosion, also on a sheep
                 uint32 invocation_nb = rand() % 4;
                 invocation_nb = invocation_nb + 2;
                 for (uint32 counter = 0; counter < invocation_nb; counter++)
@@ -154,7 +152,7 @@ bool GossipSelect_npc_loramus_thalipedes(Player* pPlayer, Creature* pCreature, u
             pPlayer->SEND_GOSSIP_MENU(1815, pCreature->GetGUID());
             break;
         case GOSSIP_ACTION_INFO_DEF+23:
-            pPlayer->ADD_GOSSIP_ITEM(GOSSIP_ICON_CHAT, "I will do this with or your help, Loramus", GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 24);
+            pPlayer->ADD_GOSSIP_ITEM(GOSSIP_ICON_CHAT, "I will do this with or without your help, Loramus", GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 24);
             pPlayer->SEND_GOSSIP_MENU(1816, pCreature->GetGUID());
             break;
         case GOSSIP_ACTION_INFO_DEF+24:
@@ -183,11 +181,10 @@ struct Locations
     float x, y, z;
 };
 
-// out of combat waypoints
+// out of combat waypoints, between 57 and 58 meters from the maelstrom: point id k (1-14) is ronde[k - 1]
 static Locations ronde[] =
 {
-    { 3525.413330f, -6673.905273f, -20.0f }, // because of the animation that falls I said to myself hop in the water. Not used.
-    { 3561.725098f, -6647.203613f, -7.5f },  // between 57 and 58 meters from the maelstom // spawn
+    { 3561.725098f, -6647.203613f, -7.5f },  // 1: spawn
     { 3569.491211f, -6601.534668f, -7.5f },
     { 3567.581787f, -6601.534668f, -7.5f },
 
@@ -203,8 +200,10 @@ static Locations ronde[] =
 
     { 3482.844238f, -6667.317383f, -7.5f },
     { 3506.620361f, -6675.020020f, -7.5f },
-    { 3525.413330f, -6673.905273f, -7.5f }
+    { 3525.413330f, -6673.905273f, -7.5f }   // 14
 };
+
+static uint32 const RONDE_POINTS = sizeof(ronde) / sizeof(ronde[0]);
 
 struct mob_mawsAI : public ScriptedAI
 {
@@ -225,17 +224,23 @@ struct mob_mawsAI : public ScriptedAI
     bool InCombat;
     bool PhaseTwo;
 
+    void MoveToPoint(uint32 uiPointId)
+    {
+        Locations const& point = ronde[uiPointId - 1];
+        m_creature->GetMotionMaster()->MovePoint(uiPointId, point.x, point.y, point.z);
+    }
+
     void MovementInform(uint32 uiType, uint32 uiPointId) override
     {
         if (!InCombat)
         {
-            if (uiPointId < 14)
-                m_creature->GetMotionMaster()->MovePoint(uiPointId + 1, ronde[uiPointId + 1].x, ronde[uiPointId + 1].y, ronde[uiPointId + 1].z);
-            else if (uiPointId == 14)
-                m_creature->GetMotionMaster()->MovePoint(1, ronde[1].x, ronde[1].y, ronde[1].z);
+            if (uiPointId < RONDE_POINTS)
+                MoveToPoint(uiPointId + 1);
+            else if (uiPointId == RONDE_POINTS)
+                MoveToPoint(1);
         }
 
-        if (uiPointId > 0 && uiPointId < 15)
+        if (uiPointId > 0 && uiPointId <= RONDE_POINTS)
             LastWayPoint = uiPointId;
     }
 
@@ -330,7 +335,7 @@ struct mob_mawsAI : public ScriptedAI
         FrenzyTimerMax = 25000;
         DarkWaterTimer = 15000;
 
-        m_creature->GetMotionMaster()->MovePoint(LastWayPoint, ronde[LastWayPoint].x, ronde[LastWayPoint].y, ronde[LastWayPoint].z);
+        MoveToPoint(LastWayPoint);
     }
 
 };

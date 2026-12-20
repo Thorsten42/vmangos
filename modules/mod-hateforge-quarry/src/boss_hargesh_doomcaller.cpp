@@ -44,8 +44,6 @@ private:
     bool m_bPhaseTwo{};
     bool m_bAddsAreDead{};
 
-    uint8 m_uiDeadCounter{};
-
     uint32 m_uiImmolate_Timer{};
     uint32 m_uiShadowBoltVolley_Timer{};
     uint32 m_uiShadowBolt_Timer{};
@@ -56,8 +54,6 @@ private:
 public:
     void Reset() override
     {
-        m_uiDeadCounter = 0;
-
         m_uiImmolate_Timer = 30000;
         m_uiShadowBoltVolley_Timer = 60000;
         m_uiShadowBolt_Timer = 10000;
@@ -139,6 +135,9 @@ public:
 
     void PhaseTwo()
     {
+        // Once: the immunity, root and channel are cast a single time, whether or not a Terror finds a target.
+        m_bPhaseTwo = true;
+
         m_creature->CastSpell(m_creature, SPELL_IMMUNE_ALL, true);
 
         m_creature->ClearTarget();
@@ -148,33 +147,22 @@ public:
 
         m_creature->CastSpell(m_creature, SPELL_SHADOW_CHANNELING, true);
 
-        Map::PlayerList const& PlayerList{ m_creature->GetMap()->GetPlayers() };
-        for (const auto& itr : PlayerList)
+        // One Terror on each spawn point, each attacking a random unit of his threat list (one in the fight).
+        for (const auto& spawnPoint : vfSpawnPoint)
         {
-            if (Player* pPlayer{ itr.getSource() })
+            if (Creature* pFacelessTerror{ m_creature->SummonCreature(NPC_FACELESS_TERROR,
+                spawnPoint.m_fX, spawnPoint.m_fY, spawnPoint.m_fZ, spawnPoint.m_fO, TEMPSUMMON_MANUAL_DESPAWN) })
             {
-                if (pPlayer && pPlayer->IsAlive() && !pPlayer->IsGameMaster())
+                if (Unit* pTarget{ m_creature->SelectAttackingTarget(ATTACKING_TARGET_RANDOM, 0) })
                 {
-                    if (Creature* pFacelessTerror1{ m_creature->SummonCreature(NPC_FACELESS_TERROR,
-                        vfSpawnPoint[0].m_fX, vfSpawnPoint[0].m_fY, vfSpawnPoint[0].m_fZ, vfSpawnPoint[0].m_fO, TEMPSUMMON_MANUAL_DESPAWN) })
-                    {
-                        pFacelessTerror1->AI()->AttackStart(pPlayer);
-                        m_vFacelessTerror.push_back(pFacelessTerror1->GetObjectGuid());
-                    }
-
-                    if (Creature* pFacelessTerror2{ m_creature->SummonCreature(NPC_FACELESS_TERROR,
-                        vfSpawnPoint[0].m_fX, vfSpawnPoint[0].m_fY, vfSpawnPoint[0].m_fZ, vfSpawnPoint[0].m_fO, TEMPSUMMON_MANUAL_DESPAWN) })
-                    {
-                        pFacelessTerror2->AI()->AttackStart(pPlayer);
-                        m_vFacelessTerror.push_back(pFacelessTerror2->GetObjectGuid());
-                    }
-
-                    DoScriptText(VOICE_SCRIPT_PHASE2, m_creature);
-                    m_bPhaseTwo = true;
-                    return;
+                    pFacelessTerror->AI()->AttackStart(pTarget);
                 }
+
+                m_vFacelessTerror.push_back(pFacelessTerror->GetObjectGuid());
             }
         }
+
+        DoScriptText(VOICE_SCRIPT_PHASE2, m_creature);
     }
 
     void CheckIfAddsAreDead(const uint32& uiDiff)
@@ -183,30 +171,27 @@ public:
         {
             if (const auto map{ m_creature->GetMap() })
             {
+                // Counted afresh on every pass; a Terror gone from the map counts as dead.
+                size_t uiDeadCounter{};
+
                 for (const auto& guid : m_vFacelessTerror)
                 {
-                    if (Creature* pCreature{ map->GetCreature(guid) })
+                    Creature* pCreature{ map->GetCreature(guid) };
+                    if (!pCreature || !pCreature->IsAlive())
                     {
-                        if (!pCreature->IsAlive())
-                        {
-                            ++m_uiDeadCounter;
-
-                            if (m_uiDeadCounter == m_vFacelessTerror.size()) // Check if all summoned adds are dead
-                            {
-                                m_creature->RemoveAurasDueToSpell(SPELL_SHADOW_CHANNELING);
-                                m_creature->RemoveAurasDueToSpell(SPELL_IMMUNE_ALL);
-                                m_creature->SetRooted(false);
-                                m_creature->ClearUnitState(UNIT_STAT_ROOT);
-                                m_creature->AddThreat(m_creature->GetVictim(), 10.f);
-
-                                m_bAddsAreDead = true;
-                            }
-                        }
-                        else // At least one of them is still alive, reset counter and check again
-                        {
-                            m_uiDeadCounter = 0;
-                        }
+                        ++uiDeadCounter;
                     }
+                }
+
+                if (!m_vFacelessTerror.empty() && uiDeadCounter == m_vFacelessTerror.size()) // Check if all summoned adds are dead
+                {
+                    m_creature->RemoveAurasDueToSpell(SPELL_SHADOW_CHANNELING);
+                    m_creature->RemoveAurasDueToSpell(SPELL_IMMUNE_ALL);
+                    m_creature->SetRooted(false);
+                    m_creature->ClearUnitState(UNIT_STAT_ROOT);
+                    m_creature->AddThreat(m_creature->GetVictim(), 10.f);
+
+                    m_bAddsAreDead = true;
                 }
             }
 
@@ -297,24 +282,34 @@ public:
         m_uiRaidWipeCheck_Timer = 5000;
     }
 
+    Creature* GetHargesh() const
+    {
+        if (!m_creature->IsTemporarySummon())
+            return nullptr;
+
+        if (Creature* pSummoner{ m_creature->GetMap()->GetCreature(static_cast<TemporarySummon*>(m_creature)->GetSummonerGuid()) })
+        {
+            if (pSummoner->GetEntry() == NPC_HARGESH_DOOMCALLER)
+                return pSummoner;
+        }
+
+        return nullptr;
+    }
+
     void CheckForRaidWipe(const uint32& uiDiff)
     {
         if (m_uiRaidWipeCheck_Timer < uiDiff)
         {
-            Map::PlayerList const& PlayerList{ m_creature->GetMap()->GetPlayers() };
-            for (const auto& itr : PlayerList)
+            // Raid wipe: Har'gesh evades only when no live player (GMs not counted) is left within 250 yd of him.
+            if (Creature* pHargesh{ GetHargesh() })
             {
-                if (Player* pPlayer{ itr.getSource() })
+                if (pHargesh->IsAlive() && pHargesh->IsInCombat() && !pHargesh->FindNearestPlayer(250.f))
                 {
-                    if (Creature* pCreature{ GetClosestCreatureWithEntry(pPlayer, NPC_HARGESH_DOOMCALLER, 250.f) })
+                    // His own override, so the void's root and auras come off with the evade.
+                    if (CreatureAI* pHargeshAI{ pHargesh->AI() })
                     {
-                        if (boss_hargesh_doomcallerAI* hargesh_doomcaller{ dynamic_cast<boss_hargesh_doomcallerAI*>(pCreature->AI()) })
-                        {
-                            hargesh_doomcaller->ScriptedAI::EnterEvadeMode();
-                            m_bCalledEvade = true;
-
-                            break;
-                        }
+                        pHargeshAI->EnterEvadeMode();
+                        m_bCalledEvade = true;
                     }
                 }
             }

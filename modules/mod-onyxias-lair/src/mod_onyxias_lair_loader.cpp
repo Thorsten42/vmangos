@@ -1,5 +1,4 @@
-// Onyxias Lair's scripts, registered from the module: the core has no copy of them (AM1,
-// handoff/manager-091; AM2 moved Onyxia and the header in).
+// Onyxias Lair's scripts, registered from the module.
 // The legacy Script + RegisterSelf registers each under the script_name the world database gives it.
 #include "scriptPCH.h"
 #include "Config/Config.h"
@@ -9,7 +8,7 @@ namespace mod_onyxias_lair
     void AddSC_instance_onyxia_lair();
     void AddSC_onyxian_whelp();
     void AddSC_boss_onyxia();
-    void AddSC_axelus_searing_chains();
+    void AddSC_boss_axelus();
 }
 
 void Addmod_onyxias_lairScripts()
@@ -23,6 +22,6 @@ void Addmod_onyxias_lairScripts()
     mod_onyxias_lair::AddSC_instance_onyxia_lair();
     mod_onyxias_lair::AddSC_onyxian_whelp();
     mod_onyxias_lair::AddSC_boss_onyxia();
-    mod_onyxias_lair::AddSC_axelus_searing_chains();
+    mod_onyxias_lair::AddSC_boss_axelus();
     sLog.outString("[mod-onyxias-lair] Onyxias Lair's scripts registered from the module");
 }

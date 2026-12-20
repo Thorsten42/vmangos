@@ -351,13 +351,6 @@ struct ScourgeInvasion_RandomAttackerAI : public ScriptedAI
         }
         _guards.insert(who->GetObjectGuid());
     }
-    void OnRemoveFromWorld() override
-    {
-        for (const auto& guid : _guards)
-            if (Creature* c = m_creature->GetMap()->GetCreature(guid))
-                if (!c->IsInCombat())
-                    c->AddObjectToRemoveList();
-    }
 };
 
 
@@ -469,7 +462,6 @@ struct PallidHorrorAI : public ScourgeInvasion_RandomAttackerAI
         for (const auto& guid : _flameshockers)
             if (Creature* c = m_creature->GetMap()->GetCreature(guid))
                 c->AddObjectToRemoveList();
-        ScourgeInvasion_RandomAttackerAI::OnRemoveFromWorld();
     }
 
     void JustDied(Unit* killer) override
@@ -519,8 +511,12 @@ bool GossipHello_npc_faint_necrotic_crystal(Player* player, Creature* creature)
     if (Quest const* quest = sObjectMgr.GetQuestTemplate(questId))
         if (player->GetQuestStatus(questId) != QUEST_STATUS_COMPLETE &&
                 player->CanTakeQuest(quest, false))
+        {
             player->PlayerTalkClass->SendQuestGiverQuestDetails(quest, creature->GetObjectGuid(), true);
-    return true;
+            return true;
+        }
+    // nothing sent: the core's own menu answers (the greeting page)
+    return false;
 }
 
 void AddSC_event_scourge_invasion()

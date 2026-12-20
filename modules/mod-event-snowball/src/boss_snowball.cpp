@@ -11,7 +11,6 @@ enum
     SPELL_FROST_REFLECTOR = 23131,
     SPELL_MASS_FROSTBOLT = 28479,
     SPELL_FROST_BREATH = 22479,
-    SPELL_SUMMON_ICE_BLOCK = 28535, // Using actual gobject summoning now
     SPELL_FROST_NOVA = 865,
     SPELL_FROST_BERSERK = 28498,
     SPELL_CROWD_PUMMEL = 10887,
@@ -89,8 +88,9 @@ struct boss_xmas_wolfAI : public ScriptedAI
         /** DRRS */
         if (m_creature->GetSpawnFlags() & SPAWN_FLAG_DYNAMIC_RESPAWN_TIME &&
             sWorld.GetActiveSessionCount() > BLIZZLIKE_REALM_POPULATION)
-
-        //m_respawn_delay_Timer *= float(BLIZZLIKE_REALM_POPULATION) / float(sWorld.GetActiveSessionCount());
+        {
+            //m_respawn_delay_Timer *= float(BLIZZLIKE_REALM_POPULATION) / float(sWorld.GetActiveSessionCount());
+        }
 
         m_creature->SetRespawnDelay(m_respawn_delay_Timer);
         m_creature->SetRespawnTime(m_respawn_delay_Timer);
@@ -99,9 +99,7 @@ struct boss_xmas_wolfAI : public ScriptedAI
 
     void RemoveIceLock()
     {
-        m_creature->RemoveAura(SPELL_ICE_LOCK, EFFECT_INDEX_0);
-        m_creature->RemoveAura(SPELL_ICE_LOCK, EFFECT_INDEX_1);
-        m_creature->RemoveAura(SPELL_ICE_LOCK, EFFECT_INDEX_2);
+        m_creature->RemoveAurasDueToSpell(SPELL_ICE_LOCK);
 
         isFrozen = false;
     }
@@ -167,6 +165,7 @@ struct boss_xmas_wolfAI : public ScriptedAI
                 currentFireHits = 0;
                 DoCast(m_creature, SPELL_ICE_LOCK);
                 IceBlock_Timer = urand(20000, 35000);
+                Heal_Timer = 1000;
                 isFrozen = true;
 
                 m_creature->MonsterTextEmote("Snowball starts to rest in his cozy ice block.", nullptr);
@@ -181,9 +180,8 @@ struct boss_xmas_wolfAI : public ScriptedAI
         {
             if (Unit* pTarget = m_creature->SelectAttackingTarget(ATTACKING_TARGET_RANDOM, 0))
             {
-                if (pTarget->IsCaster())
+                if (pTarget->IsCaster() && DoCastSpellIfCan(pTarget, SPELL_KNOCK_SNOWBALL) == CAST_OK)
                 {
-                    DoCastSpellIfCan(pTarget, SPELL_KNOCK_SNOWBALL);
                     Knock_Snowball_Timer = 1500;
                 }
                 else
@@ -213,8 +211,8 @@ struct boss_xmas_wolfAI : public ScriptedAI
             {
                 if (castersNearAnnouncedTimes >= 1)
                 {
-                    DoCastAOE(SPELL_CROWD_PUMMEL);
-                    m_creature->MonsterTextEmote("Snowball senses magicians reek of mana.", nullptr);
+                    if (DoCastSpellIfCan(m_creature, SPELL_CROWD_PUMMEL) == CAST_OK)
+                        m_creature->MonsterTextEmote("Snowball senses magicians reek of mana.", nullptr);
                 }
                 else
                 {
@@ -264,13 +262,12 @@ struct boss_xmas_wolfAI : public ScriptedAI
                 if (player && player->IsAlive() && player != m_creature->GetVictim() && !player->IsGameMaster() && player->GetDistance2d(m_creature) > 6) {
                     player->AddAura(SPELL_FROST_NOVA);
 
-                    // Spawning an ice block facing to the boss
+                    // An ice block 4 yd ahead of the player, along the player's own facing
                     float dis{ 4.0f };
                     float x, y, z;
                     player->GetSafePosition(x, y, z);
                     x += dis * cos(player->GetOrientation());
                     y += dis * sin(player->GetOrientation());
-                    //m_creature->CastSpell(x, y, z, SPELL_SUMMON_ICE_BLOCK, true);
                     m_creature->PlayDirectSound(SOUND_FROST_WARD_TARGET, player);
                     m_creature->SummonGameObject(GAMEOBJECT_ICE_BLOCK, x, y, z, player->GetOrientation(), 0.0f, 0.0f, 0.0f, 0.0f, Block_Event_Timer / 1000, true);
                 }

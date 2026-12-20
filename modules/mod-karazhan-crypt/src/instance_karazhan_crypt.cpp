@@ -1,4 +1,6 @@
 #include "scriptPCH.h"
+#include <sstream>
+#include <string>
 
 namespace mod_karazhan_crypt
 {
@@ -20,21 +22,85 @@ struct instance_karazhan_crypt : public ScriptedInstance
     uint64 hivaxxis_door_guid;
     uint64 alarus_door_guid;
 
-    void Initialize() override   
+    // DONE once Marrowspike (0) / Alarus (1) died and opened their door; saved, so that after a load
+    // the door is not created shut again in its template state (the Tomb would seal Hivaxxis).
+    uint32 m_auiEncounter[2];
+    std::string strInstData;
+
+    void Initialize() override
     {
         hivaxxis_door_guid = 0;
         alarus_door_guid = 0;
+        m_auiEncounter[0] = m_auiEncounter[1] = NOT_STARTED;
+    }
+
+    void SaveDoorOpen(uint32 uiIndex)
+    {
+        if (m_auiEncounter[uiIndex] == DONE)
+            return;
+
+        m_auiEncounter[uiIndex] = DONE;
+
+        OUT_SAVE_INST_DATA;
+
+        std::ostringstream saveStream;
+        saveStream << m_auiEncounter[0] << " " << m_auiEncounter[1];
+        strInstData = saveStream.str();
+
+        SaveToDB();
+        OUT_SAVE_INST_DATA_COMPLETE;
+    }
+
+    const char* Save() override { return strInstData.c_str(); }
+
+    void Load(const char* chrIn) override
+    {
+        if (!chrIn)
+        {
+            OUT_LOAD_INST_DATA_FAIL;
+            return;
+        }
+
+        OUT_LOAD_INST_DATA(chrIn);
+
+        std::istringstream loadStream(chrIn);
+        loadStream >> m_auiEncounter[0] >> m_auiEncounter[1];
+
+        // Only DONE means an open door; anything else (a missing value, another script's store) is shut.
+        for (uint32& i : m_auiEncounter)
+            if (i != DONE)
+                i = NOT_STARTED;
+
+        // Save() returns strInstData: refill it, or a save before the next death would store "" over the loaded one.
+        std::ostringstream saveStream;
+        saveStream << m_auiEncounter[0] << " " << m_auiEncounter[1];
+        strInstData = saveStream.str();
+
+        OUT_LOAD_INST_DATA_COMPLETE;
     }
 
     void OnObjectCreate(GameObject* pGo) override
     {
-        if (pGo->GetEntry() == 177312) hivaxxis_door_guid = pGo->GetGUID();
-        if (pGo->GetEntry() == 2006634) alarus_door_guid = pGo->GetGUID();
+        // Load() ran before the grids: a door its boss's death opened stands open again.
+        if (pGo->GetEntry() == 177312)
+        {
+            hivaxxis_door_guid = pGo->GetGUID();
+            if (m_auiEncounter[0] == DONE)
+                pGo->SetGoState(GO_STATE_ACTIVE);
+        }
+        if (pGo->GetEntry() == 2006634)
+        {
+            alarus_door_guid = pGo->GetGUID();
+            if (m_auiEncounter[1] == DONE)
+                pGo->SetGoState(GO_STATE_ACTIVE);
+        }
     }
 
     void OnCreatureEnterCombat(Creature* pCreature) override
     {
-        if (pCreature->IsAlive() && !pCreature->IsInCombat())
+        // The core flags the creature in combat before this hook runs (Creature::OnEnterCombat), so an
+        // IsInCombat() test here would never let the zone pull through.
+        if (pCreature->IsAlive())
             pCreature->SetInCombatWithZone();
 
         switch (pCreature->GetEntry())
@@ -51,6 +117,7 @@ struct instance_karazhan_crypt : public ScriptedInstance
         {
         case 91920:
         {
+            SaveDoorOpen(0);
             GameObject* hivaxxis_door = instance->GetGameObject(hivaxxis_door_guid);
             if (hivaxxis_door && hivaxxis_door->GetGoState() !=  GO_STATE_ACTIVE)
             {
@@ -62,6 +129,7 @@ struct instance_karazhan_crypt : public ScriptedInstance
         }
         case 91928:
         {
+            SaveDoorOpen(1);
             GameObject* alarus_door = instance->GetGameObject(alarus_door_guid);
             if (alarus_door && alarus_door->GetGoState() != GO_STATE_ACTIVE)
             {
@@ -126,19 +194,22 @@ bool GOHello_necrotic_rune(Player* pPlayer, GameObject* pGo)
         pGo->UseDoorOrButton(10800);
         pPlayer->HandleEmote(EMOTE_ONESHOT_KNEEL);
 
-        Creature* alarus_trigger = pGo->FindNearestCreature(91931, 300.0F);
-
-        switch (pGo->GetEntry())
+        // The Crypt Watcher may be gone (dead, despawned, out of range): then no line, no crash.
+        if (Creature* alarus_trigger = pGo->FindNearestCreature(91931, 300.0F))
         {
-        case 177302: alarus_trigger->MonsterYell("Those runes hold the remains of heroes of many good deeds, much better than you adventurer types will ever be."); break;
-        case 177306: alarus_trigger->MonsterYell("Do my words fall on deaf ears? Or are you just doing this out of spite?"); break;
-        case 177308: alarus_trigger->MonsterYell("Is this why you've come here, to defile sacred graves in search of precious baubles?"); break;
+            switch (pGo->GetEntry())
+            {
+            case 177302: alarus_trigger->MonsterYell("Those runes hold the remains of heroes of many good deeds, much better than you adventurer types will ever be."); break;
+            case 177306: alarus_trigger->MonsterYell("Do my words fall on deaf ears? Or are you just doing this out of spite?"); break;
+            case 177308: alarus_trigger->MonsterYell("Is this why you've come here, to defile sacred graves in search of precious baubles?"); break;
+            }
         }
     }
     else
     {
+        // true: the use is handled, the core's door branch does not open the rune anyway.
         pPlayer->GetSession()->SendNotification("You are in combat.");
-        return false;
+        return true;
     }
     return true;
 }
@@ -222,21 +293,6 @@ struct skeletal_remainsAI : public ScriptedAI
 };
 
 CreatureAI* GetAI_skeletal_remains(Creature* _Creature) { return new skeletal_remainsAI(_Creature); }
-
-struct paupers_walk_door : public GameObjectAI
-{
-    explicit paupers_walk_door(GameObject* pGo) : GameObjectAI(pGo) {}
-
-    virtual void UpdateAI(uint32 const uiDiff) override
-    {
-        Creature* alarus = me->FindNearestCreature(91928, 100.0f);
-
-        if (alarus && !alarus->IsAlive())
-            me->UseDoorOrButton(10800);
-    }
-};
-
-GameObjectAI* GetAI_paupers_walk_door(GameObject* Obj) { return new paupers_walk_door(Obj); }
 
 void AddSC_instance_karazhan_crypt()
 {

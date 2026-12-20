@@ -33,6 +33,17 @@ struct boss_subjugator_halthas_shadecrestAI : public ScriptedAI
         DoScriptText(SAY_STORMWROUGHT_HALTHAS_DEATH, m_creature);
     }
 
+    // A started Dominate Mind sits in his generic slot (cast time) or channeled slot (an instant channel): prepare
+    // puts it there only after CheckCast passed. Read after DoCastSpellIfCan, so its own checks stay as they were.
+    bool IsCastingDominateMind() const
+    {
+        for (CurrentSpellTypes slot : { CURRENT_GENERIC_SPELL, CURRENT_CHANNELED_SPELL })
+            if (Spell* pSpell = m_creature->GetCurrentSpell(slot))
+                if (pSpell->m_spellInfo->Id == SPELL_DOMINATE_MIND)
+                    return true;
+        return false;
+    }
+
     void UpdateAI(uint32 uiDiff) override
     {
         if (!m_creature->SelectHostileTarget() || !m_creature->GetVictim())
@@ -42,7 +53,11 @@ struct boss_subjugator_halthas_shadecrestAI : public ScriptedAI
         {
             if (DoCastSpellIfCan(m_creature->GetVictim(), SPELL_DOMINATE_MIND) == CAST_OK)
             {
-                DoScriptText(SAY_STORMWROUGHT_HALTHAS_DOMINATE, m_creature);
+                // CAST_OK only says CastSpell was called; Spell::prepare's CheckCast still refuses a
+                // target above the charm's level cap (25) and puts no spell in his slot. The line comes only when
+                // the cast started, as the rows' cast that took (data_flags 8).
+                if (IsCastingDominateMind())
+                    DoScriptText(SAY_STORMWROUGHT_HALTHAS_DOMINATE, m_creature);
                 m_uiDominateMindTimer = urand(26000, 34000);
             }
         }

@@ -190,7 +190,7 @@ static const float emitterPositions[emitterCount][4] = {
 
 struct npc_molthorAI : public npc_escortAI
 {
-    npc_molthorAI(Creature *pCreature) : npc_escortAI(pCreature)
+    npc_molthorAI(Creature *pCreature) : npc_escortAI(pCreature), m_uiTimer(0), m_uiPhase(0)
     {
         Reset();
     } 
@@ -200,8 +200,14 @@ struct npc_molthorAI : public npc_escortAI
 
     void Reset() override
     {
+        // the ritual's phase survives an evade; a respawn clears it
+    }
+
+    void JustRespawned() override
+    {
         m_uiTimer = 0;
         m_uiPhase = 0;
+        npc_escortAI::JustRespawned();
     }
 
     void WaypointReached(uint32 uiPointId) override

@@ -84,7 +84,7 @@ public:
         ResetOtherNPCsPosition();
         InitTimer = 2000;
 
-        //m_creature->SetFlag(UNIT_NPC_FLAGS, UNIT_NPC_FLAG_QUESTGIVER);
+        m_creature->SetFlag(UNIT_NPC_FLAGS, UNIT_NPC_FLAG_QUESTGIVER);
     }
 
     void StartEvent()
@@ -307,17 +307,16 @@ public:
         if (npc_krug_skullsplit* pKrugSkullSplitAI = dynamic_cast<npc_krug_skullsplit*>(pCreature->AI()))
             eEventStatus = pKrugSkullSplitAI->GetEventStatus();
 
+        bool const afterWin = pPlayer->GetQuestStatus(Silithus::QuestEntries::FIELD_DUTY) == QUEST_STATUS_INCOMPLETE && eEventStatus == EVENT_COMPLETE;
+        QuestStatus const papers = pPlayer->GetQuestStatus(Silithus::QuestEntries::FIELD_DUTY_PAPERS);
+        bool const holdsPapers = papers == QUEST_STATUS_INCOMPLETE || papers == QUEST_STATUS_COMPLETE;
+        if (pCreature->IsQuestGiver())
+            pPlayer->PrepareQuestMenu(pCreature->GetObjectGuid(), (afterWin || holdsPapers) ? 0 : Silithus::QuestEntries::FIELD_DUTY_PAPERS);
+
         if ((pPlayer->GetQuestStatus(Silithus::QuestEntries::FIELD_DUTY) == QUEST_STATUS_INCOMPLETE)
             && (eEventStatus == EVENT_NOT_STARTED))
         {
             pPlayer->ADD_GOSSIP_ITEM(GOSSIP_ICON_CHAT, GOSSIP_ITEM_KRUG_SKULLSPLIT_1, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 1);
-            pPlayer->SEND_GOSSIP_MENU(pPlayer->GetGossipTextId(pCreature), pCreature->GetGUID());
-        }
-        else if ((pPlayer->GetQuestStatus(Silithus::QuestEntries::FIELD_DUTY) == QUEST_STATUS_INCOMPLETE)
-            && (eEventStatus == EVENT_COMPLETE))
-        {
-            if (pCreature->IsQuestGiver())
-                pPlayer->PrepareQuestMenu(pCreature->GetGUID());
             pPlayer->SEND_GOSSIP_MENU(pPlayer->GetGossipTextId(pCreature), pCreature->GetGUID());
         }
         else

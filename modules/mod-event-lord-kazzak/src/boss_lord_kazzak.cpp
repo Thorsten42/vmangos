@@ -45,14 +45,9 @@ enum
     SAY_SUPREME1                = -1000150,
     SAY_SUPREME2                = -1000151,
     SAY_SUPREME3                = -1000161,
-  //SAY_KILL1                   = -1000152,
-  //SAY_KILL2                   = -1000153,
-  //SAY_KILL3                   = -1000154,
     SAY_KILL                    = -1000160,
     SAY_DEATH                   = -1000155,
-    EMOTE_FRENZY                = -1000156,
-    SAY_RAND1                   = -1000157,
-    SAY_RAND2                   = -1000158,
+    EMOTE_FRENZY                = 1191,     // broadcast_text "%s goes into a frenzy!", an emote
 
     // Spells
     // ------
@@ -78,11 +73,6 @@ enum
     // OK
     SPELL_MARKOFKAZZAK          = 21056,
 
-    // Suprem Mod - Lord Kazzak will enter what is called the Supreme Mode after 3 minutes of fight. Named after his yell once it triggers, the supreme mode causes him to cast his Shadowbolt every second. That's 800-1000 DPS on everyone, and that means a wipe.
-    // OK
-    SPELL_ENRAGE                = 21340, // NOT USED -> scripted instead.
-    TIME_FOR_ENRAGE             = 180000,
-
     // Capture Soul - When a player, pet or totem gets killed, Lord Kazzak casts this spell to instantly regenerate 70,000 health.
     // OK
     SPELL_CAPTURESOUL           = 21054,
@@ -90,12 +80,6 @@ enum
     // Twisted Reflection - Casts a magical debuff (on a random player in range other than the player with aggro) that heals Lord Kazzak for 25,000 health each time he deals damage to the player with this debuff. This combined with the Shadowbolt Volley can ruin the attempt.
     // TO CHECK => trop long
     SPELL_TWISTEDREFLECTION     = 21063
-
-                                  // Others :
-                                  // - Il y a un gangregarde elite a ses pieds, assez relou si on foire le pull. C'est parce que Lord Kazzak est a cot� du PnJ de la quete demoniste. Il devrait patrouiller autour du cratere au sud ouest.
-                                  // - Il passe en evade lorsqu'on s'eloigne trop. En fait il ne devrait jamais evade. Du coup impossible de verif' si ses shadowbolt ont bien 100yards de port�e.
-                                  // - Il repop instantanement apres avoir �t� loot�. (Perso j'suis pas contre, il a des jambieres sympa :lol: )
-                                  // - Il a une hitbox bizarre, comme Azuregos, c'est certainement du au pathfinding. Le tank approche, aggro... le WB ne tape pas, se TP 3metres en arriere, reviens... le tank s'approche ou se recule un peu pour lui poser un fracasse, des fois ca marche, d'autre fois c'est plus long.
 };
 
 /*
@@ -123,11 +107,9 @@ struct boss_lordkazzakAI : public ScriptedAI
     uint32 Enrage_Timer;
     uint32 Twisted_Reflection_Timer;
     bool Mode_Enrage;
-    bool first_aggro;
 
     void Reset()
     {
-        first_aggro = true;
         ShadowVolley_Timer = urand(8000, 12000);
         Cleave_Timer = 3000;
         ThunderClap_Timer = urand(4000, 8000);
@@ -140,17 +122,13 @@ struct boss_lordkazzakAI : public ScriptedAI
 
     void JustRespawned()
     {
+        // A new life starts with fresh timers and no enrage, as after an evade.
+        ScriptedAI::JustRespawned();
         DoScriptText(SAY_INTRO, m_creature);
     }
 
     void Aggro(Unit *who)
     {
-        if (first_aggro)
-        {
-            Enrage_Timer = 180000;
-            first_aggro = false;
-        }
-
         switch (rand() % 3)
         {
             case 0:
@@ -266,11 +244,11 @@ struct boss_lordkazzakAI : public ScriptedAI
         else
             MarkOfKazzak_Timer -= diff;
 
-        //Enrage_Timer
+        //Enrage_Timer: the Supreme Mode after 3 minutes of fight (scripted, no spell): the frenzy emote,
+        //the first time one of the supreme yells and the volley every second from then on
         if (Enrage_Timer < diff)
         {
             DoScriptText(EMOTE_FRENZY, m_creature);
-            // DoCastSpellIfCan(m_creature,SPELL_ENRAGE);
             if (!Mode_Enrage)
             {
                 Mode_Enrage = true;
@@ -314,20 +292,6 @@ CreatureAI* GetAI_boss_lordkazzak(Creature *_Creature)
     return new boss_lordkazzakAI(_Creature);
 }
 
-struct boss_spirit_lordkazzakAI : public boss_lordkazzakAI
-{
-    boss_spirit_lordkazzakAI(Creature* c): boss_lordkazzakAI(c) {}
-    void MovementInform(uint32 type, uint32 pointId)
-    {
-        if (type == POINT_MOTION_TYPE)
-            m_creature->SaveHomePosition();
-    }
-};
-CreatureAI* GetAI_boss_spirit_lordkazzak(Creature *_Creature)
-{
-    return new boss_spirit_lordkazzakAI(_Creature);
-}
-
 void AddSC_boss_lord_kazzak()
 {
     Script *newscript;
@@ -335,12 +299,6 @@ void AddSC_boss_lord_kazzak()
     newscript->Name = "boss_lord_kazzak";
     newscript->GetAI = &GetAI_boss_lordkazzak;
     newscript->RegisterSelf();
-    /*
-    newscript = new Script;
-    newscript->Name = "boss_spirit_lord_kazzak";
-    newscript->GetAI = &GetAI_boss_spirit_lordkazzak;
-    newscript->RegisterSelf();
-    */
 }
 
 } // namespace mod_event_lord_kazzak

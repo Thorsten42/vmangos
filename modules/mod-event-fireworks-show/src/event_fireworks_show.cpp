@@ -18,6 +18,7 @@
 #include "scriptPCH.h"
 #include <array>
 #include <ctime>
+#include "McmLab.h"
 
 namespace mod_event_fireworks_show
 {
@@ -58,7 +59,11 @@ enum FireworksMisc
     SOUND_CHEER_4        = 8571,
     EVENT_CHEER          = 1,
     EVENT_FIRE           = 2,
-    GAME_EVENT_FIREWORKS = 6
+    GAME_EVENT_FIREWORKS = 6,
+    GAME_EVENT_NEW_YEAR  = 34,                // the New Year parent of the show
+    SHOW_END             = 9 * MINUTE + 58,   // hh:09:58, the second of the hour the show stops at
+    BIG_BANG             = 9 * MINUTE + 30,   // 00:09:30, the New Year bang
+    BIG_BANG_FIRES       = 10
 };
 
 enum FireworksZones
@@ -657,52 +662,44 @@ struct go_cheer_speakerAI : public GameObjectAI
         return SelectRandomContainerElement(fireworkBigIds);
     }
 
+    // The hour's local time from the server's clock, the one the core starts and stops the show by (a map's
+    // clock runs on its own offset, Kalimdor's twelve hours ahead), with the thread-safe call: the map threads
+    // share localtime()'s static buffer.
+    struct tm LocalNow() const
+    {
+        return McmLabLocalTime(sWorld.GetGameTime());
+    }
+
+    static uint32 SecondOfHour(struct tm const& localTm)
+    {
+        return uint32(localTm.tm_min) * MINUTE + uint32(localTm.tm_sec);
+    }
+
+    void Fire()
+    {
+        auto it = pos.find(me->GetZoneId());
+        if (it == pos.end())
+            return;
+
+        Position const& rndpos = SelectRandomContainerElement(it->second);
+        uint32 const entry = m_big ? FireworksBIGOnlyPicker() : FireworksPicker();
+        // upright at the point's facing (rotation 0), as a script summon places it; the summon's respawn time of
+        // 1 s is the firework's life: its own update removes it then. Deleting it at once after the summon removed
+        // it before most clients' visibility update could send its create, so they saw few of the fireworks.
+        me->SummonGameObject(entry, rndpos.x, rndpos.y, rndpos.z, rndpos.o, 0.f, 0.f, 0.f, 0.f, 1);
+    }
+
     void UpdateAI(uint32 const diff) override
     {
         m_events.Update(diff);
 
-        time_t rawtime = time(nullptr);
-        struct tm* localTm;
-        localTm = localtime(&rawtime);
-
-        // Start
-        if ((localTm->tm_min == 0 && localTm->tm_sec == 0) && !m_started && sGameEventMgr.IsActiveEvent(GAME_EVENT_FIREWORKS))
+        // Start: the first fire and the opening cheer 1 s after the show is seen running (any second before the end, so a
+        // stalled tick cannot skip it)
+        if (!m_started && sGameEventMgr.IsActiveEvent(GAME_EVENT_FIREWORKS) && SecondOfHour(LocalNow()) < SHOW_END)
         {
             m_events.ScheduleEvent(EVENT_CHEER, Seconds(1));
             m_events.ScheduleEvent(EVENT_FIRE, Seconds(1));
             m_started = true;
-        }
-
-        // Event is active
-        if ((localTm->tm_min >= 0 && localTm->tm_sec >= 1 && localTm->tm_min <= 9 && localTm->tm_sec <= 59 && !m_started) && sGameEventMgr.IsActiveEvent(GAME_EVENT_FIREWORKS))
-        {
-            m_events.ScheduleEvent(EVENT_FIRE, Seconds(1));
-            m_started = true;
-        }
-
-        // Stop
-        if ((localTm->tm_min == 10 && localTm->tm_sec == 0) && m_started == true)
-        {
-            m_started = false;
-            m_events.ScheduleEvent(EVENT_CHEER, Seconds(1));
-            m_events.CancelEvent(EVENT_FIRE);
-        }
-
-        // New Year (Only!) - One more big bang!
-        if ((localTm->tm_min == 10 && localTm->tm_sec == 30 && localTm->tm_hour == 0) && sGameEventMgr.IsActiveEvent(GAME_EVENT_FIREWORKS) && m_big == false)
-        {
-            m_big = true;
-            m_events.ScheduleEvent(EVENT_CHEER, Seconds(1));
-            m_events.ScheduleEvent(EVENT_FIRE, Seconds(1));
-            m_events.ScheduleEvent(EVENT_FIRE, Seconds(1));
-            m_events.ScheduleEvent(EVENT_FIRE, Seconds(1));
-            m_events.ScheduleEvent(EVENT_FIRE, Seconds(1));
-            m_events.ScheduleEvent(EVENT_FIRE, Seconds(1));
-            m_events.ScheduleEvent(EVENT_FIRE, Seconds(1));
-            m_events.ScheduleEvent(EVENT_FIRE, Seconds(1));
-            m_events.ScheduleEvent(EVENT_FIRE, Seconds(1));
-            m_events.ScheduleEvent(EVENT_FIRE, Seconds(1));
-            m_events.ScheduleEvent(EVENT_FIRE, Seconds(1));
         }
 
         while (uint32 eventId = m_events.ExecuteEvent())
@@ -716,34 +713,30 @@ struct go_cheer_speakerAI : public GameObjectAI
                 }
                 case EVENT_FIRE:
                 {
-                    auto it = pos.find(me->GetZoneId());
-                    if (it != pos.end())
-                    {
-                        Position const& rndpos = SelectRandomContainerElement(it->second);
-                        float rndrot = frand(-1.0000000f, 1.0000000f);
-                        float rndrot2 = frand(-1.0000000f, 1.0000000f);
+                    struct tm const localTm = LocalNow();
+                    uint32 const second = SecondOfHour(localTm);
 
-                        if (m_big)
-                        {
-                            if (GameObject* firework = me->SummonGameObject(FireworksBIGOnlyPicker(), rndpos.x, rndpos.y, rndpos.z, rndpos.o, 0.f, 0.f, rndrot, rndrot2, 1))
-                            {
-                                firework->SetRespawnTime(0);
-                                firework->Delete();
-                            }
-                        }
-                        else
-                        {
-                            if (GameObject* firework = me->SummonGameObject(FireworksPicker(), rndpos.x, rndpos.y, rndpos.z, rndpos.o, 0.f, 0.f, rndrot, rndrot2, 1))
-                            {
-                                firework->SetRespawnTime(0);
-                                firework->Delete();
-                            }
-                        }
+                    // Stop: the closing cheer on the first fire at or after hh:09:58, so it sounds before the core's
+                    // stop pass at hh:10:01 removes the speakers
+                    if (second >= SHOW_END)
+                    {
+                        m_started = false;
+                        me->PlayDistanceSound(CheerPicker());
+                        break;
                     }
 
-                    if (m_started == true)
-                        m_events.ScheduleEvent(EVENT_FIRE, Seconds(1), Seconds(2));
+                    // New Year (only): the big bang from 00:09:30, while the show still runs; from then on every
+                    // firework is a big one
+                    if (!m_big && localTm.tm_hour == 0 && second >= BIG_BANG && sGameEventMgr.IsActiveEvent(GAME_EVENT_NEW_YEAR))
+                    {
+                        m_big = true;
+                        me->PlayDistanceSound(CheerPicker());
+                        for (uint32 i = 0; i < BIG_BANG_FIRES; ++i)
+                            Fire();
+                    }
 
+                    Fire();
+                    m_events.ScheduleEvent(EVENT_FIRE, Seconds(1), Seconds(2));
                     break;
                 }
                 default:

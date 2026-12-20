@@ -28,9 +28,9 @@ namespace mod_scarlet_monastery
 
 
 #define SPELL_LICHSLAP 28873
-#define SPELL_FROSTBOLTVOLLEY 22643 //was 8398
+#define SPELL_FROSTBOLTVOLLEY 22643
 #define SPELL_MINDFLAY 17313
-#define SPELL_FROSTNOVA 29849 //was 15531
+#define SPELL_FROSTNOVA 29849
 
 struct Locations
 {
@@ -75,6 +75,10 @@ struct boss_scornAI : public ScriptedAI
     }
     void MovementInform(uint32 uiType, uint32 uiPointId) override
     {
+        // only the round's own points: a chase reports the victim's guid low, a waypoint or effect move its own ids
+        if (uiType != POINT_MOTION_TYPE)
+            return;
+
         if (!m_creature->GetVictim())
         {
             m_creature->SetWalk(true);
@@ -83,7 +87,7 @@ struct boss_scornAI : public ScriptedAI
             else if (uiPointId == 9)
                 m_creature->GetMotionMaster()->MovePoint(0, ronde[0].x, ronde[0].y, ronde[0].z);
         }
-        if (uiPointId >= 0 && uiPointId < 10)
+        if (uiPointId < 10)
             LastWayPoint = uiPointId;
     }
     void UpdateAI(const uint32 diff) override
@@ -91,35 +95,36 @@ struct boss_scornAI : public ScriptedAI
         if (!m_creature->SelectHostileTarget() || !m_creature->GetVictim())
             return;
 
+        // A timer restarts only on a taken cast: a cast refused (another one under way) is asked again next update.
         //LichSlap_Timer
         if (LichSlap_Timer < diff)
         {
-            DoCast(m_creature->GetVictim(), SPELL_LICHSLAP);
-            LichSlap_Timer = 45000;
+            if (DoCastSpellIfCan(m_creature->GetVictim(), SPELL_LICHSLAP) == CAST_OK)
+                LichSlap_Timer = 45000;
         }
         else LichSlap_Timer -= diff;
 
         //FrostboltVolley_Timer
         if (FrostboltVolley_Timer < diff)
         {
-            DoCast(m_creature->GetVictim(), SPELL_FROSTBOLTVOLLEY);
-            FrostboltVolley_Timer = 20000;
+            if (DoCastSpellIfCan(m_creature->GetVictim(), SPELL_FROSTBOLTVOLLEY) == CAST_OK)
+                FrostboltVolley_Timer = 20000;
         }
         else FrostboltVolley_Timer -= diff;
 
         //MindFlay_Timer
         if (MindFlay_Timer < diff)
         {
-            DoCast(m_creature->GetVictim(), SPELL_MINDFLAY);
-            MindFlay_Timer = 20000;
+            if (DoCastSpellIfCan(m_creature->GetVictim(), SPELL_MINDFLAY) == CAST_OK)
+                MindFlay_Timer = 20000;
         }
         else MindFlay_Timer -= diff;
 
         //FrostNova_Timer
         if (FrostNova_Timer < diff)
         {
-            DoCast(m_creature->GetVictim(), SPELL_FROSTNOVA);
-            FrostNova_Timer = 15000;
+            if (DoCastSpellIfCan(m_creature->GetVictim(), SPELL_FROSTNOVA) == CAST_OK)
+                FrostNova_Timer = 15000;
         }
         else FrostNova_Timer -= diff;
 

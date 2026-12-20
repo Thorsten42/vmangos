@@ -235,14 +235,11 @@ struct npc_AQwar_collectorAI : CreatureAI
         {
             if (spawn && !go->isSpawned())
             {
-                go->SetRespawnTime(1209600); // 14 days
-                go->SaveToDB();
+                go->SetRespawnTime(1209600); // spawned now, despawns after 14 days
+                go->Refresh();               // into the map: players in sight see it at once
             }
             else if (!spawn && go->isSpawned())
-            {
                 go->Despawn();
-                go->SaveToDB();
-            }
         }
     }
 
@@ -793,8 +790,8 @@ struct npc_infantrymanAI : ScriptedAI
             // Calculate home pos based on pre-calculated angle and dist (from following)
             if (m_saurfangFollowAngle && m_saurfangFollowDist)
             {
-                thisHome.x = m_saurfangFollowDist * sin(m_saurfangFollowAngle);
-                thisHome.y = m_saurfangFollowDist * cos(m_saurfangFollowAngle);
+                thisHome.x = saurfangHome.x + m_saurfangFollowDist * sin(m_saurfangFollowAngle);
+                thisHome.y = saurfangHome.y + m_saurfangFollowDist * cos(m_saurfangFollowAngle);
             }
             else
             {
@@ -926,6 +923,10 @@ struct npc_priestessAI : npc_infantrymanAI
 
 CreatureAI *GetAI_npc_priestess(Creature *pCreature)
 {
+    // Only the Cenarion Hold priestesses: a 15634 anywhere else (Moonglade's summons) keeps the AI its ai_name gives
+    if (pCreature->GetZoneId() != ZONE_SILITHUS)
+        return nullptr;
+
     return new npc_priestessAI(pCreature);
 }
 
@@ -1074,6 +1075,7 @@ struct npc_aqwar_saurfangAI : ScriptedAI
         m_speechStep = 0;
         m_inSpeech = false;
 
+        m_movingToGate = false;
         m_movePoint = 0;
         m_movePointReached = true;
         m_movementPaused = false;
@@ -1212,7 +1214,9 @@ struct npc_aqwar_saurfangAI : ScriptedAI
 
         if (m_uiMortalStrike_Timer < diff)
         {
-            DoCastSpellIfCan(m_creature->GetVictim(), SPELL_SF_MORTALSTRIKE);
+            // Mortal Strike costs 30 rage and a creature never gains rage: without the force flag the AI's pre-check
+            // (CanCastSpell) refuses the cast for want of power. The spell's own checks still apply.
+            DoCastSpellIfCan(m_creature->GetVictim(), SPELL_SF_MORTALSTRIKE, CF_FORCE_CAST);
             m_uiMortalStrike_Timer = 13000;
         }
         else
@@ -1226,12 +1230,16 @@ struct npc_aqwar_saurfangAI : ScriptedAI
         else
             m_uiCleave_Timer -= diff;
 
-        if (m_uiCharge_Timer < diff && m_creature->GetDistance(m_creature->GetVictim()->GetPositionX(),
-            m_creature->GetVictim()->GetPositionY(),
-            m_creature->GetVictim()->GetPositionZ()) >= 8.0f)
+        if (m_uiCharge_Timer < diff)
         {
-            DoCastSpellIfCan(m_creature->GetVictim(), SPELL_SF_CHARGE);
-            m_uiCharge_Timer = 9000;
+            // due: cast once the victim is 8 yd away or more; closer, the timer stays due
+            if (m_creature->GetDistance(m_creature->GetVictim()->GetPositionX(),
+                m_creature->GetVictim()->GetPositionY(),
+                m_creature->GetVictim()->GetPositionZ()) >= 8.0f)
+            {
+                DoCastSpellIfCan(m_creature->GetVictim(), SPELL_SF_CHARGE);
+                m_uiCharge_Timer = 9000;
+            }
         }
         else
             m_uiCharge_Timer -= diff;
@@ -1286,6 +1294,19 @@ struct npc_aqwar_saurfangAI : ScriptedAI
     void JustReachedHome() override
     {
         m_movementPaused = false;
+
+        // Back home after a fight on the march: home is the point he was running to, so he stands on it
+        if (m_movingToGate)
+        {
+            if (m_movePoint == saurfangGatePath.size())
+            {
+                m_movingToGate = false;
+                m_creature->Unmount();
+                m_creature->SetHomePosition(saurfangGatePath[m_movePoint-1].x, saurfangGatePath[m_movePoint-1].y, saurfangGatePath[m_movePoint-1].z, 2.6f);
+            }
+            else
+                m_movePointReached = true;
+        }
     }
 };
 

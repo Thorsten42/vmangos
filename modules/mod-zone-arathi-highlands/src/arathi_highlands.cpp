@@ -116,11 +116,17 @@ bool QuestAccept_npc_professor_phizzlethorpe(Player* pPlayer, Creature* pCreatur
 {
     if (pQuest->GetQuestId() == QUEST_SUNKEN_TREASURE)
     {
-        pCreature->SetFactionTemplateId(FACTION_ESCORT_N_NEUTRAL_PASSIVE);
-        DoScriptText(SAY_PROGRESS_1, pCreature, pPlayer);
-
         if (npc_professor_phizzlethorpeAI* pEscortAI = dynamic_cast<npc_professor_phizzlethorpeAI*>(pCreature->AI()))
+        {
             pEscortAI->Start(false, pPlayer->GetGUID(), pQuest, true);
+
+            // Start refuses in combat or while escorting; change faction and speak only when it took.
+            if (pEscortAI->HasEscortState(STATE_ESCORT_ESCORTING))
+            {
+                pCreature->SetFactionTemplateId(FACTION_ESCORT_N_NEUTRAL_PASSIVE);
+                DoScriptText(SAY_PROGRESS_1, pCreature, pPlayer);
+            }
+        }
     }
     return true;
 }
@@ -222,6 +228,8 @@ struct npc_shakes_o_breenAI : npc_escortAI
         }
         else
         {
+            // Fail the quest for the group and clear the escort before leaving.
+            npc_escortAI::JustDied(nullptr);
             m_creature->DisappearAndDie();
             return;
         }
@@ -247,6 +255,13 @@ struct npc_shakes_o_breenAI : npc_escortAI
     {
         --m_uiNagaAlive;
         pSummoned->loot.clear();
+    }
+
+    void SummonedCreatureDespawn(Creature* pSummoned) override
+    {
+        // A despawn reaches this hook for dead summons too; count only the living.
+        if (pSummoned->IsAlive() && m_uiNagaAlive)
+            --m_uiNagaAlive;
     }
 
     void SummonedMovementInform(Creature* pSummoned, uint32 /*uiMotionType*/, uint32 uiPointId) override
@@ -302,10 +317,15 @@ bool QuestAccept_npc_shakes_o_breen(Player* pPlayer, Creature* pCreature, const 
     {
         if (auto pEscortAI = dynamic_cast<npc_shakes_o_breenAI*>(pCreature->AI()))
         {
-            pCreature->MonsterYell(BREEN_YELL_1);
             pEscortAI->Start(false, pPlayer->GetGUID(), pQuest);
-            pEscortAI->SetEscortPaused(true);
-            pCreature->SetOrientation(2.67f);
+
+            // Start refuses in combat or while escorting; yell and pause only when it took.
+            if (pEscortAI->HasEscortState(STATE_ESCORT_ESCORTING))
+            {
+                pCreature->MonsterYell(BREEN_YELL_1);
+                pEscortAI->SetEscortPaused(true);
+                pCreature->SetOrientation(2.67f);
+            }
         }
     }
 

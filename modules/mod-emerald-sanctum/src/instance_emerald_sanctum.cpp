@@ -1,6 +1,9 @@
 #include "scriptPCH.h"
 #include "emerald_sanctum.h"
 #include <cstring>
+#include <sstream>
+#include <string>
+#include <vector>
 
 namespace mod_emerald_sanctum
 {
@@ -50,8 +53,58 @@ uint32 instance_emerald_sanctum::GetData(uint32 type)
 
 void instance_emerald_sanctum::SetData(uint32 type, uint32 data) 
 {
-	if (type < MAX_DATA)
-		m_encounters[type] = data;
+	if (type >= MAX_DATA || m_encounters[type] == data)
+		return;
+
+	m_encounters[type] = data;
+
+	// saved in the generic store's layout (type k is token k), so a save made with the module
+	// loaded or unloaded loads on either side
+	OUT_SAVE_INST_DATA;
+	m_strInstData = GenSaveData();
+	SaveToDB();
+	OUT_SAVE_INST_DATA_COMPLETE;
+}
+
+std::string instance_emerald_sanctum::GenSaveData() const
+{
+	return GenSaveDataByType({ { DATA_SOLNIUS, m_encounters[DATA_SOLNIUS] }, { DATA_ERENNIUS, m_encounters[DATA_ERENNIUS] } });
+}
+
+void instance_emerald_sanctum::Load(const char* chrIn)
+{
+	if (!chrIn)
+	{
+		OUT_LOAD_INST_DATA_FAIL;
+		return;
+	}
+
+	OUT_LOAD_INST_DATA(chrIn);
+
+	// a marked string is read by type; an unmarked one by position, token k = type k
+	std::vector<uint32> byType;
+	std::vector<uint64> tail;
+	if (!LoadSaveDataByType(chrIn, byType, tail))
+	{
+		std::istringstream loadStream(chrIn);
+		uint32 uiValue;
+		while (byType.size() < MAX_DATA && (loadStream >> uiValue))
+			byType.push_back(uiValue);
+	}
+
+	for (uint32 type : { uint32(DATA_SOLNIUS), uint32(DATA_ERENNIUS) })
+	{
+		m_encounters[type] = type < byType.size() ? byType[type] : NOT_STARTED;
+
+		// a fight the instance closed on is not going on when it opens again
+		if (m_encounters[type] == IN_PROGRESS)
+			m_encounters[type] = NOT_STARTED;
+	}
+
+	// Save() returns m_strInstData: refill it, or a save before the next SetData would store ""
+	m_strInstData = GenSaveData();
+
+	OUT_LOAD_INST_DATA_COMPLETE;
 }
 
 

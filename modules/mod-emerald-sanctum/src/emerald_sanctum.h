@@ -84,6 +84,9 @@ public:
 	uint32 GetData(uint32 /*Type*/) override;
 	void SetData(uint32 /*Type*/, uint32 /*Data*/) override;
 
+	const char* Save() override { return m_strInstData.c_str(); }
+	void Load(const char* chrIn) override;
+
 
 	GuidList GetTrashGUID() { return m_mTrashGUID; }
 
@@ -92,6 +95,9 @@ protected:
 	uint64 m_uiErenniusGUID;
 	GuidList m_mTrashGUID;
 	uint32 m_encounters[MAX_DATA]{};
+	std::string m_strInstData;
+
+	std::string GenSaveData() const;
 
 };
 

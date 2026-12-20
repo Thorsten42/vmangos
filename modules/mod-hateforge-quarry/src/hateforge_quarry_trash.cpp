@@ -8,7 +8,6 @@ namespace mod_hateforge_quarry
 
 namespace nsCleric
 {
-    static constexpr uint32 SPELL_SHADOW_WORD_PAIN{ 10894 };
     static constexpr uint32 SPELL_GREATER_HEAL{ 10965 };
     static constexpr uint32 SPELL_IMMOLATE{ 11668 };
 };
@@ -23,13 +22,13 @@ public:
 
 private:
 
-    bool m_bShadowWordPainAlreadyCastedOnce{};
+    bool m_bImmolateAlreadyCastedOnce{};
     uint32 m_uiHealNearbyAllies_Timer{};
 
 public:
     void Reset() override
     {
-        m_bShadowWordPainAlreadyCastedOnce = false;
+        m_bImmolateAlreadyCastedOnce = false;
         m_uiHealNearbyAllies_Timer = 4000;
     }
 
@@ -56,11 +55,11 @@ public:
         if (!m_creature->SelectHostileTarget() || !m_creature->GetVictim())
             return;
 
-        if (!m_bShadowWordPainAlreadyCastedOnce)
+        if (!m_bImmolateAlreadyCastedOnce)
         {
             if (DoCastSpellIfCan(m_creature->GetVictim(), nsCleric::SPELL_IMMOLATE) == CanCastResult::CAST_OK)
             {
-                m_bShadowWordPainAlreadyCastedOnce = true;
+                m_bImmolateAlreadyCastedOnce = true;
             }
         }
 
@@ -190,7 +189,9 @@ public:
         {
             if (Unit* pFriendlyTarget{ m_creature->SelectRandomFriendlyTarget(nullptr, 10.f) })
             {
-                if (DoCastSpellIfCan(pFriendlyTarget, nsFireblade::SPELL) == CanCastResult::CAST_OK)
+                // the Fireblade has no mana; CanCastSpell's power check would refuse 56524 though Spell::CheckPower
+                // lets a mana-less caster cast it. Force past CanCastSpell; Spell::CheckCast still runs.
+                if (DoCastSpellIfCan(pFriendlyTarget, nsFireblade::SPELL, CF_FORCE_CAST) == CanCastResult::CAST_OK)
                 {
                     m_bSpellAlreadyCastedOnce = true;
                 }

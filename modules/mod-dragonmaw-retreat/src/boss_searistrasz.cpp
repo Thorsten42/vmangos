@@ -35,6 +35,22 @@ struct boss_searistraszAI : public ScriptedAI
         m_uiWingFlapTimer = urand(500, 1500);
         m_bUsedHalfHealthLine = false;
 
+        // The constructor's Reset may run before the unit is in the world, where the cast could be lost;
+        // a dead unit has not spawned yet (JustRespawned resets it again). Such an AI
+        // decides at OnAddToWorld, as the rows' SPAWNED does.
+        if (m_creature->IsInWorld() && m_creature->IsAlive())
+            DecideEnchantingFlames();
+    }
+
+    void OnAddToWorld() override
+    {
+        if (m_creature->IsAlive())
+            DecideEnchantingFlames();
+    }
+
+    // On while fewer than six Enchanters are dead, off once six are.
+    void DecideEnchantingFlames()
+    {
         if (!m_pInstance || m_pInstance->GetData(DATA_DRAGONMAW_ENCHANTERS_DEAD) < MAX_DRAGONMAW_ENCHANTERS)
         {
             if (!m_creature->HasAura(SPELL_ENCHANTING_FLAMES))

@@ -32,6 +32,14 @@ struct npc_narm_faulkAI : ScriptedAI
         spellHit = false;
     }
 
+    // The guard and the timer belong to one life: a Narm killed after his rescue thanks the next
+    // rescuer again and stands his full time. Reset is not called on a death or on a resurrection.
+    void JustDied(Unit* /*killer*/) override
+    {
+        lifeTimer = 120000;
+        spellHit = false;
+    }
+
     void MoveInLineOfSight(Unit *who) override { }
 
     void UpdateAI(uint32 const diff) override
@@ -51,12 +59,10 @@ struct npc_narm_faulkAI : ScriptedAI
         if (!pUnitCaster)
             return;
 
+        // The Symbol of Life's own effect has already raised him by the time this runs: the core's
+        // resurrection stands him up and clears the dead look, so only the thanks is left to do here.
         if (Spellkind->Id == 8593 && !spellHit)
         {
-            DoCastSpellIfCan(m_creature, 32343);
-            m_creature->SetStandState(UNIT_STAND_STATE_STAND);
-            m_creature->SetUInt32Value(UNIT_DYNAMIC_FLAGS, 0);
-            //m_creature->RemoveAllAuras();
             DoScriptText(SAY_HEAL, m_creature, pUnitCaster);
             spellHit = true;
         }

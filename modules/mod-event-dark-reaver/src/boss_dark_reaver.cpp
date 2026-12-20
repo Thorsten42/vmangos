@@ -27,6 +27,9 @@ enum
     DEADWIND_PASS_ZONE = 41
 };
 
+// Range of the random non-tank player pick for the waves and the shadow.
+constexpr float RANDOM_PLAYER_PICK_RANGE = 35.0f;
+
 enum EventStates
 {
     STATE_ENRAGED = 1
@@ -100,7 +103,7 @@ struct boss_dark_reaverAI : public ScriptedAI
         m_creature->GetCreatureListWithEntryInGrid(lCreature, MOB_LURKING_SHADOW, 200.0f);
         m_creature->GetCreatureListWithEntryInGrid(lCreature, MOB_FORLORN_SPIRIT, 200.0f);
         for (std::list<Creature *>::iterator itr = lCreature.begin(); itr != lCreature.end(); ++itr)
-            (*itr)->ForcedDespawn();
+            (*itr)->DespawnOrUnsummon();
     }
 
     void Reset() override
@@ -165,6 +168,7 @@ struct boss_dark_reaverAI : public ScriptedAI
         {
             m_creature->MonsterYell(urand(0, 1) ? LEASH_TEXT_1 : LEASH_TEXT_2);
             EnterEvadeMode();
+            return;
         }
 
         // Cleave
@@ -204,7 +208,7 @@ struct boss_dark_reaverAI : public ScriptedAI
         // Summon Forlorn Spirit add (skeleton)
         if (SkeletonSummonTime < diff)
         {
-            // Pick a random, non-tank target within 25yds. If none, default to tank.
+            // Pick a random, non-tank player within 35 yd. If none, default to tank.
             Unit* randomTarget = GetRandomNearbyEnemyPlayer(me);
             if (!randomTarget)
                 randomTarget = me->GetVictim();
@@ -247,7 +251,7 @@ struct boss_dark_reaverAI : public ScriptedAI
                         if (!t || !t->isOnline())
                             continue;
 
-                        float threatAmount = t->getSourceUnit() == randomTarget ? 5.0f : 0.01f;
+                        float threatAmount = t->getTarget() == randomTarget ? 5.0f : 0.01f;
                         spawn->GetThreatManager().addThreatDirectly(t->getTarget(), threatAmount);
                     }
 
@@ -265,7 +269,7 @@ struct boss_dark_reaverAI : public ScriptedAI
         // Summon Lurking Shadow
         if (SummonLurkingShadow_Timer < diff)
         {
-            // Pick a random, non-tank target within 25yds. If none, default to tank.
+            // Pick a random, non-tank player within 35 yd. If none, default to tank.
             Unit* randomTarget = GetRandomNearbyEnemyPlayer(me);
             if (!randomTarget)
                 randomTarget = me->GetVictim();
@@ -302,22 +306,25 @@ struct boss_dark_reaverAI : public ScriptedAI
         DoMeleeAttackIfReady();
     }
 
-    // Attempts to find nearby enemy player that is not the current aggro of the boss.
-    Unit* GetRandomNearbyEnemyPlayer(Unit* self, uint8 attempt = 0)
+    // Picks a random attackable player in range and line of sight that is not the current aggro of the boss.
+    Unit* GetRandomNearbyEnemyPlayer(Unit* self)
     {
-        attempt++;
-        if (attempt > 5)
+        std::list<Unit*> targets;
+        MaNGOS::AnyUnfriendlyUnitInObjectRangeCheck check(self, self, RANDOM_PLAYER_PICK_RANGE);
+        MaNGOS::UnitListSearcher<MaNGOS::AnyUnfriendlyUnitInObjectRangeCheck> searcher(targets, check);
+        Cell::VisitAllObjects(self, searcher, RANDOM_PLAYER_PICK_RANGE);
+
+        std::vector<Unit*> players;
+        for (Unit* unit : targets)
+        {
+            if (unit != me->GetVictim() && unit->IsPlayer() && self->IsWithinLOSInMap(unit) && self->CanAttack(unit))
+                players.push_back(unit);
+        }
+
+        if (players.empty())
             return nullptr;
 
-        Unit* random = self->SelectRandomUnfriendlyTarget(me->GetVictim(), 35.0f);
-        if (!random)
-            return nullptr;
-
-        // Recurse until we select a player (missing MaNGOS func to do this...)
-        if (!random->IsPlayer() || !self->CanAttack(random))
-            return GetRandomNearbyEnemyPlayer(self, attempt);
-
-        return random;
+        return players[urand(0, players.size() - 1)];
     }
 };
 
@@ -375,6 +382,9 @@ struct lurking_shadowAI : public ScriptedAI
 
     void UpdateAI(const uint32 diff) override
     {
+        if (!m_creature->SelectHostileTarget() || !m_creature->GetVictim())
+            return;
+
         DoMeleeAttackIfReady();
     }
 };
