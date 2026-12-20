@@ -1,13 +1,13 @@
 04421629ae503084cb453b14f1ef0da6 *47_legacy_shadow_rows.sql
 e25ae75e2d94b7251469299aa83dee1c *00_schema.sql
 9f05ff295e82f869b1a094e3178d893e *10_conditions.sql
-d2000a9ccb7e093dddf883a796e6331f *20_generic_scripts.sql
+60c5ca81ca87ca6e23994c4448e88a69 *20_generic_scripts.sql
 2eb69cf92fcc9a5c874a12bf8215695b *30_hook_tables.sql
 e3af635c13872f9b81a6f46640a77651 *40_references.sql
 03b4973b28ed37240fba9343cc3ec8d2 *45_condition_content.sql
 e5acc01a5400178ba39c8b3af3d79652 *46_script_tables.sql
 7f69429448b60a30983534cfce6ef5fe *90_state.sql
-7a15a52afadc489f7fddce8f5ee391b5 *tw_ids.txt
+25c642a7d947106f3289d1a5f8f1b222 *tw_ids.txt
 ea9296efe80b6015d2ac982e004ea47b *48_vmangos_parity_flags.sql
 ab7f3eb493933a748b6e522262454c7d *49_naxx_creature_rows.sql
 541d7c90c06b1536f6ba1bced23d8af8 *50_mc_creature_rows.sql
