@@ -150,6 +150,17 @@ cmd_logged() {
     return "$rc"
 }
 
+# For commands whose output is captured: print the two [cmd] lines around them.
+cmd_begin() {
+    CMD_NAME="$(basename "$1")"
+    CMD_NS="$(date +%s%N)"
+    printf '%s[cmd] %s - %s%s\n' "$C_GRAY" "$CMD_NAME" "$(date +%H:%M:%S)" "$C_OFF"
+}
+
+cmd_end() {
+    printf '%s[cmd] %s finished in %s.%s\n' "$C_GRAY" "$CMD_NAME" "$(format_duration $(( $(date +%s%N) - CMD_NS )))" "$C_OFF"
+}
+
 release_lock() {
     if [[ "$LOCK_OWNED" == "1" && -n "$LOCK_FILE" ]]; then
         rm -f "$LOCK_FILE"
@@ -161,10 +172,16 @@ release_lock() {
 # killed run never leaves a stale lock) plus a lock file that says who runs and since when.
 acquire_lock() {
     LOCK_FILE="$CFG_TESTLAB_ROOT/install_running.lock"
+    if ! command -v flock >/dev/null 2>&1; then
+        LOCK_FILE=""
+        die "The 'flock' tool (util-linux) is needed for the single-install lock and was not found; install it and start again."
+    fi
     exec {LOCK_FD}>>"$LOCK_FILE" || die "Could not open the run lock file $LOCK_FILE; the testlab root has to be writable."
     if ! flock -n "$LOCK_FD"; then
         LOCK_FILE=""
-        die "Another install is already in progress on this machine (lock $CFG_TESTLAB_ROOT/install_running.lock). Wait for it to finish, then start again."
+        # Nothing was started by this run: no step banner failure text, exit code 2 as the original.
+        printf 'ERROR: Another install is already in progress on this machine (lock %s). Wait for it to finish, then start again.\n' "$CFG_TESTLAB_ROOT/install_running.lock" >&2
+        exit 2
     fi
     : > "$LOCK_FILE"
     printf 'Pid=%s\nStarted=%s\nUser=%s\nMachine=%s\nConfigPath=%s\nScript=%s\n' \
@@ -1683,7 +1700,7 @@ run_build() {
         die "Failed to create build directory: $CFG_BUILD_DIR"
     fi
     note "Configuring CMake in $CFG_BUILD_DIR..."
-    if ! cmake -S "$CFG_SOURCE_DIR" -B "$CFG_BUILD_DIR" -G "$generator" "${CMAKE_FLAGS[@]}"; then
+    if ! cmd_logged cmake -S "$CFG_SOURCE_DIR" -B "$CFG_BUILD_DIR" -G "$generator" "${CMAKE_FLAGS[@]}"; then
         die "CMake configure failed"
     fi
     compute_build_targets
@@ -1698,7 +1715,7 @@ run_build() {
         fi
     fi
     note "Building targets: ${build_list[*]}"
-    if ! cmake --build "$CFG_BUILD_DIR" --config Release --parallel --target "${build_list[@]}"; then
+    if ! cmd_logged cmake --build "$CFG_BUILD_DIR" --config Release --parallel --target "${build_list[@]}"; then
         die "CMake build failed"
     fi
     local path
@@ -1777,7 +1794,7 @@ run_extraction() {
         return 0
     fi
     if [[ "$NO_EXTRACT" == "1" ]]; then
-        note "Extraction skipped (--no-extract)."
+        step_skipped "01: Client Data Verification" "--no-extract"
         if [[ -d "$CFG_DATA_DIR" ]]; then
             ensure_data_layout
             note "Verified 5875 data layout under $CFG_DATA_DIR."
@@ -1795,7 +1812,7 @@ run_extraction() {
             die "Extractor directory not found: $extractor_dir"
         fi
         note "Running extraction via tools/extract_all.ps1..."
-        if ! pwsh -NoLogo -NoProfile -NonInteractive \
+        if ! cmd_logged pwsh -NoLogo -NoProfile -NonInteractive \
             -File "$CFG_SOURCE_DIR/tools/extract_all.ps1" \
             -ClientDir "$CFG_CLIENT_DIR" \
             -OutputDir "$CFG_DATA_DIR" \
@@ -1927,6 +1944,7 @@ invoke_db_tool() {
     ensure_run_dir
     local log="$RUN_DIR/$logname" rc=0 raw
     note "  $tool $* (log $log)"
+    cmd_begin python3
     raw="$(cd "$CFG_DB_DIR" && env \
         DBSHIM_MYSQL="$MYSQL_BIN" DBSHIM_MYSQLDUMP="$MYSQLDUMP_BIN" \
         DBSHIM_HOST="$CFG_DB_HOST" DBSHIM_PORT="$CFG_DB_PORT" DBSHIM_USER="$CFG_DB_USER" \
@@ -1936,6 +1954,7 @@ invoke_db_tool() {
         MCM_DB_PASSWORD="$CFG_DB_PASSWORD" \
         PYTHONIOENCODING=utf-8 \
         "$PYTHON_BIN" "$SCRIPT_DIR/dbtool_shim.py" "$CFG_DB_DIR/tools/db/$tool" "$@" 2>&1)" || rc=$?
+    cmd_end
     DBTOOL_OUT="$(printf '%s' "$raw" | redact_stream)"
     printf '%s\n' "$DBTOOL_OUT" > "$log"
     DBTOOL_RC=$rc
@@ -2461,11 +2480,11 @@ invoke_server_gates() {
     # Self-check after the server layout exists: bots rows, battleground safe locs, boot gate. The conversion
     # gates (carry_src, generic_spell_ai, live_overlay) already ran in the world step.
     if [[ "$NO_DB" == "1" ]]; then
-        note "Self-check gates skipped (-NoDb)."
+        step_skipped "13b: Self-Check Gates" "-NoDb"
         return 0
     fi
     if [[ "$GATES_ON" != "1" ]]; then
-        note "Self-check gates skipped (gates.enabled=false or -NoGates): this install is UNCHECKED."
+        step_skipped "13b: Self-Check Gates" "gates.enabled=false or -NoGates: this install is UNCHECKED"
         return 0
     fi
     step_header "13b: Self-Check Gates"
@@ -2673,6 +2692,7 @@ prep_database() {
 
     note "Running companion sql/setup_databases.ps1..."
     local setup_out=""
+    cmd_begin pwsh
     if ! setup_out="$(MYSQL_PASSWORD="$CFG_DB_PASSWORD" pwsh -NoLogo -NoProfile -NonInteractive \
         -File "$CFG_DB_DIR/sql/setup_databases.ps1" \
         -DbHost "$CFG_DB_HOST" \
@@ -2681,8 +2701,10 @@ prep_database() {
         -Prefix "$CFG_DB_PREFIX" \
         -MySQL "$MYSQL_BIN" 2>&1)"; then
         printf '%s\n' "$setup_out" | redact_stream >&2
+        cmd_end
         die "setup_databases.ps1 failed"
     fi
+    cmd_end
     printf '%s\n' "$setup_out" | redact_stream
     if ! table_exists "$DB_WORLD" "migrations"; then
         die "setup_databases.ps1 completed but the migrations table is missing from $DB_WORLD"
@@ -3169,11 +3191,11 @@ layout_server() {
 # --- Logon rows and first account -----------------------------------------------
 
 apply_logon_rows() {
-    step_header "13: Configuring local realmlist DB options..."
     if [[ "$NO_DB" == "1" ]]; then
-        note "Logon rows skipped (--no-db)."
+        step_skipped "13: Configuring local realmlist DB options..." "--no-db"
         return 0
     fi
+    step_header "13: Configuring local realmlist DB options..."
     local logon_sql
     if ! logon_sql="$(TESTLAB_REALM_NAME="$CFG_REALM_NAME" \
         TESTLAB_WORLD_PORT="$CFG_PORT_WORLD" \
@@ -3220,17 +3242,17 @@ PYROWS
 }
 
 create_first_account() {
-    step_header "13c: First Account"
     if [[ "$NO_DB" == "1" ]]; then
-        note "First account skipped (--no-db)."
+        step_skipped "13c: First Account" "--no-db"
         ACCOUNT_STATUS="skipped (--no-db)"
         return 0
     fi
     if [[ -z "$CFG_FIRST_ACCOUNT_USERNAME" ]]; then
-        note "First account skipped (first_account.username is empty)."
+        step_skipped "13c: First Account" "first_account.username is empty"
         ACCOUNT_STATUS="skipped (empty username)"
         return 0
     fi
+    step_header "13c: First Account"
 
     local esc_user
     if ! esc_user="$(sql_escape "$NORMALIZED_USERNAME")"; then
@@ -3511,7 +3533,13 @@ print_summary() {
     if [[ -n "$CFG_FIRST_ACCOUNT_USERNAME" ]]; then
         printf 'Account username: %s (%s)\n' "$NORMALIZED_USERNAME" "$ACCOUNT_STATUS"
         if [[ -n "$GENERATED_PASSWORD" ]]; then
-            printf 'Generated password: %s\n' "$GENERATED_PASSWORD"
+            # Shown once, never in install_console.log: written to the terminal only, not to the tee'd stdout.
+            if [[ -w /dev/tty ]] && { : >/dev/tty; } 2>/dev/null; then
+                printf 'Generated password: %s\n' "$GENERATED_PASSWORD" > /dev/tty
+                printf 'Generated password: shown on the terminal, not kept in install_console.log; file: %s/testlab.account.txt\n' "$CFG_SERVER_DIR"
+            else
+                printf 'Generated password: not shown (no terminal); read it in %s/testlab.account.txt\n' "$CFG_SERVER_DIR"
+            fi
             printf 'Password file: %s/testlab.account.txt\n' "$CFG_SERVER_DIR"
         fi
     else
@@ -3563,7 +3591,7 @@ validate_config
 # Console transcript (not for --check-only, which writes nothing): everything below is also kept in install_console.log.
 if [[ "$CHECK_ONLY" != "1" ]]; then
     mkdir -p "$CFG_TESTLAB_ROOT"
-    exec > >(tee -a "$CFG_TESTLAB_ROOT/install_console.log") 2>&1
+    exec > >(tee >(sed -u 's/\x1b\[[0-9;]*m//g' >> "$CFG_TESTLAB_ROOT/install_console.log")) 2>&1
     echo "Transcript started, output file is $CFG_TESTLAB_ROOT/install_console.log"
 fi
 step_header "00: Starting variable definitions"
@@ -3586,6 +3614,12 @@ test_world_preflight
 compute_build_targets
 print_preflight_summary
 ok "Preflight passed - the run has everything it needs."
+step_header "02: Dependency Check"
+echo "Verifying the build toolchain..."
+sub "CMake generator: ${CFG_CMAKE_GENERATOR:-Unix Makefiles}"
+sub "CMake: $(command -v cmake || echo 'not found (needed unless --no-build)')"
+sub "pwsh: $(command -v pwsh || echo 'not found')"
+ok "Dependencies verified."
 
 if [[ "$CHECK_ONLY" == "1" ]]; then
     close_step
@@ -3611,11 +3645,9 @@ if (( ${#OFF_MODULES[@]} > 0 )); then
     sub "Modules off (${#OFF_MODULES[@]}):"
     wrap_list "${OFF_MODULES[@]}"
 fi
-step_header "02: Dependency Check"
 test_db_tools_present
-ok "Dependency check passed - the database tools are present."
+ok "Database tools are present."
 compute_build_targets
-step_skipped "15: SERVER LAUNCHER SCRIPTS" "Linux: realmd and mangosd are started by the commands in the summary"
 
 run_build
 run_extraction
@@ -3625,6 +3657,7 @@ layout_server
 apply_logon_rows
 invoke_server_gates
 create_first_account
+step_skipped "15: SERVER LAUNCHER SCRIPTS" "Linux: realmd and mangosd are started by the commands in the summary"
 
 if [[ "$CFG_START" == "1" && "$NO_START" == "0" ]]; then
     step_header "16: Starting realmd and mangosd"

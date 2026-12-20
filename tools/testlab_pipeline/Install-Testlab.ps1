@@ -89,6 +89,7 @@ $script:LockFile       = $null
 $script:LockOwned      = $false
 $script:SingletonMutex = $null
 $script:TranscriptOn   = $false
+$script:TranscriptPath = ""
 
 function Format-Duration {
     param([Parameter(Mandatory = $true)][TimeSpan]$Duration)
@@ -175,16 +176,6 @@ function Remove-PipelineLock {
         Remove-Item -Path $script:LockFile -Force -ErrorAction SilentlyContinue
     }
     $script:LockOwned = $false
-}
-
-# Single exit path of a run that took the lock: timing line, lock released, transcript closed. The caller prints the error.
-function Complete-PipelineRun {
-    param([switch]$Failed)
-    if ($Failed -and $script:CurrentStepStopwatch) {
-        Write-Host ("Step '{0}' ran for {1} before this failure." -f $script:CurrentStepName, (Format-Duration $script:CurrentStepStopwatch.Elapsed)) -ForegroundColor DarkGray
-    }
-    Remove-PipelineLock
-    Remove-PipelineSingleton
 }
 
 function Stop-InstallTranscript {
@@ -577,7 +568,8 @@ function Invoke-CommandChecked {
     $commandStopwatch = [System.Diagnostics.Stopwatch]::StartNew()
     Write-Host ("[cmd] {0} - {1}" -f $cmdName, (Get-Date -Format 'HH:mm:ss')) -ForegroundColor DarkGray
     $res = Invoke-External -FilePath $FilePath -ArgumentItems $ArgumentItems -WorkingDirectory $WorkingDirectory -Environment $Environment -StandardInputFile $StandardInputFile -AllowFailure
-    if ($res.ExitCode -eq 0 -and $SuppressOutput) {
+    if ($res.ExitCode -ne 0 -or $SuppressOutput) {
+        # Failure path too, as the original always prints it; with output shown it follows the output below.
         Write-Host ("[cmd] {0} finished in {1}." -f $cmdName, (Format-Duration $commandStopwatch.Elapsed)) -ForegroundColor DarkGray
     }
     if ($res.ExitCode -ne 0) {
@@ -3620,10 +3612,17 @@ function Show-FinalSummary {
         }
     }
     if (-not [string]::IsNullOrEmpty($Context.GeneratedAccountPassword)) {
-        Write-Host "Generated account password (shown once):"
+        # Shown once, and never kept in install_console.log: the transcript is paused around these lines.
+        $resumeTranscript = $script:TranscriptOn
+        Stop-InstallTranscript
+        Write-Host "Generated account password (shown once, not written to install_console.log):"
         Write-Host ("  " + $Context.GeneratedAccountPassword)
         if (-not [string]::IsNullOrEmpty($Context.GeneratedAccountFile)) {
             Write-Host ("  Saved in: " + $Context.GeneratedAccountFile)
+        }
+        if ($resumeTranscript) {
+            try { Start-Transcript -Path $script:TranscriptPath -Append -ErrorAction Stop | Out-Null; $script:TranscriptOn = $true } catch { }
+            Write-Host "Generated account password: shown above, not kept in this log."
         }
     }
     if ($Context.ServerStarted) {
@@ -3656,18 +3655,29 @@ try {
     if (-not $CheckOnly) {
         New-Item -ItemType Directory -Force -Path $ctx.TestlabRoot | Out-Null
         $transcriptPath = Join-Path $ctx.TestlabRoot "install_console.log"
+        $script:TranscriptPath = $transcriptPath
         try { Start-Transcript -Path $transcriptPath -Append -ErrorAction Stop | Out-Null; $script:TranscriptOn = $true } catch { }
     }
     Write-PipelineHeader -StepName "00: Starting variable definitions"
     Write-InvokedAs
     Write-Host "Setting up variables"
     Show-PreflightSummary -Context $ctx
+    Write-Ok "Variables were set up."
     if (-not $CheckOnly) {
         # Singleton first (the authoritative machine-wide guard), then the descriptive lock file.
-        Assert-SingleInstance
-        $script:LockFile = Join-Path $ctx.TestlabRoot "install_running.lock"
-        Assert-NoConcurrentRun
-        New-PipelineLock
+        try {
+            Assert-SingleInstance
+            $script:LockFile = Join-Path $ctx.TestlabRoot "install_running.lock"
+            Assert-NoConcurrentRun
+            New-PipelineLock
+        } catch {
+            # Another install holds the lock: nothing was started, so no failure summary and no touching its files.
+            Write-Host ("ERROR: " + $_.Exception.Message) -ForegroundColor Red
+            Remove-PipelineLock
+            Remove-PipelineSingleton
+            Stop-InstallTranscript
+            exit 2
+        }
         Write-Host "Single-instance lock acquired: $($script:LockFile) (PID $PID)"
     }
     Write-PipelineHeader -StepName "00b: Preflight"

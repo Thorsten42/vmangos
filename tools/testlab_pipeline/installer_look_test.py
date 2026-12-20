@@ -72,6 +72,32 @@ class InstallerLook(unittest.TestCase):
         self.assertIn("-gt $Width", ps1)
         self.assertIn("> 100", sh)
 
+    def test_cmd_helpers_have_callers(self):
+        sh = read("setup-testlab.sh")
+        self.assertGreaterEqual(len(re.findall(r"\bcmd_logged (cmake|pwsh)", sh)), 3)
+        self.assertGreaterEqual(len(re.findall(r"^\s*cmd_begin ", sh, re.M)), 2)
+        self.assertGreaterEqual(len(re.findall(r"^\s*cmd_end$", sh, re.M)), 2)
+
+    def test_generated_password_not_in_transcript(self):
+        ps1, sh = read("Install-Testlab.ps1"), read("setup-testlab.sh")
+        self.assertIn("not written to install_console.log", ps1)
+        self.assertRegex(ps1, r"Stop-InstallTranscript\s+Write-Host \"Generated account password")
+        self.assertIn("> /dev/tty", sh)
+        self.assertNotRegex(sh, r"printf 'Generated password: %s\\n' \"\$GENERATED_PASSWORD\"\n")
+
+    def test_run_bat_is_crlf_and_attributes_pin_it(self):
+        with open(os.path.join(HERE, "Run-Testlab.bat"), "rb") as fh:
+            data = fh.read()
+        self.assertEqual(data.count(b"\n"), data.count(b"\r\n"))
+        root = os.path.abspath(os.path.join(HERE, "..", ".."))
+        with open(os.path.join(root, ".gitattributes"), encoding="utf-8") as fh:
+            self.assertRegex(fh.read(), r"\*\.bat\s+text eol=crlf")
+
+    def test_lock_conflict_exit_code_2(self):
+        self.assertIn("exit 2", read("Install-Testlab.ps1"))
+        self.assertIn("exit 2", read("setup-testlab.sh"))
+        self.assertNotIn("Complete-PipelineRun", read("Install-Testlab.ps1"))
+
     def test_wrapper_matches_original_contract(self):
         bat = read("Run-Testlab.bat")
         self.assertIn("Install-Testlab.ps1", bat)
