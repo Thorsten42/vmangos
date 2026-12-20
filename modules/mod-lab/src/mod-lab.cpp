@@ -319,6 +319,29 @@ struct LabCommandAccess
         return true;
     }
 
+    // .lab equip <itemId> -- a new copy of the item straight into its equipment slot (Player::EquipNewItem: the same EquipItem path as
+    // a player's equip, so the modules' equip hooks run). For a card whose Setup needs the weapon worn and cannot rely on the client's equip.
+    static bool LabEquip(ChatHandler* ch, char* args)
+    {
+        uint32 itemId = 0;
+        if (!args || !ch->ExtractUInt32(&args, itemId) || !itemId)
+            return false;
+        Player* const target = StatePlayer(ch);
+        if (!target)
+            return false;
+        uint16 dest = 0;
+        InventoryResult const res = target->CanEquipNewItem(NULL_SLOT, dest, itemId, false);
+        if (res != EQUIP_ERR_OK)
+        {
+            ch->PSendSysMessage("lab equip: %s item %u refused (inventory result %u)", target->GetName(), itemId, uint32(res));
+            return true;
+        }
+        Item* const item = target->EquipNewItem(dest, itemId, true);
+        sLog.Out(LOG_BASIC, LOG_LVL_BASIC, "LABSTATE equip %s item %u slot %u", target->GetName(), itemId, uint32(dest & 255));
+        ch->PSendSysMessage("lab equip: %s item %u %s (slot %u)", target->GetName(), itemId, item ? "worn" : "not stored", uint32(dest & 255));
+        return true;
+    }
+
     static bool LabRollList(ChatHandler* ch, char*)
     {
         ch->PSendSysMessage("%s", LabRoll::List().c_str());
@@ -971,6 +994,7 @@ namespace
                 Row("castfail", SEC_ADMINISTRATOR, true, &LabCommandAccess::Thunk<&LabCommandAccess::HandleLabCastFailCommand>, "Syntax: .lab castfail $entry $spell $word [$n] [here]\n.lab castfail clear [here] | list (plain clear drops the rows that hold everywhere, here the rows of your instance only)\nThe next $n (default 1, 0 = until cleared) cast attempts of the creature entry with the spell are refused with $word (out_of_range, too_close, no_los, no_power, state, in_progress, aura_present) without a Spell being built; the trace says so."),
                 Row("honor", SEC_ADMINISTRATOR, false, &LabCommandAccess::LabHonorSet, "Syntax: .lab honor set $n  (on the selected player, else yourself; needs mod-custom-merchant)\nSets the spendable honor of mod-custom-merchant to exactly $n; .merchantcurrency only adds."),
                 Row("durability", SEC_ADMINISTRATOR, false, &LabCommandAccess::LabDurability, "Syntax: .lab durability $percent  (0..100, on the selected player, else yourself)\nBrings every equipped item to that percent of its maximum durability through the core's loss path."),
+                Row("equip", SEC_ADMINISTRATOR, false, &LabCommandAccess::LabEquip, "Syntax: .lab equip $itemId  (on the selected player, else yourself)\nWears a new copy of the item in its equipment slot (Player::EquipNewItem), as a player's equip would."),
                 Row("refund", SEC_ADMINISTRATOR, false, &LabCommandAccess::LabRefund, "Syntax: .lab refund $itemId  (on the selected player, else yourself)\nCalls Player::RemoveTransmogsToItem(itemId): what a refund of that item does to the transmog collection."),
                 Row("loot", SEC_ADMINISTRATOR, false, &LabCommandAccess::Thunk<&LabCommandAccess::HandleLabLootCommand>, "Syntax: .lab loot\nRead-only: for the selected creature prints canbelooted (its AI CanBeLooted(), 1 when it has no AI), dynflags (UNIT_DYNAMIC_FLAGS, hex) and recipient (a loot recipient is set)."),
                 Row("walk", SEC_ADMINISTRATOR, false, &LabCommandAccess::Thunk<&LabCommandAccess::HandleLabWalkCommand>, "Syntax: .lab walk $x $y $z [$back_s]\n.lab walk stop\nThe selected player (a bot, not your own character) walks a real spline to the point (it counts as moving), and when $back_s is given turns every $back_s seconds between the point and where it started, until stop, death, logout or a map change."),
