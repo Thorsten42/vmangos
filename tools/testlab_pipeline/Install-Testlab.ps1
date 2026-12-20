@@ -1573,6 +1573,7 @@ function Show-InstallPlan {
         if ($Context.GateCarry) { [void]$gateNames.Add("carry_src") }
         if ($Context.GateFer) { [void]$gateNames.Add("flags_extra_remap") }
         if ($Context.GateAnb) { [void]$gateNames.Add("ai_name_blank") }
+        [void]$gateNames.Add("dead_rows")
         if ($Context.GateLive) { [void]$gateNames.Add("live_overlay") }
         [void]$gateNames.Add("bots_rows_excluded")
         [void]$gateNames.Add("numbering_state")
@@ -2578,12 +2579,12 @@ function Test-DbToolsPresent {
     }
     $needed = New-Object System.Collections.ArrayList
     if ($Context.WorldSource -ceq "pipeline") {
-        foreach ($name in @("live_overlay.py", "convert_c0.py", "widen_to_source.py", "convert_run.py", "carry_src.py", "generic_spell_ai.py", "flags_extra_remap.py", "ai_name_blank.py", "health_multiplier.py")) {
+        foreach ($name in @("live_overlay.py", "convert_c0.py", "widen_to_source.py", "convert_run.py", "carry_src.py", "generic_spell_ai.py", "flags_extra_remap.py", "ai_name_blank.py", "dead_rows.py", "health_multiplier.py")) {
             [void]$needed.Add($name)
         }
     }
     if ($Context.GatesEnabled) {
-        foreach ($name in @("bg_safe_locs.py", "areatrigger_scripts_bound.py", "boot_gate.py", "carry_src.py", "generic_spell_ai.py", "flags_extra_remap.py", "ai_name_blank.py")) {
+        foreach ($name in @("bg_safe_locs.py", "areatrigger_scripts_bound.py", "boot_gate.py", "carry_src.py", "generic_spell_ai.py", "flags_extra_remap.py", "ai_name_blank.py", "dead_rows.py")) {
             if (-not $needed.Contains($name)) { [void]$needed.Add($name) }
         }
     }
@@ -2885,6 +2886,9 @@ function Invoke-WorldPipeline {
     # creature_template.health_multiplier: DOUBLE column + the float32 whose core product is exactly Tortoise's maximum health
     # (a FLOAT column dumps with 6 digits). After the last creature_template writer, before carry_src; the reference is the staged source.
     Invoke-DbTool -Context $Context -Tool "health_multiplier.py" -ToolArgs @("apply", "--db", $work.Target, "--ref-db", $work.SrcLive) -LogName "health-multiplier.log" | Out-Null
+    # rows whose parent does not exist and references to missing menus, traps and conditions: the core skips them with an ERROR line at every boot;
+    # they go to mcm_dead_<table> (lossless, idempotent) before the last write
+    Invoke-DbTool -Context $Context -Tool "dead_rows.py" -ToolArgs @("apply", "--db", $work.Target) -LogName "dead-rows-apply.log" | Out-Null
     Write-Sub "7/8 carry_src apply (last write of the conversion) and the conversion gates"
     Invoke-DbTool -Context $Context -Tool "carry_src.py" -ToolArgs @("apply", "--source-db", $work.Vm, "--db", $work.Target) -LogName "carry-apply.log" | Out-Null
     # creature_template.flags_extra in this core's numbering: the converter already remaps what it imports, so this changes nothing on a fresh conversion
@@ -2907,6 +2911,7 @@ function Invoke-WorldPipeline {
         if ($Context.GateAnb) {
             Invoke-GateTool -Context $Context -Name "ai_name_blank" -Tool "ai_name_blank.py" -ToolArgs @("check", "--db", $work.Target, "--src", $work.Vm) -LogName "gate-ai-name-blank.log"
         }
+        Invoke-GateTool -Context $Context -Name "dead_rows" -Tool "dead_rows.py" -ToolArgs @("check", "--db", $work.Target) -LogName "gate-dead-rows.log"
         if ($Context.GateLive) {
             if ($Context.PipeLiveDb -ne "") {
                 Invoke-GateTool -Context $Context -Name "live_overlay" -Tool "live_overlay.py" -ToolArgs @("check", "--db", $work.Target, "--cur", $Context.PipeLiveDb, "--src", $Context.PipeSourceDb) -LogName "gate-live-overlay.log"
@@ -2985,7 +2990,10 @@ function Invoke-WorldDump {
     }
     # a dump made before the ai_name blanking still names EventAI on entries the reference leaves empty (idempotent on a dump that has it)
     Invoke-DbTool -Context $Context -Tool "ai_name_blank.py" -ToolArgs @("apply", "--db", $world) -LogName "ai-name-blank-apply.log" | Out-Null
+    # a dump made before the dead-row stage still carries the rows the core skips with an ERROR line (idempotent on a dump that has it)
+    Invoke-DbTool -Context $Context -Tool "dead_rows.py" -ToolArgs @("apply", "--db", $world) -LogName "dead-rows-apply.log" | Out-Null
     if ($Context.GatesEnabled) {
+        Invoke-GateTool -Context $Context -Name "dead_rows" -Tool "dead_rows.py" -ToolArgs @("check", "--db", $world) -LogName "gate-dead-rows.log"
         if ($Context.GateGsai) {
             Invoke-GateTool -Context $Context -Name "generic_spell_ai" -Tool "generic_spell_ai.py" -ToolArgs @("check", "--db", $world) -LogName "gate-generic-spell-ai.log"
         }
@@ -3223,7 +3231,7 @@ function Invoke-ServerGates {
                 $loaded = @($report.loaded_dynamic_modules).Count
                 $expected = @($Context.SelectedModules).Count
                 if ($Context.Bots -ceq "dynamic") { $expected++ }
-                $detail = ("booted={0} in {1}s, {2}/{3} dynamic modules loaded, ERROR lines {4}" -f $report.booted, $report.elapsed_seconds, $loaded, $expected, $report.error_count)
+                $detail = ("booted={0} in {1}s, {2}/{3} dynamic modules loaded, ERROR lines {4} (unexplained {5}, allow-listed {6})" -f $report.booted, $report.elapsed_seconds, $loaded, $expected, $report.error_count, $report.unexplained_error_count, $report.explained_error_count)
                 if ((-not $report.booted) -or ($loaded -lt $expected)) { $status = "FAIL" }
             } else {
                 $detail = "no boot report written"
