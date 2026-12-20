@@ -85,6 +85,15 @@ add_executable(${EXECUTABLE_NAME}
 )
 mangos_target_flags(${EXECUTABLE_NAME})
 
+# Core classes that only modules use. A static libgame.a hands the linker just the objects mangosd itself references, so on
+# Linux (-rdynamic, the module resolves its core symbols from the executable) such a class would be missing from the
+# executable's dynamic symbols and the module would fail to load. Compiling it into mangosd itself puts it there.
+if(UNIX)
+  target_sources(${EXECUTABLE_NAME} PRIVATE
+    ${CMAKE_SOURCE_DIR}/src/game/AI/AbilityTimer.cpp
+  )
+endif()
+
 if(USE_SCRIPTS)
   target_link_libraries(${EXECUTABLE_NAME}
     game
