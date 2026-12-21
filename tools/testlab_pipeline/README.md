@@ -9,6 +9,7 @@ This folder contains the testlab installer deliverables:
 - `dbtool_shim.py` — runs a database-repo tool (`tools/db/*.py`) against the configured DB
   server (the tools default to the lab server); the password goes only into `MYSQL_PWD`.
 - `account_srp6.py` — pure Python 3 stdlib helper for the core's SRP6 `v`/`s` account-row formula.
+- `module_script_names.py` — switches the module-owned script names between module C++ and EventAI rows (see below).
 - `README.md` — this file.
 
 **Installer v2** (design and the DB-route decision: `docs/INSTALLER-V2.md`): every module is
@@ -365,6 +366,27 @@ session exits. Two core source compile fixes were needed on Linux and are now in
 `INSTANCE_SAVE_TYPED_MARK` in `modules/mod-tortoise-db-scripts/src/McmTwGenericInstance.h`
 (already defined by `ScriptedInstance.h`). Fresh Linux installs also require the core
 migration `20261216120000_world.sql` to be present in the db repo or applied by the sync step.
+
+## Switching a world between module C++ and EventAI rows
+
+`module_script_names.py` is the one documented command that moves a database between the module C++ scripts and the
+EventAI rows for the module-owned creature names, without reinstalling. The rows package clears these `script_name`
+values and each module's own SQL (`modules/<m>/data/sql/world/*script_name*.sql`) restores them; the tool reads exactly
+those guarded statements and runs the same change per module (`set` = module C++, `clear` = rows), idempotently, in one
+transaction, and exits 3 without writing when a name is neither empty nor the module's.
+
+```
+python tools/testlab_pipeline/module_script_names.py status --all --db <world> [--server-dir <server>]
+python tools/testlab_pipeline/module_script_names.py clear --module mod-molten-core --db <world>
+python tools/testlab_pipeline/module_script_names.py set   --module mod-molten-core --db <world> [--dry-run]
+```
+
+The password is read from `MYSQL_PWD` (or `MCM_DB_PASSWORD`), never the command line; the mysql client from `--mysql` or
+`MCM_MYSQL`. Restart mangosd afterwards: script names are read at start-up. With a module switched off or its binary
+removed, run `clear` for it first, otherwise the boot logs `No script found for script_name` (do not allow-list that
+error). `status` prints per name `cpp` / `rows` / `conflict`, the `creature_ai_events` count, and, with `--server-dir`,
+a warning when a name is set but the module binary is absent. Reset instances when switching: saves differ between the
+C++ and the rows.
 
 ## Acceptance checks
 
