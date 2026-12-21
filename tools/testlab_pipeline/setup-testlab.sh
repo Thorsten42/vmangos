@@ -1267,6 +1267,10 @@ derive_cmake_flags() {
     esac
     if [[ "$CFG_BOTS" != "off" ]]; then
         CMAKE_FLAGS+=("-DMODULE_TORTOISEBOTS=$CFG_BOTS")
+        # A bots checkout that ships its own adapter for this core (compat/mcm) is built with it; the core's own overlay is then not applied.
+        if [[ -d "$CFG_BOTS_DIR/compat/mcm" ]]; then
+            CMAKE_FLAGS+=("-DTB_CORE=mcm")
+        fi
     fi
     if [[ "$CFG_EXTRACT_ENABLED" == "1" ]]; then
         CMAKE_FLAGS+=("-DBUILD_EXTRACTORS=ON")

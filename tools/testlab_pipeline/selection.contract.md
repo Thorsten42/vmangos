@@ -52,7 +52,8 @@ Windows output is `<source>/bin/modules/Release/mod-foo.dll`.
 
 - `off`: no bots flag, no bots link.
 - `static` / `dynamic`: requires non-empty `bots_dir` pointing at a TortoiseBots checkout
-  containing `src/`. Adds `-DMODULE_TORTOISEBOTS=<static|dynamic>`.
+  containing `src/`. Adds `-DMODULE_TORTOISEBOTS=<static|dynamic>`, and `-DTB_CORE=mcm` when `bots_dir`
+  contains `compat/mcm`.
 - The checkout is linked into `<source>/modules/TortoiseBots` without modifying the
   external repository: a directory junction on Windows (fallback `mklink /J`) and a
   symlink on Linux.
@@ -66,7 +67,7 @@ Always derived:
 
 - `-DCMAKE_BUILD_TYPE=Release`
 - The selection flags above (for `all` one `-DMODULE_<NAME>=dynamic|disabled` per module).
-- If `bots` is not `off`: `-DMODULE_TORTOISEBOTS=<static|dynamic>`.
+- If `bots` is not `off`: `-DMODULE_TORTOISEBOTS=<static|dynamic>`, and `-DTB_CORE=mcm` when `bots_dir/compat/mcm` exists.
 - If `extract.enabled` is true: `-DBUILD_EXTRACTORS=ON`.
 
 Default generator on Windows is `Visual Studio 18 2026` with `-A x64` when CMake
