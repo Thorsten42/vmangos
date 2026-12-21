@@ -39,7 +39,7 @@ intro, Sartura's pull, C'Thun's stomach), the boss states in slots 0-2 and 4-8, 
 whispers, the obsidian chunks, and the two spell scripts. A save made with the module on loads with it off, and the
 other way round.
 
-**Viscidus's freeze reset (census card 12, E11; re-checked 2026-10-24 against the d6 line b08ce198, still lost).** The `pEffectAuraDummy` hook of `boss_viscidus`
+**Viscidus's freeze reset (census card 12; re-checked 2026-10-24 against the d6 line b08ce198, still lost).** The `pEffectAuraDummy` hook of `boss_viscidus`
 (`boss_viscidus.cpp:492`) watches effect 1 of Viscidus Freeze 25937 on Viscidus and, when it is removed, calls the
 boss AI's `ResetFrozenPhase` (`:360`): the phase goes back from frozen to normal and the frost-hit count to 0, unless he
 has already exploded. The C++ phase machine it resets counts frost hits (a slow at 100, a stronger slow at 150, the

@@ -11,7 +11,7 @@ The dungeon's rows (`windhorn_canyon_as_rows.sql`: Narlgom, Rotag and Shalk as r
 
 - **the module loaded**: its C++ runs, as before -- the script found by name comes first;
 - **unloaded** (`module unload mod-windhorn-canyon` on a running server, or off for the next start): the
-  names find no script, and the core gives the creatures their `ai_name` -- Narlgom, Rotag and Shalk on their rows alone; the Storm Guardian has no rows yet (its residues wait on AC4) and dies with no residue.
+  names find no script, and the core gives the creatures their `ai_name` -- Narlgom, Rotag and Shalk on their rows alone; the Storm Guardian has no rows yet (its residues are not carried yet) and dies with no residue.
 
 `module unload` gives every creature running one of its scripts a new AI at once -- the rows;
 its library stays loaded, so an instance opened before keeps its instance script until it closes.

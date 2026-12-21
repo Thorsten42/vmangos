@@ -86,7 +86,7 @@ class instance_zulgurub : public ScriptedInstance
         void Update(uint32 diff) override;
         // Jin'do's Hex (boss_jindo.cpp): the victim's threat is kept here until the Hex is gone. The map updates the
         // instance every tick; Jin'do's AI does not run while his victim is out of reach (Creature::Update), so a
-        // restore kept in his UpdateAI was lost when he turned to a player Banish had put in the pit (B291).
+        // restore kept in his UpdateAI was lost when he turned to a player Banish had put in the pit.
         void StoreHexThreat(ObjectGuid playerGuid, float threat);
 
     protected:

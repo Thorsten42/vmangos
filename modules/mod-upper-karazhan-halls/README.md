@@ -37,6 +37,6 @@ spells' effects come from the rows instead of the hooks.
 - **loaded**: its C++ runs, as before;
 - **unloaded** (`module unload mod-upper-karazhan-halls` on a running server, or
   `mod-upper-karazhan-halls.Enable = 0` for the next start): the names find no script, and the core gives
-  the creatures their `ai_name` -- D6's `upper_karazhan_halls_as_rows.sql` makes it EventAI, with their rows.
+  the creatures their `ai_name` -- the `upper_karazhan_halls_as_rows.sql` package file makes it EventAI, with their rows.
 
 Made after the shape of `scripts/split_modules.py`.

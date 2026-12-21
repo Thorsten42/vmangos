@@ -2,7 +2,7 @@
 // The Disciple of Naralex's escort and the awakening, taken out of wailing_caverns.cpp: an escort
 // that summons its waves, waits on Mutanus and flies off with Naralex. The first move kept it in the core;
 // the second move moved it into mod-wailing-caverns with the rest of map 43. It reads and writes the
-// encounters through the map's data -- the instance script's or the rows' generic store (AC7), the
+// encounters through the map's data -- the instance script's or the rows' generic store, the
 // types the same slots -- and finds Naralex and its summons itself.
 #include "scriptPCH.h"
 #include "def_wailing_caverns.h"
