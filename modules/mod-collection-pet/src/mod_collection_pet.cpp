@@ -30,7 +30,7 @@ namespace
         {
             Player* player = spell->GetCaster() ? spell->GetCaster()->ToPlayer() : nullptr;
             if (!player || !spell->m_CastItem)
-                return SPELL_FAILED_BAD_TARGETS;
+                return SPELL_CAST_OK;
             auto itr = g_spells.find(spell->m_CastItem->GetEntry());
             if (itr != g_spells.end() && player->HasSpell(itr->second))
             {
@@ -45,20 +45,14 @@ namespace
             Player* player = spell->GetCaster() ? spell->GetCaster()->ToPlayer() : nullptr;
             if (!player || !spell->m_CastItem)
                 return false;
-            Item* item = spell->m_CastItem;
-            auto itr = g_spells.find(item->GetEntry());
+            auto itr = g_spells.find(spell->m_CastItem->GetEntry());
             if (itr == g_spells.end())
                 return false;
 
             player->LearnSpell(itr->second, false);
 
-            // take the item after the cast: an item with a charge of -1 is taken by the core itself, then the guid no longer finds it
-            ObjectGuid itemGuid = item->GetObjectGuid();
-            player->m_Events.AddLambdaEventAtOffset([player, itemGuid]
-            {
-                if (Item* left = player->GetItemByGuid(itemGuid))
-                    player->DestroyItemCount(left->GetEntry(), 1, true);
-            }, 0);
+            // as Tortoise: the cast takes the item itself, in this cast (TakeCastItem destroys it and saves the inventory at once, Spell.cpp m_forceConsumeItem) and not in a later event (a logout between the cast and an event kept the item after the spell was learned)
+            spell->ForceConsumeCastItem();
             return false;
         }
     };
