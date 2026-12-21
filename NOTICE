@@ -43,9 +43,9 @@ recastnavigation   zlib license                   dep/recastnavigation/License.t
 bzip2              bzip2 license (BSD-style)      Header of dep/src/bzip2/bzlib.c and
                    (Copyright 1996-2010 Julian    dep/include/bzip2/bzlib.h refer to a file
                    Seward)                        "LICENSE" which is NOT in the tree; see flag (e).
-zlib               zlib license                   Header of dep/windows/include/zlib/zlib.h; the
-                   (Copyright 1995-2022 J.-l.     sources in dep/src/zlib refer to it.
-                   Gailly, Mark Adler)
+zlib               zlib license                   The sources in dep/src/zlib (not built by the
+                   (Copyright 1995-2022 J.-l.     core any more; the build uses the zlib found
+                   Gailly, Mark Adler)            by find_package, see dependencies note below).
 libseh             MIT-style permissive license   Header of dep/src/libseh/seh.h
                    (Copyright 2008 Tom Bramer)    (its CMakeLists carries the vmangos GPL header)
 MersenneTwister    BSD 3-clause                   Header of
@@ -55,16 +55,6 @@ nlohmann/json      MIT (SPDX-License-Identifier:  Header of dep/include/nlohmann
                    MIT; Copyright 2013-2019
                    Niels Lohmann)
 utf8cpp            Boost Software License 1.0     dep/include/utf8cpp/LICENSE
-dep/windows/include/mysql   (MySQL client headers, Oracle)
-                   GPL-2.0 only ("version 2 of     Headers of the files (for example mysql.h);
-                   the License"), MySQL Community  mysql_version.h says "GPL"
-                   Server (GPL) 
-dep/windows/include/openssl (OpenSSL 1.0.2k headers, 26 Jan 2017)
-                   OpenSSL License + original     File headers (Eric Young / OpenSSL Project);
-                   SSLeay License                 no license file in the tree; see flag (f).
-dep/windows/lib    Prebuilt Windows binaries      No license files; see flags (f) and (g).
-                   libeay32.dll/.lib (OpenSSL), libmySQL.dll/.lib (MySQL client library),
-                   dbghelp.dll (Microsoft, 32-bit folders only)
 dep/windows/optional_dependencies   A build script only (curl download and build); no third-party code.
 
 Flags (components whose license is not GPL-2.0 compatible, or not clear):
@@ -85,21 +75,21 @@ Flags (components whose license is not GPL-2.0 compatible, or not clear):
      StormLib; the StormLib license is not stated in the libmpq sources.
  (e) bzip2: the license file the headers point to is missing from the tree.
      The bzip2 license text should be added; it is BSD-style and compatible.
- (f) OpenSSL 1.0.2k headers and prebuilt libeay32 binaries: the OpenSSL / SSLeay
-     license is NOT compatible with the GPL (advertising clause) unless an
-     exception for linking OpenSSL is granted by the copyright holders of the
-     GPL code. vmangos/core upstream links OpenSSL in the same way; the
-     project's position on this is not stated in the tree. Unclear: needs a
-     decision. gSOAP's soapC.cpp carries an explicit OpenSSL exemption.
- (g) dep/windows/lib/win32_*/dbghelp.dll (32-bit folders only) is a Microsoft
-     binary with no license file; its redistribution terms are not documented in
-     the tree. The top-level CMakeLists.txt copies it next to the 32-bit
-     executables after the build (a convenience copy for stack traces); no
-     source file links against it. On a 32-bit Windows machine the copy can be
-     replaced by the dbghelp.dll of the installed Windows. The prebuilt
-     libeay32 and libmySQL libraries and their import libraries ARE needed by
-     the Windows build; libmySQL is the MySQL client library (GPL-2.0 with the
-     MySQL FOSS exception), no license file in the tree.
+ (f) OpenSSL: the OpenSSL / SSLeay license is NOT compatible with the GPL
+     (advertising clause) unless an exception for linking OpenSSL is granted
+     by the copyright holders of the GPL code. vmangos/core upstream links
+     OpenSSL in the same way; the project's position on this is not stated in
+     the tree. Unclear: needs a decision. OpenSSL itself is no longer part of
+     the repository (see the dependencies note below). gSOAP's soapC.cpp
+     carries an explicit OpenSSL exemption.
+
+Dependencies not in the repository: the Windows build needs ACE, Boost,
+OpenSSL 3, the MariaDB/MySQL client library and zlib (curl optional). They are
+not shipped here (earlier revisions carried prebuilt libeay32/libmySQL/dbghelp
+binaries and OpenSSL/MySQL/zlib headers under dep/windows; these were removed).
+Each user installs them from vcpkg (triplet x64-windows) and their licenses apply
+to what the user installs: OpenSSL (Apache-2.0 for 3.x), libmariadb (LGPL-2.1+),
+zlib (zlib license), ACE (ACE license), Boost (Boost Software License 1.0).
 
 3. Modules (modules/)
 ---------------------

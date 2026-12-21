@@ -13,6 +13,27 @@ The core itself carries no Tortoise-specific content; that lives in the modules.
 
 Requirements are those of vmangos/core: a 64-bit toolchain (Visual Studio on Windows, GCC or Clang on Linux), CMake, and the usual dependencies (Boost, OpenSSL, MySQL or MariaDB client). The bundled third-party code is in `dep/` (see `NOTICE`).
 
+### Building on Windows
+
+The Windows dependencies are not in the repository; install them with [vcpkg](https://github.com/microsoft/vcpkg) (triplet `x64-windows`):
+
+```
+vcpkg install ace boost openssl libmariadb zlib --triplet x64-windows
+vcpkg install curl --triplet x64-windows        # only for -DENABLE_MAILSENDER=1
+```
+
+Then configure with the vcpkg prefix, from a build folder outside the source tree:
+
+```
+cmake -S <source> -B <build> -A x64 ^
+  -DCMAKE_PREFIX_PATH=<vcpkg>/installed/x64-windows ^
+  -DACE_ROOT=<vcpkg>/installed/x64-windows ^
+  -DBOOST_ROOT=<vcpkg>/installed/x64-windows
+cmake --build <build> --config Release
+```
+
+`-DCMAKE_TOOLCHAIN_FILE=<vcpkg>/scripts/buildsystems/vcpkg.cmake` can be used instead of the prefix lines. `cmake --install` copies `libmariadb`, `libcrypto`, `libssl` and `zlib` DLLs from `<vcpkg>/installed/x64-windows/bin` next to the binaries (override the folder with `-DWINDOWS_RUNTIME_DLL_DIR=...`). `tools/testlab_pipeline/` does the same through its `vcpkg_dir` / `vcpkg_triplet` options.
+
 Out-of-source build. The default builds the core with no modules (`MODULES=disabled`). `MODULES=disabled|static|dynamic` sets the mode for every module found under `modules/`; `-DMODULE_<UPPER_NAME>=disabled|static|dynamic` overrides one module (for example `-DMODULE_MOD_TORTOISE_DB_SCRIPTS=dynamic`).
 
 ```sh
