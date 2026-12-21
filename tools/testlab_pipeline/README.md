@@ -280,7 +280,7 @@ Windows installer flow:
   a deterministic self-test against the `Check_SRP6()` vector.
 - CMake does not package the dependencies' runtime DLLs in a plain build; the installer
   locates `libcrypto`, `libssl` and the database client library (`libmariadb.dll` or
-  `libmysql.dll`) and `zlib1.dll` when present (from `runtime_dll_dir`, else the vcpkg
+  `libmysql.dll`) and `zlib1.dll` (vcpkg: `z.dll`) when present (from `runtime_dll_dir`, else the vcpkg
   prefix `bin` folder, the configured MySQL/MariaDB `bin` folder, or `PATH`), copies them next
   to the server executables, and stops with a clear error naming the missing ones.
 - Existing target databases are backed up before any rebuild (when `backup.enabled` is

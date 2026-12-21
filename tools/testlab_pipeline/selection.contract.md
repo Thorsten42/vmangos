@@ -238,7 +238,7 @@ gates and the summary says the install is unchecked.
 `<vcpkg_dir>\installed\<triplet>`, which is passed to CMake as `-DCMAKE_PREFIX_PATH`,
 `-DACE_ROOT` and `-DBOOST_ROOT`. The runtime DLLs needed are `libcrypto-3*.dll` (or
 `libcrypto*.dll`), `libssl-3*.dll` (or `libssl*.dll`), `libmariadb.dll` (or `libmysql.dll`),
-and `zlib1.dll` when present. With `runtime_dll_dir` set only that folder is searched; if empty,
+and `zlib1.dll` (vcpkg: `z.dll`) when present. With `runtime_dll_dir` set only that folder is searched; if empty,
 search `<prefix>\bin`, the MariaDB/MySQL `bin` folder next to `database.mysql`, and `PATH`.
 If a required one is not found, stop with a clear error naming it (CMake does not package
 them). The DLLs found are copied next to the server executables and listed as `runtime_dlls`

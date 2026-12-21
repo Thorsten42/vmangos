@@ -264,6 +264,7 @@ if(WIN32)
     "${WINDOWS_RUNTIME_DLL_DIR}/libcrypto*.dll"
     "${WINDOWS_RUNTIME_DLL_DIR}/libssl*.dll"
     "${WINDOWS_RUNTIME_DLL_DIR}/zlib*.dll"
+    "${WINDOWS_RUNTIME_DLL_DIR}/z.dll"
   )
   if(WINDOWS_RUNTIME_DLLS)
     install(FILES ${WINDOWS_RUNTIME_DLLS} DESTINATION ${LIBS_DIR})

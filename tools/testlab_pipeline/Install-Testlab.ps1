@@ -1067,7 +1067,7 @@ function Resolve-ExePath {
 
 function Resolve-RuntimeDlls {
     # The runtime libraries of the dependencies (vcpkg: libcrypto-3*.dll, libssl-3*.dll, libmariadb.dll,
-    # zlib1.dll). CMake does not package them in a plain build. libcrypto, libssl and the database client
+    # zlib1.dll or z.dll). CMake does not package them in a plain build. libcrypto, libssl and the database client
     # library are required; zlib is copied when present. Searched in runtime_dll_dir alone when it is set,
     # else <vcpkg prefix>\bin, the database mysql bin folder and PATH.
     param([string]$RuntimeDir, [string]$MysqlPathHint, [string]$VcpkgPrefix)
@@ -1075,7 +1075,7 @@ function Resolve-RuntimeDlls {
         [pscustomobject]@{ Key = "crypto"; Required = $true;  Patterns = @("libcrypto-3*.dll", "libcrypto*.dll") },
         [pscustomobject]@{ Key = "ssl";    Required = $true;  Patterns = @("libssl-3*.dll", "libssl*.dll") },
         [pscustomobject]@{ Key = "mysql";  Required = $true;  Patterns = @("libmariadb.dll", "libmysql.dll") },
-        [pscustomobject]@{ Key = "zlib";   Required = $false; Patterns = @("zlib1.dll", "zlib*.dll") }
+        [pscustomobject]@{ Key = "zlib";   Required = $false; Patterns = @("zlib1.dll", "zlib*.dll", "z.dll") }
     )
     $searchDirs = New-Object System.Collections.ArrayList
     $searchText = ""
