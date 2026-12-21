@@ -58,6 +58,14 @@ class InstallerLook(unittest.TestCase):
             self.assertIn(line, ps1, "Install-Testlab.ps1 lacks: " + line)
             self.assertIn(line, sh, "setup-testlab.sh lacks: " + line)
 
+    def test_bots_adapter_flag_in_both_installers(self):
+        # -DTB_CORE=mcm only when the bots checkout ships compat/mcm; both installers must agree
+        ps1, sh = read("Install-Testlab.ps1"), read("setup-testlab.sh")
+        self.assertIn('-DTB_CORE=mcm', ps1)
+        self.assertIn('-DTB_CORE=mcm', sh)
+        self.assertIn('"compat") "mcm")', ps1)
+        self.assertIn('compat/mcm', sh)
+
     def test_banner_rule_is_80_equals(self):
         ps1 = read("Install-Testlab.ps1")
         self.assertRegex(ps1, r"'=' \* 80|\"=\" \* 80")

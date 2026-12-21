@@ -1663,6 +1663,10 @@ function Resolve-ModuleSelection {
     }
     if ($Context.Bots -cne "off") {
         [void]$cmakeArgs.Add("-DMODULE_TORTOISEBOTS=" + $Context.Bots)
+        # A bots checkout that ships its own adapter for this core (compat/mcm) is built with it; the core's own overlay is then not applied.
+        if (Test-Path -LiteralPath (Join-Path (Join-Path $Context.BotsDir "compat") "mcm") -PathType Container) {
+            [void]$cmakeArgs.Add("-DTB_CORE=mcm")
+        }
     }
     if ($Context.ExtractEnabled) {
         [void]$cmakeArgs.Add("-DBUILD_EXTRACTORS=ON")

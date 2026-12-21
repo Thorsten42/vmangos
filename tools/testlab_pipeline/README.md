@@ -70,7 +70,7 @@ Selections:
 | `both` | `-DMODULES=disabled -DMCM_CPP_COMPILES=ON -DMODULE_MOD_TORTOISE_DB_SCRIPTS=dynamic` | rows DLL + the C++ list |
 
 `-DCMAKE_BUILD_TYPE=Release` is always added. When `bots` is not `off`,
-`-DMODULE_TORTOISEBOTS=<static|dynamic>` is added. When `extract.enabled` is true,
+`-DMODULE_TORTOISEBOTS=<static|dynamic>` is added, plus `-DTB_CORE=mcm` if `bots_dir` contains `compat/mcm` (the checkout's own adapter for this core; the core's overlay is then not applied). When `extract.enabled` is true,
 `-DBUILD_EXTRACTORS=ON` is added.
 
 ## Run on Windows
