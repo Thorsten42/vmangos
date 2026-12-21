@@ -229,13 +229,13 @@ bool McmResolveScriptPosition(uint32 type, TwScriptInfo const& script, WorldObje
             return true;
         }
         // one fenced block per group for the cases of its position types (docs/script-table-groups.md)
-        // ---- group: C'Thun (B3xx) ---- begin
+        // ---- group: C'Thun ---- begin
         // the McmResolveScriptPosition cases of the position types 16 go here
-        // ---- group: C'Thun (B3xx) ---- end
+        // ---- group: C'Thun ---- end
 
-        // ---- group: AQ20 (B3xx) ---- begin
+        // ---- group: AQ20 ---- begin
         // the McmResolveScriptPosition cases of the position types 17 go here
-        // ---- group: AQ20 (B3xx) ---- end
+        // ---- group: AQ20 ---- end
 
         // ---- group: spare1 ---- begin
         case SCRIPT_POSITION_RANDOM_AROUND_SOURCE:

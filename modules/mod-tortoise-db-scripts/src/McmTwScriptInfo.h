@@ -931,7 +931,7 @@ struct TwScriptInfo
         } threatStore;
 
         // one fenced block per group for the structs of its commands (docs/script-table-groups.md)
-        // ---- group: A22/A23 (reserved ids) ---- begin
+        // ---- group: reserved ids ---- begin
         // the ScriptInfo union structs of the commands 160-165 go here (struct // SCRIPT_COMMAND_..., one per command)
         struct                                              // SCRIPT_COMMAND_ATTACK_STATE_UPDATE (160)
         {
@@ -943,15 +943,15 @@ struct TwScriptInfo
             int32  damage;                                  // dataint
         } attackStateUpdate;
 
-        // ---- group: A22/A23 (reserved ids) ---- end
+        // ---- group: reserved ids ---- end
 
-        // ---- group: C'Thun (B3xx) ---- begin
+        // ---- group: C'Thun ---- begin
         // the ScriptInfo union structs of the commands 166-174 go here (struct // SCRIPT_COMMAND_..., one per command)
-        // ---- group: C'Thun (B3xx) ---- end
+        // ---- group: C'Thun ---- end
 
-        // ---- group: AQ20 (B3xx) ---- begin
+        // ---- group: AQ20 ---- begin
         // the ScriptInfo union structs of the commands 175-183 go here (struct // SCRIPT_COMMAND_..., one per command)
-        // ---- group: AQ20 (B3xx) ---- end
+        // ---- group: AQ20 ---- end
 
         // ---- group: spare1 ---- begin
         // the ScriptInfo union structs of the commands 184-191 go here (struct // SCRIPT_COMMAND_..., one per command)

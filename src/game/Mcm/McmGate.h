@@ -1,4 +1,4 @@
-// MCM: the load decision, one pure function (MC4, variant E). No game header, no I/O, no logging: the loader reads the identity
+// MCM: the load decision, one pure function. No game header, no I/O, no logging: the loader reads the identity
 // blob from the module's file, calls McmGateDecide, and logs the verdict; tools/mcm/gate_test.cpp runs the same function over the
 // whole decision table. The order of the checks IS the table: the first that fails is the verdict.
 #ifndef MANGOS_MCM_GATE_H

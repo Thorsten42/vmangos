@@ -1,4 +1,4 @@
-// MCM: the module identity the loader checks (MC4, variant E). Included by the core and by the generated module loader
+// MCM: the module identity the loader checks. Included by the core and by the generated module loader
 // (modules/ModulesLoader.cpp.in.cmake), so both sides see one definition. Plain data, no game header: it may be included
 // anywhere. The rules for changing it are in MCM-ADAPTER.md, "Identity is data, read from the file" and "Additive and breaking".
 #ifndef MANGOS_MCM_MODULE_INFO_H

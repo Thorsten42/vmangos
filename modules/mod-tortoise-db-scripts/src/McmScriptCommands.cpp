@@ -4114,17 +4114,17 @@ bool Map::ScriptCommand_SetCreatureState(TwScriptInfo const& script, WorldObject
 }
 
 // one fenced block per group for the handler bodies of its commands (docs/script-table-groups.md)
-// ---- group: A22/A23 (reserved ids) ---- begin
+// ---- group: reserved ids ---- begin
 // the handler bodies of the commands 160-165 that must sit beside this file's helpers (a batch's own handlers go in ScriptCommands_<batch>.cpp)
-// ---- group: A22/A23 (reserved ids) ---- end
+// ---- group: reserved ids ---- end
 
-// ---- group: C'Thun (B3xx) ---- begin
+// ---- group: C'Thun ---- begin
 // the handler bodies of the commands 166-174 that must sit beside this file's helpers (a batch's own handlers go in ScriptCommands_<batch>.cpp)
-// ---- group: C'Thun (B3xx) ---- end
+// ---- group: C'Thun ---- end
 
-// ---- group: AQ20 (B3xx) ---- begin
+// ---- group: AQ20 ---- begin
 // the handler bodies of the commands 175-183 that must sit beside this file's helpers (a batch's own handlers go in ScriptCommands_<batch>.cpp)
-// ---- group: AQ20 (B3xx) ---- end
+// ---- group: AQ20 ---- end
 
 // ---- group: spare1 ---- begin
 // the handler bodies of the commands 184-191 that must sit beside this file's helpers (a batch's own handlers go in ScriptCommands_<batch>.cpp)

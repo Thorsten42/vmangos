@@ -1051,17 +1051,17 @@ bool ConditionEntry::Evaluate(WorldObject const* target, Map const* map, WorldOb
             return true;
         }
         // one fenced block per group for the cases of its conditions (docs/script-table-groups.md)
-        // ---- group: A22/A23 (reserved ids) ---- begin
+        // ---- group: reserved ids ---- begin
         // the Evaluate cases of the conditions 95-97 go here
-        // ---- group: A22/A23 (reserved ids) ---- end
+        // ---- group: reserved ids ---- end
 
-        // ---- group: C'Thun (B3xx) ---- begin
+        // ---- group: C'Thun ---- begin
         // the Evaluate cases of the conditions 98-100 go here
-        // ---- group: C'Thun (B3xx) ---- end
+        // ---- group: C'Thun ---- end
 
-        // ---- group: AQ20 (B3xx) ---- begin
+        // ---- group: AQ20 ---- begin
         // the Evaluate cases of the conditions 101-103 go here
-        // ---- group: AQ20 (B3xx) ---- end
+        // ---- group: AQ20 ---- end
 
         // ---- group: spare1 ---- begin
         // the Evaluate cases of the conditions 104-106 go here

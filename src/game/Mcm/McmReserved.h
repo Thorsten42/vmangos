@@ -1,4 +1,4 @@
-// MCM: the one-time layout additions of MC4 (variant E), made before API 1.0 is declared. See MCM-ADAPTER.md, "Reserved block and store".
+// MCM: the one-time layout additions, made before API 1.0 is declared. See MCM-ADAPTER.md, "Reserved block and store".
 //
 // MCM_RESERVED_BLOCK is the last member of WorldObject, Unit, Creature, Player, GameObject and Map: four spare 64-bit
 // words and one extension pointer. It is PRIVATE to the core: a module never reads or writes it. The core uses m_mcmExt of

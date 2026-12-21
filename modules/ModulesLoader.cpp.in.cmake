@@ -36,7 +36,7 @@
 @MCM_MODULES_FORWARD_DECL@
 
 #ifdef MCM_IS_DYNAMIC_MODULE_LOADER
-// MCM: the identity the loader checks before it takes anything else from this library (MC4; MCM-ADAPTER.md, "ABI contract").
+// MCM: the identity the loader checks before it takes anything else from this library (MCM-ADAPTER.md, "ABI contract").
 // The fingerprints are computed here, from the headers this module was built with.
 #  include "McmModuleInfo.h"
 #  include "abi_layout.h"

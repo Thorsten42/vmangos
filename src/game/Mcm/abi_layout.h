@@ -1,4 +1,4 @@
-// MCM: the ABI fingerprints (MC4, variant E). Header-only and inline on purpose: the core and every module compile this
+// MCM: the ABI fingerprints. Header-only and inline on purpose: the core and every module compile this
 // from the headers each of them really saw, so the numbers are the layouts each side was built with, and the core exports
 // nothing for the check. Include it in a .cpp that already has the game headers (McmAbi.cpp, DynamicModules.cpp, the
 // generated module loader).
