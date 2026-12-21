@@ -34,6 +34,17 @@ cmake --build <build> --config Release
 
 `-DCMAKE_TOOLCHAIN_FILE=<vcpkg>/scripts/buildsystems/vcpkg.cmake` can be used instead of the prefix lines. `cmake --install` copies `libmariadb`, `libcrypto`, `libssl` and `zlib` DLLs from `<vcpkg>/installed/x64-windows/bin` next to the binaries (override the folder with `-DWINDOWS_RUNTIME_DLL_DIR=...`). `tools/testlab_pipeline/` does the same through its `vcpkg_dir` / `vcpkg_triplet` options.
 
+### Building on Linux
+
+The dependencies come from the system packages. On Debian or Ubuntu:
+
+```sh
+sudo apt install build-essential cmake git libace-dev libboost-all-dev libssl-dev libmariadb-dev zlib1g-dev
+# optional, only when a build option needs it: libcurl4-openssl-dev
+```
+
+`libmysqlclient-dev` works in place of `libmariadb-dev`. No `CMAKE_PREFIX_PATH` is needed; the cmake modules in `cmake/find` look in the usual system locations. The test-lab script `tools/testlab_pipeline/setup-testlab.sh` needs the same packages; the database content it applies is read from `<db_repo.dir>/sql/rows_package`, as the Windows installer does.
+
 Out-of-source build. The default builds the core with no modules (`MODULES=disabled`). `MODULES=disabled|static|dynamic` sets the mode for every module found under `modules/`; `-DMODULE_<UPPER_NAME>=disabled|static|dynamic` overrides one module (for example `-DMODULE_MOD_TORTOISE_DB_SCRIPTS=dynamic`).
 
 ```sh
