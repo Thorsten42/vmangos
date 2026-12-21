@@ -381,3 +381,11 @@ The manager/worker verification checklist for these deliverables:
   the core `SRP6.cpp`/`InitializeCrypto.cpp Check_SRP6()` check.
 - Review the diff for scope: changes only under `tools/testlab_pipeline/`, no hardcoded lab
   paths/ports/databases, no secrets in logs/resolved JSON.
+
+## For AI agents
+
+`AGENTS.md` in the repository root is the step-by-step install guide for AI coding agents
+(questions to ask, preflight, commands, completion check, real errors). `make_config.py`
+writes a valid `testlab.config.json` from command-line flags without prompts (it never writes
+the database password; the installers read it only from `database.password`); its test is
+`make_config_test.py`.

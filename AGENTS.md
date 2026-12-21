@@ -1,0 +1,106 @@
+# AGENTS.md - installing the MCM core test environment
+
+For AI coding agents. Read it completely before running anything.
+
+## What this is
+
+MCM core is a fork of the VMaNGOS 1.12.x server. It adds a module layer (`modules/`, each
+module a folder `mod-*`, built as a dynamic library), a rows layer (creature and instance
+scripts stored as database rows, loaded by `mod-tortoise-db-scripts`) and an installer that
+builds the server, prepares the databases and boots it. The installer lives in
+`tools/testlab_pipeline/`: `Install-Testlab.ps1` (Windows, the tested path) and
+`setup-testlab.sh` (Linux twin, less tested). The database content comes from the companion
+database repository, which must be checked out too.
+
+## Ask the human first (do not guess any of these)
+
+1. OS: Windows or Linux.
+2. Variant: `all` (every module, the default), `rows` (core + the rows module only), `cpp`
+   (core + the legacy C++ module list). For "C++ scripts only" use `all` with
+   `--modules-off mod-tortoise-db-scripts`.
+3. Bots: `off` (default), `static` or `dynamic`; for the last two the path of a bots checkout
+   with `src/` (`--bots-dir`).
+4. Install root folder (everything is created below it); the core and database repo checkouts.
+5. Game client folder (contains `Data/`) OR an already extracted data set (`--data-source`,
+   folders `dbc`, `maps`, `vmaps`, `mmaps`).
+6. World content: `pipeline` (default; needs the Tortoise source database or its dump), `dump`
+   (a converted world dump file), `stock` (plain VMaNGOS world).
+7. Windows: the vcpkg folder (`--vcpkg-dir`; else the `VCPKG_ROOT` variable is used).
+8. Database: host, port, user, database prefix, and the NAME of the environment variable that
+   holds the password. Never ask for or print the password itself.
+
+## Preflight (what the installer itself checks)
+
+- Git (only when a repo URL is configured), CMake 3.15 or newer, Python 3 (`python`), the
+  `mysql` and `mysqldump` clients (on PATH or `--mysql` / `--mysqldump`).
+- Windows: PowerShell 5.1+, Visual Studio 2022 (or 2026) Build Tools with the C++ workload, so
+  CMake lists the generator `Visual Studio 17 2022` or `Visual Studio 18 2026`.
+  Dependencies via vcpkg: `vcpkg install ace boost openssl libmariadb zlib --triplet x64-windows`.
+- Linux: GCC or Clang, CMake, `pwsh` (PowerShell, used by the database repo's setup script),
+  development packages for ACE, Boost, OpenSSL, MariaDB client and zlib.
+- A running MariaDB/MySQL server that accepts the configured user (the installer runs
+  `SELECT 1`). It never creates the server itself.
+- Free ports: world 8085, realm 3724, SOAP 7878 (configurable); the boot gate needs the world port free.
+- Disk: several GB for build, data set and databases.
+
+## Steps
+
+1. Check out the core and the database repository (siblings or below the install root).
+2. Write the config. Run from the core root (Python 3, no packages needed):
+   `python tools/testlab_pipeline/make_config.py --os windows --root <install-root> --client-dir <client-dir> --vcpkg-dir <vcpkg-dir> --db-user <user> --db-password-env <ENV_NAME> --out testlab.config.json`
+   Other flags: `--selection all|rows|cpp|mcm|both`, `--modules-off a,b`, `--bots`, `--bots-dir`,
+   `--data-source`, `--data-source-mode copy|link`, `--source-dir`, `--db-repo-dir`,
+   `--world-source pipeline|dump|stock`, `--world-dump`, `--db-prefix`, `--no-start`, `--force`.
+   It refuses to overwrite an existing file without `--force` and never writes a password.
+3. The installers read the password only from `database.password` in that file. Ask the human
+   to add that value themselves (an empty password stays empty). Do not read the file back
+   and do not print it. The password may not contain `;` or `"`.
+4. Dry run, writes nothing, prints the plan and CMake flags:
+   Windows: `powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/testlab_pipeline/Install-Testlab.ps1 -ConfigPath testlab.config.json -CheckOnly`
+   Linux: `tools/testlab_pipeline/setup-testlab.sh --config testlab.config.json --check-only`
+   Success ends with `CheckOnly: validation passed; no files were written.` Fix every error first.
+5. Real run, same command without `-CheckOnly` / `--check-only`. It takes a long time (build,
+   extraction, world conversion). It keeps a transcript in `<install-root>/install_console.log`.
+   If the target databases already hold tables it stops; only with the human's explicit
+   approval repeat with `-ForceDb` / `--force-db` (existing databases are dumped first).
+   Other switches: `-NoExtract -NoBuild -NoDb -NoStart -NoGates` (Linux: `--no-extract` etc.).
+6. Completion check. The summary must show `RESULT: PASS`, every `gate <name> PASS` line (a
+   `SKIP` names a module that is not selected; no `FAIL`), and `boot_gate` with
+   `booted=True ... ERROR lines N (unexplained 0, ...)`. Final line: `[OK] Pipeline execution fully completed!`.
+   A run with `-NoGates` is unchecked, do not call it done.
+7. The servers are already started by step 16 (the summary prints their PIDs and ports). Do
+   not start them a second time. First-account name and a generated password are printed once
+   at the end of the summary: pass them to the human, do not store them anywhere.
+   Stop later by PID: `Stop-Process -Id <pid>` (Linux `kill <pid>`).
+
+## Safety rules
+
+- One install at a time on a machine. Never start a second one, never edit the core checkout
+  while the installer runs.
+- The installer drops and rebuilds only the four databases `<prefix>`, `<prefix>_characters`,
+  `<prefix>_logon` and `<prefix>_logs` (plus disposable work databases of the world
+  conversion). Use a prefix
+  that belongs to this install; never point it at a database someone else uses.
+- Passwords only through the human-edited config file; never print, log or commit them.
+- Kill only processes you started, by PID, never by image name. Ctrl+C ends the installer and
+  the processes it started; for a run whose window is gone use
+  `Stop-Testlab.bat -ConfigPath <config>` (Linux `stop-testlab.sh --config <config>`).
+- No `git push`, no force-reset of a checkout; the installer only fast-forwards.
+- A failed run: read the message, fix the cause, rerun. Do not remove folders to "clean up".
+
+## Errors seen in real installs
+
+| Message or symptom | Cause and fix |
+|---|---|
+| `Another install is already in progress on this machine` (or `Another install already holds ...`) | A mutex and `<install-root>/install_running.lock` allow one run. Wait for it; if the first run is gone, stop its PID named in the lock with `Stop-Testlab`. A message that the session may not open the mutex means the other run is elevated or another user's: start the same way. |
+| `Required runtime DLLs not found: ... libmariadb.dll` / gate `runtime_imports_resolve` FAIL `mangosd.exe imports z.dll` | The dependency DLLs are not in the vcpkg prefix. Run the vcpkg install line above for the triplet, set `vcpkg_dir` (or `runtime_dll_dir` to a folder with `libcrypto-3*.dll`, `libssl-3*.dll`, `libmariadb.dll`, `z.dll` or `zlib1.dll`, and OpenSSL's `legacy.dll`), rerun. |
+| Server or installer cannot connect after the MariaDB client is 3.4 or newer (TLS refused by a server without TLS) | Connector 3.4+ demands TLS. The core sets TLS optional unless `Database.RequireTls = 1`; keep `Database.RequireTls = 0` in `mangosd.conf` and `realmd.conf`, and use a core build that contains that option. |
+| `data_source not found` / `missing dbc under data_source` / `data_source is not a complete data set (expected dbc=158 maps=2805 vmaps=6940 mmaps=2029)` | `--data-source` must be a finished extraction with those four folders and counts. Without it give `--client-dir` so the installer extracts (`Client Data folder not found` = wrong `client_dir`). |
+| `vcpkg_dir has no installed packages for triplet 'x64-windows'` | `vcpkg_dir` must be the vcpkg root that contains `installed/x64-windows`. |
+| `Database connectivity check failed (SELECT 1)` | Server not running, wrong host/port/user, or the password is missing in `database.password`. |
+| `Target database(s) already contain tables ... without -ForceDb` | Expected guard. Get the human's approval, then `-ForceDb`. |
+| `Pipeline world source: source database ... does not exist` | Set `database.world.pipeline.source_dump` (`--world-source-dump`) or use `--world-source dump` / `stock`. |
+| `modules.off names module(s) that do not exist under modules/` / `modules.off is used only by selection 'all'` | Module folder names are case-sensitive; use selection `all`. |
+| `Invalid selection` / `Invalid bots value` / `bots_dir does not contain a src/ folder` | Use the listed values; give a bots checkout with `src/`. |
+| gate `boot_gate` FAIL `world port 8085 is in use` | Another server holds the port; change `ports` or let the human stop it. |
+| `No supported Visual Studio generator found` | Install the VS Build Tools C++ workload or set `cmake_generator` in the config. |
