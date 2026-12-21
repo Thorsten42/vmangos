@@ -36,3 +36,10 @@ run the rows. The doors, `IsEncounterInProgress` and Ardaeus's unattackable stat
 becomes attackable and killable); the save layout is compatible both ways.
 
 Split out of the core by script; the remaining files were moved by hand.
+
+## Source
+
+- Origin: Tortoise WoW core (modules/ folder), copied.
+- Author as named in the file headers: Nolin (copyright line "2021-2022 Nolin").
+- Files carrying these headers (14): `src/boss_abbendis.cpp`, `src/boss_abbendis.hpp`, `src/boss_ardaeus.cpp`, `src/boss_ardaeus.hpp`, `src/boss_daelus.cpp`, `src/boss_daelus.hpp`, `src/boss_mariella.cpp`, `src/boss_mariella.hpp`, `src/instance_scarlet_citadel.cpp`, `src/scarlet_citadel.h`, `src/trashbosses_scarlet_citadel.cpp`, `src/trashbosses_scarlet_citadel.hpp`, `src/trashmobs_scarlet_citadel.cpp`, `src/trashmobs_scarlet_citadel.hpp`.
+- The headers are kept exactly as found in the source. The files are distributed under GPL-2.0 as part of this derived work (see the NOTICE file in the repository root).

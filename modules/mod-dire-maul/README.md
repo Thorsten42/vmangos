@@ -24,3 +24,10 @@ Taken from the core:
   start): the names find no script, and the core gives the creatures their `ai_name`.
 
 Split out of the core by script.
+
+## Source
+
+- Origin: Tortoise WoW core (modules/ folder); the same scripts exist in vmangos/core (src/scripts/), originally from the Nostalrius project.
+- Author as named in the file headers: Nostalrius (copyright lines "2009 - 2010" and "2009 - 2011") ; file authors ("Auteur"): Alita, Daemon, Daemon, Chakor.
+- Files carrying these headers (8): `src/boss_immol_thar.cpp`, `src/boss_tendris_warpwood.cpp`, `src/boss_zevrim.cpp`, `src/dire_maul.h`, `src/dreadsteed_ritual.cpp`, `src/instance_dire_maul.cpp`, `src/npc_ecorcefer.cpp`, `src/npc_pusillin.cpp`.
+- The headers are kept exactly as found in the source. The files are distributed under GPL-2.0 as part of this derived work (see the NOTICE file in the repository root).

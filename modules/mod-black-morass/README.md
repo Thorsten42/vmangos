@@ -32,3 +32,10 @@ The switch now also covers Neto on map 1. Lost with the C++ are his gossip and t
   start): the names find no script, and the core gives the creatures their `ai_name`.
 
 Split out of the core by script.
+
+## Source
+
+- Origin: Tortoise WoW core (modules/ folder), copied.
+- Author as named in the file headers: Nolin (copyright line "2021-2022 Nolin").
+- Files carrying these headers (9): `src/black_morass.h`, `src/black_morass_neto.cpp`, `src/black_morass_trash.cpp`, `src/black_morass_trash.hpp`, `src/boss_chronormu.cpp`, `src/boss_chronormu.hpp`, `src/boss_gerastrasz.cpp`, `src/boss_gerastrasz.hpp`, `src/instance_black_morass.cpp`.
+- The headers are kept exactly as found in the source. The files are distributed under GPL-2.0 as part of this derived work (see the NOTICE file in the repository root).

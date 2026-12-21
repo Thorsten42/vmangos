@@ -38,3 +38,10 @@ Buru's eggs, Ayamiss's larvae and swarmers, the Flesh Hunter's Consume/Split, `I
 loads both ways (slot index = type for 0-6).
 
 Split out of the core by script; the remaining files were moved by hand.
+
+## Source
+
+- Origin: Tortoise WoW core (modules/ folder).
+- Author as named in the file headers: Nostalrius (copyright line "2009 - 2010") ; file authors ("Auteur"): Ner'zhul.
+- Files carrying these headers (1): `src/npc_sandstalker.cpp`.
+- The headers are kept exactly as found in the source. The files are distributed under GPL-2.0 as part of this derived work (see the NOTICE file in the repository root).

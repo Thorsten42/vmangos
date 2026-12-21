@@ -50,3 +50,10 @@ A new instance of map 329 gets a `GenericInstanceData` and the tier-2 rows (`sql
 are the numbered header of that file; the save layout loads both ways.
 
 Split out of the core by script; the remaining files were moved by hand.
+
+## Source
+
+- Origin: Tortoise WoW core (modules/ folder), copied.
+- Author as named in the file headers: Nolin (copyright line "2021-2022 Nolin").
+- Files carrying these headers (1): `src/boss_sc_attunement.cpp`.
+- The headers are kept exactly as found in the source. The files are distributed under GPL-2.0 as part of this derived work (see the NOTICE file in the repository root).

@@ -53,3 +53,10 @@ still reach every client (the world-state packet in `Player.cpp`), and `.wareffo
 auto-complete (`CONFIG_FLOAT_RATE_WAR_EFFORT_RESOURCE` per `CONFIG_UINT32_WAR_EFFORT_AUTOCOMPLETE_PERIOD`)
 or a GM `.wareffortset`, never through players' turn-ins; and the battle stages have their events
 but no fight -- no waves, no troop movement, no Saurfang.
+
+## Source
+
+- Origin: Tortoise WoW core (modules/ folder).
+- Author as named in the file headers: Nostalrius (copyright line "2011-2016").
+- Files carrying these headers (2): `src/event_wareffort.cpp`, `src/events/war_effort_state.h`.
+- The headers are kept exactly as found in the source. The files are distributed under GPL-2.0 as part of this derived work (see the NOTICE file in the repository root).
