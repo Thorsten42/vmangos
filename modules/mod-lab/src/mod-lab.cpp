@@ -22,6 +22,7 @@
 #include "InstanceData.h"
 #include "AI/ScriptedInstance.h"
 #include "Mcm/McmHooks.h"
+#include "LFG/LFGMgr.h"
 #include "Item.h"
 #include "ObjectMgr.h"
 #include "ObjectAccessor.h"
@@ -331,7 +332,7 @@ struct LabCommandAccess
         return true;
     }
 
-    // .lab bot on [roles=<mask 1 tank|2 healer|4 damage>] [door=<area trigger id>] | off | show -- declares the player a managed bot
+    // .lab bot on [roles=<mask 1 tank|2 healer|4 damage>] [door=<area trigger id>] | off | show | roles -- declares the player a managed bot
     // (the selected player, else the GM's own character). The core then revives it just inside the dungeon entrance when it
     // releases its spirit in a dungeon (door = another registered entrance), and counts it with `roles` in the LFG queue.
     static bool LabBot(ChatHandler* ch, char* args)
@@ -364,6 +365,14 @@ struct LabCommandAccess
             g_labBots.erase(target->GetObjectGuid());
             sLog.Out(LOG_BASIC, LOG_LVL_BASIC, "LABSTATE bot off %s", target->GetName());
             ch->PSendSysMessage("lab bot off: %s", target->GetName());
+            return true;
+        }
+        if (!strcmp(verb, "roles"))
+        {
+            // what the LFG queue and Group::CalculateLFGRoles would count the player with: the module's mask, 0 = the class roles
+            uint32 const roles = uint32(LFGMgr::GetManagedBotRoles(target));
+            sLog.Out(LOG_BASIC, LOG_LVL_BASIC, "LABSTATE bot lfg roles %s %u", target->GetName(), roles);
+            ch->PSendSysMessage("lab bot lfg roles: %s %u", target->GetName(), roles);
             return true;
         }
         if (!strcmp(verb, "show"))
@@ -1064,7 +1073,7 @@ namespace
                 Row("honor", SEC_ADMINISTRATOR, false, &LabCommandAccess::LabHonorSet, "Syntax: .lab honor set $n  (on the selected player, else yourself; needs mod-custom-merchant)\nSets the spendable honor of mod-custom-merchant to exactly $n; .merchantcurrency only adds."),
                 Row("durability", SEC_ADMINISTRATOR, false, &LabCommandAccess::LabDurability, "Syntax: .lab durability $percent  (0..100, on the selected player, else yourself)\nBrings every equipped item to that percent of its maximum durability through the core's loss path."),
                 Row("equip", SEC_ADMINISTRATOR, false, &LabCommandAccess::LabEquip, "Syntax: .lab equip $itemId  (on the selected player, else yourself)\nWears a new copy of the item in its equipment slot (Player::EquipNewItem), as a player's equip would."),
-                Row("bot", SEC_ADMINISTRATOR, false, &LabCommandAccess::LabBot, "Syntax: .lab bot on [roles=$mask] [door=$areaTriggerId]\n.lab bot off\n.lab bot show  (on the selected player, else yourself)\nDeclares the player a module-managed bot for the core bot seams: a bot that releases its spirit inside a dungeon revives just inside the entrance (door: another registered entrance into the map); roles (1 tank, 2 healer, 4 damage) replace its class roles in the LFG queue."),
+                Row("bot", SEC_ADMINISTRATOR, false, &LabCommandAccess::LabBot, "Syntax: .lab bot on [roles=$mask] [door=$areaTriggerId]\n.lab bot off\n.lab bot show\n.lab bot roles  (prints what the LFG role check counts the player with)  (on the selected player, else yourself)\nDeclares the player a module-managed bot for the core bot seams: a bot that releases its spirit inside a dungeon revives just inside the entrance (door: another registered entrance into the map); roles (1 tank, 2 healer, 4 damage) replace its class roles in the LFG queue."),
                 Row("refund", SEC_ADMINISTRATOR, false, &LabCommandAccess::LabRefund, "Syntax: .lab refund $itemId  (on the selected player, else yourself)\nCalls Player::RemoveTransmogsToItem(itemId): what a refund of that item does to the transmog collection."),
                 Row("loot", SEC_ADMINISTRATOR, false, &LabCommandAccess::Thunk<&LabCommandAccess::HandleLabLootCommand>, "Syntax: .lab loot\nRead-only: for the selected creature prints canbelooted (its AI CanBeLooted(), 1 when it has no AI), dynflags (UNIT_DYNAMIC_FLAGS, hex) and recipient (a loot recipient is set)."),
                 Row("walk", SEC_ADMINISTRATOR, false, &LabCommandAccess::Thunk<&LabCommandAccess::HandleLabWalkCommand>, "Syntax: .lab walk $x $y $z [$back_s]\n.lab walk stop\nThe selected player (a bot, not your own character) walks a real spline to the point (it counts as moving), and when $back_s is given turns every $back_s seconds between the point and where it started, until stop, death, logout or a map change."),
