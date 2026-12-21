@@ -101,7 +101,7 @@ were converted from.
 |---|---|---|---|
 | `tw_world_src` | Tortoise data | the conversion | the db repo's `dumps/tw_world_src` (not part of this repository) or `tortoise_sql_dir` |
 | `tw_world_cur` (live dump) | yes, lab only | `live_overlay build`/`diff` (making `sql/live_overlay/live_only_rows.sql`), `live_overlay check`, `generic_spell_ai` source | `live_overlay stage` needs only the committed `live_only_rows.sql`. `live_overlay check` runs with `--cur <w>_srclive` (the source plus the staged live rows): it proves every staged live-only row reached the converted world. `generic_spell_ai` compares with the source |
-| `docs/mcm-tortoise-db-step1-diff.tsv` (manager repo) | no | `convert_run --table-list` | optional; leave `table_list` empty |
+| a table list file (a TSV of table names) | no | `convert_run --table-list` | optional; leave `table_list` empty |
 
 Only regenerating `live_only_rows.sql` after a new live dump needs `tw_world_cur`; that is a lab task, not an
 install step.

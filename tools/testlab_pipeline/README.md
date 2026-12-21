@@ -368,7 +368,7 @@ migration `20261216120000_world.sql` to be present in the db repo or applied by 
 
 ## Acceptance checks
 
-The manager/worker verification checklist for these deliverables:
+The verification checklist for these deliverables:
 
 - `bash -n tools/testlab_pipeline/setup-testlab.sh` — Bash syntax parse of the Linux twin.
 - PowerShell parser check on `tools/testlab_pipeline/Install-Testlab.ps1`
