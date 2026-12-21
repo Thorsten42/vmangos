@@ -3194,93 +3194,90 @@ void ScriptMgr::LoadEscortData()
     }
 }
 
+// Boot diagnostic only: the set collected here is read by LoadGenericScripts for its two log checks and by nothing else; no script is
+// started or skipped because of it. The rules are those of the Tortoise server's function of the same name; its tables and commands
+// that the stock vmangos schema lacks are asked for only when the table exists.
+static bool WorldTableExists(char const* table)
+{
+    std::unique_ptr<QueryResult> result(WorldDatabase.PQuery(
+        "SELECT 1 FROM `information_schema`.`tables` WHERE `table_schema` = DATABASE() AND `table_name` = '%s'", table));
+    return result != nullptr;
+}
+
+// Adds every positive value of the first `columns` columns of the query to the set.
+static void CollectGenericIdsFrom(std::set<uint32>& genericIds, uint32 columns, char const* format, char const* table)
+{
+    std::unique_ptr<QueryResult> result(WorldDatabase.PQuery(format, table));
+    if (!result)
+        return;
+    do
+    {
+        Field* fields = result->Fetch();
+        for (uint32 i = 0; i < columns; ++i)
+        {
+            int64 const id = fields[i].GetInt64();
+            if (id > 0)
+                genericIds.insert(uint32(id));
+        }
+    } while (result->NextRow());
+}
+
 void ScriptMgr::CollectPossibleGenericIds(std::set<uint32>& genericIds)
 {
-    char const* script_tables[11] =
+    char const* script_tables[12] =
     {
-        "areatrigger_scripts",
+        "areatrigger_scripts",          // upstream table the Tortoise server does not have
         "creature_ai_scripts",
         "creature_movement_scripts",
         "creature_spells_scripts",
         "event_scripts",
         "generic_scripts",
         "gossip_scripts",
+        "item_scripts",                 // not in the stock schema
         "gameobject_scripts",
         "spell_scripts",
         "quest_end_scripts",
         "quest_start_scripts"
     };
-    Field* fields;
     for (const auto& script_table : script_tables)
     {
+        if (!WorldTableExists(script_table))
+            continue;
+
         // From SCRIPT_COMMAND_START_SCRIPT and SCRIPT_COMMAND_START_SCRIPT_ON_GROUP.
-        std::unique_ptr<QueryResult> result(WorldDatabase.PQuery("SELECT `datalong`, `datalong2`, `datalong3`, `datalong4` FROM `%s` WHERE `command` IN (39, 90)", script_table));
-
-        if (result)
-        {
-            do
-            {
-                fields = result->Fetch();
-                uint32 script1 = fields[0].GetUInt32();
-                if (script1)
-                    genericIds.insert(script1);
-                uint32 script2 = fields[1].GetUInt32();
-                if (script2)
-                    genericIds.insert(script2);
-                uint32 script3 = fields[2].GetUInt32();
-                if (script3)
-                    genericIds.insert(script3);
-                uint32 script4 = fields[3].GetUInt32();
-                if (script4)
-                    genericIds.insert(script4);
-            } while (result->NextRow());
-        }
-
+        CollectGenericIdsFrom(genericIds, 4, "SELECT `datalong`, `datalong2`, `datalong3`, `datalong4` FROM `%s` WHERE `command` IN (39, 90)", script_table);
+        // From SCRIPT_COMMAND_TERMINATE_SCRIPT with dataint, which cancels a generic script.
+        CollectGenericIdsFrom(genericIds, 1, "SELECT `dataint` FROM `%s` WHERE `command`=31 && `dataint`>0", script_table);
         // From SCRIPT_COMMAND_TEMP_SUMMON_CREATURE.
-        result = WorldDatabase.PQuery("SELECT `dataint2` FROM `%s` WHERE `command`=10 && `dataint2`!=0", script_table);
-
-        if (result)
-        {
-            do
-            {
-                fields = result->Fetch();
-                uint32 script1 = fields[0].GetUInt32();
-                if (script1)
-                    genericIds.insert(script1);
-            } while (result->NextRow());
-        }
-
+        CollectGenericIdsFrom(genericIds, 1, "SELECT `dataint2` FROM `%s` WHERE `command`=10 && `dataint2`!=0", script_table);
+        // From SCRIPT_COMMAND_GO_TIMER (105).
+        CollectGenericIdsFrom(genericIds, 1, "SELECT `datalong2` FROM `%s` WHERE `command`=105 && `datalong2`!=0", script_table);
+        // From SCRIPT_COMMAND_MAP_TIMER (113).
+        CollectGenericIdsFrom(genericIds, 1, "SELECT `datalong` FROM `%s` WHERE `command`=113 && `datalong`!=0", script_table);
         // From SCRIPT_COMMAND_START_SCRIPT_FOR_ALL and SCRIPT_COMMAND_START_SCRIPT_ON_ZONE.
-        result = WorldDatabase.PQuery("SELECT `datalong` FROM `%s` WHERE `command` IN (68, 92) && `datalong`!=0", script_table);
-
-        if (result)
-        {
-            do
-            {
-                fields = result->Fetch();
-                uint32 script1 = fields[0].GetUInt32();
-                if (script1)
-                    genericIds.insert(script1);
-            } while (result->NextRow());
-        }
-
+        CollectGenericIdsFrom(genericIds, 1, "SELECT `datalong` FROM `%s` WHERE `command` IN (68, 92) && `datalong`!=0", script_table);
+        // From SCRIPT_COMMAND_START_SCRIPT_FOR_ALL's second script (dataint2).
+        CollectGenericIdsFrom(genericIds, 1, "SELECT `dataint2` FROM `%s` WHERE `command`=68 && `dataint2`>0", script_table);
+        // From SCRIPT_COMMAND_MOVE_TO with an arrival (0x8) or a travel-time (0x10) script.
+        CollectGenericIdsFrom(genericIds, 1, "SELECT `dataint2` FROM `%s` WHERE `command`=3 && (`datalong4` & 24)!=0 && `dataint2`>0", script_table);
         // From SCRIPT_COMMAND_START_MAP_EVENT, SCRIPT_COMMAND_ADD_MAP_EVENT_TARGET and SCRIPT_COMMAND_EDIT_MAP_EVENT.
-        result = WorldDatabase.PQuery("SELECT `dataint2`, `dataint4` FROM `%s` WHERE `command` IN (61, 63, 69)", script_table);
-
-        if (result)
-        {
-            do
-            {
-                fields = result->Fetch();
-                int32 script1 = fields[0].GetInt32();
-                if (script1 > 0)
-                    genericIds.insert(script1);
-                int32 script2 = fields[1].GetInt32();
-                if (script2 > 0)
-                    genericIds.insert(script2);
-            } while (result->NextRow());
-        }
+        CollectGenericIdsFrom(genericIds, 2, "SELECT `dataint2`, `dataint4` FROM `%s` WHERE `command` IN (61, 63, 69)", script_table);
     }
+
+    // Tables of the Tortoise server that start a generic script (an area trigger, a map's players, an aura, an instance hook,
+    // a game object's use, a game object spawn).
+    struct { char const* table; char const* query; } const rows[] =
+    {
+        { "areatrigger_generic_script",     "SELECT `script_id` FROM `%s`" },
+        { "map_player_script",              "SELECT `script_id` FROM `%s`" },
+        { "aura_event_script",              "SELECT `script_id` FROM `%s`" },
+        { "instance_hook_script",           "SELECT `script_id` FROM `%s`" },
+        { "gameobject_use_generic_script",  "SELECT `script_id` FROM `%s` WHERE `script_id` != 0" },
+        { "gameobject_spawn_state",         "SELECT `script_id` FROM `%s` WHERE `script_id` != 0" },
+    };
+    for (auto const& row : rows)
+        if (WorldTableExists(row.table))
+            CollectGenericIdsFrom(genericIds, 1, row.query, row.table);
 }
 
 void ScriptMgr::CollectPossibleEventIds(std::set<uint32>& eventIds)
