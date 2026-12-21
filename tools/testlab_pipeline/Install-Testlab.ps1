@@ -823,6 +823,7 @@ function Invoke-External {
         $stdout = $outSb.ToString().TrimEnd("`n")
         $stderr = $errSb.ToString().TrimEnd("`n")
     } else {
+        $pipeClosed = $false
         $outTask = $proc.StandardOutput.ReadToEndAsync()
         $errTask = $proc.StandardError.ReadToEndAsync()
         if (-not [string]::IsNullOrWhiteSpace($StandardInputFile)) {
@@ -832,14 +833,22 @@ function Invoke-External {
                 $sent = 0L
                 $size = $stream.Length
                 while (($read = $stream.Read($buffer, 0, $buffer.Length)) -gt 0) {
-                    $proc.StandardInput.BaseStream.Write($buffer, 0, $read)
+                    try {
+                        $proc.StandardInput.BaseStream.Write($buffer, 0, $read)
+                    } catch [System.IO.IOException] {
+                        # The child ended before it read all of its input (a client stops at the first failing statement): its exit code and output tell the result.
+                        $pipeClosed = $true
+                        break
+                    }
                     $sent += $read
                     if ($null -ne $hb) {
                         $hb.ProbeText = "sending {0} of {1} MB" -f [int]($sent / 1MB), [int]($size / 1MB)
                         Update-Heartbeat -Hb $hb
                     }
                 }
-                $proc.StandardInput.BaseStream.Flush()
+                if (-not $pipeClosed) {
+                    try { $proc.StandardInput.BaseStream.Flush() } catch [System.IO.IOException] { $pipeClosed = $true }
+                }
             } finally {
                 $stream.Dispose()
                 try { $proc.StandardInput.Close() } catch { }
@@ -853,6 +862,9 @@ function Invoke-External {
         while (-not $proc.WaitForExit(500)) { }
         try { $stdout = [string]$outTask.Result } catch { $stdout = "" }
         try { $stderr = [string]$errTask.Result } catch { $stderr = "" }
+        if ($pipeClosed -and [int]$proc.ExitCode -eq 0) {
+            throw ("The input pipe of {0} closed before all of {1} was sent, yet the command exited with code 0." -f $FilePath, $StandardInputFile)
+        }
     }
     $exitCode = [int]$proc.ExitCode
     try { $proc.Dispose() } catch { }
