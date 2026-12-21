@@ -395,3 +395,9 @@ The rows package files `53_raid_script_name_shadow.sql` and `54_raid_script_name
 `49`-`52` set on raid creatures, so that a rows-only world (selection `rows`) runs the rows and no name points to a script nobody registered.
 With selection `all` the raid modules are built and register those names: both installers skip 53 and 54 and the names stay set. A raid module
 listed in `modules.off` of selection `all` leaves its names without a script; `tools/testlab_pipeline/module_script_names.py` clears them.
+
+### Names of modules that are not built
+
+The world data names the script of every Tortoise module. Step 05a (`unbuilt_script_names.py`) clears, in the tables the core reads, the names that
+only a module not built into this install registers (names the legacy tree under `src/` or a built module registers stay). Selection `all` builds
+every module, so there it clears only what `modules.off` removes. The legacy tree itself is always compiled (`USE_SCRIPTS=OFF` does not link).

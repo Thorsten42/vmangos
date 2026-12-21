@@ -2810,6 +2810,22 @@ invoke_world_stock() {
     fi
 }
 
+invoke_unbuilt_script_names() {
+    # The world data names the script of every Tortoise module; a module that is not built registers nothing, and the core logs
+    # "No script found for script_name" for each such name. unbuilt_script_names.py lists the names only unbuilt modules register
+    # (not the legacy tree, not a built module) and clears them in the world tables the core reads. With every module built it is a no-op.
+    [[ "$CFG_WORLD_SOURCE" == "stock" ]] && return 0
+    [[ -d "$CFG_SOURCE_DIR/modules" ]] || return 0
+    step_header "05a: Clearing script names of modules that are not built"
+    local sql_file built
+    sql_file="$(mktemp)"
+    built="$(IFS=,; echo "${SELECTED_MODULES[*]-}")"
+    "$PYTHON_BIN" "$SCRIPT_DIR/unbuilt_script_names.py" --core-dir "$CFG_SOURCE_DIR" --built "$built" --out "$sql_file" || { rm -f "$sql_file"; die "unbuilt_script_names.py failed"; }
+    mysql_file "$DB_WORLD" "$sql_file"
+    rm -f "$sql_file"
+    ok "Script names of modules that are not built are cleared."
+}
+
 invoke_module_sql() {
     # data/sql of every selected module: world files first, then character(s) and auth files, each pass sorted by path.
     if [[ "$CFG_MODULE_SQL" != "1" ]]; then
@@ -3229,6 +3245,7 @@ prep_database() {
         stock) invoke_world_stock ;;
     esac
     sync_core_migrations
+    invoke_unbuilt_script_names
     invoke_module_sql
 }
 

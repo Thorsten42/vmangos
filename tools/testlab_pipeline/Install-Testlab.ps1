@@ -3422,6 +3422,25 @@ function Invoke-WorldStock {
     Write-Ok ("Rows package verified: PACKAGE PASS, " + (@($checked) -join " ") + ".")
 }
 
+function Invoke-UnbuiltScriptNames {
+    # The world data names the script of every Tortoise module; a module that is not built registers nothing, and the core logs
+    # "No script found for script_name" for each such name. unbuilt_script_names.py lists the names only unbuilt modules register
+    # (not the legacy tree, not a built module) and clears them in the world tables the core reads. With every module built it is a no-op.
+    param($Context)
+    if ($Context.WorldSource -ceq "stock") { return }
+    if (-not (Test-Path -LiteralPath (Join-Path $Context.SourceDir "modules") -PathType Container)) { return }
+    Write-PipelineHeader -StepName "05a: Clearing script names of modules that are not built"
+    $sqlFile = [System.IO.Path]::GetTempFileName()
+    try {
+        $built = (@($Context.SelectedModules) -join ",")
+        Invoke-CommandChecked -FilePath $Context.PythonExe -ArgumentItems @((Join-Path $PSScriptRoot "unbuilt_script_names.py"), "--core-dir", $Context.SourceDir, "--built", $built, "--out", $sqlFile) -Label "unbuilt script names" | Out-Null
+        Invoke-MySql -Context $Context -Database $Context.DbNames[0] -InputFile $sqlFile | Out-Null
+        Write-Ok "Script names of modules that are not built are cleared."
+    } finally {
+        Remove-Item -LiteralPath $sqlFile -Force -ErrorAction SilentlyContinue
+    }
+}
+
 function Invoke-ModuleSql {
     # data/sql of every selected module: world files first, then character(s) and auth files, each pass sorted by path.
     param($Context)
@@ -3762,6 +3781,7 @@ function Invoke-DatabasePrep {
         "stock" { Invoke-WorldStock -Context $Context }
     }
     Invoke-CoreMigrationSync -Context $Context
+    Invoke-UnbuiltScriptNames -Context $Context
     Invoke-ModuleSql -Context $Context
 }
 

@@ -93,6 +93,14 @@ class InstallerLook(unittest.TestCase):
             self.assertIn("54_raid_script_name_shadow_module_scripts.sql", text, name)
             self.assertIn("selection all keeps the module script names", text, name)
 
+    def test_unbuilt_script_names_step_in_both_installers(self):
+        # names only an unbuilt module registers are cleared before the module SQL, in both installers
+        for name in ("Install-Testlab.ps1", "setup-testlab.sh"):
+            text = read(name)
+            self.assertIn("unbuilt_script_names.py", text, name)
+            self.assertIn("05a: Clearing script names of modules that are not built", text, name)
+            self.assertLess(text.index("05a: Clearing script names"), text.index("05b: Importing module SQL data"), name)
+
     def test_banner_rule_is_80_equals(self):
         ps1 = read("Install-Testlab.ps1")
         self.assertRegex(ps1, r"'=' \* 80|\"=\" \* 80")
