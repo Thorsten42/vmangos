@@ -1,14 +1,13 @@
-# Legacy C++ allow-list: the modules that were proven to compile on the MCM core, one at a time.
+# C++ allow-list: the modules that build on the MCM core.
 # One module directory name per line; blank lines and lines starting with # are ignored.
 # Used ONLY by -DMCM_CPP_COMPILES=ON (the installer selections "cpp" and "both"), which forces the
 # listed modules to dynamic. An empty list there means "no C++ module", not "every module".
 # The installer default (selection "all", docs/INSTALLER-V2.md) ignores this file: it builds every
 # folder under modules/ with a src/ folder, except the names in the config's modules.off list.
-# History: on 2026-12-16 none of the copied Tortoise modules compiled on the vmangos MCM core,
-# the entries below were added as each module was ported.
+# The entries below were added as each module was ported to the MCM core API.
 # 2026-12-17: mod-hardcore, written against the MCM core (API minor 15).
 mod-hardcore
-# 2026-12-17 (MCM-1384): ported to the MCM core, build on modules-fix
+# ported to the MCM core
 mod-stratholme
 mod-event-mirage-raceway
 mod-lower-karazhan-halls
@@ -19,34 +18,34 @@ mod-upper-karazhan-halls
 mod-zone-silithus
 mod-event-war-effort
 mod-zone-ironforge
-# 2026-12-17 (MCM-1385): core-misc-small, build on the branch
+# small core-API modules
 mod-miscellaneous
 mod-player-state
 mod-shell-coin
 mod-challenge-modes
-# 2026-12-17 (MCM-1387): Tortoise warrior spell scripts, build on spells-warrior
+# Tortoise warrior spell scripts
 mod-spells-warrior
-# 2026-12-17 (MCM-1387): Tortoise priest spell scripts, build on spells-priest
+# Tortoise priest spell scripts
 mod-spells-priest
-# 2026-12-17 (MCM-1387): Tortoise mage spell scripts, build on spells-mage
+# Tortoise mage spell scripts
 mod-spells-mage
-# 2026-12-17 (MCM-1387): Tortoise paladin spell scripts, build on spells-paladin
+# Tortoise paladin spell scripts
 mod-spells-paladin
-# 2026-12-17 (MCM-1387): Tortoise rogue spell scripts, build on spells-rogue
+# Tortoise rogue spell scripts
 mod-spells-rogue
-# 2026-12-17 (MCM-1387): Tortoise druid spell scripts, build on spells-druid
+# Tortoise druid spell scripts
 mod-spells-druid
-# 2026-12-17 (MCM-1387): Tortoise hunter spell scripts, build on spells-hunter
+# Tortoise hunter spell scripts
 mod-spells-hunter
-# 2026-12-17 (MCM-1387): Tortoise shaman spell scripts, build on spells-shaman
+# Tortoise shaman spell scripts
 mod-spells-shaman
-# 2026-12-17 (MCM-1387): Tortoise warlock spell scripts, build on spells-warlock
+# Tortoise warlock spell scripts
 mod-spells-warlock
-# 2026-12-17 (MCM-1387): Tortoise item spell scripts, build on spells-item
+# Tortoise item spell scripts
 mod-spells-item
-# 2026-12-17 (MCM-1387): Tortoise special, turtle and gameobject spell scripts, build on spells-special
+# Tortoise special, turtle and gameobject spell scripts
 mod-spells-special
-# 2026-12-17: the Tortoise generic creature AI generic_spell_ai, build on generic-spell-ai
+# 2026-12-17: the Tortoise generic creature AI generic_spell_ai
 mod-generic-spell-ai
 # 2026-12-17: Tortoise Blood Ring arena (battleground type 4), core API minor 45
 mod-arena

@@ -1,116 +1,166 @@
 # Module origins
 
-One line per module directory in `modules/`.
+One line per module directory in `modules/`. License terms are in the `NOTICE` file at the repository root; individual files keep any header they came with.
 
-- `modules/templates` and the MCM export lists/loader scaffolding in this directory are from the MCM series base commit `248cb86c4` (`mcm-1318-drift`).
-- `mod-probe` — MCM test module from the MCM series base `248cb86c4`.
-- `mod-real` — MCM test module from the MCM series base `248cb86c4`.
-- `mod-tortoise-db-scripts` — copied unchanged from `C:/WOW/mcm/mcm-wt/modules/mod-tortoise-db-scripts`, branch `mcm-tortoise-db-scripts`, commit `b6b0cf196c1881969d24ba9ac2634b4fbbcd5f05`.
-- `mod-lab` — copied unchanged from `C:/WOW/mcm/mcm-wt/modules/mod-lab`, branch `mcm-lab`, commit `7d9043f73364dc3ed192b8209b841b841bad275b`.
-- `mod-black-morass` — copied unchanged from Tortoise core `modules/` (`C:/WOW/source/tortoise-wow_AIBot/tortoise-wow`), commit `c5a42880f`.
-- `mod-blackfathom-deeps` — copied unchanged from Tortoise core `modules/`, commit `c5a42880f`.
-- `mod-blackrock-depths` — copied unchanged from Tortoise core `modules/`, commit `c5a42880f`.
-- `mod-blackrock-spire` — copied unchanged from Tortoise core `modules/`, commit `c5a42880f`.
-- `mod-blackwing-lair` — copied unchanged from Tortoise core `modules/`, commit `c5a42880f`.
-- `mod-crescent-grove` — copied unchanged from Tortoise core `modules/`, commit `c5a42880f`.
-- `mod-deadmines` — copied unchanged from Tortoise core `modules/`, commit `c5a42880f`.
-- `mod-dire-maul` — copied unchanged from Tortoise core `modules/`, commit `c5a42880f`.
-- `mod-dragonmaw-retreat` — copied unchanged from Tortoise core `modules/`, commit `c5a42880f`.
-- `mod-easter-egg-loot` — copied unchanged from Tortoise core `modules/`, commit `c5a42880f`.
-- `mod-emerald-sanctum` — copied unchanged from Tortoise core `modules/`, commit `c5a42880f`.
-- `mod-event-bloody-coins` — copied unchanged from Tortoise core `modules/`, commit `c5a42880f`.
-- `mod-event-dark-reaver` — copied unchanged from Tortoise core `modules/`, commit `c5a42880f`.
-- `mod-event-dragons-of-nightmare` — copied unchanged from Tortoise core `modules/`, commit `c5a42880f`.
-- `mod-event-elemental-invasions` — copied unchanged from Tortoise core `modules/`, commit `c5a42880f`.
-- `mod-event-fireworks-show` — copied unchanged from Tortoise core `modules/`, commit `c5a42880f`.
-- `mod-event-lord-kazzak` — copied unchanged from Tortoise core `modules/`, commit `c5a42880f`.
-- `mod-event-mirage-raceway` — copied unchanged from Tortoise core `modules/`, commit `c5a42880f`.
-- `mod-event-naxxramas` — copied unchanged from Tortoise core `modules/`, commit `c5a42880f`.
-- `mod-event-nerubian-overseer` — copied unchanged from Tortoise core `modules/`, commit `c5a42880f`.
-- `mod-event-ostarius` — copied unchanged from Tortoise core `modules/`, commit `c5a42880f`.
-- `mod-event-pompa` — copied unchanged from Tortoise core `modules/`, commit `c5a42880f`.
-- `mod-event-rares` — copied unchanged from Tortoise core `modules/`, commit `c5a42880f`.
-- `mod-event-scourge-invasion` — copied unchanged from Tortoise core `modules/`, commit `c5a42880f`.
-- `mod-event-snowball` — copied unchanged from Tortoise core `modules/`, commit `c5a42880f`.
-- `mod-event-stormwind-rendezvous` — copied unchanged from Tortoise core `modules/`, commit `c5a42880f`.
-- `mod-event-turtlhu` — copied unchanged from Tortoise core `modules/`, commit `c5a42880f`.
-- `mod-event-war-effort` — copied unchanged from Tortoise core `modules/`, commit `c5a42880f`.
-- `mod-frostmane-hollow` — copied unchanged from Tortoise core `modules/`, commit `c5a42880f`.
-- `mod-generic-spell-ai` — new for the MCM core: the Tortoise core's `src/game/AI/GenericSpellAI.cpp/.h` (branch `1181dev`), body unchanged in a module namespace.
-- `mod-gilneas-city` — copied unchanged from Tortoise core `modules/`, commit `c5a42880f`.
-- `mod-gnomeregan` — copied unchanged from Tortoise core `modules/`, commit `c5a42880f`.
-- `mod-hardcore` — written for the MCM core (hardcore mode entry; script from a contributor's `th/tortoise-1181` `npc_mysterious_stranger`, spawns from Tortoise `sql/tools/restore_deprecated_npcs.sql`).
-- `mod-hateforge-quarry` — copied unchanged from Tortoise core `modules/`, commit `c5a42880f`.
-- `mod-karazhan-crypt` — copied unchanged from Tortoise core `modules/`, commit `c5a42880f`.
-- `mod-lower-karazhan-halls` — copied unchanged from Tortoise core `modules/`, commit `c5a42880f`.
-- `mod-maraudon` — copied unchanged from Tortoise core `modules/`, commit `c5a42880f`.
-- `mod-miscellaneous` — copied unchanged from Tortoise core `modules/`, commit `c5a42880f`.
-- `mod-molten-core` — copied unchanged from Tortoise core `modules/`, commit `c5a42880f`.
-- `mod-naxxramas` — copied unchanged from Tortoise core `modules/`, commit `c5a42880f`.
-- `mod-onyxias-lair` — copied unchanged from Tortoise core `modules/`, commit `c5a42880f`.
-- `mod-razorfen-downs` — copied unchanged from Tortoise core `modules/`, commit `c5a42880f`.
-- `mod-razorfen-kraul` — copied unchanged from Tortoise core `modules/`, commit `c5a42880f`.
-- `mod-ruins-of-ahnqiraj` — copied unchanged from Tortoise core `modules/`, commit `c5a42880f`.
-- `mod-scarlet-citadel` — copied unchanged from Tortoise core `modules/`, commit `c5a42880f`.
-- `mod-scarlet-monastery` — copied unchanged from Tortoise core `modules/`, commit `c5a42880f`.
-- `mod-scholomance` — copied unchanged from Tortoise core `modules/`, commit `c5a42880f`.
-- `mod-shadowfang-keep` — copied unchanged from Tortoise core `modules/`, commit `c5a42880f`.
-- `mod-stormwind-vaults` — copied unchanged from Tortoise core `modules/`, commit `c5a42880f`.
-- `mod-stormwrought-ruins` — copied unchanged from Tortoise core `modules/`, commit `c5a42880f`.
-- `mod-stratholme` — copied unchanged from Tortoise core `modules/`, commit `c5a42880f`.
-- `mod-sunken-temple` — copied unchanged from Tortoise core `modules/`, commit `c5a42880f`.
-- `mod-temple-of-ahnqiraj` — copied unchanged from Tortoise core `modules/`, commit `c5a42880f`.
-- `mod-trttemplate` — copied unchanged from Tortoise core `modules/`, commit `c5a42880f`.
-- `mod-uldaman` — copied unchanged from Tortoise core `modules/`, commit `c5a42880f`.
-- `mod-upper-karazhan-halls` — copied unchanged from Tortoise core `modules/`, commit `c5a42880f`.
-- `mod-wailing-caverns` — copied unchanged from Tortoise core `modules/`, commit `c5a42880f`.
-- `mod-windhorn-canyon` — copied unchanged from Tortoise core `modules/`, commit `c5a42880f`.
-- `mod-zone-alahthalas` — copied unchanged from Tortoise core `modules/`, commit `c5a42880f`.
-- `mod-zone-arathi-highlands` — copied unchanged from Tortoise core `modules/`, commit `c5a42880f`.
-- `mod-zone-ashenvale` — copied unchanged from Tortoise core `modules/`, commit `c5a42880f`.
-- `mod-zone-azshara` — copied unchanged from Tortoise core `modules/`, commit `c5a42880f`.
-- `mod-zone-balor` — copied unchanged from Tortoise core `modules/`, commit `c5a42880f`.
-- `mod-zone-blasted-lands` — copied unchanged from Tortoise core `modules/`, commit `c5a42880f`.
-- `mod-zone-burning-steppes` — copied unchanged from Tortoise core `modules/`, commit `c5a42880f`.
-- `mod-zone-darkshore` — copied unchanged from Tortoise core `modules/`, commit `c5a42880f`.
-- `mod-zone-desolace` — copied unchanged from Tortoise core `modules/`, commit `c5a42880f`.
-- `mod-zone-dun-morogh` — copied unchanged from Tortoise core `modules/`, commit `c5a42880f`.
-- `mod-zone-durotar` — copied unchanged from Tortoise core `modules/`, commit `c5a42880f`.
-- `mod-zone-duskwood` — copied unchanged from Tortoise core `modules/`, commit `c5a42880f`.
-- `mod-zone-dustwallow-marsh` — copied unchanged from Tortoise core `modules/`, commit `c5a42880f`.
-- `mod-zone-eastern-plaguelands` — copied unchanged from Tortoise core `modules/`, commit `c5a42880f`.
-- `mod-zone-elwynn-forest` — copied unchanged from Tortoise core `modules/`, commit `c5a42880f`.
-- `mod-zone-felwood` — copied unchanged from Tortoise core `modules/`, commit `c5a42880f`.
-- `mod-zone-feralas` — copied unchanged from Tortoise core `modules/`, commit `c5a42880f`.
-- `mod-zone-grim-reaches` — copied unchanged from Tortoise core `modules/`, commit `c5a42880f`.
-- `mod-zone-hillsbrad-foothills` — copied unchanged from Tortoise core `modules/`, commit `c5a42880f`.
-- `mod-zone-hinterlands` — copied unchanged from Tortoise core `modules/`, commit `c5a42880f`.
-- `mod-zone-ironforge` — copied unchanged from Tortoise core `modules/`, commit `c5a42880f`.
-- `mod-zone-loch-modan` — copied unchanged from Tortoise core `modules/`, commit `c5a42880f`.
-- `mod-zone-moonglade` — copied unchanged from Tortoise core `modules/`, commit `c5a42880f`.
-- `mod-zone-moonwhisper-coast` — copied unchanged from Tortoise core `modules/`, commit `c5a42880f`.
-- `mod-zone-mulgore` — copied unchanged from Tortoise core `modules/`, commit `c5a42880f`.
-- `mod-zone-northwind` — copied unchanged from Tortoise core `modules/`, commit `c5a42880f`.
-- `mod-zone-orgrimmar` — copied unchanged from Tortoise core `modules/`, commit `c5a42880f`.
-- `mod-zone-redridge-mountains` — copied unchanged from Tortoise core `modules/`, commit `c5a42880f`.
-- `mod-zone-searing-gorge` — copied unchanged from Tortoise core `modules/`, commit `c5a42880f`.
-- `mod-zone-silithus` — copied unchanged from Tortoise core `modules/`, commit `c5a42880f`.
-- `mod-zone-silverpine-forest` — copied unchanged from Tortoise core `modules/`, commit `c5a42880f`.
-- `mod-zone-stonetalon-mountains` — copied unchanged from Tortoise core `modules/`, commit `c5a42880f`.
-- `mod-zone-stormwind-city` — copied unchanged from Tortoise core `modules/`, commit `c5a42880f`.
-- `mod-zone-stranglethorn-vale` — copied unchanged from Tortoise core `modules/`, commit `c5a42880f`.
-- `mod-zone-swamp-of-sorrows` — copied unchanged from Tortoise core `modules/`, commit `c5a42880f`.
-- `mod-zone-tanaris` — copied unchanged from Tortoise core `modules/`, commit `c5a42880f`.
-- `mod-zone-teldrassil` — copied unchanged from Tortoise core `modules/`, commit `c5a42880f`.
-- `mod-zone-the-barrens` — copied unchanged from Tortoise core `modules/`, commit `c5a42880f`.
-- `mod-zone-thousand-needles` — copied unchanged from Tortoise core `modules/`, commit `c5a42880f`.
-- `mod-zone-thunder-bluff` — copied unchanged from Tortoise core `modules/`, commit `c5a42880f`.
-- `mod-zone-tirisfal-glades` — copied unchanged from Tortoise core `modules/`, commit `c5a42880f`.
-- `mod-zone-undercity` — copied unchanged from Tortoise core `modules/`, commit `c5a42880f`.
-- `mod-zone-ungoro-crater` — copied unchanged from Tortoise core `modules/`, commit `c5a42880f`.
-- `mod-zone-western-plaguelands` — copied unchanged from Tortoise core `modules/`, commit `c5a42880f`.
-- `mod-zone-westfall` — copied unchanged from Tortoise core `modules/`, commit `c5a42880f`.
-- `mod-zone-wetlands` — copied unchanged from Tortoise core `modules/`, commit `c5a42880f`.
-- `mod-zone-winterspring` — copied unchanged from Tortoise core `modules/`, commit `c5a42880f`.
-- `mod-zulfarrak` — copied unchanged from Tortoise core `modules/`, commit `c5a42880f`.
-- `mod-zulgurub` — copied unchanged from Tortoise core `modules/`, commit `c5a42880f`.
+Origin classes:
+
+- **MCM**: written for this project (`Copyright (C) 2026 the MCM contributors`).
+- **Tortoise WoW, copied**: module sources taken from the Tortoise WoW core's `modules/` folder (commit `c5a42880f`), adapted only as needed to build here; distributed under GPL-2.0 as part of this derived work.
+- **Tortoise WoW, ported**: scripts of the Tortoise WoW core ported to this core as a module.
+
+## Scaffolding
+
+- `modules/templates` and the export lists and loader scaffolding in this directory: MCM.
+
+## Modules
+
+- `mod-arena` — MCM: written for this core to provide a Tortoise WoW feature.
+- `mod-bg-queue` — MCM: written for this core to provide a Tortoise WoW feature.
+- `mod-black-morass` — Tortoise WoW, copied.
+- `mod-blackfathom-deeps` — Tortoise WoW, copied.
+- `mod-blackrock-depths` — Tortoise WoW, copied.
+- `mod-blackrock-spire` — Tortoise WoW, copied.
+- `mod-blackwing-lair` — Tortoise WoW, copied.
+- `mod-cartographer` — MCM: written for this core to provide a Tortoise WoW feature.
+- `mod-challenge-modes` — MCM: written for this core to provide a Tortoise WoW feature.
+- `mod-chat-channels` — MCM: written for this core to provide a Tortoise WoW feature.
+- `mod-collection-mount` — MCM: written for this core to provide a Tortoise WoW feature.
+- `mod-collection-pet` — MCM: written for this core to provide a Tortoise WoW feature.
+- `mod-collection-toy` — MCM: written for this core to provide a Tortoise WoW feature.
+- `mod-crescent-grove` — Tortoise WoW, copied.
+- `mod-custom-character-skins` — MCM: written for this core to provide a Tortoise WoW feature.
+- `mod-custom-merchant` — MCM: written for this core to provide a Tortoise WoW feature.
+- `mod-daily-quest-timer` — MCM: written for this core to provide a Tortoise WoW feature.
+- `mod-deadmines` — Tortoise WoW, copied.
+- `mod-dire-maul` — Tortoise WoW, copied.
+- `mod-dragonmaw-retreat` — Tortoise WoW, copied.
+- `mod-dynamic-visibility` — MCM: written for this core to provide a Tortoise WoW feature.
+- `mod-easter-egg-loot` — Tortoise WoW, copied.
+- `mod-emerald-sanctum` — Tortoise WoW, copied.
+- `mod-event-bloody-coins` — Tortoise WoW, copied.
+- `mod-event-dark-reaver` — Tortoise WoW, copied.
+- `mod-event-dragons-of-nightmare` — Tortoise WoW, copied.
+- `mod-event-elemental-invasions` — Tortoise WoW, copied.
+- `mod-event-fireworks-show` — Tortoise WoW, copied.
+- `mod-event-lord-kazzak` — Tortoise WoW, copied.
+- `mod-event-mirage-raceway` — Tortoise WoW, copied.
+- `mod-event-naxxramas` — Tortoise WoW, copied.
+- `mod-event-nerubian-overseer` — Tortoise WoW, copied.
+- `mod-event-ostarius` — Tortoise WoW, copied.
+- `mod-event-pompa` — Tortoise WoW, copied.
+- `mod-event-rares` — Tortoise WoW, copied.
+- `mod-event-scourge-invasion` — Tortoise WoW, copied.
+- `mod-event-snowball` — Tortoise WoW, copied.
+- `mod-event-stormwind-rendezvous` — Tortoise WoW, copied.
+- `mod-event-turtlhu` — Tortoise WoW, copied.
+- `mod-event-war-effort` — Tortoise WoW, copied.
+- `mod-frostmane-hollow` — Tortoise WoW, copied.
+- `mod-generic-spell-ai` — MCM: the Tortoise core's `src/game/AI/GenericSpellAI.cpp/.h`, body unchanged in a module namespace.
+- `mod-gilneas-city` — Tortoise WoW, copied.
+- `mod-gm-ticket-template` — MCM: written for this core to provide a Tortoise WoW feature.
+- `mod-gnomeregan` — Tortoise WoW, copied.
+- `mod-hardcore` — MCM: hardcore mode entry; the script is based on the Tortoise WoW `npc_mysterious_stranger`, the spawns on Tortoise `sql/tools/restore_deprecated_npcs.sql`.
+- `mod-hateforge-quarry` — Tortoise WoW, copied.
+- `mod-honor-rules` — MCM: written for this core to provide a Tortoise WoW feature.
+- `mod-instance-data-slot` — MCM: written for this core to provide a Tortoise WoW feature.
+- `mod-karazhan-crypt` — Tortoise WoW, copied.
+- `mod-lab` — MCM: lab commands (`.debug clock|timescale`, `.lab roll|pick`, `.trace mark|status`) for test worlds; not needed for a normal server.
+- `mod-lower-karazhan-halls` — Tortoise WoW, copied.
+- `mod-maraudon` — Tortoise WoW, copied.
+- `mod-miscellaneous` — Tortoise WoW, copied.
+- `mod-molten-core` — Tortoise WoW, copied.
+- `mod-naxxramas` — Tortoise WoW, copied.
+- `mod-object-scaling` — MCM: written for this core to provide a Tortoise WoW feature.
+- `mod-onyxias-lair` — Tortoise WoW, copied.
+- `mod-phase-quest` — MCM: written for this core to provide a Tortoise WoW feature.
+- `mod-player-state` — MCM: written for this core to provide a Tortoise WoW feature.
+- `mod-probe` — MCM: self-test module for the module system.
+- `mod-quest-cast-objective` — MCM: written for this core to provide a Tortoise WoW feature.
+- `mod-razorfen-downs` — Tortoise WoW, copied.
+- `mod-razorfen-kraul` — Tortoise WoW, copied.
+- `mod-real` — MCM: self-test module for the module system.
+- `mod-ruins-of-ahnqiraj` — Tortoise WoW, copied.
+- `mod-scarlet-citadel` — Tortoise WoW, copied.
+- `mod-scarlet-monastery` — Tortoise WoW, copied.
+- `mod-scholomance` — Tortoise WoW, copied.
+- `mod-shadowfang-keep` — Tortoise WoW, copied.
+- `mod-shell-coin` — MCM: written for this core to provide a Tortoise WoW feature.
+- `mod-shop` — MCM: written for this core to provide a Tortoise WoW feature.
+- `mod-skill-race-class-mod` — MCM: written for this core to provide a Tortoise WoW feature.
+- `mod-spell-tw-tables` — MCM: written for this core to provide a Tortoise WoW feature.
+- `mod-spells-druid` — Tortoise WoW, ported: the Tortoise spell scripts of its class or group.
+- `mod-spells-hunter` — Tortoise WoW, ported: the Tortoise spell scripts of its class or group.
+- `mod-spells-item` — Tortoise WoW, ported: the Tortoise spell scripts of its class or group.
+- `mod-spells-mage` — Tortoise WoW, ported: the Tortoise spell scripts of its class or group.
+- `mod-spells-paladin` — Tortoise WoW, ported: the Tortoise spell scripts of its class or group.
+- `mod-spells-priest` — Tortoise WoW, ported: the Tortoise spell scripts of its class or group.
+- `mod-spells-rogue` — Tortoise WoW, ported: the Tortoise spell scripts of its class or group.
+- `mod-spells-shaman` — Tortoise WoW, ported: the Tortoise spell scripts of its class or group.
+- `mod-spells-special` — Tortoise WoW, ported: the Tortoise spell scripts of its class or group.
+- `mod-spells-warlock` — Tortoise WoW, ported: the Tortoise spell scripts of its class or group.
+- `mod-spells-warrior` — Tortoise WoW, ported: the Tortoise spell scripts of its class or group.
+- `mod-stormwind-vaults` — Tortoise WoW, copied.
+- `mod-stormwrought-ruins` — Tortoise WoW, copied.
+- `mod-stratholme` — Tortoise WoW, copied.
+- `mod-sunken-temple` — Tortoise WoW, copied.
+- `mod-sunnyglade` — MCM: written for this core to provide a Tortoise WoW feature.
+- `mod-temple-of-ahnqiraj` — Tortoise WoW, copied.
+- `mod-tortoise-db-scripts` — MCM: the rows engine that runs Tortoise-style script rows and conditions on this core.
+- `mod-transmog` — MCM: written for this core to provide a Tortoise WoW feature.
+- `mod-trttemplate` — Tortoise WoW, copied.
+- `mod-uldaman` — Tortoise WoW, copied.
+- `mod-upper-karazhan-halls` — Tortoise WoW, copied.
+- `mod-wailing-caverns` — Tortoise WoW, copied.
+- `mod-waypoint-straight-path` — MCM: written for this core to provide a Tortoise WoW feature.
+- `mod-windhorn-canyon` — Tortoise WoW, copied.
+- `mod-world-safe-locs` — MCM: written for this core to provide a Tortoise WoW feature.
+- `mod-xp-rules` — MCM: written for this core to provide a Tortoise WoW feature.
+- `mod-zone-alahthalas` — Tortoise WoW, copied.
+- `mod-zone-arathi-highlands` — Tortoise WoW, copied.
+- `mod-zone-ashenvale` — Tortoise WoW, copied.
+- `mod-zone-azshara` — Tortoise WoW, copied.
+- `mod-zone-balor` — Tortoise WoW, copied.
+- `mod-zone-blasted-lands` — Tortoise WoW, copied.
+- `mod-zone-burning-steppes` — Tortoise WoW, copied.
+- `mod-zone-darkshore` — Tortoise WoW, copied.
+- `mod-zone-desolace` — Tortoise WoW, copied.
+- `mod-zone-dun-morogh` — Tortoise WoW, copied.
+- `mod-zone-durotar` — Tortoise WoW, copied.
+- `mod-zone-duskwood` — Tortoise WoW, copied.
+- `mod-zone-dustwallow-marsh` — Tortoise WoW, copied.
+- `mod-zone-eastern-plaguelands` — Tortoise WoW, copied.
+- `mod-zone-elwynn-forest` — Tortoise WoW, copied.
+- `mod-zone-felwood` — Tortoise WoW, copied.
+- `mod-zone-feralas` — Tortoise WoW, copied.
+- `mod-zone-grim-reaches` — Tortoise WoW, copied.
+- `mod-zone-hillsbrad-foothills` — Tortoise WoW, copied.
+- `mod-zone-hinterlands` — Tortoise WoW, copied.
+- `mod-zone-ironforge` — Tortoise WoW, copied.
+- `mod-zone-loch-modan` — Tortoise WoW, copied.
+- `mod-zone-moonglade` — Tortoise WoW, copied.
+- `mod-zone-moonwhisper-coast` — Tortoise WoW, copied.
+- `mod-zone-mulgore` — Tortoise WoW, copied.
+- `mod-zone-northwind` — Tortoise WoW, copied.
+- `mod-zone-orgrimmar` — Tortoise WoW, copied.
+- `mod-zone-redridge-mountains` — Tortoise WoW, copied.
+- `mod-zone-searing-gorge` — Tortoise WoW, copied.
+- `mod-zone-silithus` — Tortoise WoW, copied.
+- `mod-zone-silverpine-forest` — Tortoise WoW, copied.
+- `mod-zone-stonetalon-mountains` — Tortoise WoW, copied.
+- `mod-zone-stormwind-city` — Tortoise WoW, copied.
+- `mod-zone-stranglethorn-vale` — Tortoise WoW, copied.
+- `mod-zone-swamp-of-sorrows` — Tortoise WoW, copied.
+- `mod-zone-tanaris` — Tortoise WoW, copied.
+- `mod-zone-teldrassil` — Tortoise WoW, copied.
+- `mod-zone-the-barrens` — Tortoise WoW, copied.
+- `mod-zone-thousand-needles` — Tortoise WoW, copied.
+- `mod-zone-thunder-bluff` — Tortoise WoW, copied.
+- `mod-zone-tirisfal-glades` — Tortoise WoW, copied.
+- `mod-zone-undercity` — Tortoise WoW, copied.
+- `mod-zone-ungoro-crater` — Tortoise WoW, copied.
+- `mod-zone-western-plaguelands` — Tortoise WoW, copied.
+- `mod-zone-westfall` — Tortoise WoW, copied.
+- `mod-zone-wetlands` — Tortoise WoW, copied.
+- `mod-zone-winterspring` — Tortoise WoW, copied.
+- `mod-zulfarrak` — Tortoise WoW, copied.
+- `mod-zulgurub` — Tortoise WoW, copied.
