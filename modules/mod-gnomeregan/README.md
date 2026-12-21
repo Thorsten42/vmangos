@@ -1,3 +1,16 @@
+# mod-gnomeregan (cut to the punchographs, MCM-1473)
+
+Gnomeregan deliberately follows upstream vmangos (director's order), not Tortoise. The upstream rework (core 4cde98158,
+migration 20261204135142) is layered over the converted world by the db repo's overlay 98 and the core's own
+`instance_gnomeregan.cpp` runs map 90. The module's C++ (Thermaplugg and the face buttons, Emi Shortfuse, Kernobee, the instance,
+the Matrix Punchographs) did the same work the rework now does with rows, and it would have shadowed the core's instance and
+Thermaplugg's spell lists, so it was cut. With `mod-gnomeregan.Enable` 1 or 0 the dungeon, bar the punchographs, behaves the same.
+Kept: `gnomeregan_punchograph.cpp` (matrix_punchograph, quest 2930 Data Rescue). Proof it is Tortoise-only: the core has no code for the name,
+vm_world and w1_world have no gossip rows for menus 1047-1050, and the rework migration's one punchograph statement (menu 1050 text) changes 0 rows in all three worlds.
+Tortoise-only bits are kept here only when a card proves the rework lacks them; none is proven so far (candidates from the
+old module, unproven and not kept: explosive-charge sorting by position, the open-door state once Thermaplugg is dead).
+The text below describes the module as it was before the cut.
+
 # mod-gnomeregan (local only, not for the core)
 
 Gnomeregan's C++ lives here and nowhere else (EPIC10's AM1, `handoff/manager-091`):

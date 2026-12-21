@@ -1,28 +1,21 @@
-// Gnomeregan's scripts, registered from the module: the module holds the whole of map 90's C++
-// (AM1, handoff/manager-091: the Matrix Punchographs; AM2: the instance, Emi Shortfuse, Kernobee, Thermaplugg
-// and the buttons). The legacy Script + RegisterSelf registers each under the script_name the world database gives it.
+// Gnomeregan follows upstream vmangos (MCM-1473): the rework rows (overlay 98_gnomeregan_upstream.sql) and the core's
+// instance script do everything the module's C++ used to do. What stays is the one bit upstream has no code or rows for:
+// the Matrix Punchographs' gossip (quest 2930, Data Rescue), registered as matrix_punchograph.
 #include "scriptPCH.h"
 #include "Config/Config.h"
 
 namespace mod_gnomeregan
 {
     void AddSC_gnomeregan_punchograph();
-    void AddSC_gnomeregan();
-    void AddSC_boss_thermaplugg();
-    void AddSC_instance_gnomeregan();
 }
 
 void Addmod_gnomereganScripts()
 {
-    // conf/mod-gnomeregan.conf: off, nothing is registered -- the world database's names find no script.
     if (!sConfig.GetBoolDefault("mod-gnomeregan.Enable", true))
     {
         sLog.outString("[mod-gnomeregan] disabled by mod-gnomeregan.Enable -- no script registered");
         return;
     }
     mod_gnomeregan::AddSC_gnomeregan_punchograph();
-    mod_gnomeregan::AddSC_gnomeregan();
-    mod_gnomeregan::AddSC_boss_thermaplugg();
-    mod_gnomeregan::AddSC_instance_gnomeregan();
-    sLog.outString("[mod-gnomeregan] Gnomeregan's scripts registered from the module");
+    sLog.outString("[mod-gnomeregan] the Matrix Punchographs registered; the rest of Gnomeregan runs on the upstream rows and the core instance script");
 }
