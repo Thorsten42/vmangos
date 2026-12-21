@@ -2604,7 +2604,7 @@ invoke_world_pipeline() {
     local package_files=() name
     mapfile -t package_files < <(rows_package_files)
     local pre_names=(00_schema.sql 10_conditions.sql 20_generic_scripts.sql 30_hook_tables.sql)
-    local overlay_names=(40_references.sql 45_condition_content.sql 46_script_tables.sql 47_drop_legacy_script_table.sql 47_legacy_shadow_rows.sql 48_vmangos_parity_flags.sql 53_raid_script_name_shadow.sql 55_deal_damage_kill_datalong.sql 56_creature_ai_missing_conditions.sql 60_stock_conditions_repointed.sql 90_state.sql 91_content_version.sql)
+    local overlay_names=(40_references.sql 45_condition_content.sql 46_script_tables.sql 47_drop_legacy_script_table.sql 47_legacy_shadow_rows.sql 48_vmangos_parity_flags.sql 55_deal_damage_kill_datalong.sql 60_stock_conditions_repointed.sql 90_state.sql 91_content_version.sql)
     sub "4/8 rows package schema layers (00-30)"
     for name in "${pre_names[@]}"; do
         mysql_file "$WORK_TARGET" "$(rows_package_path "$name")"

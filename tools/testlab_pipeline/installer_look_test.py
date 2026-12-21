@@ -382,6 +382,20 @@ class DeadRowsStage(unittest.TestCase):
         self.assertIn("overlay_98_applied", sh)
         self.assertIn('"apply_overlay_98": true', read("testlab.config.example.json"))
 
+    def test_files_that_read_rows_of_49_to_52_are_not_in_the_overlay_lists(self):
+        # 53 clears script_name where ai_name is EventAI (set by 49-52) and 56 repoints condition ids the rows of 49-52 name:
+        # in the overlay list they run before 49-52 and match nothing, so they must be in the name-ordered follow-up loop
+        ps1, sh = read("Install-Testlab.ps1"), read("setup-testlab.sh")
+        ps_list = re.search(r'\$overlayNames = @\(([^)]*)\)', ps1).group(1)
+        sh_list = re.search(r'overlay_names=\(([^)]*)\)', sh).group(1)
+        for label, text in (("ps1", ps_list), ("sh", sh_list)):
+            names = re.findall(r'\d\d_[a-z0-9_]+\.sql', text)
+            self.assertTrue(names, label)
+            for late in ("53_raid_script_name_shadow.sql", "56_creature_ai_missing_conditions.sql"):
+                self.assertNotIn(late, names, label + ": " + late + " would run before 49-52")
+            # nothing in the overlay list may sit in the 49-59 range at all: those run after the content files
+            self.assertEqual([n for n in names if 49 <= int(n[:2]) <= 54 or n[:2] in ("56", "57", "58", "59")], [], label)
+
 
 VCPKG_BIN = next((d for d in (os.environ.get("VCPKG_BIN", ""), "C:/WOW/vcpkg/installed/x64-windows/bin",
                               "C:/WOW/scratch/pub-vcpkg/installed/x64-windows/bin")
