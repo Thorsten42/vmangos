@@ -46,6 +46,8 @@ class LFGMgr
 
         static LfgRoles CalculateRoles(Classes playerClass);
         static LfgRoles CalculateTalentRoles(Player* player);
+        // PlayerScript IsManagedBot / GetBotRoles: the roles a module gives a player it runs as a bot (PLAYER_ROLE_NONE: not a managed bot or no answer)
+        static LfgRoles GetManagedBotRoles(Player* player);
         static uint32 GetHighestTalentTree(Player* player);
         static std::map<uint32, int32> GetTalentTrees(Player* player);
         static LfgRolePriority GetPriority(Classes playerClass, LfgRoles playerRoles);

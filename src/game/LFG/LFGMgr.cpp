@@ -78,6 +78,9 @@ void LFGMgr::AddToQueue(Player* leader, uint32 queueAreaID)
             playerInfo.CalculateTalentRoles(leader);
         else
             playerInfo.CalculateRoles((Classes)leader->GetClass());
+        // a module-managed bot queues with the roles its module names, not those of its class or talents
+        if (LfgRoles const botRoles = GetManagedBotRoles(leader))
+            playerInfo.roleMask = botRoles;
         playerInfo.name = leader->GetName();
         leader->SetLFGAreaId(queueAreaID);
 
@@ -225,6 +228,29 @@ uint32 LFGMgr::GetHighestTalentTree(Player* _player)
         case CLASS_WARRIOR: tab = 2; break;
     }
     return tab;
+}
+
+LfgRoles LFGMgr::GetManagedBotRoles(Player* player)
+{
+    if (!player)
+        return PLAYER_ROLE_NONE;
+
+    bool managed = false;
+    ScriptRegistry<PlayerScript>::ForEachEnabledHookWithReturn(PLAYERHOOK_IS_MANAGED_BOT, [&](PlayerScript* script)
+    {
+        managed = script->IsManagedBot(player);
+        return managed;
+    });
+    if (!managed)
+        return PLAYER_ROLE_NONE;
+
+    uint8 roles = 0;
+    ScriptRegistry<PlayerScript>::ForEachEnabledHookWithReturn(PLAYERHOOK_GET_BOT_ROLES, [&](PlayerScript* script)
+    {
+        roles = script->GetBotRoles(player);
+        return roles != 0;
+    });
+    return LfgRoles(roles & (PLAYER_ROLE_TANK | PLAYER_ROLE_HEALER | PLAYER_ROLE_DAMAGE));
 }
 
 LfgRoles LFGMgr::CalculateTalentRoles(Player* _player)

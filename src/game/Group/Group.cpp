@@ -689,6 +689,9 @@ void Group::CalculateLFGRoles(LFGGroupQueueInfo& data)
             lfgRole = LFGMgr::CalculateTalentRoles(member);
         else
             lfgRole = LFGMgr::CalculateRoles(playerClass);
+        // a module-managed bot counts with the roles its module names
+        if (LfgRoles const botRoles = LFGMgr::GetManagedBotRoles(member))
+            lfgRole = botRoles;
 
         for (LfgRoles role : PotentialRoles)
         {
