@@ -31,6 +31,29 @@ namespace
     // TW CONFUSED 4 .. DISTANCING 18 are upstream 5 .. 19. Rows carry the TW numbers.
     uint32 MapMotionType(uint32 tw) { return tw >= kMotionShiftFrom ? tw + 1 : tw; }
 
+    // The rows package (content) is delivered by the database repository and records its version in `mcm_content_version`
+    // (package 'rows'); the module is built for kContentVersion of it. A different version is reported, never fixed up here.
+    // An absent table (a package from before the table, or none) is a warning: the module loads what is there, 0 rows at worst.
+    constexpr uint32 kContentVersion = 1;
+    void CheckContentVersion()
+    {
+        std::unique_ptr<QueryResult> table(WorldDatabase.Query("SHOW TABLES LIKE 'mcm_content_version'"));
+        if (!table)
+        {
+            sLog.Out(LOG_BASIC, LOG_LVL_MINIMAL, "[mod-tortoise-db-scripts] WARNING: table mcm_content_version is absent: the rows package version is unknown (this module expects content version %u)", kContentVersion);
+            return;
+        }
+        std::unique_ptr<QueryResult> row(WorldDatabase.Query("SELECT `version` FROM `mcm_content_version` WHERE `package` = 'rows'"));
+        if (!row)
+        {
+            sLog.Out(LOG_BASIC, LOG_LVL_MINIMAL, "[mod-tortoise-db-scripts] WARNING: mcm_content_version has no row for package 'rows' (this module expects content version %u)", kContentVersion);
+            return;
+        }
+        uint32 const have = row->Fetch()[0].GetUInt32();
+        if (have != kContentVersion)
+            sLog.Out(LOG_BASIC, LOG_LVL_ERROR, "[mod-tortoise-db-scripts] rows package content version %u in the database, this module expects %u: update the database repository or the module so both match", have, kContentVersion);
+    }
+
     // A world database written by tools/tw_minus_upstream.py (a row in `mcm_import_state` with this numbering version) holds the rows of
     // the generic script tables and the conditions in this core's numbering already: they are passed through, not remapped a second time.
     bool ImportedNumbering()
@@ -45,6 +68,7 @@ namespace
                 std::unique_ptr<QueryResult> row(WorldDatabase.Query("SELECT `numbering_version` FROM `mcm_import_state` ORDER BY `numbering_version` DESC LIMIT 1"));
                 if (row && row->Fetch()[0].GetUInt32() == kNumberingVersion)
                     state = 1;
+                CheckContentVersion();
             }
             sLog.Out(LOG_BASIC, LOG_LVL_MINIMAL, "[mod-tortoise-db-scripts] script rows are read as %s", state ? "already in this core's numbering (mcm_import_state)" : "TW numbering (translated at load)");
         }

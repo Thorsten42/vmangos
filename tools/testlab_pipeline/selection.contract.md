@@ -196,8 +196,8 @@ module DLLs under `<source>/bin/modules/Release/`.
 - `pipeline`: the regen chain of the database repository (`tools/db/regen_world_live.sh`)
   with the stock world as the base: `live_overlay stage` -> `convert_c0` -> clone of the
   stock world + `widen_to_source` -> rows package `00`-`30` -> `convert_run` (C1,C3,C2,C4,
-  C5,C7,C6) -> package overlays `40,45,46,47,48,53,90` + `sql/overlay/90_repo_newer_values.sql`
-  -> the other package files (`49`-`58`) -> `carry_src apply` (last write) -> conversion
+  C5,C7,C6) -> package overlays `40,45,46,47 (table, rows),48,53,55,56,60,90,91` + `sql/overlay/90_repo_newer_values.sql`
+  -> the other package files (`49`-`52`, `54`, `57`-`59`, `61`, `62`; the content files come from the database repository's `sql/rows_package`, the mechanism files from the module) -> `carry_src apply` (last write) -> conversion
   gates -> the converted tables are moved into `<prefix>` (`RENAME TABLE`). Existing work
   databases are refused without `-ForceDb`. Every database tool runs through
   `dbtool_shim.py`, which points its mysql/mysqldump calls at the configured server (the
@@ -206,7 +206,7 @@ module DLLs under `<source>/bin/modules/Release/`.
   imported (gunzipped first when `.gz`); it must contain a `migrations` table.
 - `stock`: the plain vmangos world. When `mod-tortoise-db-scripts` is selected the rows
   package is imported (`module_tables.sql`, then `apply.py` with `TW_DB_PASSWORD`), and the
-  installer requires `PACKAGE PASS` and the counts in the package's own `EXPECTED.txt`
+  installer requires `PACKAGE PASS` and the counts in the package's own `EXPECTED.txt` (in the database repository's `sql/rows_package`, passed to `apply.py` with `--package-dir`)
   (`conditions`, `generic_scripts`, `mcm_condition_map`).
 - Module SQL: world files of all selected modules first, then character/characters
   (into `<prefix>_characters`) and auth (into `<prefix>_logon`), each pass in byte order of

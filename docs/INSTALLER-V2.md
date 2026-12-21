@@ -48,10 +48,14 @@ the base, so no separate `vmlin_vmbase` is needed.
 1. `live_overlay stage`: source DB + `sql/live_overlay/live_only_rows.sql` -> `<w>_srclive`
 2. `convert_c0` -> `<w>_vm` (schema layer)
 3. clone the stock world into `<w>_conv`, then `widen_to_source`
-4. rows package `00_schema`, `10_conditions`, `20_generic_scripts`, `30_hook_tables`
+4. rows package `00_schema` (module), `10_conditions`, `20_generic_scripts`, `30_hook_tables` (database repository `sql/rows_package`)
 5. `convert_run --groups C1,C3,C2,C4,C5,C7,C6 [--table-list]`
-6. package overlays `40,45,46,47,48,53,90`, then `sql/overlay/90_repo_newer_values.sql`,
-   then the package's remaining files (`49-52`, `54-58`), which the reference setup also applies
+6. package overlays `40,45,46,47 (table, then rows),48,53,55,56,60,90,91`, then `sql/overlay/90_repo_newer_values.sql`,
+   then the package's remaining files (`49-52`, `54`, `57-59`, `61`, `62`), which the reference setup also applies.
+   The package is two folders read in one name order: the module's mechanism files
+   (`modules/mod-tortoise-db-scripts/sql/import`: `00`, `47_drop_legacy_script_table`, `55`, `90`) and the content of the
+   database repository (`db_repo.dir`/`sql/rows_package`, required for every selection that applies the rows package;
+   `tools/testlab_pipeline/package_order_check.py` proves the order equals the one before the content moved)
 7. `carry_src apply`, the last write, then the conversion gates
 8. move `<w>_conv` into `<prefix>` (`RENAME TABLE`), then drop the work DBs (unless
    `keep_work_dbs`)
@@ -121,7 +125,7 @@ Measured on `vmlin_dbconv_tw7` (348 tables): 166 MB plain, **36 MB gzip**, about
 ### 2c. `stock`
 
 The plain vmangos world, the v1 behaviour. With `mod-tortoise-db-scripts` selected, the rows
-package is imported and checked against the counts in its own `EXPECTED.txt` (v1 hard-coded
+package is imported (`apply.py --package-dir <db_repo.dir>/sql/rows_package`) and checked against the counts in the package's own `EXPECTED.txt` (v1 hard-coded
 6704; the package says 6705).
 
 ### 2d. Module SQL (every route)

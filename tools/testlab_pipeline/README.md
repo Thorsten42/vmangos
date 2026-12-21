@@ -207,7 +207,7 @@ Windows installer flow:
    source from `source_db`, the db repo's `dumps/tw_world_src` dump or a Tortoise repo
    checkout, then the database repo's conversion chain on work databases `vmlin_<prefix>_*`, result moved into
    `<prefix>`, conversion gates on the way), `dump` (gunzip + import, optional SHA-256) or
-   `stock` (with `mod-tortoise-db-scripts` selected: `module_tables.sql` + `apply.py`,
+   `stock` (with `mod-tortoise-db-scripts` selected: `module_tables.sql` + `apply.py --package-dir <db_repo.dir>/sql/rows_package`,
    password via child `TW_DB_PASSWORD`, requiring `PACKAGE PASS` and the counts of the
    package's `EXPECTED.txt`). Then the core migration sync and the `data/sql` of every
    selected module (world first, then characters/auth).

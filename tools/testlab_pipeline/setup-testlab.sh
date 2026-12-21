@@ -2155,6 +2155,11 @@ run_extraction() {
 import_rows_package() {
     local module_tables="$CFG_SOURCE_DIR/modules/mod-tortoise-db-scripts/sql/module_tables.sql"
     local apply_py="$CFG_SOURCE_DIR/modules/mod-tortoise-db-scripts/sql/import/apply.py"
+    # the package content lives in the database repository (db_repo.dir)
+    local package_dir="$CFG_DB_DIR/sql/rows_package"
+    if [[ ! -d "$package_dir" ]]; then
+        die "Rows package content not found: $package_dir (set db_repo.dir to a checkout that has sql/rows_package)"
+    fi
     if [[ ! -f "$module_tables" ]]; then
         die "Rows module tables SQL not found: $module_tables"
     fi
@@ -2169,6 +2174,7 @@ import_rows_package() {
     local apply_out=""
     if ! apply_out="$(TW_DB_PASSWORD="$CFG_DB_PASSWORD" "$PYTHON_BIN" "$apply_py" \
         --db "$DB_WORLD" \
+        --package-dir "$package_dir" \
         --host "$CFG_DB_HOST" \
         --port "$CFG_DB_PORT" \
         --user "$CFG_DB_USER" \
@@ -2182,7 +2188,7 @@ import_rows_package() {
     fi
     local spec name expected actual specs expected_file
     # The expected counts are the package's own EXPECTED.txt (they change with the package).
-    expected_file="$(dirname "$apply_py")/EXPECTED.txt"
+    expected_file="$package_dir/EXPECTED.txt"
     specs="$(sed -n -E 's/^[[:space:]]*(conditions|generic_scripts|mcm_condition_map)[[:space:]]*=[[:space:]]*([0-9]+)[[:space:]]*$/\1:\2/p' "$expected_file" | tr -d '\r')"
     [[ -n "$specs" ]] || die "No expected counts found in $expected_file"
     for spec in $specs; do
@@ -2361,12 +2367,29 @@ move_database_tables() {
 }
 
 rows_package_files() {
-    # The import package files of mod-tortoise-db-scripts, in apply.py order (NN_*.sql by name).
-    local import_dir="$CFG_SOURCE_DIR/modules/mod-tortoise-db-scripts/sql/import"
-    if [[ ! -d "$import_dir" ]]; then
-        die "Rows import package not found: $import_dir"
+    # The import package files, in apply.py order (NN_*.sql by name across both folders): the module's mechanism files
+    # (mod-tortoise-db-scripts/sql/import) and the content of the database repository (sql/rows_package).
+    local module_dir="$CFG_SOURCE_DIR/modules/mod-tortoise-db-scripts/sql/import"
+    local content_dir="$CFG_DB_DIR/sql/rows_package"
+    if [[ ! -d "$module_dir" ]]; then
+        die "Rows import mechanism files not found: $module_dir"
     fi
-    find "$import_dir" -maxdepth 1 -type f -name '[0-9][0-9]_*.sql' -printf '%f\n' | LC_ALL=C sort
+    if [[ ! -d "$content_dir" ]]; then
+        die "Rows package content not found: $content_dir (set db_repo.dir to a checkout that has sql/rows_package)"
+    fi
+    find "$module_dir" "$content_dir" -maxdepth 1 -type f -name '[0-9][0-9]_*.sql' -printf '%f\n' | LC_ALL=C sort
+}
+
+rows_package_path() {
+    # The path of one package file: the module's folder first, then the database repository's.
+    local name="$1"
+    if [[ -f "$CFG_SOURCE_DIR/modules/mod-tortoise-db-scripts/sql/import/$name" ]]; then
+        printf '%s\n' "$CFG_SOURCE_DIR/modules/mod-tortoise-db-scripts/sql/import/$name"
+    elif [[ -f "$CFG_DB_DIR/sql/rows_package/$name" ]]; then
+        printf '%s\n' "$CFG_DB_DIR/sql/rows_package/$name"
+    else
+        die "Rows package file not found: $name"
+    fi
 }
 
 build_pipeline_source_db() {
@@ -2466,7 +2489,6 @@ invoke_world_pipeline() {
     local world="$DB_WORLD"
     pipeline_work_dbs
     ensure_run_dir
-    local import_dir="$CFG_SOURCE_DIR/modules/mod-tortoise-db-scripts/sql/import"
 
     local work_list=("$WORK_SRCLIVE" "$WORK_VM" "$WORK_TARGET") db
     if [[ "$PIPE_BUILD_SOURCE" == "1" ]]; then
@@ -2499,10 +2521,10 @@ invoke_world_pipeline() {
     local package_files=() name
     mapfile -t package_files < <(rows_package_files)
     local pre_names=(00_schema.sql 10_conditions.sql 20_generic_scripts.sql 30_hook_tables.sql)
-    local overlay_names=(40_references.sql 45_condition_content.sql 46_script_tables.sql 47_legacy_shadow_rows.sql 48_vmangos_parity_flags.sql 53_raid_script_name_shadow.sql 55_deal_damage_kill_datalong.sql 56_creature_ai_missing_conditions.sql 60_stock_conditions_repointed.sql 90_state.sql)
+    local overlay_names=(40_references.sql 45_condition_content.sql 46_script_tables.sql 47_drop_legacy_script_table.sql 47_legacy_shadow_rows.sql 48_vmangos_parity_flags.sql 53_raid_script_name_shadow.sql 55_deal_damage_kill_datalong.sql 56_creature_ai_missing_conditions.sql 60_stock_conditions_repointed.sql 90_state.sql 91_content_version.sql)
     sub "4/8 rows package schema layers (00-30)"
     for name in "${pre_names[@]}"; do
-        mysql_file "$WORK_TARGET" "$import_dir/$name"
+        mysql_file "$WORK_TARGET" "$(rows_package_path "$name")"
     done
     sub "5/8 converters C1,C3,C2,C4,C5,C7,C6"
     local convert_args=(--base-db "$world" --source-db "$WORK_VM" --target-db "$WORK_TARGET" --reuse --groups C1,C3,C2,C4,C5,C7,C6 --out "$RUN_DIR/convert")
@@ -2512,14 +2534,14 @@ invoke_world_pipeline() {
     invoke_db_tool convert_run.py convert.log 0 "${convert_args[@]}"
     sub "6/8 package overlays, repo-newer values, package follow-ups"
     for name in "${overlay_names[@]}"; do
-        mysql_file "$WORK_TARGET" "$import_dir/$name"
+        mysql_file "$WORK_TARGET" "$(rows_package_path "$name")"
     done
     mysql_file "$WORK_TARGET" "$CFG_DB_DIR/sql/overlay/90_repo_newer_values.sql"
     for name in "${package_files[@]}"; do
         if [[ -z "$name" ]] || in_list "$name" "${pre_names[@]}" || in_list "$name" "${overlay_names[@]}"; then
             continue
         fi
-        mysql_file "$WORK_TARGET" "$import_dir/$name"
+        mysql_file "$WORK_TARGET" "$(rows_package_path "$name")"
         note "  package follow-up $name"
     done
     # creature_template.health_multiplier: DOUBLE column + the float32 whose core product is exactly Tortoise's maximum health

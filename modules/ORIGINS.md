@@ -107,7 +107,7 @@ Origin classes:
 - `mod-temple-of-ahnqiraj` — Tortoise WoW, copied.
 - `mod-tortoise-db-scripts` — MCM: the rows engine that runs Tortoise-style script rows and conditions on this core.
 - `mod-transmog` — MCM: written for this core to provide a Tortoise WoW feature.
-- `mod-trttemplate` — Tortoise WoW, copied.
+- `mod-trttemplate` — Tortoise WoW, copied. A lab template module (a test fixture generated from `modules/templates/basic`, not a game feature); the name is kept as it is.
 - `mod-uldaman` — Tortoise WoW, copied.
 - `mod-upper-karazhan-halls` — Tortoise WoW, copied.
 - `mod-wailing-caverns` — Tortoise WoW, copied.

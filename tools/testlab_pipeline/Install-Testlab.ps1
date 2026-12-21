@@ -2768,14 +2768,41 @@ function Move-DatabaseTables {
     Write-Sub ("World database '{0}' now holds the {1} converted tables." -f $Into, $tables.Count)
 }
 
-function Get-RowsPackageFiles {
-    # The import package files of mod-tortoise-db-scripts, in apply.py order (NN_*.sql by name).
+function Get-RowsPackageDirs {
+    # The rows package is in two folders: the module's own mechanism files (mod-tortoise-db-scripts/sql/import) and the
+    # content of the database repository (sql/rows_package). The database repository folder is required.
     param($Context)
-    $importDir = Join-Path $Context.SourceDir "modules\mod-tortoise-db-scripts\sql\import"
-    if (-not (Test-Path -LiteralPath $importDir -PathType Container)) {
-        throw ("Rows import package not found: {0}" -f $importDir)
+    $moduleDir = Join-Path $Context.SourceDir "modules\mod-tortoise-db-scripts\sql\import"
+    $contentDir = Join-Path $Context.DbRepoDir "sql\rows_package"
+    if (-not (Test-Path -LiteralPath $moduleDir -PathType Container)) {
+        throw ("Rows import mechanism files not found: {0}" -f $moduleDir)
     }
-    return @(Get-FilesOrdinal -Dir $importDir -Filter "*.sql" | Where-Object { $_.Name -match '^[0-9]{2}_' })
+    if (-not (Test-Path -LiteralPath $contentDir -PathType Container)) {
+        throw ("Rows package content not found: {0} (the content lives in the database repository: set db_repo.dir to a checkout that has sql/rows_package)" -f $contentDir)
+    }
+    return [pscustomobject]@{ ModuleDir = $moduleDir; ContentDir = $contentDir }
+}
+
+function Get-RowsPackageFiles {
+    # The import package files, in apply.py order (NN_*.sql by name across both folders; names are unique over the two).
+    param($Context)
+    $dirs = Get-RowsPackageDirs -Context $Context
+    $byName = @{}
+    foreach ($dir in @($dirs.ModuleDir, $dirs.ContentDir)) {
+        foreach ($file in @(Get-FilesOrdinal -Dir $dir -Filter "*.sql" | Where-Object { $_.Name -match '^[0-9]{2}_' })) {
+            if ($byName.ContainsKey($file.Name)) { throw ("Rows package file {0} is in both folders: {1} and {2}" -f $file.Name, $byName[$file.Name].FullName, $file.FullName) }
+            $byName[$file.Name] = $file
+        }
+    }
+    $out = New-Object System.Collections.ArrayList
+    foreach ($name in @(Get-OrdinalSorted -Items @($byName.Keys))) { [void]$out.Add($byName[$name]) }
+    return $out.ToArray()
+}
+
+function Get-RowsPackageFilePath {
+    param($Files, [string]$Name)
+    foreach ($file in $Files) { if ($file.Name -ceq $Name) { return $file.FullName } }
+    throw ("Rows package file not found: {0}" -f $Name)
 }
 
 function Build-PipelineSourceDb {
@@ -2859,7 +2886,6 @@ function Invoke-WorldPipeline {
     $world = $Context.DbNames[0]
     $work = Get-PipelineWorkDbs -Context $Context
     $runDir = Get-PipelineRunDir -Context $Context
-    $importDir = Join-Path $Context.SourceDir "modules\mod-tortoise-db-scripts\sql\import"
 
     $workList = @($work.SrcLive, $work.Vm, $work.Target)
     if ($Context.PipeBuildSource) { $workList = @($Context.PipeSourceDb) + $workList }
@@ -2889,10 +2915,10 @@ function Invoke-WorldPipeline {
 
     $packageFiles = @(Get-RowsPackageFiles -Context $Context)
     $preNames = @("00_schema.sql", "10_conditions.sql", "20_generic_scripts.sql", "30_hook_tables.sql")
-    $overlayNames = @("40_references.sql", "45_condition_content.sql", "46_script_tables.sql", "47_legacy_shadow_rows.sql", "48_vmangos_parity_flags.sql", "53_raid_script_name_shadow.sql", "55_deal_damage_kill_datalong.sql", "56_creature_ai_missing_conditions.sql", "60_stock_conditions_repointed.sql", "90_state.sql")
+    $overlayNames = @("40_references.sql", "45_condition_content.sql", "46_script_tables.sql", "47_drop_legacy_script_table.sql", "47_legacy_shadow_rows.sql", "48_vmangos_parity_flags.sql", "53_raid_script_name_shadow.sql", "55_deal_damage_kill_datalong.sql", "56_creature_ai_missing_conditions.sql", "60_stock_conditions_repointed.sql", "90_state.sql", "91_content_version.sql")
     Write-Sub "4/8 rows package schema layers (00-30)"
     foreach ($name in $preNames) {
-        Invoke-MySql -Context $Context -Database $work.Target -InputFile (Join-Path $importDir $name) | Out-Null
+        Invoke-MySql -Context $Context -Database $work.Target -InputFile (Get-RowsPackageFilePath -Files $packageFiles -Name $name) | Out-Null
     }
     Write-Sub "5/8 converters C1,C3,C2,C4,C5,C7,C6"
     $convertArgs = New-Object System.Collections.ArrayList
@@ -2905,7 +2931,7 @@ function Invoke-WorldPipeline {
     Invoke-DbTool -Context $Context -Tool "convert_run.py" -ToolArgs $convertArgs.ToArray() -LogName "convert.log" | Out-Null
     Write-Sub "6/8 package overlays, repo-newer values, package follow-ups"
     foreach ($name in $overlayNames) {
-        Invoke-MySql -Context $Context -Database $work.Target -InputFile (Join-Path $importDir $name) | Out-Null
+        Invoke-MySql -Context $Context -Database $work.Target -InputFile (Get-RowsPackageFilePath -Files $packageFiles -Name $name) | Out-Null
     }
     Invoke-MySql -Context $Context -Database $work.Target -InputFile (Join-Path $Context.DbRepoDir "sql\overlay\90_repo_newer_values.sql") | Out-Null
     foreach ($file in $packageFiles) {
@@ -3072,12 +3098,13 @@ function Invoke-WorldStock {
     Invoke-MySql -Context $Context -Database $Context.DbNames[0] -InputFile $moduleTables | Out-Null
     Write-Ok "Imported rows module tables from $moduleTables."
 
-    $importDir = Join-Path $Context.SourceDir "modules\mod-tortoise-db-scripts\sql\import"
+    $dirs = Get-RowsPackageDirs -Context $Context
+    $importDir = $dirs.ModuleDir
     $applyPy = Join-Path $importDir "apply.py"
     if (-not (Test-Path -LiteralPath $applyPy -PathType Leaf)) {
         throw ("Rows import helper not found: {0}" -f $applyPy)
     }
-    $applyArgs = @($applyPy, "--db", $Context.DbNames[0], "--host", $Context.DbHost, "--port", [string]$Context.DbPort, "--user", $Context.DbUser, "--mysql", $Context.MysqlExe)
+    $applyArgs = @($applyPy, "--db", $Context.DbNames[0], "--package-dir", $dirs.ContentDir, "--host", $Context.DbHost, "--port", [string]$Context.DbPort, "--user", $Context.DbUser, "--mysql", $Context.MysqlExe)
     $applyEnv = @{ TW_DB_PASSWORD = [string]$Context.DbPassword }
     $applyResult = Invoke-CommandChecked -FilePath $Context.PythonExe -ArgumentItems $applyArgs -Environment $applyEnv -Label "rows import apply.py" -SuppressOutput
     $applyOutput = $applyResult.StdOut + "`n" + $applyResult.StdErr
@@ -3085,7 +3112,7 @@ function Invoke-WorldStock {
         throw ("Rows import did not report PACKAGE PASS.`n" + $applyOutput.Trim())
     }
     # The expected counts are the package's own EXPECTED.txt (they change with the package).
-    $expectedPath = Join-Path $importDir "EXPECTED.txt"
+    $expectedPath = Join-Path $dirs.ContentDir "EXPECTED.txt"
     $checked = New-Object System.Collections.ArrayList
     foreach ($line in [System.IO.File]::ReadAllLines($expectedPath)) {
         if ($line -notmatch '^\s*(conditions|generic_scripts|mcm_condition_map)\s*=\s*([0-9]+)\s*$') { continue }
@@ -3221,7 +3248,16 @@ function Invoke-ServerGates {
     Write-Utf8Text -Path (Join-Path $runDir $nvLog) -Text $nvRes.Output
     $nvStatus = "PASS"
     if ($nvRes.ExitCode -ne 0 -or ($nvRes.Output -notmatch '(?m)^\s*1\s*$')) { $nvStatus = "FAIL" }
-    Add-GateResult -Context $Context -Name "numbering_state" -Status $nvStatus -Detail ("mcm_import_state.numbering_version: " + (Get-LastLine -Text $nvRes.Output)) -Log (Join-Path $runDir $nvLog)
+    $nvDetail = "mcm_import_state.numbering_version: " + (Get-LastLine -Text $nvRes.Output)
+    # The rows package's content version (mcm_content_version, package 'rows': version, numbering_version) must be the one the module is built for
+    # (kContentVersion = 1 in McmTwTranslate.cpp) and the numbering the rows are written in.
+    if ($nvStatus -eq "PASS") {
+        $cvRes = Invoke-External -FilePath $Context.MysqlExe -ArgumentItems @("-h", $Context.DbHost, "-P", [string]$Context.DbPort, "-u", $Context.DbUser, "-N", "-e", "SELECT version, numbering_version FROM mcm_content_version WHERE package = 'rows'", $world) -Environment (Get-MySqlEnvironment -Context $Context) -AllowFailure
+        Write-Utf8Text -Path (Join-Path $runDir $nvLog) -Text ($nvRes.Output + "`n" + $cvRes.Output)
+        if ($cvRes.ExitCode -ne 0 -or ($cvRes.Output -notmatch '(?m)^\s*1\s+1\s*$')) { $nvStatus = "FAIL" }
+        $nvDetail = $nvDetail + "; mcm_content_version rows (version numbering_version, expected 1 1): " + (Get-LastLine -Text $cvRes.Output)
+    }
+    Add-GateResult -Context $Context -Name "numbering_state" -Status $nvStatus -Detail $nvDetail -Log (Join-Path $runDir $nvLog)
 
     if ($Context.GateConf) {
         # FAIL = the generated mangosd.conf lacks a gameplay key the cards run under (conf_lab_keys.py lists them).

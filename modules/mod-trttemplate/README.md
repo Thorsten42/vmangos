@@ -2,6 +2,8 @@
 
 Generated from `modules/templates/basic`.
 
+This is a lab template module: a test fixture for the module system, not a game feature. Its name is kept as it is.
+
 ## Layout
 
 - `src/` contains C++ scripts.
