@@ -9,6 +9,7 @@ counts as done until every row has a status.
 | `tortoise_commits.tsv` | Every Tortoise commit after the upload, oldest first, up to its development branch `1181dev` (`--until origin/1181dev`) |
 | `tortoise_fixes.md` | The other direction: problems TortoiseWoW still has that this branch fixed, for Tortoise's maintainers (kept by hand) |
 | `review_wanted.md` | Claims from other forks that have no second source yet, as numbered questions for people who know the original realm (kept by hand) |
+| `ingame_checks.md` | Changes that are live but not (fully) seen in game, as numbered checks with a guide for AI agents to run them with the benilla client (kept by hand) |
 
 ## turtle_hunks.tsv
 
