@@ -393,8 +393,8 @@ class DeadRowsStage(unittest.TestCase):
             self.assertTrue(names, label)
             for late in ("53_raid_script_name_shadow.sql", "56_creature_ai_missing_conditions.sql"):
                 self.assertNotIn(late, names, label + ": " + late + " would run before 49-52")
-            # nothing in the overlay list may sit in the 49-59 range at all: those run after the content files
-            self.assertEqual([n for n in names if 49 <= int(n[:2]) <= 54 or n[:2] in ("56", "57", "58", "59")], [], label)
+            # nothing in the overlay list may sit in the 49-60 range at all: those run after the content files (60 repoints the conditions that 57-59 rows name)
+            self.assertEqual([n for n in names if 49 <= int(n[:2]) <= 54 or n[:2] in ("56", "57", "58", "59", "60")], [], label)
 
 
 VCPKG_BIN = next((d for d in (os.environ.get("VCPKG_BIN", ""), "C:/WOW/vcpkg/installed/x64-windows/bin",

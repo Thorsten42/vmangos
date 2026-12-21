@@ -198,8 +198,8 @@ module DLLs under `<source>/bin/modules/Release/`.
 - `pipeline`: the regen chain of the database repository (`tools/db/regen_world_live.sh`)
   with the stock world as the base: `live_overlay stage` -> `convert_c0` -> clone of the
   stock world + `widen_to_source` -> rows package `00`-`30` -> `convert_run` (C1,C3,C2,C4,
-  C5,C7,C6) -> package overlays `40,45,46,47 (table, rows),48,55,60,90,91` + `sql/overlay/90_repo_newer_values.sql`
-  -> the other package files (`49`-`54` with `53` after `49`-`52`, `56`, `57`-`59`, `61`, `62`; the content files come from the database repository's `sql/rows_package`, the mechanism files from the module) -> `sql/overlay/98_gnomeregan_upstream.sql` (after 97 in the PowerShell installer, `pipeline.apply_overlay_98`) -> `carry_src apply` (last write) -> conversion
+  C5,C7,C6) -> package overlays `40,45,46,47 (table, rows),48,55,90,91` + `sql/overlay/90_repo_newer_values.sql`
+  -> the other package files (`49`-`54` with `53` after `49`-`52`, `56`, `57`-`59`, `60`, `61`, `62`; the content files come from the database repository's `sql/rows_package`, the mechanism files from the module) -> `sql/overlay/98_gnomeregan_upstream.sql` (after 97 in the PowerShell installer, `pipeline.apply_overlay_98`) -> `carry_src apply` (last write) -> conversion
   gates -> the converted tables are moved into `<prefix>` (`RENAME TABLE`). Existing work
   databases are refused without `-ForceDb`. Every database tool runs through
   `dbtool_shim.py`, which points its mysql/mysqldump calls at the configured server (the
