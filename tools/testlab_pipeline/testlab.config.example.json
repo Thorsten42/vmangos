@@ -45,6 +45,8 @@
   "ports": { "world": 8085, "realm": 3724, "soap": 7878 },
   "realm_name": "vmtest",
   "first_account": { "username": "ADMIN", "password": "", "gmlevel": 6 },
+  "vcpkg_dir": "",
+  "vcpkg_triplet": "x64-windows",
   "runtime_dll_dir": "",
   "start": true
 }

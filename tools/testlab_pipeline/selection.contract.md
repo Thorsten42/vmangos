@@ -125,6 +125,8 @@ module DLLs under `<source>/bin/modules/Release/`.
   "ports": { "world": 8085, "realm": 3724, "soap": 7878 },
   "realm_name": "vmtest",
   "first_account": { "username": "ADMIN", "password": "", "gmlevel": 6 },
+  "vcpkg_dir": "",
+  "vcpkg_triplet": "x64-windows",
   "runtime_dll_dir": "",
   "start": true
 }
@@ -230,11 +232,17 @@ gates and the summary says the install is unchecked.
 
 ### Runtime DLL rules
 
-`runtime_dll_dir` is a Windows option. If empty, search `<source>/dep/windows/lib/x64_release`,
-the MariaDB/MySQL `bin` folder next to `database.mysql`, and `PATH` for both
-`libeay32.dll` and `libmySQL.dll`. If either is not found, stop with a clear error naming
-both files (CMake does not package them). Both DLLs are copied next to the server
-executables. The Linux twin notes that these Windows DLLs are not staged on Linux.
+`runtime_dll_dir` is a Windows option. The dependencies come from vcpkg: `vcpkg_dir` (default
+`VCPKG_ROOT`) and `vcpkg_triplet` (default `x64-windows`) give the prefix
+`<vcpkg_dir>\installed\<triplet>`, which is passed to CMake as `-DCMAKE_PREFIX_PATH`,
+`-DACE_ROOT` and `-DBOOST_ROOT`. The runtime DLLs needed are `libcrypto-3*.dll` (or
+`libcrypto*.dll`), `libssl-3*.dll` (or `libssl*.dll`), `libmariadb.dll` (or `libmysql.dll`),
+and `zlib1.dll` when present. With `runtime_dll_dir` set only that folder is searched; if empty,
+search `<prefix>\bin`, the MariaDB/MySQL `bin` folder next to `database.mysql`, and `PATH`.
+If a required one is not found, stop with a clear error naming it (CMake does not package
+them). The DLLs found are copied next to the server executables and listed as `runtime_dlls`
+in the resolved summary (with `vcpkg_prefix`). The Linux twin notes that these Windows DLLs
+are not staged on Linux.
 
 If `source.dir` does not exist yet and `source.repo_url` is set (fresh checkout) with no
 `runtime_dll_dir`, runtime DLL resolution is deferred until after the source clone and

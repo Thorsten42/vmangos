@@ -50,7 +50,8 @@ Key config sections (full schema in `selection.contract.md`):
 | `ports` | `{ "world", "realm", "soap" }`, each 1–65535. |
 | `realm_name` | Name written to `realmlist` id 1. |
 | `first_account` | `{ "username", "password", "gmlevel" }`. `username` defaults to `ADMIN`; explicitly empty skips account creation. |
-| `runtime_dll_dir` | Optional folder containing `libeay32.dll` and `libmySQL.dll`; if empty, the installer searches `<source>/dep/windows/lib/x64_release` (the core's CMake install source), the MySQL/MariaDB `bin` folder next to `database.mysql`, and `PATH`. |
+| `vcpkg_dir`, `vcpkg_triplet` | Optional vcpkg checkout (default: the `VCPKG_ROOT` environment variable) and triplet (default `x64-windows`). When `<vcpkg_dir>\installed\<triplet>` exists the installer configures CMake with `-DCMAKE_PREFIX_PATH`, `-DACE_ROOT` and `-DBOOST_ROOT` pointing at it, so ACE, Boost, OpenSSL, the MariaDB client and zlib are found there (`vcpkg install ace boost openssl libmariadb zlib --triplet x64-windows`). |
+| `runtime_dll_dir` | Optional folder containing the dependencies' runtime DLLs (`libcrypto-3*.dll`, `libssl-3*.dll`, `libmariadb.dll` or `libmysql.dll`, optionally `zlib1.dll`); if empty, the installer searches `<vcpkg_dir>\installed\<triplet>\bin`, the MySQL/MariaDB `bin` folder next to `database.mysql`, and `PATH`. |
 | `start` | If true, start `realmd.exe` and `mangosd.exe` after staging and wait for readiness. |
 
 Optional overrides: `cmake_generator` and `cmake_arch`. On Windows the default generator is
@@ -277,10 +278,11 @@ Windows installer flow:
 - The core uses SRP6 verifier math with specific salt/digest byte order and ASCII-only
   upper-case normalization; `account_srp6.py` mirrors `SRP6.cpp`/`AccountMgr.cpp` and carries
   a deterministic self-test against the `Check_SRP6()` vector.
-- CMake does not package `libeay32.dll` or `libmySQL.dll` in a plain build; the installer
-  locates both (from `runtime_dll_dir`, `<source>/dep/windows/lib/x64_release`, the configured
-  MySQL/MariaDB `bin` folder, or `PATH`) and stops with a clear error naming both if either is
-  missing.
+- CMake does not package the dependencies' runtime DLLs in a plain build; the installer
+  locates `libcrypto`, `libssl` and the database client library (`libmariadb.dll` or
+  `libmysql.dll`) and `zlib1.dll` when present (from `runtime_dll_dir`, else the vcpkg
+  prefix `bin` folder, the configured MySQL/MariaDB `bin` folder, or `PATH`), copies them next
+  to the server executables, and stops with a clear error naming the missing ones.
 - Existing target databases are backed up before any rebuild (when `backup.enabled` is
   true), and the installer refuses to touch/drop/rebuild a prefix when any existing target
   database is non-empty (contains at least one table) unless `-ForceDb` is given.
@@ -314,7 +316,7 @@ client-data extraction on Linux is NOT RUN/blocked; use pre-extracted data with
 live under `<build_dir>` (for example `<build_dir>/src/...` and `<build_dir>/modules/`), not
 `<source>/bin/Release`. The script uses `symlink` for `modules/TortoiseBots` and the `5875/`
 data layout, uses the Linux `mysql`/`mysqldump`/`cmake`/`git`/`python3` tools, and does not
-stage the Windows-only `libeay32.dll`/`libmySQL.dll`. Validate the Linux script in a
+stage the Windows-only runtime DLLs. Validate the Linux script in a
 disposable environment before relying on it.
 
 First real run on `lab-dev` (Ubuntu 26.04, gcc 15, MariaDB 11.8, Ninja, pwsh 7.7.1,

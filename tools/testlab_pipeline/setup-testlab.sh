@@ -24,7 +24,7 @@
 #     on Linux is NOT RUN / blocked.
 #   - Linux build outputs live under <build_dir>, not <source>/bin/Release.
 #   - Requires CMake >= 3.15 for multi-target `cmake --build --target`.
-#   - Windows runtime DLLs (libeay32.dll, libmySQL.dll) are NOT staged on
+#   - Windows runtime DLLs (libcrypto, libssl, libmariadb, zlib1) are NOT staged on
 #     Linux. The Linux binaries are staged without .exe suffixes.
 #
 
@@ -1511,7 +1511,7 @@ preflight() {
     if [[ -n "$CFG_RUNTIME_DLL_DIR" ]]; then
         note "Note: runtime_dll_dir is a Windows option; Windows runtime DLLs are not staged on Linux."
     else
-        note "Note: libeay32.dll and libmySQL.dll are Windows runtime DLLs and are not staged on Linux."
+        note "Note: the vcpkg runtime DLLs (libcrypto, libssl, libmariadb, zlib1) are Windows-only and are not staged on Linux."
     fi
 
     if [[ "$NO_DB" == "0" ]]; then
@@ -3562,7 +3562,7 @@ layout_server() {
             stage_module_configs "$entry" "$CFG_SOURCE_DIR/modules/$entry"
         done
     fi
-    note "Note: Windows runtime DLLs (libeay32.dll, libmySQL.dll) are not staged on Linux."
+    note "Note: Windows runtime DLLs (libcrypto, libssl, libmariadb, zlib1) are not staged on Linux."
 
     local mangosd_template="" t
     for t in "$CFG_BUILD_DIR/src/mangosd/mangosd.conf.dist" \

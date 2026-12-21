@@ -203,4 +203,4 @@ Status: written, not run. Proven so far: `bash -n`, and `--check-only` printing 
 preflight and plan text as the PowerShell `-CheckOnly` for the pipeline (source DB present, dump
 import, SQL build), dump and stock routes and for `modules.off`. Not proven: any real install on
 Linux (build, DB steps, gates, boot gate). Differences on purpose: no `-A x64` generator
-platform, `runtime_dll_dir` is ignored with a note, libraries are `lib<name>.so`.
+platform, `runtime_dll_dir` is ignored with a note (`vcpkg_dir` and `vcpkg_triplet`, the Windows dependency prefix, are ignored too), libraries are `lib<name>.so`.

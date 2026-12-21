@@ -1066,29 +1066,28 @@ function Resolve-ExePath {
 }
 
 function Resolve-RuntimeDlls {
-    param([string]$RuntimeDir, [string]$MysqlPathHint, [string]$SourceDir)
-    $dllNames = @("libeay32.dll", "libmySQL.dll")
-    $results = @{}
+    # The runtime libraries of the dependencies (vcpkg: libcrypto-3*.dll, libssl-3*.dll, libmariadb.dll,
+    # zlib1.dll). CMake does not package them in a plain build. libcrypto, libssl and the database client
+    # library are required; zlib is copied when present. Searched in runtime_dll_dir alone when it is set,
+    # else <vcpkg prefix>\bin, the database mysql bin folder and PATH.
+    param([string]$RuntimeDir, [string]$MysqlPathHint, [string]$VcpkgPrefix)
+    $libraries = @(
+        [pscustomobject]@{ Key = "crypto"; Required = $true;  Patterns = @("libcrypto-3*.dll", "libcrypto*.dll") },
+        [pscustomobject]@{ Key = "ssl";    Required = $true;  Patterns = @("libssl-3*.dll", "libssl*.dll") },
+        [pscustomobject]@{ Key = "mysql";  Required = $true;  Patterns = @("libmariadb.dll", "libmysql.dll") },
+        [pscustomobject]@{ Key = "zlib";   Required = $false; Patterns = @("zlib1.dll", "zlib*.dll") }
+    )
+    $searchDirs = New-Object System.Collections.ArrayList
+    $searchText = ""
     if (-not [string]::IsNullOrWhiteSpace($RuntimeDir)) {
         if (-not (Test-Path -LiteralPath $RuntimeDir -PathType Container)) {
             throw ("runtime_dll_dir does not exist or is not a directory: {0}" -f $RuntimeDir)
         }
-        $missing = @()
-        foreach ($name in $dllNames) {
-            $candidate = Join-Path $RuntimeDir $name
-            if (Test-Path -LiteralPath $candidate -PathType Leaf) {
-                $results[$name] = (Resolve-Path -LiteralPath $candidate).ProviderPath
-            } else {
-                $missing += $name
-            }
-        }
-        if ($missing.Count -gt 0) {
-            throw ("Missing required runtime DLL(s) in runtime_dll_dir '{0}': {1}. The installer needs both libeay32.dll and libmySQL.dll (CMake does not package them)." -f $RuntimeDir, ($missing -join ", "))
-        }
+        [void]$searchDirs.Add($RuntimeDir)
+        $searchText = "runtime_dll_dir '" + $RuntimeDir + "'"
     } else {
-        $searchDirs = New-Object System.Collections.ArrayList
-        if (-not [string]::IsNullOrWhiteSpace($SourceDir)) {
-            [void]$searchDirs.Add((Join-Path $SourceDir "dep\windows\lib\x64_release"))
+        if (-not [string]::IsNullOrWhiteSpace($VcpkgPrefix)) {
+            [void]$searchDirs.Add((Join-Path $VcpkgPrefix "bin"))
         }
         if (-not [string]::IsNullOrWhiteSpace($MysqlPathHint)) {
             $mysqlDir = Split-Path -Parent $MysqlPathHint
@@ -1104,30 +1103,42 @@ function Resolve-RuntimeDlls {
                 }
             }
         }
-        $missing = @()
-        foreach ($name in $dllNames) {
-            $found = $null
+        $searchText = "<vcpkg>\installed\<triplet>\bin, the database mysql bin folder and PATH"
+    }
+    $results = @{}
+    $missing = @()
+    foreach ($library in $libraries) {
+        $found = $null
+        foreach ($pattern in $library.Patterns) {
             foreach ($dirPath in $searchDirs) {
-                if ([string]::IsNullOrWhiteSpace($dirPath)) { continue }
-                $candidate = Join-Path $dirPath $name
-                if (Test-Path -LiteralPath $candidate -PathType Leaf) {
-                    $found = (Resolve-Path -LiteralPath $candidate).ProviderPath
+                if ([string]::IsNullOrWhiteSpace($dirPath) -or -not (Test-Path -LiteralPath $dirPath -PathType Container)) { continue }
+                $hit = @(Get-ChildItem -LiteralPath $dirPath -Filter $pattern -File -ErrorAction SilentlyContinue | Sort-Object Name | Select-Object -First 1)
+                if ($hit.Count -gt 0) {
+                    $found = $hit[0].FullName
                     break
                 }
             }
-            if ($null -eq $found) {
-                $missing += $name
-            } else {
-                $results[$name] = $found
-            }
+            if ($null -ne $found) { break }
         }
-        if ($missing.Count -gt 0) {
-            throw ("Required runtime DLLs not found: {0}. Searched <source>/dep/windows/lib/x64_release, the database mysql bin folder and PATH for libeay32.dll and libmySQL.dll. CMake does not package them; set runtime_dll_dir or configure database.mysql." -f ($missing -join ", "))
+        if ($null -ne $found) {
+            $results[$library.Key] = $found
+        } elseif ($library.Required) {
+            $missing += ($library.Patterns -join " / ")
         }
     }
+    if ($missing.Count -gt 0) {
+        throw ("Required runtime DLLs not found: {0}. Searched {1}. CMake does not package them; install the dependencies with vcpkg (openssl, libmariadb, zlib) and set vcpkg_dir, or set runtime_dll_dir." -f ($missing -join "; "), $searchText)
+    }
+    $all = @()
+    foreach ($library in $libraries) {
+        if ($results.ContainsKey($library.Key)) { $all += $results[$library.Key] }
+    }
     return [pscustomobject]@{
-        Libeay32 = $results["libeay32.dll"]
-        Libmysql = $results["libmySQL.dll"]
+        Crypto = $results["crypto"]
+        Ssl    = $results["ssl"]
+        Mysql  = $results["mysql"]
+        Zlib   = $results["zlib"]
+        All    = $all
     }
 }
 
@@ -1440,6 +1451,12 @@ function Resolve-ModuleSelection {
     if ($Context.ExtractEnabled) {
         [void]$cmakeArgs.Add("-DBUILD_EXTRACTORS=ON")
     }
+    if (-not [string]::IsNullOrWhiteSpace($Context.VcpkgPrefix)) {
+        # The core finds ACE, Boost, OpenSSL, the MariaDB client and zlib in the vcpkg prefix.
+        [void]$cmakeArgs.Add("-DCMAKE_PREFIX_PATH=" + $Context.VcpkgPrefix)
+        [void]$cmakeArgs.Add("-DACE_ROOT=" + $Context.VcpkgPrefix)
+        [void]$cmakeArgs.Add("-DBOOST_ROOT=" + $Context.VcpkgPrefix)
+    }
     $Context.CmakeArgs = $cmakeArgs.ToArray()
 }
 
@@ -1518,7 +1535,7 @@ function Show-PreflightSummary {
     } else {
         Write-Host ("First account:    " + $Context.AccountUsername + " gmlevel=" + $Context.AccountGmlevel)
     }
-    Write-Host ("Runtime DLLs:     " + $Context.RuntimeLibeay + " ; " + $Context.RuntimeLibmysql)
+    Write-Host ("Runtime DLLs:     " + (@($Context.RuntimeDlls) -join " ; "))
     Show-InstallPlan -Context $Context
 }
 
@@ -1856,6 +1873,22 @@ function Invoke-Preflight {
 
     $runtimeDllDirRaw = [string](Get-JsonValue $config "runtime_dll_dir" "")
     $runtimeDllDir = Resolve-ConfigPath -Path $runtimeDllDirRaw -Root $root
+    # vcpkg: <vcpkg_dir>\installed\<vcpkg_triplet> is the dependency prefix (CMAKE_PREFIX_PATH, ACE_ROOT,
+    # BOOST_ROOT, runtime DLLs in its bin folder). vcpkg_dir defaults to the VCPKG_ROOT environment variable.
+    $vcpkgDirRaw = [string](Get-JsonValue $config "vcpkg_dir" "")
+    if ([string]::IsNullOrWhiteSpace($vcpkgDirRaw)) { $vcpkgDirRaw = [string]$env:VCPKG_ROOT }
+    $vcpkgTriplet = [string](Get-JsonValue $config "vcpkg_triplet" "x64-windows")
+    if ([string]::IsNullOrWhiteSpace($vcpkgTriplet)) { $vcpkgTriplet = "x64-windows" }
+    $vcpkgPrefix = ""
+    if (-not [string]::IsNullOrWhiteSpace($vcpkgDirRaw)) {
+        $vcpkgDir = Resolve-ConfigPath -Path $vcpkgDirRaw -Root $root
+        $candidatePrefix = Join-Path (Join-Path $vcpkgDir "installed") $vcpkgTriplet
+        if (Test-Path -LiteralPath $candidatePrefix -PathType Container) {
+            $vcpkgPrefix = $candidatePrefix
+        } elseif (-not [string]::IsNullOrWhiteSpace([string](Get-JsonValue $config "vcpkg_dir" ""))) {
+            throw ("vcpkg_dir has no installed packages for triplet '{0}': {1} does not exist." -f $vcpkgTriplet, $candidatePrefix)
+        }
+    }
     $start = ConvertTo-ConfigBool -Value (Get-JsonValue $config "start" $null) -Default $true -Name "start"
     $cmakeGeneratorCfg = [string](Get-JsonValue $config "cmake_generator" "")
     $cmakeArchCfg = [string](Get-JsonValue $config "cmake_arch" "")
@@ -1900,8 +1933,8 @@ function Invoke-Preflight {
         AccountPassword       = $accountPassword
         AccountGmlevel        = $accountGmlevel
         RuntimeDllDir         = $runtimeDllDir
-        RuntimeLibeay         = ""
-        RuntimeLibmysql       = ""
+        VcpkgPrefix           = $vcpkgPrefix
+        RuntimeDlls           = @()
         Start                 = $start
         CmakeGenerator        = ""
         CmakeArch             = ""
@@ -2067,12 +2100,11 @@ function Invoke-Preflight {
         }
     }
 
-    # On a clean machine the DLLs may live inside the source tree that is cloned later:
-    # defer the lookup (repeated in Invoke-RepoPrep) instead of aborting here.
+    # The lookup is repeated in Invoke-RepoPrep once the source exists; on a clean machine
+    # (no source yet, no runtime_dll_dir) a miss here does not abort.
     try {
-        $runtime = Resolve-RuntimeDlls -RuntimeDir $ctx.RuntimeDllDir -MysqlPathHint $mysqlPathHint -SourceDir $ctx.SourceDir
-        $ctx.RuntimeLibeay = $runtime.Libeay32
-        $ctx.RuntimeLibmysql = $runtime.Libmysql
+        $runtime = Resolve-RuntimeDlls -RuntimeDir $ctx.RuntimeDllDir -MysqlPathHint $mysqlPathHint -VcpkgPrefix $ctx.VcpkgPrefix
+        $ctx.RuntimeDlls = @($runtime.All)
     } catch {
         $sourceNotCloned = (-not (Test-Path -LiteralPath $ctx.SourceDir -PathType Container)) -and (-not [string]::IsNullOrWhiteSpace($ctx.SourceRepoUrl)) -and [string]::IsNullOrWhiteSpace($ctx.RuntimeDllDir)
         if (-not $sourceNotCloned) { throw }
@@ -2156,10 +2188,9 @@ function Invoke-RepoPrep {
     if (-not (Test-Path -LiteralPath $setupScript -PathType Leaf)) {
         throw ("Database repository is missing required file: {0}" -f $setupScript)
     }
-    if ([string]::IsNullOrWhiteSpace($Context.RuntimeLibeay) -or [string]::IsNullOrWhiteSpace($Context.RuntimeLibmysql)) {
-        $runtime = Resolve-RuntimeDlls -RuntimeDir $Context.RuntimeDllDir -MysqlPathHint $Context.MysqlExe -SourceDir $Context.SourceDir
-        $Context.RuntimeLibeay = $runtime.Libeay32
-        $Context.RuntimeLibmysql = $runtime.Libmysql
+    if (@($Context.RuntimeDlls).Count -eq 0) {
+        $runtime = Resolve-RuntimeDlls -RuntimeDir $Context.RuntimeDllDir -MysqlPathHint $Context.MysqlExe -VcpkgPrefix $Context.VcpkgPrefix
+        $Context.RuntimeDlls = @($runtime.All)
     }
 
     if ($Context.Selection -ceq "cpp" -or $Context.Selection -ceq "both") {
@@ -3634,7 +3665,7 @@ function Invoke-ServerLayout {
         Write-Ok ("Copied module DLL: {0}" -f $destName)
     }
 
-    foreach ($runtimeDll in @($Context.RuntimeLibeay, $Context.RuntimeLibmysql)) {
+    foreach ($runtimeDll in @($Context.RuntimeDlls)) {
         if (-not (Test-Path -LiteralPath $runtimeDll -PathType Leaf)) {
             throw ("Runtime DLL not found: {0}" -f $runtimeDll)
         }
@@ -3783,10 +3814,8 @@ function Invoke-ServerLayout {
             gmlevel  = $Context.AccountGmlevel
             create   = ($Context.AccountUsername -ne "")
         }
-        runtime_dlls     = [ordered]@{
-            libeay32 = $Context.RuntimeLibeay
-            libmySQL = $Context.RuntimeLibmysql
-        }
+        runtime_dlls     = @($Context.RuntimeDlls)
+        vcpkg_prefix     = $Context.VcpkgPrefix
         start            = $Context.Start
     }
     $json = $resolved | ConvertTo-Json -Depth 8
@@ -4112,7 +4141,7 @@ function Show-DependencyCheck {
     Write-Host "Verifying the build toolchain..."
     Write-Sub ("CMake generator: " + $Context.CmakeGenerator + " -A " + $Context.CmakeArch)
     Write-Sub ("CMake: " + $Context.CmakeExe)
-    Write-Sub ("Runtime DLLs: " + $Context.RuntimeLibeay + " ; " + $Context.RuntimeLibmysql)
+    Write-Sub ("Runtime DLLs: " + (@($Context.RuntimeDlls) -join " ; "))
     Write-Ok "Dependencies verified."
 }
 
