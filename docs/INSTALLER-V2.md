@@ -50,8 +50,8 @@ the base, so no separate `mcmwork_vmbase` is needed.
 3. clone the stock world into `<w>_conv`, then `widen_to_source`
 4. rows package `00_schema` (module), `10_conditions`, `20_generic_scripts`, `30_hook_tables` (database repository `sql/rows_package`)
 5. `convert_run --groups C1,C3,C2,C4,C5,C7,C6 [--table-list]`
-6. package overlays `40,45,46,47 (table, then rows),48,53,55,56,60,90,91`, then `sql/overlay/90_repo_newer_values.sql`,
-   then the package's remaining files (`49-52`, `54`, `57-59`, `61`, `62`), which the reference setup also applies,
+6. package overlays `40,45,46,47 (table, then rows),48,55,90,91`, then `sql/overlay/90_repo_newer_values.sql`,
+   then the package's remaining files (`49-54`, `56`, `57-59`, `60`, `61`, `62`, in name order, so 53 and 56 run after the rows of 49-52 whose `ai_name` and condition ids they read, and 60 after 57-59, whose rows its condition repointing covers), which the reference setup also applies,
    then `sql/overlay/98_gnomeregan_upstream.sql` (the upstream Gnomeregan rework, in the position `regen_world_live.sh` uses: after
    `97_dangling_conditions.sql`, before `health_multiplier`; `database.world.pipeline.apply_overlay_98`, default `true`, set `false`
    only to isolate the CHECKSUM TABLE diff against an older pair).
