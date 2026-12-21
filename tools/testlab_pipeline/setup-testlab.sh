@@ -2646,6 +2646,12 @@ invoke_world_pipeline() {
         if [[ -z "$name" ]] || in_list "$name" "${pre_names[@]}" || in_list "$name" "${overlay_names[@]}"; then
             continue
         fi
+        # 53 and 54 clear the script names that 49-52 set on raid creatures, so that the rows run on a world without the raid modules.
+        # With selection all the raid modules are built and own those names: they stay set.
+        if [[ "$CFG_SELECTION" == "all" && ( "$name" == "53_raid_script_name_shadow.sql" || "$name" == "54_raid_script_name_shadow_module_scripts.sql" ) ]]; then
+            note "  package follow-up $name skipped (selection all keeps the module script names)"
+            continue
+        fi
         mysql_file "$WORK_TARGET" "$(rows_package_path "$name")"
         note "  package follow-up $name"
     done

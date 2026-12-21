@@ -3217,6 +3217,12 @@ function Invoke-WorldPipeline {
     Invoke-MySql -Context $Context -Database $work.Target -InputFile (Join-Path $Context.DbRepoDir "sql\overlay\90_repo_newer_values.sql") | Out-Null
     foreach ($file in $packageFiles) {
         if (($preNames -ccontains $file.Name) -or ($overlayNames -ccontains $file.Name)) { continue }
+        # 53 and 54 clear the script names that 49-52 set on raid creatures, so that the rows run on a world without the raid modules.
+        # With selection all the raid modules are built and own those names: they stay set.
+        if (($Context.Selection -ceq "all") -and (@("53_raid_script_name_shadow.sql", "54_raid_script_name_shadow_module_scripts.sql") -ccontains $file.Name)) {
+            Write-Host ("  package follow-up {0} skipped (selection all keeps the module script names)" -f $file.Name)
+            continue
+        }
         Invoke-MySql -Context $Context -Database $work.Target -InputFile $file.FullName | Out-Null
         Write-Host ("  package follow-up {0}" -f $file.Name)
     }

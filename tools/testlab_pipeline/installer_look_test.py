@@ -85,6 +85,14 @@ class InstallerLook(unittest.TestCase):
         self.assertIn(text, read("Install-Testlab.ps1"))
         self.assertIn(text, read("setup-testlab.sh"))
 
+    def test_selection_all_keeps_module_script_names_in_both_installers(self):
+        # 53/54 clear raid script names for a rows-only world; selection all builds the raid modules, which own them
+        for name in ("Install-Testlab.ps1", "setup-testlab.sh"):
+            text = read(name)
+            self.assertIn("53_raid_script_name_shadow.sql", text, name)
+            self.assertIn("54_raid_script_name_shadow_module_scripts.sql", text, name)
+            self.assertIn("selection all keeps the module script names", text, name)
+
     def test_banner_rule_is_80_equals(self):
         ps1 = read("Install-Testlab.ps1")
         self.assertRegex(ps1, r"'=' \* 80|\"=\" \* 80")

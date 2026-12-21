@@ -388,3 +388,10 @@ host with selection `all`. It requires `pwsh` for the PowerShell companion scrip
 `extract.enabled=false` or `data_source` with pre-extracted data). Linux `Unix Makefiles`
 build outputs live under `<build_dir>`, not `<source>/bin/Release`. It must never include
 secrets in logs and must not run destructive commands outside the configured paths/prefix.
+
+## Raid script names
+
+The rows package files `53_raid_script_name_shadow.sql` and `54_raid_script_name_shadow_module_scripts.sql` clear the script names that
+`49`-`52` set on raid creatures, so that a rows-only world (selection `rows`) runs the rows and no name points to a script nobody registered.
+With selection `all` the raid modules are built and register those names: both installers skip 53 and 54 and the names stay set. A raid module
+listed in `modules.off` of selection `all` leaves its names without a script; `tools/testlab_pipeline/module_script_names.py` clears them.
