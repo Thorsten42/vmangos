@@ -2627,7 +2627,9 @@ invoke_world_pipeline() {
         mysql_file "$WORK_TARGET" "$(rows_package_path "$name")"
         note "  package follow-up $name"
     done
-    # the upstream Gnomeregan rework layer, after the package follow-ups and before health_multiplier, as regen_world_live.sh does
+    # conditions that rows of the converted world name and the world lacks (they reached the world another way than the package); idempotent
+    mysql_file "$WORK_TARGET" "$CFG_DB_DIR/sql/overlay/97_dangling_conditions.sql"
+    # the upstream Gnomeregan rework layer, right after 97 and before health_multiplier, as regen_world_live.sh does
     # (the core carries no Gnomeregan C++); idempotent (marker row in mcm_layers); database.world.pipeline.apply_overlay_98 = false skips it
     if [[ "$CFG_PIPE_OVERLAY_98" == "1" ]]; then
         mysql_file "$WORK_TARGET" "$CFG_DB_DIR/sql/overlay/98_gnomeregan_upstream.sql"
