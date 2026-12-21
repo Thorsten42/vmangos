@@ -94,6 +94,7 @@ enum McmHookId : std::uint32_t
     MCM_HOOK_UNIT_ATTACK_OUTCOME = 59,      // notification: Unit::ProcSkillsAndReactives, a melee or ranged attack was a crit, parry, dodge or block, after the core's reactive states (McmHookUnitAttackOutcome)
     MCM_HOOK_BG_PREMATURE_WINNER = 60,      // BattleGround::Update: the winner when the premature finish timer of a battleground runs out (McmHookBgPrematureWinner)
     MCM_HOOK_LAB_ENCOUNTER = 61,            // module to module: the lab module's .lab instance done asks every WorldScript whether a map's instance data offers an encounter (phase 0) and tells it the encounter is done (phase 1) (McmHookLabEncounter); the core never fires it
+    MCM_HOOK_BOT_REPOP_ENTRANCE = 62,       // Player::RepopAtGraveyard: a module-managed bot released inside a dungeon says it is a bot and may name the door it revives at (McmHookBotRepopEntrance)
     MCM_HOOK_COUNT
 };
 
@@ -630,6 +631,15 @@ struct McmHookBgPrematureWinner : McmHookArgs
     void* battleground;             // BattleGround*
     std::uint32_t bg_type_id;       // BattleGroundTypeId
     std::uint32_t winner;           // in: the core's winner (the team that still has the minimum players, else TEAM_NONE 0); out: the Team that wins (0 = none)
+};
+
+struct McmHookBotRepopEntrance : McmHookArgs
+{
+    void* player;                   // Player* released inside a dungeon (dead, in a map that IsDungeon)
+    std::uint32_t map_id;           // the dungeon
+    float x, y, z;                  // where the player died: the corpse if it is in this map, else the player
+    std::uint32_t managed;          // in: 0; out: 1 = the player is a module-managed bot: the core revives it just inside the entrance instead of at the outdoor graveyard
+    std::uint32_t trigger_id;       // in: 0; out: the area trigger id of the door to revive at (0 = the dungeon's default entrance). Taken only when it is a registered entrance into map_id with valid coordinates
 };
 
 #endif

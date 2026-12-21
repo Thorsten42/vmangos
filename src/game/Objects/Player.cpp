@@ -5225,6 +5225,48 @@ void Player::RepopAtGraveyard()
     m_repopAtGraveyardPending = false;
     WorldSafeLocsEntry const* pClosestGrave = nullptr;
 
+    // MCM_HOOK_BOT_REPOP_ENTRANCE: a module-managed bot cannot click an instance portal; released to the outdoor graveyard it would
+    // stay a ghost while its group carried on, so it comes back alive just inside the entrance. Without a module that wants the
+    // hook nothing here runs.
+    if (!IsAlive() && GetMap() && GetMap()->IsDungeon() && McmHookWanted(MCM_HOOK_BOT_REPOP_ENTRANCE))
+    {
+        McmHookBotRepopEntrance mcmHook;
+        McmHookInit(mcmHook, MCM_HOOK_BOT_REPOP_ENTRANCE);
+        mcmHook.player = this;
+        mcmHook.map_id = GetMapId();
+        mcmHook.x = GetPositionX();
+        mcmHook.y = GetPositionY();
+        mcmHook.z = GetPositionZ();
+        if (Corpse* corpse = GetCorpse())
+            if (corpse->GetMapId() == GetMapId())
+                corpse->GetPosition(mcmHook.x, mcmHook.y, mcmHook.z);
+        McmFireHook(mcmHook);
+
+        if (mcmHook.managed)
+        {
+            AreaTriggerTeleport const* entrance = sObjectMgr.GetMapEntranceTrigger(GetMapId());
+
+            // A module may pick another door than the default one: taken only when it is a registered entrance into this map
+            // (a trigger outside it that teleports into it) with valid coordinates; level and condition are not checked,
+            // exactly as for the default door.
+            if (mcmHook.trigger_id)
+                if (AreaTriggerEntry const* trigger = sObjectMgr.GetAreaTrigger(mcmHook.trigger_id))
+                    if (trigger->map_id != GetMapId())
+                        if (AreaTriggerTeleport const* pick = sObjectMgr.GetAreaTriggerTeleport(mcmHook.trigger_id))
+                            if (pick->destination.mapId == GetMapId() &&
+                                MaNGOS::IsValidMapCoord(pick->destination.x, pick->destination.y, pick->destination.z, pick->destination.o))
+                                entrance = pick;
+
+            if (entrance)
+            {
+                ResurrectPlayer(1.0f);
+                SpawnCorpseBones();
+                TeleportTo(entrance->destination, TELE_TO_NOT_UNSUMMON_PET);
+                return;
+            }
+        }
+    }
+
     // Special handle for battleground maps
     std::function<void()> recover;
     if (BattleGround* bg = GetBattleGround())
