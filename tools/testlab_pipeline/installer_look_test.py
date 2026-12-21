@@ -64,6 +64,13 @@ class InstallerLook(unittest.TestCase):
         self.assertIn("catch [System.IO.IOException]", ps1)
         self.assertIn("$pipeClosed", ps1)
 
+    def test_tolerated_list_is_returned_entry_by_entry(self):
+        # "return ,$array" inside a function that the caller wraps in @() hands out one Object[] item: no entry would ever match
+        ps1 = read("Install-Testlab.ps1")
+        body = ps1.split("function Read-BotsSqlTolerated", 1)[1].split("\nfunction ", 1)[0]
+        self.assertNotIn("return ,", body)
+        self.assertIn("return $entries.ToArray()", body)
+
     def test_banner_rule_is_80_equals(self):
         ps1 = read("Install-Testlab.ps1")
         self.assertRegex(ps1, r"'=' \* 80|\"=\" \* 80")
