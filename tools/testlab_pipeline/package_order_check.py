@@ -39,9 +39,9 @@ def sh_names(text, var):
 
 def install_order(files, pre, overlay):
     """The order of the package files: 4/8 pre, 6/8 overlay names, 6/8 the other files in name order (the database repository's
-    overlay 90_repo_newer_values sits between the last two groups, 97_dangling_conditions after them)."""
+    overlay 90_repo_newer_values sits between the last two groups, 97_dangling_conditions and 98_gnomeregan_upstream after them)."""
     follow = sorted(f for f in files if f not in pre and f not in overlay)
-    return list(pre) + ['<converters C1..C7>'] + list(overlay) + ['<db repo overlay/90_repo_newer_values>'] + follow + ['<db repo overlay/97_dangling_conditions>']
+    return list(pre) + ['<converters C1..C7>'] + list(overlay) + ['<db repo overlay/90_repo_newer_values>'] + follow + ['<db repo overlay/97_dangling_conditions>', '<db repo overlay/98_gnomeregan_upstream>']
 
 
 def apply_files(text):

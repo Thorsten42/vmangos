@@ -718,6 +718,7 @@ values = {
     "CFG_SAFE_DB_PREFIXES": ",".join(safe_prefixes),
     "CFG_PIPE_RUN_DIR": resolve(text(pipeline, "run_dir", "")),
     "CFG_PIPE_KEEP_WORK": 1 if boolean(pipeline, "keep_work_dbs", False) else 0,
+    "CFG_PIPE_OVERLAY_98": 1 if boolean(pipeline, "apply_overlay_98", True) else 0,
     "CFG_DUMP_FILE": resolve(text(dump, "file", "")),
     "CFG_DUMP_SHA": text(dump, "sha256", "").strip().upper(),
     "CFG_GATES_ENABLED": 1 if boolean(gates, "enabled", True) else 0,
@@ -2626,6 +2627,13 @@ invoke_world_pipeline() {
         mysql_file "$WORK_TARGET" "$(rows_package_path "$name")"
         note "  package follow-up $name"
     done
+    # the upstream Gnomeregan rework layer, after the package follow-ups and before health_multiplier, as regen_world_live.sh does
+    # (the core carries no Gnomeregan C++); idempotent (marker row in mcm_layers); database.world.pipeline.apply_overlay_98 = false skips it
+    if [[ "$CFG_PIPE_OVERLAY_98" == "1" ]]; then
+        mysql_file "$WORK_TARGET" "$CFG_DB_DIR/sql/overlay/98_gnomeregan_upstream.sql"
+    else
+        note "  overlay 98 skipped by config (apply_overlay_98 = false)"
+    fi
     # creature_template.health_multiplier: DOUBLE column + the float32 whose core product is exactly Tortoise's maximum health
     # (a FLOAT column dumps with 6 digits). After the last creature_template writer, before carry_src; the reference is the staged source.
     invoke_db_tool health_multiplier.py health-multiplier.log 0 apply --db "$WORK_TARGET" --ref-db "$WORK_SRCLIVE"
@@ -3445,7 +3453,8 @@ write_resolved_json() {
     if [[ "$CFG_EXTRACT_ENABLED" == "1" ]]; then extract_true="true"; fi
     if [[ "$CFG_BACKUP_ENABLED" == "1" ]]; then backup_true="true"; fi
     if [[ "$CFG_START" == "1" ]]; then start_true="true"; fi
-    local module_sql_true="false" gates_true="false"
+    local module_sql_true="false" gates_true="false" overlay98_true="false"
+    if [[ "$CFG_PIPE_OVERLAY_98" == "1" && "$CFG_WORLD_SOURCE" == "pipeline" ]]; then overlay98_true="true"; fi
     if [[ "$CFG_MODULE_SQL" == "1" ]]; then module_sql_true="true"; fi
     if [[ "$GATES_ON" == "1" ]]; then gates_true="true"; fi
     local json_out
@@ -3493,6 +3502,7 @@ write_resolved_json() {
         R_WORLD_SOURCE="$CFG_WORLD_SOURCE" \
         R_MODULE_SQL="$module_sql_true" \
         R_GATES_ENABLED="$gates_true" \
+        R_OVERLAY_98="$overlay98_true" \
         "$PYTHON_BIN" - "$out" <<'PYJSON'
 import json
 import os
@@ -3560,6 +3570,7 @@ resolved = {
     "world_source": os.environ.get("R_WORLD_SOURCE", ""),
     "module_sql": boolean("R_MODULE_SQL"),
     "gates_enabled": boolean("R_GATES_ENABLED"),
+    "overlay_98_applied": boolean("R_OVERLAY_98"),
     "start": boolean("R_START"),
     "runtime_dll_dir": os.environ.get("R_RUNTIME_DLL_DIR", ""),
 }

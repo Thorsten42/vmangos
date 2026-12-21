@@ -2011,6 +2011,7 @@ function Invoke-Preflight {
     $pipeWorkPrefix = [string](Get-JsonValue $pipelineCfg "work_prefix" "")
     $pipeRunDirRaw = [string](Get-JsonValue $pipelineCfg "run_dir" "")
     $pipeKeepWork = ConvertTo-ConfigBool -Value (Get-JsonValue $pipelineCfg "keep_work_dbs" $null) -Default $false -Name "database.world.pipeline.keep_work_dbs"
+    $pipeOverlay98 = ConvertTo-ConfigBool -Value (Get-JsonValue $pipelineCfg "apply_overlay_98" $null) -Default $true -Name "database.world.pipeline.apply_overlay_98"
     if ([string]::IsNullOrWhiteSpace($pipeWorkPrefix)) {
         $pipeWorkPrefix = "vmlin_" + $dbPrefix
     }
@@ -2191,6 +2192,7 @@ function Invoke-Preflight {
         PipeSafePrefixes      = ($pipeSafePrefixes -join ",")
         PipeRunDir            = (Resolve-ConfigPath -Path $pipeRunDirRaw -Root $root)
         PipeKeepWork          = $pipeKeepWork
+        PipeOverlay98         = $pipeOverlay98
         PipeBuildSource       = $false
         PipeSourceMode        = "db"
         PipeSourceDump        = (Resolve-ConfigPath -Path $pipeSourceDumpRaw -Root $root)
@@ -3189,6 +3191,13 @@ function Invoke-WorldPipeline {
     }
     # conditions that rows of the converted world name and the world lacks (they reached the world another way than the package); idempotent
     Invoke-MySql -Context $Context -Database $work.Target -InputFile (Join-Path $Context.DbRepoDir "sql\overlay\97_dangling_conditions.sql") | Out-Null
+    # the upstream Gnomeregan rework layer, right after 97 and before health_multiplier, as regen_world_live.sh does (the core carries no Gnomeregan C++);
+    # idempotent (marker row in mcm_layers); database.world.pipeline.apply_overlay_98 = false skips it
+    if ($Context.PipeOverlay98) {
+        Invoke-MySql -Context $Context -Database $work.Target -InputFile (Join-Path $Context.DbRepoDir "sql\overlay\98_gnomeregan_upstream.sql") | Out-Null
+    } else {
+        Write-Host "  overlay 98 skipped by config (apply_overlay_98 = false)"
+    }
     # creature_template.health_multiplier: DOUBLE column + the float32 whose core product is exactly Tortoise's maximum health
     # (a FLOAT column dumps with 6 digits). After the last creature_template writer, before carry_src; the reference is the staged source.
     Invoke-DbTool -Context $Context -Tool "health_multiplier.py" -ToolArgs @("apply", "--db", $work.Target, "--ref-db", $work.SrcLive) -LogName "health-multiplier.log" | Out-Null
@@ -4119,6 +4128,7 @@ function Invoke-ServerLayout {
         world_source     = $Context.WorldSource
         module_sql       = $Context.ModuleSql
         gates_enabled    = $Context.GatesEnabled
+        overlay_98_applied = ($Context.PipeOverlay98 -and ($Context.WorldSource -eq "pipeline"))
         extract          = [ordered]@{
             enabled       = $Context.ExtractEnabled
             threads       = $Context.ExtractThreads

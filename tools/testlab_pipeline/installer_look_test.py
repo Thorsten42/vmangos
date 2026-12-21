@@ -366,6 +366,22 @@ class DeadRowsStage(unittest.TestCase):
         for text in (ps1, sh):
             self.assertNotIn("(vmlin_|", text)
 
+    def test_overlay_98_is_applied_after_97_before_health_multiplier_and_is_switchable(self):
+        ps1, sh = read("Install-Testlab.ps1"), read("setup-testlab.sh")
+        self.assertIn("97_dangling_conditions.sql", ps1)
+        for text, apply_call in ((ps1, '-Tool "health_multiplier.py" -ToolArgs @("apply"'), (sh, "invoke_db_tool health_multiplier.py health-multiplier.log")):
+            at98 = text.index("98_gnomeregan_upstream.sql")
+            self.assertGreater(at98, text.index("90_repo_newer_values.sql"))
+            self.assertLess(at98, text.index(apply_call))
+            self.assertIn("overlay 98 skipped by config (apply_overlay_98 = false)", text)
+            self.assertIn("apply_overlay_98", text)
+        self.assertGreater(ps1.index("98_gnomeregan_upstream.sql"), ps1.index("97_dangling_conditions.sql"))
+        self.assertIn('boolean(pipeline, "apply_overlay_98", True)', sh)
+        self.assertIn('-Default $true -Name "database.world.pipeline.apply_overlay_98"', ps1)
+        self.assertIn("overlay_98_applied", ps1)
+        self.assertIn("overlay_98_applied", sh)
+        self.assertIn('"apply_overlay_98": true', read("testlab.config.example.json"))
+
 
 VCPKG_BIN = next((d for d in (os.environ.get("VCPKG_BIN", ""), "C:/WOW/vcpkg/installed/x64-windows/bin",
                               "C:/WOW/scratch/pub-vcpkg/installed/x64-windows/bin")

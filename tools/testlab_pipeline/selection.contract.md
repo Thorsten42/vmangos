@@ -110,7 +110,7 @@ module DLLs under `<source>/bin/modules/Release/`.
       "pipeline": {
         "source_db": "tw_world_src", "source_dump": "", "source_dump_sha256": "",
         "tortoise_sql_dir": "", "live_db": "",
-        "table_list": "", "work_prefix": "", "run_dir": "", "keep_work_dbs": false
+        "table_list": "", "work_prefix": "", "run_dir": "", "keep_work_dbs": false, "apply_overlay_98": true
       },
       "dump": { "file": "", "sha256": "" }
     }
@@ -191,6 +191,7 @@ module DLLs under `<source>/bin/modules/Release/`.
 | `pipeline.safe_db_prefixes` | `["vmlin_"]` | array of prefixes (each ending in `_`) that mark a database as disposable; `<database.prefix>_` is always added; passed to `convert_run.py` as `MCM_SAFE_DB_PREFIXES` (comma list) |
 | `pipeline.run_dir` | `<server_dir>/logs/world-<source>-<stamp>` | logs of every step and gate |
 | `pipeline.keep_work_dbs` | `false` | keep `_src` / `_srclive` / `_vm` after the run |
+| `pipeline.apply_overlay_98` | `true` | apply the database repository's `sql/overlay/98_gnomeregan_upstream.sql` (the upstream Gnomeregan rework) after `97_dangling_conditions.sql`; set `false` only to isolate the CHECKSUM TABLE diff against an older pair. Skipped with `overlay 98 skipped by config (apply_overlay_98 = false)`; the state is `overlay_98_applied` in `testlab.resolved.json` |
 | `dump.file` | empty | `.sql` or `.sql.gz` converted world dump (required for `dump`) |
 | `dump.sha256` | empty | verified when set; `<file>.manifest.json` is printed when present |
 
@@ -198,7 +199,7 @@ module DLLs under `<source>/bin/modules/Release/`.
   with the stock world as the base: `live_overlay stage` -> `convert_c0` -> clone of the
   stock world + `widen_to_source` -> rows package `00`-`30` -> `convert_run` (C1,C3,C2,C4,
   C5,C7,C6) -> package overlays `40,45,46,47 (table, rows),48,53,55,56,60,90,91` + `sql/overlay/90_repo_newer_values.sql`
-  -> the other package files (`49`-`52`, `54`, `57`-`59`, `61`, `62`; the content files come from the database repository's `sql/rows_package`, the mechanism files from the module) -> `carry_src apply` (last write) -> conversion
+  -> the other package files (`49`-`52`, `54`, `57`-`59`, `61`, `62`; the content files come from the database repository's `sql/rows_package`, the mechanism files from the module) -> `sql/overlay/98_gnomeregan_upstream.sql` (after 97 in the PowerShell installer, `pipeline.apply_overlay_98`) -> `carry_src apply` (last write) -> conversion
   gates -> the converted tables are moved into `<prefix>` (`RENAME TABLE`). Existing work
   databases are refused without `-ForceDb`. Every database tool runs through
   `dbtool_shim.py`, which points its mysql/mysqldump calls at the configured server (the

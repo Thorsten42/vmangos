@@ -51,7 +51,10 @@ the base, so no separate `vmlin_vmbase` is needed.
 4. rows package `00_schema` (module), `10_conditions`, `20_generic_scripts`, `30_hook_tables` (database repository `sql/rows_package`)
 5. `convert_run --groups C1,C3,C2,C4,C5,C7,C6 [--table-list]`
 6. package overlays `40,45,46,47 (table, then rows),48,53,55,56,60,90,91`, then `sql/overlay/90_repo_newer_values.sql`,
-   then the package's remaining files (`49-52`, `54`, `57-59`, `61`, `62`), which the reference setup also applies.
+   then the package's remaining files (`49-52`, `54`, `57-59`, `61`, `62`), which the reference setup also applies,
+   then `sql/overlay/98_gnomeregan_upstream.sql` (the upstream Gnomeregan rework, in the position `regen_world_live.sh` uses: after
+   `97_dangling_conditions.sql`, before `health_multiplier`; `database.world.pipeline.apply_overlay_98`, default `true`, set `false`
+   only to isolate the CHECKSUM TABLE diff against an older pair).
    The package is two folders read in one name order: the module's mechanism files
    (`modules/mod-tortoise-db-scripts/sql/import`: `00`, `47_drop_legacy_script_table`, `55`, `90`) and the content of the
    database repository (`db_repo.dir`/`sql/rows_package`, required for every selection that applies the rows package;

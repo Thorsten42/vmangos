@@ -29,7 +29,8 @@
         "work_prefix": "",
         "safe_db_prefixes": ["vmlin_"],
         "run_dir": "",
-        "keep_work_dbs": false
+        "keep_work_dbs": false,
+        "apply_overlay_98": true
       },
       "dump": { "file": "", "sha256": "" }
     }
