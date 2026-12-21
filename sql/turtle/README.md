@@ -15,6 +15,7 @@ repository `turtle-db`.)
 | `heldback/<feature>.sql` | Turtle data for features the core doesn't have yet, as SQL that restores it. The commit that ports a feature turns its part into a migration |
 | `build_report.txt` | What the last build did: conversions, held-back and cleaned-up rows, row counts compared with Tortoise |
 | `tools/build_dump.sh` | Builds the dump from its sources (below) |
+| `tools/convert_characters.py`, `tools/restore_heldback.py` | Not part of the dump: they move a TortoiseWoW realm's accounts and characters to this fork's schema (`docs/turtle-port/migrating.md`) |
 | `tools/convert.py`, `tools/cleanup.py` | The converter it runs |
 
 ## What the dump holds
