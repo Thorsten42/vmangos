@@ -1,6 +1,6 @@
 # Maleki the Pallid never leaves his spawn (st-maleki MA5, DrainRange)
 
-Branch `fix/maleki-chase` off the Tortoise development line at aa4bd35af. Analysis: case 1 (run st-maleki__pc__w2__20261108-164620).
+Branch `fix/maleki-chase` off the Tortoise development line at aa4bd35af. Analysis: case 1 (a lab run).
 
 ## Cause (confirmed on the Tortoise development line)
 

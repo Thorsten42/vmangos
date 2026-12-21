@@ -332,7 +332,7 @@ struct mob_brain_wash_totemAI : public ScriptedAI
                         // The threat is stored only for a Brain Wash that was cast: this runs on every totem update, and
                         // each refused cast left an entry behind, which Jin'do's check then wrote back over a player who
                         // was never charmed -- the tank's threat fell to a stale value a few seconds after the Hex had
-                        // restored it (i2-20261026-212604: 221.6 written mid-Hex, 3600 after the restore).
+                        // restored it (a lab run: 221.6 written mid-Hex, 3600 after the restore).
                         float const aggro = pJindo->GetThreatManager().getThreat(pTarget);
                         if (DoCastSpellIfCan(pTarget, SPELL_BRAINWASH) == CAST_OK)
                         {

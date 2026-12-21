@@ -383,9 +383,9 @@ class DeadRowsStage(unittest.TestCase):
         self.assertIn('"apply_overlay_98": true', read("testlab.config.example.json"))
 
 
-VCPKG_BIN = next((d for d in (os.environ.get("VCPKG_BIN", ""), "C:/WOW/vcpkg/installed/x64-windows/bin",
-                              "C:/WOW/scratch/pub-vcpkg/installed/x64-windows/bin")
-                  if d and os.path.isfile(os.path.join(d, "libmariadb.dll"))), "C:/WOW/vcpkg/installed/x64-windows/bin")
+VCPKG_DEFAULT = os.path.join(os.environ.get("VCPKG_ROOT", "vcpkg"), "installed", "x64-windows", "bin")
+VCPKG_BIN = next((d for d in (os.environ.get("VCPKG_BIN", ""), VCPKG_DEFAULT)
+                  if d and os.path.isfile(os.path.join(d, "libmariadb.dll"))), VCPKG_DEFAULT)
 PS_FUNCTIONS = ("Get-RuntimeLoadedCompanions", "Get-RuntimeSearchDirs", "Get-PeImportNames", "Test-SystemDllName",
                 "Resolve-ImportClosure", "Find-RuntimeLoadedCompanions", "Test-RuntimeImportsResolve",
                 "Get-GateModuleNeeds", "Get-GateModuleSkip")
