@@ -79,6 +79,12 @@ class InstallerLook(unittest.TestCase):
         self.assertIn('"compat") "mcm")', ps1)
         self.assertIn('compat/mcm', sh)
 
+    def test_data_source_switches_extraction_off_in_both_installers(self):
+        # a given data set replaces the extraction: Step 01 must not look for client archives in an empty client_dir
+        text = "An extracted data set replaces the extraction"
+        self.assertIn(text, read("Install-Testlab.ps1"))
+        self.assertIn(text, read("setup-testlab.sh"))
+
     def test_banner_rule_is_80_equals(self):
         ps1 = read("Install-Testlab.ps1")
         self.assertRegex(ps1, r"'=' \* 80|\"=\" \* 80")

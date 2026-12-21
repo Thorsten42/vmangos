@@ -1982,6 +1982,8 @@ function Invoke-Preflight {
     # data_source: an existing complete data set (dbc/maps/vmaps/mmaps) that is copied into data_dir, or linked as data_dir (data_source_mode = link)
     $dataSourceRaw = [string](Get-JsonValue $config "data_source" "")
     $dataSource = Resolve-ConfigPath -Path $dataSourceRaw -Root $root
+    # An extracted data set replaces the extraction: its client archives are neither needed nor checked.
+    if (-not [string]::IsNullOrWhiteSpace($dataSource)) { $extractEnabled = $false }
     $dataSourceMode = ([string](Get-JsonValue $config "data_source_mode" "copy")).Trim().ToLowerInvariant()
     if ($dataSourceMode -ne "copy" -and $dataSourceMode -ne "link") {
         throw ("data_source_mode must be 'copy' or 'link' (got '{0}')." -f $dataSourceMode)

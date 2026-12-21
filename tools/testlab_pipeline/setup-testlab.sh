@@ -685,6 +685,9 @@ for item in safe_raw + [db_name_default + "_"]:
         safe_prefixes.append(item)
 bots = text(cfg, "bots", "off").strip() or "off"
 extract_enabled = boolean(extract, "enabled", True)
+if data_source:
+    # An extracted data set replaces the extraction: its client archives are neither needed nor checked.
+    extract_enabled = False
 backup_enabled = boolean(backup, "enabled", True)
 start_cfg = boolean(cfg, "start", True)
 

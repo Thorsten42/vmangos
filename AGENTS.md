@@ -28,7 +28,7 @@ database repository, which must be checked out too.
 6. World content: `pipeline` (default; needs the Tortoise source database or its dump), `dump`
    (a converted world dump file), `stock` (plain VMaNGOS world).
 7. Windows: the vcpkg folder (`--vcpkg-dir`; else the `VCPKG_ROOT` variable is used).
-8. Database: host, port, user, database prefix. The password is not written to any file: the
+8. Database: the full paths of `mysql` and `mysqldump` if they are not on PATH (`--mysql`, `--mysqldump`), host, port, user, database prefix. The password is not written to any file: the
    human exports it as `MCM_DB_PASSWORD` in the shell that runs the installer. Never ask for
    or print it.
 
@@ -107,6 +107,8 @@ database repository, which must be checked out too.
 
 | Message or symptom | Cause and fix |
 |---|---|
+| `MySQL client (database.mysql) ('mysql') was not found on PATH and no path was configured.` (same for the mysqldump client) | The clients are not on PATH. Ask the human for their full paths and pass `--mysql` / `--mysqldump` (config `database.mysql`, `database.mysqldump`). |
+| Preflight data check complains about the client folder although a data set is given | With `--data-source` the extraction is off and the client archives are not checked; give `--data-source` and no `--client-dir`. |
 | `Another install is already in progress on this machine` (or `Another install already holds ...`) | A mutex and `<install-root>/install_running.lock` allow one run. Wait for it; if the first run is gone, stop its PID named in the lock with `Stop-Testlab`. A message that the session may not open the mutex means the other run is elevated or another user's: start the same way. |
 | `Required runtime DLLs not found: ... libmariadb.dll` / gate `runtime_imports_resolve` FAIL `mangosd.exe imports z.dll` | The dependency DLLs are not in the vcpkg prefix. Run the vcpkg install line above for the triplet, set `vcpkg_dir` (or `runtime_dll_dir` to a folder with `libcrypto-3*.dll`, `libssl-3*.dll`, `libmariadb.dll`, `z.dll` or `zlib1.dll`, and OpenSSL's `legacy.dll`), rerun. |
 | Server or installer cannot connect after the MariaDB client is 3.4 or newer (TLS refused by a server without TLS) | Connector 3.4+ demands TLS. The core sets TLS optional unless `Database.RequireTls = 1`; keep `Database.RequireTls = 0` in `mangosd.conf` and `realmd.conf`, and use a core build that contains that option. |
