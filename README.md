@@ -34,6 +34,8 @@ cmake --build <build> --config Release
 
 `-DCMAKE_TOOLCHAIN_FILE=<vcpkg>/scripts/buildsystems/vcpkg.cmake` can be used instead of the prefix lines. `cmake --install` copies `libmariadb`, `libcrypto`, `libssl` and `zlib` DLLs from `<vcpkg>/installed/x64-windows/bin` next to the binaries (override the folder with `-DWINDOWS_RUNTIME_DLL_DIR=...`). `tools/testlab_pipeline/` does the same through its `vcpkg_dir` / `vcpkg_triplet` options.
 
+The database client uses TLS when the server offers it and does not require it, as the older client libraries did (MariaDB Connector/C 3.4 requires TLS by default). Set `Database.RequireTls = 1` in `mangosd.conf` and `realmd.conf` to refuse unencrypted connections.
+
 ### Building on Linux
 
 The dependencies come from the system packages. On Debian or Ubuntu:

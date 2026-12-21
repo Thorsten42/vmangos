@@ -15,6 +15,11 @@ option) any later version"). vmangos/core is itself derived from MaNGOS (and
 MaNGOS Zero, ScriptDev2, Nostalrius, Elysium, Light's Hope and others, as the
 file headers say). All upstream copyright lines are kept.
 
+Changes to the upstream core code are limited to hooks and registries for modules
+(see MCM-ADAPTER.md) and to build and compatibility fixes. One such fix: the database
+client does not require TLS unless Database.RequireTls = 1 is set, because MariaDB
+Connector/C 3.4 and later require it by default (src/shared/Database/DatabaseMysql.cpp).
+
 2. Bundled third-party components (dep/)
 ----------------------------------------
 
