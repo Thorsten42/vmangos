@@ -36,6 +36,7 @@ Opt-in GM commands that bring a character into a state no ordinary command reach
 | `.lab honor set <n>` | the spendable honor of mod-custom-merchant to exactly `n` (its own `.merchantcurrency` only adds); needs that module |
 | `.lab durability <percent>` | every equipped item to that percent of its maximum durability through `Player::DurabilityPointsLoss`; does nothing while the core's durability loss is off (the reply says so) |
 | `.lab refund <itemId>` | calls `Player::RemoveTransmogsToItem(itemId)`, which fires `MCM_HOOK_PLAYER_REMOVE_TRANSMOGS_TO_ITEM` at the modules, as a refund or buyback does |
+| `.lab bot on [roles=<mask>] [door=<trigger>]` / `off` / `show` | declares the player a module-managed bot for the core's bot seams (API 1.78/1.79, no TortoiseBots needed): releasing the spirit inside a dungeon revives just inside the entrance (`MCM_HOOK_BOT_REPOP_ENTRANCE`, `door` = another registered entrance into the map); `roles` (1 tank, 2 healer, 4 damage) replace the class roles in the LFG queue and in `Group::CalculateLFGRoles` (`IsManagedBot` / `GetBotRoles`). Logs `LABSTATE bot ...` |
 
 ## Per instance (`here`)
 
