@@ -52,7 +52,9 @@ database repository, which must be checked out too.
 2. Write the config. Run from the core root (Python 3, no packages needed):
    `python tools/testlab_pipeline/make_config.py --os windows --root <install-root> --client-dir <client-dir> --vcpkg-dir <vcpkg-dir> --db-user <user> --out testlab.config.json`
    Other flags: `--selection all|rows|cpp|mcm|both`, `--modules-off a,b`, `--bots`, `--bots-dir`,
-   `--data-source`, `--data-source-mode copy|link`, `--source-dir`, `--db-repo-dir`,
+   `--data-source`, `--data-source-mode copy|link`, `--source-dir <core-checkout>` and `--db-repo-dir <db-checkout>` (required when a checkout is not
+   at `<install-root>/core` / `<install-root>/db`; the preflight error is `source.dir does not exist
+   and source.repo_url is empty`), `--db-host`, `--db-port`, `--mysql`, `--mysqldump`,
    `--world-source pipeline|dump|stock`, `--world-dump`, `--db-prefix`, `--no-start`, `--force`.
    It refuses to overwrite an existing file without `--force` and never writes a password.
    On Linux the same flags apply (`--os linux`, no `--vcpkg-dir`).
