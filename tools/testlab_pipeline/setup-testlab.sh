@@ -2315,6 +2315,24 @@ invoke_db_tool() {
     fi
 }
 
+gate_module_needs() {
+    # gate_module_needs GATE: the module folder whose tables the gate reads (applied only when the module is part of
+    # the selection); empty for a gate that reads the base world and always runs.
+    case "$1" in
+        bg_safe_locs) printf '%s' "mod-world-safe-locs" ;;
+        numbering_state) printf '%s' "mod-tortoise-db-scripts" ;;
+    esac
+}
+
+gate_module_skip() {
+    # gate_module_skip GATE: prints the SKIP detail and returns 0 when the gate's module is not in the selection.
+    local need
+    need="$(gate_module_needs "$1")"
+    [[ -n "$need" ]] || return 1
+    module_selected "$need" && return 1
+    printf 'module %s not in the selection' "$need"
+}
+
 add_gate_result() {
     # add_gate_result NAME STATUS DETAIL [LOG]
     GATE_NAMES+=("$1")
@@ -2927,7 +2945,10 @@ invoke_server_gates() {
 
     if [[ "$CFG_GATE_BG" == "1" ]]; then
         local dbc="$CFG_DATA_DIR/dbc/WorldSafeLocs.dbc"
-        if [[ "$CFG_WORLD_SOURCE" == "stock" ]]; then
+        local bg_skip
+        if bg_skip="$(gate_module_skip bg_safe_locs)"; then
+            add_gate_result "bg_safe_locs" "SKIP" "$bg_skip"
+        elif [[ "$CFG_WORLD_SOURCE" == "stock" ]]; then
             add_gate_result "bg_safe_locs" "SKIP" "stock world (no Tortoise battleground data)"
         elif [[ ! -f "$dbc" ]]; then
             add_gate_result "bg_safe_locs" "FAIL" "WorldSafeLocs.dbc not found: $dbc"

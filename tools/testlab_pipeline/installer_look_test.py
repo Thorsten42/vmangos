@@ -371,7 +371,8 @@ VCPKG_BIN = next((d for d in (os.environ.get("VCPKG_BIN", ""), "C:/WOW/vcpkg/ins
                               "C:/WOW/scratch/pub-vcpkg/installed/x64-windows/bin")
                   if d and os.path.isfile(os.path.join(d, "libmariadb.dll"))), "C:/WOW/vcpkg/installed/x64-windows/bin")
 PS_FUNCTIONS = ("Get-RuntimeLoadedCompanions", "Get-RuntimeSearchDirs", "Get-PeImportNames", "Test-SystemDllName",
-                "Resolve-ImportClosure", "Find-RuntimeLoadedCompanions", "Test-RuntimeImportsResolve")
+                "Resolve-ImportClosure", "Find-RuntimeLoadedCompanions", "Test-RuntimeImportsResolve",
+                "Get-GateModuleNeeds", "Get-GateModuleSkip")
 
 
 def run_ps(body, **env):
@@ -472,6 +473,52 @@ class RuntimeImports(unittest.TestCase):
         out = run_ps("$c=Find-RuntimeLoadedCompanions -StagedPaths @('x\\libcrypto-3-x64.dll') -SearchDirs @($env:T_BIN);"
                      "(@($c.Found)|ForEach-Object{Split-Path -Leaf $_}) -join ';'", T_BIN=VCPKG_BIN)
         self.assertEqual(out.strip(), "legacy.dll")
+
+
+GATE_MODULES = {"bg_safe_locs": "mod-world-safe-locs", "numbering_state": "mod-tortoise-db-scripts"}
+SELECTIONS = {"rows": ["mod-tortoise-db-scripts"], "mcm": [], "all": ["mod-tortoise-db-scripts", "mod-world-safe-locs"]}
+
+
+class SelectionAwareGates(unittest.TestCase):
+    def test_static_look(self):
+        ps1, sh, doc = read("Install-Testlab.ps1"), read("setup-testlab.sh"), read("selection.contract.md")
+        for gate, module in GATE_MODULES.items():
+            self.assertIn('"%s" = "%s"' % (gate, module), ps1)
+            self.assertIn("%s) printf '%%s' \"%s\"" % (gate, module), sh)
+            self.assertRegex(doc, r"\| `%s` \| `%s`" % (gate, module))
+        self.assertIn('Get-GateModuleSkip -Context $Context -Gate "bg_safe_locs"', ps1)
+        self.assertIn('Get-GateModuleSkip -Context $Context -Gate "numbering_state"', ps1)
+        self.assertIn("gate_module_skip bg_safe_locs", sh)
+        self.assertIn("module {0} not in the selection", ps1)
+        self.assertIn("module %s not in the selection", sh)
+
+    def test_ps_helper(self):
+        for sel, modules in SELECTIONS.items():
+            for gate, module in GATE_MODULES.items():
+                mods = ",".join("'%s'" % m for m in modules)
+                out = run_ps("$c=[pscustomobject]@{SelectedModules=@(%s)};$r=Get-GateModuleSkip -Context $c -Gate '%s';"
+                             "if($null -eq $r){'RUN'}else{$r};$n=Get-GateModuleSkip -Context $c -Gate 'health_exact';"
+                             "if($null -eq $n){'RUN'}else{$n}" % (mods, gate)).split()
+                expect = "RUN" if module in modules else "module %s not in the selection" % module
+                self.assertEqual(" ".join(out), expect + " RUN", (sel, gate))
+
+    def test_sh_helper(self):
+        bash = shutil.which("bash")
+        if bash is None:
+            self.skipTest("no bash")
+        sh = read("setup-testlab.sh")
+        funcs = []
+        for name in ("in_list", "module_selected", "gate_module_needs", "gate_module_skip"):
+            m = re.search(r"(?ms)^%s\(\) \{.*?^\}\n" % name, sh)
+            self.assertIsNotNone(m, name)
+            funcs.append(m.group(0))
+        for sel, modules in SELECTIONS.items():
+            for gate, module in GATE_MODULES.items():
+                script = "\n".join(funcs) + "\nSELECTED_MODULES=(%s)\nif d=\"$(gate_module_skip %s)\"; then echo \"$d\"; else echo RUN; fi\n" % (
+                    " ".join(modules), gate)
+                res = subprocess.run([bash, "-c", script], capture_output=True, text=True)
+                expect = "RUN" if module in modules else "module %s not in the selection" % module
+                self.assertEqual(res.stdout.strip(), expect, (sel, gate, res.stderr))
 
 
 if __name__ == "__main__":

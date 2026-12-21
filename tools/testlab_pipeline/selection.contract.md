@@ -231,6 +231,24 @@ gates and the summary says the install is unchecked.
 | `conf_lab_keys` | `conf_lab_keys.py <etc/mangosd.conf>` (beside the installer, reads only the conf; also usable on any lab conf); FAIL names each key with expected and actual; prints a `GATE_JSON` line | after the server layout |
 | `boot_gate` | `boot_gate.py` with the generated `etc/mangosd.conf`, the staged `mangosd.exe`, the world port | after the server layout; PASS needs `World initialized.` and a `Loaded dynamic module` line per selected module; `boot_max_errors` (-1 = report only) |
 
+### Selection-aware gates
+
+A gate that reads tables a content module creates runs only when that module is in the selection
+(`selected_modules`: `rows` = `mod-tortoise-db-scripts`; `all` = every module not in `modules.off`;
+`mcm` = none; `cpp`/`both` as built). Otherwise it is `SKIP` with the detail
+`module <folder> not in the selection`, never a FAIL for tables nobody created. Both installers carry the same
+table (`Get-GateModuleNeeds` / `gate_module_needs`); a gate not listed reads the base world or the source
+tree and always runs (the conversion gates `carry_src`, `generic_spell_ai`, `live_overlay` and `health_exact`,
+`areatrigger_scripts_bound`, `conf_lab_keys`, `runtime_imports_resolve`, `boot_gate`, `bots_rows_excluded`).
+
+| gate | needs module | SKIP condition |
+|---|---|---|
+| `bg_safe_locs` | `mod-world-safe-locs` (`world_safe_locs_alias`, `map_alias`) | `mod-world-safe-locs` not in the selection (e.g. `rows`, `mcm`) |
+| `numbering_state` | `mod-tortoise-db-scripts` (`mcm_import_state`, `mcm_content_version`) | `mod-tortoise-db-scripts` not in the selection (e.g. `mcm`, `cpp`) |
+
+The `stock world` SKIP of `bg_safe_locs` and `health_exact` stays; the module check comes first.
+The Linux twin has no `numbering_state` gate yet; its table already lists it.
+
 ### Runtime DLL rules
 
 `runtime_dll_dir` is a Windows option. The dependencies come from vcpkg: `vcpkg_dir` (default

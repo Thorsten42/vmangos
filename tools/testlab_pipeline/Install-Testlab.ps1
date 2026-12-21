@@ -2943,6 +2943,21 @@ function Add-GateResult {
     Write-Host ("  gate {0,-20} {1,-4} {2}" -f $Name, $Status, $Detail) -ForegroundColor $color
 }
 
+function Get-GateModuleNeeds {
+    # The gates whose tables a content module creates (applied only when the module is part of the selection):
+    # gate name -> module folder name. A gate not listed reads the base world and always runs.
+    return @{ "bg_safe_locs" = "mod-world-safe-locs"; "numbering_state" = "mod-tortoise-db-scripts" }
+}
+
+function Get-GateModuleSkip {
+    # The SKIP detail of a gate whose module is not in the selection, else $null.
+    param($Context, [string]$Gate)
+    $needs = Get-GateModuleNeeds
+    if (-not $needs.ContainsKey($Gate)) { return $null }
+    if (@($Context.SelectedModules) -ccontains $needs[$Gate]) { return $null }
+    return ("module {0} not in the selection" -f $needs[$Gate])
+}
+
 function Invoke-GateTool {
     # One gate = one tools/db check; exit 0 PASS, anything else FAIL (the install stops after all gates).
     param($Context, [string]$Name, [string]$Tool, [string[]]$ToolArgs, [string]$LogName)
@@ -3439,7 +3454,10 @@ function Invoke-ServerGates {
 
     if ($Context.GateBg) {
         $dbc = Join-Path $Context.DataDir "dbc\WorldSafeLocs.dbc"
-        if ($Context.WorldSource -ceq "stock") {
+        $bgSkip = Get-GateModuleSkip -Context $Context -Gate "bg_safe_locs"
+        if ($null -ne $bgSkip) {
+            Add-GateResult -Context $Context -Name "bg_safe_locs" -Status "SKIP" -Detail $bgSkip
+        } elseif ($Context.WorldSource -ceq "stock") {
             Add-GateResult -Context $Context -Name "bg_safe_locs" -Status "SKIP" -Detail "stock world (no Tortoise battleground data)"
         } elseif (-not (Test-Path -LiteralPath $dbc -PathType Leaf)) {
             Add-GateResult -Context $Context -Name "bg_safe_locs" -Status "FAIL" -Detail ("WorldSafeLocs.dbc not found: " + $dbc)
@@ -3477,20 +3495,25 @@ function Invoke-ServerGates {
 
     # The db repo's script numbering (c4/c1) is valid only with mcm_import_state numbering_version 1: else the module translates those rows again.
     $nvLog = "gate-numbering-state.log"
-    $nvRes = Invoke-External -FilePath $Context.MysqlExe -ArgumentItems @("-h", $Context.DbHost, "-P", [string]$Context.DbPort, "-u", $Context.DbUser, "-N", "-e", "SELECT numbering_version FROM mcm_import_state", $world) -Environment (Get-MySqlEnvironment -Context $Context) -AllowFailure
-    Write-Utf8Text -Path (Join-Path $runDir $nvLog) -Text $nvRes.Output
-    $nvStatus = "PASS"
-    if ($nvRes.ExitCode -ne 0 -or ($nvRes.Output -notmatch '(?m)^\s*1\s*$')) { $nvStatus = "FAIL" }
-    $nvDetail = "mcm_import_state.numbering_version: " + (Get-LastLine -Text $nvRes.Output)
-    # The rows package's content version (mcm_content_version, package 'rows': version, numbering_version) must be the one the module is built for
-    # (kContentVersion = 1 in McmTwTranslate.cpp) and the numbering the rows are written in.
-    if ($nvStatus -eq "PASS") {
-        $cvRes = Invoke-External -FilePath $Context.MysqlExe -ArgumentItems @("-h", $Context.DbHost, "-P", [string]$Context.DbPort, "-u", $Context.DbUser, "-N", "-e", "SELECT version, numbering_version FROM mcm_content_version WHERE package = 'rows'", $world) -Environment (Get-MySqlEnvironment -Context $Context) -AllowFailure
-        Write-Utf8Text -Path (Join-Path $runDir $nvLog) -Text ($nvRes.Output + "`n" + $cvRes.Output)
-        if ($cvRes.ExitCode -ne 0 -or ($cvRes.Output -notmatch '(?m)^\s*1\s+1\s*$')) { $nvStatus = "FAIL" }
-        $nvDetail = $nvDetail + "; mcm_content_version rows (version numbering_version, expected 1 1): " + (Get-LastLine -Text $cvRes.Output)
+    $nvSkip = Get-GateModuleSkip -Context $Context -Gate "numbering_state"
+    if ($null -ne $nvSkip) {
+        Add-GateResult -Context $Context -Name "numbering_state" -Status "SKIP" -Detail $nvSkip
+    } else {
+        $nvRes = Invoke-External -FilePath $Context.MysqlExe -ArgumentItems @("-h", $Context.DbHost, "-P", [string]$Context.DbPort, "-u", $Context.DbUser, "-N", "-e", "SELECT numbering_version FROM mcm_import_state", $world) -Environment (Get-MySqlEnvironment -Context $Context) -AllowFailure
+        Write-Utf8Text -Path (Join-Path $runDir $nvLog) -Text $nvRes.Output
+        $nvStatus = "PASS"
+        if ($nvRes.ExitCode -ne 0 -or ($nvRes.Output -notmatch '(?m)^\s*1\s*$')) { $nvStatus = "FAIL" }
+        $nvDetail = "mcm_import_state.numbering_version: " + (Get-LastLine -Text $nvRes.Output)
+        # The rows package's content version (mcm_content_version, package 'rows': version, numbering_version) must be the one the module is built for
+        # (kContentVersion = 1 in McmTwTranslate.cpp) and the numbering the rows are written in.
+        if ($nvStatus -eq "PASS") {
+            $cvRes = Invoke-External -FilePath $Context.MysqlExe -ArgumentItems @("-h", $Context.DbHost, "-P", [string]$Context.DbPort, "-u", $Context.DbUser, "-N", "-e", "SELECT version, numbering_version FROM mcm_content_version WHERE package = 'rows'", $world) -Environment (Get-MySqlEnvironment -Context $Context) -AllowFailure
+            Write-Utf8Text -Path (Join-Path $runDir $nvLog) -Text ($nvRes.Output + "`n" + $cvRes.Output)
+            if ($cvRes.ExitCode -ne 0 -or ($cvRes.Output -notmatch '(?m)^\s*1\s+1\s*$')) { $nvStatus = "FAIL" }
+            $nvDetail = $nvDetail + "; mcm_content_version rows (version numbering_version, expected 1 1): " + (Get-LastLine -Text $cvRes.Output)
+        }
+        Add-GateResult -Context $Context -Name "numbering_state" -Status $nvStatus -Detail $nvDetail -Log (Join-Path $runDir $nvLog)
     }
-    Add-GateResult -Context $Context -Name "numbering_state" -Status $nvStatus -Detail $nvDetail -Log (Join-Path $runDir $nvLog)
 
     if ($Context.GateConf) {
         # FAIL = the generated mangosd.conf lacks a gameplay key the cards run under (conf_lab_keys.py lists them).
