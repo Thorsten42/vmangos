@@ -455,6 +455,38 @@ class RuntimeImports(unittest.TestCase):
         self.assertTrue(any(n.startswith("libcrypto") for n in staged), staged)
         self.assertEqual(lines["unresolved"].strip(), "")
 
+    def test_api_set_names_are_system_dlls(self):
+        names = ("ext-ms-win32-subsystem-query-l1-1-0.dll", "ext-ms-onecore-appmodel-staterepository-cache-l1-1-0.dll",
+                 "api-ms-win-core-synch-l1-2-0.dll", "api-ms-onecoreuap-print-render-l1-1-0.dll")
+        out = run_ps("foreach ($n in ($env:T_NAMES -split ';')) { $n + '=' + (Test-SystemDllName -Name $n) }",
+                     T_NAMES=";".join(names))
+        for line in out.strip().splitlines():
+            self.assertTrue(line.endswith("=True"), line)
+
+    def test_closure_never_walks_into_system_dlls(self):
+        # PATH lists System32: a system DLL found there is neither staged nor scanned (its API-set imports are not files)
+        out = run_ps("$s=Join-Path $env:SystemRoot 'System32';"
+                     "$c=Resolve-ImportClosure -Roots @($env:T_DLL) -SearchDirs @($env:T_BIN,$s);"
+                     "'staged=' + ((@($c.Staged)|ForEach-Object{Split-Path -Leaf $_}) -join ';');"
+                     "'unresolved=' + (@($c.Unresolved) -join ';')", T_DLL=self.mariadb(), T_BIN=VCPKG_BIN)
+        lines = dict(l.split("=", 1) for l in out.strip().splitlines())
+        staged = [n.lower() for n in lines["staged"].split(";") if n]
+        self.assertIn("z.dll", staged)
+        for n in staged:
+            self.assertNotIn(n, ("user32.dll", "kernel32.dll", "kernelbase.dll", "advapi32.dll", "ws2_32.dll"))
+        self.assertEqual(lines["unresolved"].strip(), "")
+
+    def test_closure_from_a_system_executable_is_empty(self):
+        exe = os.path.join(os.environ.get("SystemRoot", "C:/Windows"), "System32", "notepad.exe")
+        if not os.path.isfile(exe):
+            self.skipTest("no notepad.exe")
+        out = run_ps("$s=Join-Path $env:SystemRoot 'System32';"
+                     "$c=Resolve-ImportClosure -Roots @($env:T_EXE) -SearchDirs @($s);"
+                     "'staged=' + (@($c.Staged).Count);'unresolved=' + (@($c.Unresolved) -join ';')", T_EXE=exe)
+        lines = dict(l.split("=", 1) for l in out.strip().splitlines())
+        self.assertEqual(lines["staged"], "0")
+        self.assertEqual(lines["unresolved"].strip(), "")
+
     def test_gate_fails_without_z_dll_and_legacy(self):
         dll = self.mariadb()
         tmp = tempfile.mkdtemp()

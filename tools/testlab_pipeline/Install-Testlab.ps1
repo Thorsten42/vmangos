@@ -1234,7 +1234,8 @@ function Test-SystemDllName {
     # A Windows system DLL: an API-set name or a file in System32.
     param([string]$Name)
     $n = $Name.ToLowerInvariant()
-    if ($n -like "api-ms-win-*" -or $n -like "ext-ms-win-*") { return $true }
+    # API-set names (api-ms-*, ext-ms-*) are virtual: the loader maps them, no file carries the name.
+    if ($n -like "api-ms-*" -or $n -like "ext-ms-*") { return $true }
     if ([string]::IsNullOrWhiteSpace($env:SystemRoot)) { return $false }
     return (Test-Path -LiteralPath (Join-Path (Join-Path $env:SystemRoot "System32") $Name) -PathType Leaf)
 }
@@ -1265,9 +1266,11 @@ function Resolve-ImportClosure {
             }
             if ($local) { continue }
             $found = $null
-            if (-not ($key -like "api-ms-win-*" -or $key -like "ext-ms-win-*")) {
+            if (-not ($key -like "api-ms-*" -or $key -like "ext-ms-*")) {
                 foreach ($dirPath in $SearchDirs) {
                     if ([string]::IsNullOrWhiteSpace($dirPath)) { continue }
+                    # a folder of the operating system (PATH lists System32) provides system DLLs: never staged, never scanned
+                    if (-not [string]::IsNullOrWhiteSpace($env:SystemRoot) -and $dirPath.StartsWith($env:SystemRoot, [System.StringComparison]::OrdinalIgnoreCase)) { continue }
                     $candidate = Join-Path $dirPath $name
                     if (Test-Path -LiteralPath $candidate -PathType Leaf) { $found = (Get-Item -LiteralPath $candidate).FullName; break }
                 }
@@ -1332,7 +1335,7 @@ function Test-RuntimeImportsResolve {
         try { $names = @(Get-PeImportNames -Path $file) } catch { [void]$problems.Add(("{0}: cannot read the import table: {1}" -f $leaf, $_.Exception.Message)); continue }
         foreach ($name in $names) {
             $key = $name.ToLowerInvariant()
-            if ($key -like "api-ms-win-*" -or $key -like "ext-ms-win-*") { continue }
+            if ($key -like "api-ms-*" -or $key -like "ext-ms-*") { continue }
             $local = $false
             foreach ($dirPath in $t[1]) {
                 if (Test-Path -LiteralPath (Join-Path $dirPath $name) -PathType Leaf) { $local = $true; break }
