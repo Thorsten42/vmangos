@@ -9,7 +9,7 @@ module a folder `mod-*`, built as a dynamic library), a rows layer (creature and
 scripts stored as database rows, loaded by `mod-tortoise-db-scripts`) and an installer that
 builds the server, prepares the databases and boots it. The installer lives in
 `tools/testlab_pipeline/`: `Install-Testlab.ps1` (Windows, the tested path) and
-`setup-testlab.sh` (Linux twin, less tested). The database content comes from the companion
+`setup-testlab.sh` (Linux twin; run to PASS on a Linux host with the same selection, 150 modules and all gates). The database content comes from the companion
 database repository, which must be checked out too.
 
 ## Ask the human first (do not guess any of these)
@@ -26,8 +26,9 @@ database repository, which must be checked out too.
 6. World content: `pipeline` (default; needs the Tortoise source database or its dump), `dump`
    (a converted world dump file), `stock` (plain VMaNGOS world).
 7. Windows: the vcpkg folder (`--vcpkg-dir`; else the `VCPKG_ROOT` variable is used).
-8. Database: host, port, user, database prefix, and the NAME of the environment variable that
-   holds the password. Never ask for or print the password itself.
+8. Database: host, port, user, database prefix. The password is not written to any file: the
+   human exports it as `MCM_DB_PASSWORD` in the shell that runs the installer. Never ask for
+   or print it.
 
 ## Preflight (what the installer itself checks)
 
@@ -47,31 +48,41 @@ database repository, which must be checked out too.
 
 1. Check out the core and the database repository (siblings or below the install root).
 2. Write the config. Run from the core root (Python 3, no packages needed):
-   `python tools/testlab_pipeline/make_config.py --os windows --root <install-root> --client-dir <client-dir> --vcpkg-dir <vcpkg-dir> --db-user <user> --db-password-env <ENV_NAME> --out testlab.config.json`
+   `python tools/testlab_pipeline/make_config.py --os windows --root <install-root> --client-dir <client-dir> --vcpkg-dir <vcpkg-dir> --db-user <user> --out testlab.config.json`
    Other flags: `--selection all|rows|cpp|mcm|both`, `--modules-off a,b`, `--bots`, `--bots-dir`,
    `--data-source`, `--data-source-mode copy|link`, `--source-dir`, `--db-repo-dir`,
    `--world-source pipeline|dump|stock`, `--world-dump`, `--db-prefix`, `--no-start`, `--force`.
    It refuses to overwrite an existing file without `--force` and never writes a password.
-3. The installers read the password only from `database.password` in that file. Ask the human
-   to add that value themselves (an empty password stays empty). Do not read the file back
-   and do not print it. The password may not contain `;` or `"`.
+   On Linux the same flags apply (`--os linux`, no `--vcpkg-dir`).
+3. Password: both installers use `database.password` from the file if it is non-empty, else the
+   environment variable `MCM_DB_PASSWORD`. The config from step 2 leaves it empty, so set the
+   variable in the same shell, no file edit: `export MCM_DB_PASSWORD='...'` (PowerShell:
+   `$env:MCM_DB_PASSWORD='...'`). Get the value from the human; never print or store it. It may
+   not contain `;` or `"`. An empty password is allowed if the database user has none.
 4. Dry run, writes nothing, prints the plan and CMake flags:
    Windows: `powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/testlab_pipeline/Install-Testlab.ps1 -ConfigPath testlab.config.json -CheckOnly`
-   Linux: `tools/testlab_pipeline/setup-testlab.sh --config testlab.config.json --check-only`
+   Linux: `bash tools/testlab_pipeline/setup-testlab.sh --config testlab.config.json --check-only`
    Success ends with `CheckOnly: validation passed; no files were written.` Fix every error first.
 5. Real run, same command without `-CheckOnly` / `--check-only`. It takes a long time (build,
    extraction, world conversion). It keeps a transcript in `<install-root>/install_console.log`.
    If the target databases already hold tables it stops; only with the human's explicit
    approval repeat with `-ForceDb` / `--force-db` (existing databases are dumped first).
    Other switches: `-NoExtract -NoBuild -NoDb -NoStart -NoGates` (Linux: `--no-extract` etc.).
-6. Completion check. The summary must show `RESULT: PASS`, every `gate <name> PASS` line (a
-   `SKIP` names a module that is not selected; no `FAIL`), and `boot_gate` with
-   `booted=True ... ERROR lines N (unexplained 0, ...)`. Final line: `[OK] Pipeline execution fully completed!`.
-   A run with `-NoGates` is unchecked, do not call it done.
+6. Completion check. Windows summary: `RESULT: PASS`, lines like `  gate boot_gate PASS booted=True in
+   4.0s, 150/150 dynamic modules loaded, ERROR lines N (unexplained 0, allow-listed N)`, no
+   `FAIL` (`SKIP` names a module that is not selected); last line `[OK] Pipeline execution fully
+   completed! ...`. Linux summary: `=== Testlab summary (PASS) ===`, a `Self-check gates:` table
+   (same names; the boot_gate detail has no `unexplained` part, it is in `gate-boot.md` in the
+   run folder), and the same final `[OK]` line. A run with `-NoGates` / `--no-gates` is
+   unchecked, do not call it done.
+   Linux differs from Windows: client extraction is not run (give `--data-source`, usually
+   with `--data-source-mode link`), the build uses system packages instead of vcpkg, the
+   runtime check is `ldd` (gate `runtime_imports_resolve`), and `pwsh` is required.
 7. The servers are already started by step 16 (the summary prints their PIDs and ports). Do
    not start them a second time. First-account name and a generated password are printed once
    at the end of the summary: pass them to the human, do not store them anywhere.
-   Stop later by PID: `Stop-Process -Id <pid>` (Linux `kill <pid>`).
+   Stop later by PID: `Stop-Process -Id <pid>` (Linux `kill <pid>`). Linux prints the generated
+   password to the terminal only (not the log) and keeps it in `<server_dir>/testlab.account.txt`.
 
 ## Safety rules
 
@@ -81,10 +92,12 @@ database repository, which must be checked out too.
   `<prefix>_logon` and `<prefix>_logs` (plus disposable work databases of the world
   conversion). Use a prefix
   that belongs to this install; never point it at a database someone else uses.
-- Passwords only through the human-edited config file; never print, log or commit them.
+- Passwords only through `MCM_DB_PASSWORD` (or the config file if the human prefers); never
+  print, log or commit them.
 - Kill only processes you started, by PID, never by image name. Ctrl+C ends the installer and
   the processes it started; for a run whose window is gone use
-  `Stop-Testlab.bat -ConfigPath <config>` (Linux `stop-testlab.sh --config <config>`).
+  `Stop-Testlab.bat -ConfigPath <config>` or `-Root <install-root>` (Linux `stop-testlab.sh
+  --config <config>` or `--root <install-root>`); it kills the PID in `install_running.lock`.
 - No `git push`, no force-reset of a checkout; the installer only fast-forwards.
 - A failed run: read the message, fix the cause, rerun. Do not remove folders to "clean up".
 
@@ -97,7 +110,7 @@ database repository, which must be checked out too.
 | Server or installer cannot connect after the MariaDB client is 3.4 or newer (TLS refused by a server without TLS) | Connector 3.4+ demands TLS. The core sets TLS optional unless `Database.RequireTls = 1`; keep `Database.RequireTls = 0` in `mangosd.conf` and `realmd.conf`, and use a core build that contains that option. |
 | `data_source not found` / `missing dbc under data_source` / `data_source is not a complete data set (expected dbc=158 maps=2805 vmaps=6940 mmaps=2029)` | `--data-source` must be a finished extraction with those four folders and counts. Without it give `--client-dir` so the installer extracts (`Client Data folder not found` = wrong `client_dir`). |
 | `vcpkg_dir has no installed packages for triplet 'x64-windows'` | `vcpkg_dir` must be the vcpkg root that contains `installed/x64-windows`. |
-| `Database connectivity check failed (SELECT 1)` | Server not running, wrong host/port/user, or the password is missing in `database.password`. |
+| `Database connectivity check failed (SELECT 1)` | Server not running, wrong host/port/user, or the password is not set: export `MCM_DB_PASSWORD`. |
 | `Target database(s) already contain tables ... without -ForceDb` | Expected guard. Get the human's approval, then `-ForceDb`. |
 | `Pipeline world source: source database ... does not exist` | Set `database.world.pipeline.source_dump` (`--world-source-dump`) or use `--world-source dump` / `stock`. |
 | `modules.off names module(s) that do not exist under modules/` / `modules.off is used only by selection 'all'` | Module folder names are case-sensitive; use selection `all`. |

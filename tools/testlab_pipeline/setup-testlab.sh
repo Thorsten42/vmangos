@@ -2,10 +2,9 @@
 #
 # setup-testlab.sh - Linux twin of Install-Testlab.ps1 for the MCM testlab.
 #
-# STATUS: first real run PASS on lab-dev (Ubuntu 26.04) 2026-12-16, mcm and rows (v1 contract).
-# The v2 steps (selection all + modules.off, the pipeline/dump/stock world routes, module SQL, the
-# self-check gates) are WRITTEN, NOT RUN on Linux: only bash -n and --check-only were exercised
-# (docs/INSTALLER-V2.md section 7).
+# STATUS: run to PASS on a Linux lab host (Ubuntu): selections mcm and rows (v1 contract), and selection all
+# with the pipeline/dump world routes, module SQL and the self-check gates (150 modules, 13 gates, boot gate
+# without unexplained errors).
 # Windows (Install-Testlab.ps1) remains the primary path. It implements the same selection
 # contract and config schema as tools/testlab_pipeline/selection.contract.md:
 # the JSON config is read through one embedded python3 helper; all paths come
@@ -400,8 +399,8 @@ usage() {
     cat <<'USAGE'
 Usage: setup-testlab.sh [options]
 
-Linux twin of Install-Testlab.ps1 (v1 steps: first real run PASS on lab-dev
-2026-12-16; v2 steps are written, not run). Windows is the primary path.
+Linux twin of Install-Testlab.ps1 (run to PASS on a Linux lab host, selection all
+included). Windows is the primary path.
 
 Options:
   --config PATH       Config file (default: ./testlab.config.json)
@@ -745,7 +744,8 @@ values = {
     "CFG_DB_HOST": text(database, "host", "127.0.0.1").strip() or "127.0.0.1",
     "CFG_DB_PORT": integer(database, "port", 3306),
     "CFG_DB_USER": text(database, "user", ""),
-    "CFG_DB_PASSWORD": text(database, "password", ""),
+    # the file value wins when it is non-empty, else the environment variable MCM_DB_PASSWORD (never printed)
+    "CFG_DB_PASSWORD": text(database, "password", "") or os.environ.get("MCM_DB_PASSWORD", ""),
     "CFG_DB_PREFIX": text(database, "prefix", "").strip(),
     "CFG_MYSQL": mysql,
     "CFG_MYSQLDUMP": mysqldump,

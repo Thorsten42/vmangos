@@ -3,12 +3,12 @@
 
 Non-interactive, Python 3 standard library only. The file is built from
 testlab.config.example.json (same keys, nesting and types), so what is written is exactly
-what the installers read. The database password is NEVER written: both installers read it
-only from `database.password` in the file, so a human adds that line (see --db-password-env).
+what the installers read. The database password is NEVER written (`database.password` stays
+empty): both installers then read it from the environment variable MCM_DB_PASSWORD.
 
 Example:
   python3 make_config.py --os windows --root D:/testlab --client-dir "D:/Client" \
-      --vcpkg-dir D:/vcpkg --db-user root --db-password-env MCM_DB_PASSWORD
+      --vcpkg-dir D:/vcpkg --db-user root
 """
 import argparse
 import copy
@@ -77,11 +77,6 @@ def build(args):
     for flag, val in (("world", args.port_world), ("realm", args.port_realm), ("soap", args.port_soap)):
         if not 1 <= val <= 65535:
             raise ConfigError("port " + flag + " must be 1-65535")
-    if args.db_password_env:
-        if not re.match(r"^[A-Za-z_][A-Za-z0-9_]*$", args.db_password_env):
-            raise ConfigError("--db-password-env takes an environment variable NAME, not a password")
-        if not os.environ.get(args.db_password_env):
-            raise ConfigError("environment variable " + args.db_password_env + " is not set (or empty)")
 
     cfg = load_example()
     root = norm(args.root)
@@ -106,7 +101,7 @@ def build(args):
     db["host"] = args.db_host
     db["port"] = args.db_port
     db["user"] = args.db_user
-    db["password"] = ""  # never written
+    db["password"] = ""  # never written; the installers fall back to MCM_DB_PASSWORD
     db["prefix"] = args.db_prefix
     db["mysql"] = norm(args.mysql)  # "" = found on PATH
     db["mysqldump"] = norm(args.mysqldump)
@@ -131,7 +126,7 @@ def build(args):
 
 
 def parser():
-    p = argparse.ArgumentParser(description="Write a testlab.config.json (never a password).")
+    p = argparse.ArgumentParser(description="Write a testlab.config.json (never a password; the installers read MCM_DB_PASSWORD).")
     p.add_argument("--os", choices=("windows", "linux"), required=True)
     p.add_argument("--selection", default="all", help="all|rows|cpp|mcm|both (default all)")
     p.add_argument("--modules-off", default="", help="comma list of module folder names, selection all only")
@@ -155,8 +150,6 @@ def parser():
     p.add_argument("--db-host", default="127.0.0.1")
     p.add_argument("--db-port", type=int, default=3306)
     p.add_argument("--db-user", default="root")
-    p.add_argument("--db-password-env", default="", help="NAME of an environment variable that holds the DB password; "
-                   "checked to be set, but the password is not written")
     p.add_argument("--db-prefix", default="vmtest", help="prefix of the four databases the installer may drop")
     p.add_argument("--mysql", default="", help="mysql client path (default: PATH)")
     p.add_argument("--mysqldump", default="", help="mysqldump path (default: PATH)")
@@ -187,9 +180,7 @@ def main(argv=None):
     with open(args.out, "w", encoding="utf-8", newline="\n") as fh:
         fh.write(text)
     print("wrote " + os.path.abspath(args.out))
-    if args.db_password_env:
-        print("note: database.password is not written. The installers read it only from the file: "
-              "the person who owns the database adds it (the variable " + args.db_password_env + " is not read by them).")
+    print("note: database.password is left empty; set the environment variable MCM_DB_PASSWORD before running the installer.")
     return 0
 
 

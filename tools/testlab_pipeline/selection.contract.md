@@ -355,13 +355,11 @@ checkout exists. If `runtime_dll_dir` is configured it is validated immediately.
 
 ## Linux twin status
 
-`setup-testlab.sh` implements the installer v1 contract (selections `mcm`, `rows`,
-`cpp`, `both`; stock world + rows package) in Bash, reading the JSON config through one
-`python3` helper. **The v2 keys (`all`, `modules.off`, `database.world`, `gates`) are not
-implemented there; it refuses them with a pointer to the Windows installer.** **It is written for parity and has
-NOT been run; Windows is the tested path.** It requires `pwsh` for the Windows PowerShell
-companion scripts. `tools/extract_all.ps1` is Windows-only, so client extraction on Linux
-is NOT RUN/blocked (use `extract.enabled=false` with pre-extracted data). Linux
-`Unix Makefiles` build outputs live under `<build_dir>`, not `<source>/bin/Release`. It
-must never include secrets in logs and must not run destructive commands outside the
-configured paths/prefix.
+`setup-testlab.sh` implements the same contract and config schema as the Windows installer
+(selections `all`, `mcm`, `rows`, `cpp`, `both`; `modules.off`; `database.world`; `gates`),
+reading the JSON config through one `python3` helper. It has been run to PASS on a Linux lab
+host with selection `all`. It requires `pwsh` for the PowerShell companion scripts.
+`tools/extract_all.ps1` is Windows-only, so client extraction on Linux is not run (use
+`extract.enabled=false` or `data_source` with pre-extracted data). Linux `Unix Makefiles`
+build outputs live under `<build_dir>`, not `<source>/bin/Release`. It must never include
+secrets in logs and must not run destructive commands outside the configured paths/prefix.

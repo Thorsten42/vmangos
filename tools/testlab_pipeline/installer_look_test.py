@@ -91,6 +91,17 @@ class InstallerLook(unittest.TestCase):
         self.assertIn("> /dev/tty", sh)
         self.assertNotRegex(sh, r"printf 'Generated password: %s\\n' \"\$GENERATED_PASSWORD\"\n")
 
+    def test_db_password_env_fallback_and_never_printed(self):
+        ps1, sh = read("Install-Testlab.ps1"), read("setup-testlab.sh")
+        self.assertRegex(ps1, r'IsNullOrEmpty\(\$dbPassword\)\) \{ \$dbPassword = .*GetEnvironmentVariable\("MCM_DB_PASSWORD"\)')
+        self.assertIn('text(database, "password", "") or os.environ.get("MCM_DB_PASSWORD", "")', sh)
+        for line in ps1.splitlines():
+            if re.search(r"Write-(Host|Ok|Sub|Warn\w*)|Write-Output", line):
+                self.assertNotRegex(line, r"\$dbPassword|\.DbPassword", line)
+        for line in sh.splitlines():
+            if re.match(r"\s*(printf|echo|note|sub|ok|warn|die)\b", line):
+                self.assertNotRegex(line, r"CFG_DB_PASSWORD", line)
+
     def test_run_bat_is_crlf_and_attributes_pin_it(self):
         with open(os.path.join(HERE, "Run-Testlab.bat"), "rb") as fh:
             data = fh.read()

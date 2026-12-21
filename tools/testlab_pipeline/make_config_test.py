@@ -69,7 +69,7 @@ class MakeConfigTest(unittest.TestCase):
 
     def test_windows_all(self):
         r = self.run_tool("--os", "windows", "--vcpkg-dir", "D:/vcpkg", *BASE,
-                          "--db-password-env", "MC_TEST_PW", env={"MC_TEST_PW": SECRET})
+                          env={"MCM_DB_PASSWORD": SECRET})
         self.assertEqual(0, r.returncode, r.stderr)
         self.assertNotIn(SECRET, r.stdout + r.stderr)
         cfg = self.load()
@@ -118,7 +118,7 @@ class MakeConfigTest(unittest.TestCase):
     def test_bad_input(self):
         for extra in (["--selection", "everything"], ["--bots", "maybe"], ["--selection", "rows", "--modules-off", "a"],
                       ["--bots", "static"], ["--db-prefix", "bad prefix!"], ["--world-source", "dump"],
-                      ["--db-password-env", "MC_UNSET_VAR_X"], ["--db-password-env", "pa ss"]):
+                      ["--db-password-env", "X"]):
             r = self.run_tool("--os", "linux", *BASE, *extra)
             self.assertEqual(2, r.returncode, extra)
             self.assertFalse(os.path.exists(self.out), extra)

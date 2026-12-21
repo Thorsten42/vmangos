@@ -1983,6 +1983,8 @@ function Invoke-Preflight {
     $dbUser = [string](Get-JsonValue $dbCfg "user" "")
     if ([string]::IsNullOrWhiteSpace($dbUser)) { throw "database.user is required." }
     $dbPassword = [string](Get-JsonValue $dbCfg "password" "")
+    # the file value wins when it is non-empty, else the environment variable MCM_DB_PASSWORD (never printed)
+    if ([string]::IsNullOrEmpty($dbPassword)) { $dbPassword = [string][Environment]::GetEnvironmentVariable("MCM_DB_PASSWORD") }
     # written into the "host;port;user;password;db" value of the server confs, which has no escaping
     if ($dbPassword.Contains(";") -or $dbPassword.Contains('"')) { throw "database.password must not contain ; or a double quote (the server conf cannot hold them)." }
     $dbPrefix = [string](Get-JsonValue $dbCfg "prefix" "")
