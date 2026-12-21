@@ -2232,7 +2232,7 @@ static bool Eval_THREAT_LIST_COUNT(ConditionEntry const& c, WorldObject const* t
     {
     default:
         {
-            // trt TE-M4 / MCM-1053: the same list size the Twins' C++ reads (boss_twinemperors.cpp, GetPlayerInP2PRange)
+            // the same list size the Twins' C++ reads (boss_twinemperors.cpp, GetPlayerInP2PRange)
             uint32 const count = uint32(source->ToUnit()->GetThreatManager().getThreatList().size());
             return m_value2 ? count > uint32(m_value1) : count <= uint32(m_value1);
         }
@@ -2249,7 +2249,7 @@ static bool Valid_THREAT_LIST_COUNT(ConditionEntry const& c)
     {
     default:
         {
-            // trt TE-M4 / MCM-1053: value1 the entry count, value2 the comparison, value3-4 unused
+            // value1 the entry count, value2 the comparison, value3-4 unused
             if (m_value1 < 0 || m_value1 > 1000)
             {
                 sLog.Out(LOG_DBERROR, LOG_LVL_MINIMAL, "CONDITION_THREAT_LIST_COUNT (entry %u, type %u) has invalid entry count %u in value1 (must be 0..1000), skipped", m_entry, m_condition, m_value1);

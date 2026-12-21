@@ -1,5 +1,4 @@
-// The easter eggs' scripts, registered from the module: the core has no copy of them (AM2,
-// B297). The legacy Script + RegisterSelf registers each under the script_name the world
+// The easter eggs' scripts, registered from the module: the core has no copy of them. The legacy Script + RegisterSelf registers each under the script_name the world
 // database gives it.
 #include "scriptPCH.h"
 #include "Config/Config.h"

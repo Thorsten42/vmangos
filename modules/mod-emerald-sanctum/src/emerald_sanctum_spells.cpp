@@ -1,6 +1,6 @@
 // Emerald Sanctum's auras' dispel counterpart: Solnius's five auras (map 807) leave their
-// counterpart when dispelled. Upstream put it in hateforge_quarry_trash.cpp and AM1 kept it in the
-// core under that name (trt A6); AM2 moved it into mod-emerald-sanctum, the map it checks.
+// counterpart when dispelled. Upstream put it in hateforge_quarry_trash.cpp and the first move kept it in the
+// core under that name; the second move moved it into mod-emerald-sanctum, the map it checks.
 #include "scriptPCH.h"
 
 namespace mod_emerald_sanctum

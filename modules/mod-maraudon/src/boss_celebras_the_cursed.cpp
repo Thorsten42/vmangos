@@ -111,7 +111,7 @@ void AddSC_boss_celebras_the_cursed()
     newscript->GetAI = &GetAI_celebras_the_cursed;
     newscript->RegisterSelf();
     // Celebras the Redeemed's escort and the book are celebras_spirit.cpp's: they stay in the
-    // core while the boss is a module's (trt A7, AM1).
+    // core while the boss is a module's.
 }
 
 } // namespace mod_maraudon

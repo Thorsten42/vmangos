@@ -1,7 +1,7 @@
 // Karazhan Crypt's two trigger objects and its gate, taken out of instance_karazhan_crypt.cpp: a type 5
 // object has no rule of its own (no timer, no player near), and the gate refuses an open its lock
-// allows before any row could run. A31 and AM1 kept them in the core; AM2 moved them here, beside
-// the rest of mod-karazhan-crypt (trt A31, AM1, AM2).
+// allows before any row could run. the first move kept them in the core; the second move moved them here, beside
+// the rest of mod-karazhan-crypt.
 #include "scriptPCH.h"
 
 namespace mod_karazhan_crypt

@@ -1,4 +1,4 @@
-// Gnomeregan follows upstream vmangos (MCM-1473): the rework rows (overlay 98_gnomeregan_upstream.sql) and the core's
+// Gnomeregan follows upstream vmangos: the rework rows (overlay 98_gnomeregan_upstream.sql) and the core's
 // instance script do everything the module's C++ used to do. What stays is the one bit upstream has no code or rows for:
 // the Matrix Punchographs' gossip (quest 2930, Data Rescue), registered as matrix_punchograph.
 #include "scriptPCH.h"

@@ -1,9 +1,9 @@
 # mod-scholomance (local only, not for the core)
 
-Scholomance's C++ lives here and nowhere else (EPIC10's AM1, `handoff/manager-091`):
+Scholomance's C++ lives here and nowhere else:
 its files are gone from the core, with their lines in `src/scripts/CMakeLists.txt` and
 `ScriptLoader.cpp`; the module registers their scripts under the names the world database gives.
-After AM2 map 289 has no C++ outside this module, and the module registers 19 script names (Gandling, the six room
+After the second move map 289 has no C++ outside this module, and the module registers 19 script names (Gandling, the six room
 bosses, Jandice and her illusion, Ras, the three corpse and projection NPCs, the brazier, Blackwood, the Viewing Room
 door, Vectus, the Scholomance Students and the instance). `boss_kormok.cpp` is never registered: ScriptLoader had only
 a commented call, no row names it, and Kormok runs on EventAI.
@@ -22,9 +22,9 @@ Taken from the core:
 - `src/scripts/dungeons/scholomance/boss_jandice_barov.cpp`
 - `src/scripts/dungeons/scholomance/scholomance_herald_blackwood_door.cpp`
 
-AM2 (built on `trt/am2-gnomeregan` `8691878d`, which sits on `trt/am2-molten-core` `13070480` and 1181dev `d85f4df8`)
+The second move
 took the last four files of the folder, by `git mv`, inside `namespace mod_scholomance` (the header too, inside its
-include guard); the AM1 lines above stay as history:
+include guard); the first move lines above stay as history:
 
 - `src/scripts/dungeons/scholomance/instance_scholomance.cpp` (the instance, map 289)
 - `src/scripts/dungeons/scholomance/boss_vectus.cpp` (Vectus and the Viewing Room students)
@@ -48,6 +48,6 @@ With the module unloaded map 289 gets a `GenericInstanceData` (64 slots, no hook
 - Vectus's fight and the Dawn's Gambit transformation of the students (quest 4771 still completes, by its spell).
 
 The save layout loads both ways. The full list, covered and not covered, is `docs/am2-scholomance-module-move-spec.md`
-("What module off means for the map") and `docs/am2-scholomance-module-off-findings.md` in the trt repo.
+("What module off means for the map").
 
-Made by trt's `scripts/am1_modules.py` (AM1); the AM2 move was by hand, from `docs/am2-scholomance-module-move-spec.md`.
+Split out of the core by script; the remaining files were moved by hand.

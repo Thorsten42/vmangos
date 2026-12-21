@@ -1,5 +1,5 @@
 // The easter eggs' loot and its refund, taken out of random_scripts_3.cpp and moved into mod-easter-egg-loot
-// (trt AM2, B297). The MCM core has no loot ledger of its own, so the module keeps it: the per-character table
+//. The MCM core has no loot ledger of its own, so the module keeps it: the per-character table
 // (playerEggLoot, currentEggId) is loaded from character_egg_loot when the module registers its scripts.
 #include "scriptPCH.h"
 #include "Bag.h"

@@ -1,7 +1,7 @@
 #requires -Version 5.1
 <#
 .SYNOPSIS
-MCM-1327 testlab installer for Windows (PowerShell 5.1 compatible).
+Testlab installer for Windows (PowerShell 5.1 compatible).
 
 .DESCRIPTION
 Reads one JSON config file (see testlab_pipeline/selection.contract.md and

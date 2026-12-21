@@ -1,6 +1,6 @@
 # mod-dire-maul (local only, not for the core)
 
-Dire Maul's C++ lives here and nowhere else (EPIC10's AM1, `handoff/manager-091`):
+Dire Maul's C++ lives here and nowhere else:
 its files are gone from the core, with their lines in `src/scripts/CMakeLists.txt` and
 `ScriptLoader.cpp`; the module registers their scripts under the names the world database gives.
 
@@ -15,7 +15,7 @@ Taken from the core:
 - `src/scripts/dungeons/dire_maul/dire_maul.h`
 - `src/scripts/dungeons/dire_maul/dreadsteed_ritual.cpp`
 - `src/scripts/dungeons/dire_maul/instance_dire_maul.cpp`
-- `src/scripts/miscellaneous/npc_j_eevee.cpp` and `src/scripts/events/event_dreadsteed.h` (now `npc_j_eevee.h`) -- J'eevee (AM2, B296): her Dire Maul dreadsteed AI and her Scholomance Imp Delivery AI, one script name `npc_j_eevee`; with the module off she has no script on either map
+- `src/scripts/miscellaneous/npc_j_eevee.cpp` and `src/scripts/events/event_dreadsteed.h` (now `npc_j_eevee.h`) -- J'eevee: her Dire Maul dreadsteed AI and her Scholomance Imp Delivery AI, one script name `npc_j_eevee`; with the module off she has no script on either map
 
 ## The switch
 
@@ -23,4 +23,4 @@ Taken from the core:
 - **unloaded** (`module unload mod-dire-maul` on a running server, or `mod-dire-maul.Enable = 0` for the next
   start): the names find no script, and the core gives the creatures their `ai_name`.
 
-Made by trt's `scripts/am1_modules.py`.
+Split out of the core by script.

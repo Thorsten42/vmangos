@@ -13,9 +13,9 @@ REM  your decision to make, not this file's to make for you. If your policy
 REM  does not allow local scripts, the check below says so and tells you what
 REM  to run.
 REM
-REM      Run-Testlab.bat -ConfigPath C:\WOW\testlab\testlab.config.json
-REM      Run-Testlab.bat -ConfigPath C:\WOW\testlab\testlab.config.json -CheckOnly
-REM      Run-Testlab.bat -ConfigPath C:\WOW\testlab\testlab.config.json -NoBuild -NoStart
+REM      Run-Testlab.bat -ConfigPath <testlab dir>\testlab.config.json
+REM      Run-Testlab.bat -ConfigPath <testlab dir>\testlab.config.json -CheckOnly
+REM      Run-Testlab.bat -ConfigPath <testlab dir>\testlab.config.json -NoBuild -NoStart
 REM ===========================================================================
 
 setlocal

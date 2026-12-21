@@ -1,5 +1,5 @@
 // The Pile of Dirt, taken out of zulgurub_trash.cpp: its Will of Hakkar picks among every player near
-// its user. It stays in the core; the rest of the trash is mod-zulgurub's and its rows' (trt A25, AM1).
+// its user. It stays in the core; the rest of the trash is mod-zulgurub's and its rows'.
 #include "scriptPCH.h"
 #include "zulgurub.h"
 

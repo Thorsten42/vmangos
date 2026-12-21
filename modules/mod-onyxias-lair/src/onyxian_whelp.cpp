@@ -3,7 +3,7 @@
  * Please see the included DOCS/LICENSE.TXT for more information */
 
 // The Onyxian Whelp, taken out of boss_onyxia.cpp: it goes to mod-onyxias-lair and its rows with
-// the instance, while Onyxia stays in the core (trt A33, AM1).
+// the instance, while Onyxia stays in the core.
 #include "scriptPCH.h"
 
 namespace mod_onyxias_lair

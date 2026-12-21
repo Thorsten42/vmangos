@@ -1,5 +1,4 @@
-// The War Effort's NPC scripts, registered from the module: the core has no copy of them (AM2,
-// B298). The event's state, its commands and its world states stay in the core
+// The War Effort's NPC scripts, registered from the module: the core has no copy of them. The event's state, its commands and its world states stay in the core
 // (src/scripts/events/war_effort_state.*). The legacy Script + RegisterSelf registers each under
 // the script_name the world database gives it.
 #include "scriptPCH.h"

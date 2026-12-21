@@ -2,7 +2,7 @@
 """vmangos_data_check.py - compare a p5 data extraction against the old Turtle reference set.
 
 Checks DBC, maps, vmaps and mmaps in a NEW extraction folder against the old
-reference (`C:/WOW/data - pro 1.18.2_7272` by default) and prints a gate report.
+reference (`--old`) and prints a gate report.
 The old maps' names must be present in the new set; DBC must be byte-identical;
 vmaps/mmap differences are reported (VMAP_6.0 -> VMAP_7.0 is a format change).
 """
@@ -61,8 +61,8 @@ def compare(label, old, new, exact, out):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--new", default=r"C:\WOW\mcm\p5-extract-20261215")
-    ap.add_argument("--old", default=r"C:\WOW\data - pro 1.18.2_7272")
+    ap.add_argument("--new", required=True, help="the fresh extraction output")
+    ap.add_argument("--old", required=True, help="the reference data folder")
     ap.add_argument("--out", help="write the report to this file as well")
     a = ap.parse_args()
     lines = []

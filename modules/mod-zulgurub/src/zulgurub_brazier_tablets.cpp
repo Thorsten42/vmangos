@@ -1,5 +1,5 @@
 // The brazier's lightning trigger and the tablets of madness, taken out of instance_zulgurub.cpp: they go to
-// mod-zulgurub and their rows, while the instance stays in the core (trt A25 second pass, AM1).
+// mod-zulgurub and their rows, while the instance stays in the core.
 #include "scriptPCH.h"
 #include "zulgurub.h"
 #include <cstdlib>

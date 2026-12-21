@@ -13,7 +13,7 @@ reported with the normalized diff line count and the newest reference commit tou
 Kinds: diff (content differs), local-only (we have a file the reference lacks), ref-only (the
 reference has a source file we lack), no-reference (the module has no reference counterpart).
 
-Defaults: --reference C:/WOW/source/tortoise-wow_AIBot/tortoise-wow, --ref fork/1181dev,
+Defaults: --reference $MCM_REFERENCE_REPO (the Tortoise core checkout), --ref fork/1181dev,
 --allow tools/mcm/module_drift_allow.tsv (tab separated: module, file, reason; file may be
 "*" for the whole module; "#" starts a comment line). The allow-list is for intentional
 divergence only: local-only files, our SpellHit signature, our own fixes not in the reference,
@@ -27,7 +27,7 @@ import argparse, difflib, json, os, re, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
-DEF_REF_REPO = 'C:/WOW/source/tortoise-wow_AIBot/tortoise-wow'
+DEF_REF_REPO = os.environ.get('MCM_REFERENCE_REPO', '')
 SRC_EXT = ('.cpp', '.h')
 
 

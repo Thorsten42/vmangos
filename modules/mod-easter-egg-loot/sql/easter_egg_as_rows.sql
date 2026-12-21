@@ -1,8 +1,8 @@
--- The Holiday Cache (92010) and Gizbert Eggwell (60150): its C++ as rows -- EPIC10 tier 2.
--- Written by the trt repo's scripts/tier2/a48_easter_egg.py from d6_world; easter_egg_restore.sql puts
+-- The Holiday Cache (92010) and Gizbert Eggwell (60150): its C++ as rows.
+-- Written from the d6 world; easter_egg_restore.sql puts
 -- back what this replaces. R8: a person applies it, into the world database.
 --
--- The C++ keeps its script names: mod-easter-egg-loot is the switch (AM1, handoff/manager-091).
+-- The C++ keeps its script names: mod-easter-egg-loot is the switch.
 -- Loaded, the C++ runs as before -- a script found by name comes first. Unloaded
 -- (`module unload mod-easter-egg-loot`, which gives every creature standing a new AI at once),
 -- the names find no script and the creatures run these rows (their ai_name).
@@ -21,7 +21,7 @@ DELETE FROM `item_scripts` WHERE `id` IN (92010);
 INSERT INTO `item_scripts`
 (`id`, `delay`, `priority`, `command`, `datalong`, `datalong2`, `datalong3`, `datalong4`, `target_param1`, `target_param2`, `target_type`, `data_flags`, `dataint`, `dataint2`, `dataint3`, `dataint4`, `x`, `y`, `z`, `o`, `condition_id`, `comments`)
 VALUES
-(92010, 0, 0, 17, 9201000, 1, 7, 92010, 0, 0, 0, 0, 6471, 0, 0, 0, 0, 0, 0, 0, 0, 'Holiday Cache - one item rolled from reference loot 9201000, stored with AddItem, the ledger written, the used egg consumed; "Try again!" and the egg kept when it cannot be stored (trt B297)');
+(92010, 0, 0, 17, 9201000, 1, 7, 92010, 0, 0, 0, 0, 6471, 0, 0, 0, 0, 0, 0, 0, 0, 'Holiday Cache - one item rolled from reference loot 9201000, stored with AddItem, the ledger written, the used egg consumed; "Try again!" and the egg kept when it cannot be stored');
 
 DELETE FROM `gossip_menu` WHERE `entry` = 6015000 AND `text_id` = 64000;
 INSERT INTO `gossip_menu`

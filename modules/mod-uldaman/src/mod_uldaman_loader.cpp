@@ -1,6 +1,6 @@
-// Uldaman's scripts, registered from the module: the core has no copy of them (AM1, handoff/manager-091;
-// AM2 moved the instance, Archaedas, the Keystone and the altars' events in, so the module holds the whole of
-// map 70's C++). The legacy Script + RegisterSelf registers each under the script_name the world database gives.
+// Uldaman's scripts, registered from the module: the core has no copy of them.
+// A later step moved the instance, Archaedas, the Keystone and the altars' events in, so the module holds the whole of
+// map 70's C++. The legacy Script + RegisterSelf registers each under the script_name the world database gives.
 #include "scriptPCH.h"
 #include "Config/Config.h"
 

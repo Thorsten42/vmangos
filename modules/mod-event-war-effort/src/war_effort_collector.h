@@ -1,5 +1,5 @@
 // The War Effort collector's gossip texts and supply-pile tables: the NPC script's own data,
-// moved out of the core header (AM2, B298). The event's state stays in the core
+// moved out of the core header. The event's state stays in the core
 // (src/scripts/events/war_effort_state.h).
 
 #pragma once

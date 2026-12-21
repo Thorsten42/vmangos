@@ -89,13 +89,13 @@ module DLLs under `<source>/bin/modules/Release/`.
 
 ```json
 {
-  "testlab_root": "C:/WOW/testlab",
-  "source": { "dir": "C:/WOW/testlab/core", "repo_url": "", "ref": "main" },
-  "db_repo": { "dir": "C:/WOW/testlab/db", "repo_url": "", "ref": "main" },
+  "testlab_root": "C:/testlab",
+  "source": { "dir": "C:/testlab/core", "repo_url": "", "ref": "main" },
+  "db_repo": { "dir": "C:/testlab/db", "repo_url": "", "ref": "main" },
   "client_dir": "C:/path/to/client",
-  "data_dir": "C:/WOW/testlab/server/data",
-  "build_dir": "C:/WOW/testlab/build",
-  "server_dir": "C:/WOW/testlab/server",
+  "data_dir": "C:/testlab/server/data",
+  "build_dir": "C:/testlab/build",
+  "server_dir": "C:/testlab/server",
   "selection": "all",
   "modules": { "off": [] },
   "bots": "off",
@@ -121,7 +121,7 @@ module DLLs under `<source>/bin/modules/Release/`.
     "generic_spell_ai": true, "live_overlay": true,
     "boot_max_errors": 0, "boot_wait": 300, "carry_source_db": ""
   },
-  "backup": { "enabled": true, "dir": "C:/WOW/testlab/backups" },
+  "backup": { "enabled": true, "dir": "C:/testlab/backups" },
   "ports": { "world": 8085, "realm": 3724, "soap": 7878 },
   "realm_name": "vmtest",
   "first_account": { "username": "ADMIN", "password": "", "gmlevel": 6 },

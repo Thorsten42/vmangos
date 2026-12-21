@@ -279,7 +279,7 @@ public:
         if (type == EVENT_END_DOOR && data == DONE)
         {
             OUT_SAVE_INST_DATA;
-            // The generic store's layout, a token per slot (trt A37): the end door is slot 3, the rest
+            // The generic store's layout, a token per slot: the end door is slot 3, the rest
             // are not kept -- so the rows (mod-zulfarrak unloaded) read the same save.
             std::ostringstream saveStream;
             saveStream << "0 0 0 " << EndDoorEncounter;
@@ -454,7 +454,7 @@ public:
         }
 
         OUT_LOAD_INST_DATA(chrIn);
-        // The generic layout (slot 3, the 4th token); a save from before it, the door alone (trt A37).
+        // The generic layout (slot 3, the 4th token); a save from before it, the door alone.
         std::istringstream loadStream(chrIn);
         std::vector<uint32> tokens;
         uint32 token;

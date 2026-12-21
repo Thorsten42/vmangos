@@ -1,5 +1,5 @@
 // The Gurubashi Bat Rider, taken out of boss_jeklik.cpp: it goes to mod-zulgurub and its rows, while
-// Jeklik and her bomb-dropping bats stay in the core (trt A25, AM1).
+// Jeklik and her bomb-dropping bats stay in the core.
 #include "scriptPCH.h"
 #include "zulgurub.h"
 

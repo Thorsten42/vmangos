@@ -1,5 +1,5 @@
 // Ohgan, taken out of boss_mandokir.cpp: it goes to mod-zulgurub and its rows, while Mandokir stays in the
-// core -- Ohgan's kills reach his KilledUnit, by its rows a script event (trt A25 third pass, AM1).
+// core -- Ohgan's kills reach his KilledUnit, by its rows a script event.
 #include "scriptPCH.h"
 #include "zulgurub.h"
 

@@ -1,6 +1,6 @@
 # mod-event-war-effort (local only, not for the core)
 
-The War Effort's NPC scripts live here and nowhere else (EPIC10's AM2, B298): their file is gone
+The War Effort's NPC scripts live here and nowhere else: their file is gone
 from the core, with its lines in `src/scripts/CMakeLists.txt` and `ScriptLoader.cpp`; the module
 registers the eight script names the world database gives (`npc_AQwar_collector`,
 `npc_resonating_Crystal`, `npc_ironforge_infantry`, `npc_orgrimmar_infantry`,

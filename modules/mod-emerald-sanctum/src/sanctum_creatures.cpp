@@ -1,6 +1,6 @@
 // The Emerald Sanctum's trash and Erennius, taken out of instance_emerald_sanctum.cpp: they go to
 // mod-emerald-sanctum and their rows, while the instance stays in the core with Solnius, who reads
-// its list of the trash (trt A5, AM1).
+// its list of the trash.
 #include "scriptPCH.h"
 #include "emerald_sanctum.h"
 

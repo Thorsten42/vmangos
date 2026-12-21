@@ -1,6 +1,6 @@
 # mod-miscellaneous (local only, not for the core)
 
-Miscellaneous's C++ lives here and nowhere else (EPIC10's AM1, `handoff/manager-088`):
+Miscellaneous's C++ lives here and nowhere else:
 its files are gone from the core, with their lines in `src/scripts/CMakeLists.txt` and
 `ScriptLoader.cpp`; the module registers their scripts under the names the world database gives.
 
@@ -43,4 +43,4 @@ as they are for such a character. Without mod-player-state loaded the choice is 
 - **unloaded** (`module unload mod-miscellaneous` on a running server, or `mod-miscellaneous.Enable = 0` for the next
   start): the names find no script, and the core gives the creatures their `ai_name`.
 
-Made by trt's `scripts/am1_modules.py`.
+Split out of the core by script.

@@ -3,8 +3,8 @@
  * Please see the included DOCS/LICENSE.TXT for more information */
 
 // Willix the Importer's escort and the Snufflenose gopher, taken out of razorfen_kraul.cpp: an
-// escort quest and a quest pet driven by a spell's dummy effect. AM1 kept them in the core (trt A8);
-// AM2 moved them into mod-razorfen-kraul with the rest of map 47.
+// escort quest and a quest pet driven by a spell's dummy effect. The first move kept them in the core;
+// The second move moved them into mod-razorfen-kraul with the rest of map 47.
 #include "scriptPCH.h"
 #include <cmath>
 

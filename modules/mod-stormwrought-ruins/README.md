@@ -1,6 +1,6 @@
 # mod-stormwrought-ruins (local only, not for the core)
 
-Stormwrought Ruins's C++ lives here and nowhere else (EPIC10's AM1, `handoff/manager-091`):
+Stormwrought Ruins's C++ lives here and nowhere else:
 its files are gone from the core, with their lines in `src/scripts/CMakeLists.txt` and
 `ScriptLoader.cpp`; the module registers their scripts under the names the world database gives.
 
@@ -20,7 +20,7 @@ Taken from the core:
 - `src/scripts/dungeons/stormwrought_ruins/instance_stormwrought_ruins.cpp`
 - `src/scripts/dungeons/stormwrought_ruins/stormwrought_ruins.h`
 
-AM2 (1181dev `09db853e`) moved the last core file in, so map 818 has no built C++ outside the module:
+The second move moved the last core file in, so map 818 has no built C++ outside the module:
 
 - `src/scripts/dungeons/stormwrought_ruins/stormwrought_ruins_spells.cpp` (now in `namespace mod_stormwrought_ruins`): the aura
   script `spell_drazares_embrace`, 44053 expiring into 44052. Its script name is unchanged, because `spell_template.script_name`
@@ -30,8 +30,7 @@ The module registers 15 names, from 13 AddSC functions.
 
 ## Module off
 
-Drazare's Embrace has no hook: Lady Drazare's 44053 fades with nothing, no 44052 (no knockback, no 100 damage). See trt's
-`docs/am2-last-two-dungeons-spec.md`, section 2.
+Drazare's Embrace has no hook: Lady Drazare's 44053 fades with nothing, no 44052 (no knockback, no 100 damage).
 
 ## The switch
 
@@ -39,4 +38,4 @@ Drazare's Embrace has no hook: Lady Drazare's 44053 fades with nothing, no 44052
 - **unloaded** (`module unload mod-stormwrought-ruins` on a running server, or `mod-stormwrought-ruins.Enable = 0` for the next
   start): the names find no script, and the core gives the creatures their `ai_name`.
 
-Made by trt's `scripts/am1_modules.py`.
+Split out of the core by script.

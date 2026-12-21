@@ -623,7 +623,7 @@ struct boss_kelthuzadAI : public ScriptedAI
                 break;
             }
             // An add needs a target on the threat list, which is empty until EVENT_PUT_IN_COMBAT at 20 s: the
-            // 14 s Soul Weaver found none and was lost (trt B169). Retried as the skeletons are.
+            // 14 s Soul Weaver found none and was lost. Retried as the skeletons are.
             case EVENT_ABOMINATION:
             {
                 if (SpawnAndSendP1Creature(NPC_UNSTOPPABLE_ABOM))

@@ -1,4 +1,4 @@
-// J'eevee, taken out of random_scripts_2.cpp and moved into mod-dire-maul (trt AM2, B296): Dire Maul's
+// J'eevee, taken out of random_scripts_2.cpp and moved into mod-dire-maul: Dire Maul's
 // dreadsteed ritual (dreadsteed_ritual.cpp, same module) calls her AI through npc_j_eevee.h; the
 // Scholomance variant of the same script name goes with her.
 #include "scriptPCH.h"

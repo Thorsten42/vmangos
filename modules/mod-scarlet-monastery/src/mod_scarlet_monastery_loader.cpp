@@ -1,6 +1,6 @@
 // All of Scarlet Monastery's (map 189) C++ is registered from this module: the core has no copy of it.
-// AM1 (handoff/manager-091): Doan, Thalnos, Herod with the trainees and the lever, Fairbanks, Loksey,
-// Vishas, Scorn. AM2: the instance (the Mograine and Whitemane stages, the Ashbringer event), its header,
+// The first move: Doan, Thalnos, Herod with the trainees and the lever, Fairbanks, Loksey,
+// Vishas, Scorn. The second move: the instance (the Mograine and Whitemane stages, the Ashbringer event), its header,
 // and the unregistered Azshir and Headless Horseman. The legacy Script + RegisterSelf registers each
 // under the script_name the world database gives it.
 #include "scriptPCH.h"

@@ -69,7 +69,7 @@ def load(rows):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('--mysql', default='C:/WOW/source/tortoise-wow_AIBot/server/mariadb-10.3.39-winx64/bin/mysql.exe')
+    ap.add_argument('--mysql', default='mysql')
     ap.add_argument('--host', default='127.0.0.1')
     ap.add_argument('--port', default='3317')
     a = ap.parse_args()

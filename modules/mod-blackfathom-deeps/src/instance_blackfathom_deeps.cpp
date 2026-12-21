@@ -205,7 +205,7 @@ struct instance_blackfathom_deeps : public ScriptedInstance
         {
             OUT_SAVE_INST_DATA;
 
-            // trt B221: token k = type k (positions 0-2 hold types 10-12).
+            // token k = type k (positions 0-2 hold types 10-12).
             strInstData = GenSaveDataByType({
                 { TYPE_KELRIS, m_auiEncounter[BFD_ENCOUNTER_KELRIS] }, { TYPE_SHRINE, m_auiEncounter[BFD_ENCOUNTER_SHRINE] },
                 { TYPE_AQUANIS, m_auiEncounter[BFD_ENCOUNTER_AQUANIS] } });
@@ -268,7 +268,7 @@ struct instance_blackfathom_deeps : public ScriptedInstance
 
         OUT_LOAD_INST_DATA(chrIn);
 
-        // trt B221: a marked string is read by type; an unmarked one is the legacy layout, by position.
+        // a marked string is read by type; an unmarked one is the legacy layout, by position.
         std::vector<uint32> t;
         std::vector<uint64> tail;
         if (LoadSaveDataByType(chrIn, t, tail))

@@ -1,5 +1,5 @@
 // Belnistrasz's escort and the Idol ritual, taken out of razorfen_downs.cpp: an escort quest whose
-// failure reads the escorting group. AM1 kept it in the core (trt A35); AM2 moved it into
+// failure reads the escorting group. The first move kept it in the core; the second move moved it into
 // mod-razorfen-downs with the rest of map 129.
 #include "scriptPCH.h"
 #include "razorfen_downs.h"
@@ -228,7 +228,7 @@ struct npc_belnistraszAI : public npc_escortAI
                             pGoOvenFire->SetLootState(GO_JUST_DEACTIVATED);
                         if (GameObject* pGoMouthFire = GetClosestGameObjectWithEntry(m_creature, GO_IDOL_MOUTH_FIRE, 50))
                             pGoMouthFire->SetLootState(GO_JUST_DEACTIVATED);
-                        // The cup fires put out here, not through the instance (trt A35): the
+                        // The cup fires put out here, not through the instance: the
                         // instance script is rows now, and the generic store only keeps the value.
                         std::list<GameObject*> cupFires;
                         GetGameObjectListWithEntryInGrid(cupFires, m_creature, GO_IDOL_CUP_FIRE, 50.0f);

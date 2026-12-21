@@ -1,5 +1,4 @@
-// Sunken Temple's scripts, registered from the module: the core has no copy of them (AM1,
-// handoff/manager-091; AM2 moved the instance and the header in).
+// Sunken Temple's scripts, registered from the module: the core has no copy of them (a later step moved the instance and the header in).
 // The legacy Script + RegisterSelf registers each under the script_name the world database gives it.
 #include "scriptPCH.h"
 #include "Config/Config.h"

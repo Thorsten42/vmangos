@@ -3,8 +3,8 @@
  * Please see the included DOCS/LICENSE.TXT for more information */
 
 // The Jadespine Basilisk, Annora and the Lore Keeper of Norgannon, taken out of uldaman.cpp into
-// mod-uldaman and its rows (trt A11, AM1); the rest of the folder (the instance, Archaedas, the
-// events and objects that drive them) followed in AM2.
+// mod-uldaman and its rows; the rest of the folder (the instance, Archaedas, the
+// events and objects that drive them) followed in the second move.
 #include "scriptPCH.h"
 #include "uldaman.h"
 
@@ -79,7 +79,7 @@ bool GossipHello_npc_lore_keeper_of_norgannon(Player* pPlayer, Creature* pCreatu
     }
 
     // Text 1079, the Lore Keeper's own greeting (broadcast 3172), as the rows' menu 717200 shows it. He has no
-    // npc_gossip row, so GetGossipTextId gave the generic "Greetings, $n." (trt B283).
+    // npc_gossip row, so GetGossipTextId gave the generic "Greetings, $n.".
     pPlayer->SEND_GOSSIP_MENU(1079, pCreature->GetObjectGuid());
 
     return true;

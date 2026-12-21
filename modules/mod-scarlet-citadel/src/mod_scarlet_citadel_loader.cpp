@@ -1,5 +1,4 @@
-// Scarlet Citadel's scripts, registered from the module: the core has no copy of them (AM1,
-// handoff/manager-091; AM2 moved the instance and Grand Sorcerer Ardaeus in, so the module now holds the whole of
+// Scarlet Citadel's scripts, registered from the module: the core has no copy of them (a later step moved the instance and Grand Sorcerer Ardaeus in, so the module now holds the whole of
 // the map's C++). The legacy Script + RegisterSelf registers each under the script_name
 // the world database gives it.
 #include "scriptPCH.h"

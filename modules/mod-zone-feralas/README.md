@@ -1,6 +1,6 @@
 # mod-zone-feralas (local only, not for the core)
 
-Feralas's C++ lives here and nowhere else (EPIC10's AM1, `handoff/manager-088`):
+Feralas's C++ lives here and nowhere else:
 its files are gone from the core, with their lines in `src/scripts/CMakeLists.txt` and
 `ScriptLoader.cpp`; the module registers their scripts under the names the world database gives.
 
@@ -17,9 +17,8 @@ Taken from the core:
 ## Module off
 
 Unloaded with no rows, every one of the module's eight names loses what its C++ did: each creature runs its `ai_name`,
-which is empty for all eight, and its gossip is the core's default. Read 2026-10-24 against feralas.cpp (1181dev
-4f271bca) and d6_world. The d6 line's `sql/d6/feralas_as_rows.sql`, written by trt's `scripts/tier2/a49_feralas.py`,
-gives it back as rows. Shay is done (trt B305); the other seven are trt B307 (spec `b307-feralas-rows-spec.md`).
+which is empty for all eight, and its gossip is the core's default. Read 2026-10-24 against feralas.cpp. The rows in `sql/d6/feralas_as_rows.sql`
+give it back. Shay is done; the other seven are still open.
 
 - **`npc_shay_leafrunner` 7774, Wandering Shay (2845).** With no C++, accepting the quest starts no follow, and Shay's
   Bell 11402 does nothing (its `pEffectDummyCreature` hook, `feralas.cpp:261`, E8). There is no wander, no lines, no
@@ -43,4 +42,4 @@ gives it back as rows. Shay is done (trt B305); the other seven are trt B307 (sp
   - Kindal has no aggro lines, and her 10 s respawn is her template's 30 s;
   - the sprites have no Mana Burn.
 
-Made by trt's `scripts/am1_modules.py`.
+Split out of the core by script.

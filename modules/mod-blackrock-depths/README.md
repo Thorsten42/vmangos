@@ -1,6 +1,6 @@
 # mod-blackrock-depths (local only, not for the core)
 
-Blackrock Depths's C++ lives here and nowhere else (EPIC10's AM1, `handoff/manager-091`, and AM2,
+Blackrock Depths's C++ lives here and nowhere else (and a later step,
 `docs/a12-module-move-spec.md`): the whole folder `src/scripts/dungeons/blackrock_depths/` is gone from the core, with
 its lines in `src/scripts/CMakeLists.txt` and `ScriptLoader.cpp`; the module registers every script under the names
 the world database gives. No core file includes a Blackrock Depths header.
@@ -34,9 +34,9 @@ the C++ and a module unloaded leaves the creatures, objects and the map to their
 ### Module off on map 230
 
 With the module unloaded `instance_blackrock_depths` is not registered, so `Map::CreateInstanceData` gives the map a
-`GenericInstanceData` (64 slots, saved positionally). The A12 rows still write and read their counters there (slots
+`GenericInstanceData` (64 slots, saved positionally). The rows still write and read their counters there (slots
 0-10, 31-34, 38-41; the Grim Guzzler's event number 100 is past the 64 and is refused); the instance script's doors, gates and chest, its events and timers, Grimstone and the Ring of
 Law are gone with it. A save made with the module on has the instance script's own order (20 values), so only its
 first eleven values (slots 0-10) mean the same to `GenericInstanceData`; the rest of a save is read at the wrong slots.
 
-Moved by hand (AM2); the AM1 files were made by trt's `scripts/am1_modules.py`.
+The remaining files were moved by hand; the first files were split out of the core by script.

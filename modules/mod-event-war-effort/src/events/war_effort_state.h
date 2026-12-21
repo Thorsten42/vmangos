@@ -20,7 +20,7 @@
 */
 
 /**
-    The War Effort's state and data: the generic support the core keeps (AM2, B298).
+    The War Effort's state and data: the generic support the core keeps.
     The NPC scripts are in the War Effort module (modules/).
 */
 

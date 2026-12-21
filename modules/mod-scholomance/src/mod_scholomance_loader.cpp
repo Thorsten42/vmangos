@@ -1,6 +1,6 @@
 // Scholomance's scripts, registered from the module: the module holds the whole of map 289's C++
-// (AM1, handoff/manager-091: Gandling, the bosses, Jandice, Ras, the corpses, the brazier, Blackwood, the door;
-// AM2: the instance, Vectus and the students, and the unregistered Kormok). The legacy Script + RegisterSelf
+// (Gandling, the bosses, Jandice, Ras, the corpses, the brazier, Blackwood, the door;
+// The second move: the instance, Vectus and the students, and the unregistered Kormok). The legacy Script + RegisterSelf
 // registers each under the script_name the world database gives it.
 #include "scriptPCH.h"
 #include "Config/Config.h"

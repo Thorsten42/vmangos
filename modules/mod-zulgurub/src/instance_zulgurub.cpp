@@ -65,7 +65,7 @@ void instance_zulgurub::Initialize()
     }
 }
 
-// trt B221: the save is "token k = type k" (GenSaveDataByType): m_auiEncounter's positions are not the
+// the save is "token k = type k" (GenSaveDataByType): m_auiEncounter's positions are not the
 // SetData types (Thekal/Lor'Khan/Zath/Ohgan sit in another order), so each goes to its own type.
 static std::string ZgSaveByType(uint32 const* e)
 {
@@ -284,7 +284,7 @@ void instance_zulgurub::Load(const char* chrIn)
 
     OUT_LOAD_INST_DATA(chrIn);
 
-    // trt B221: a marked string is read by type (token k = type k); an unmarked one is the legacy
+    // a marked string is read by type (token k = type k); an unmarked one is the legacy
     // C++ layout, read by position as before.
     std::vector<uint32> t;
     std::vector<uint64> tail;

@@ -1,6 +1,6 @@
 # mod-easter-egg-loot (local only, not for the core)
 
-The easter eggs' C++ lives here and nowhere else (EPIC10's AM2, B297): its file is gone from the
+The easter eggs' C++ lives here and nowhere else: its file is gone from the
 core, with its lines in `src/scripts/CMakeLists.txt` and `ScriptLoader.cpp`; the module registers
 its two scripts under the names the world database gives (`item_easter_egg`, `npc_egg_hunter`).
 

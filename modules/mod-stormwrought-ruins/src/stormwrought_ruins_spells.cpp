@@ -1,5 +1,5 @@
 // Drazare's Embrace, taken out of boss_lady_drazare.cpp: an aura script (44053 expiring into 44052).
-// It sat in the core under AM1 (trt A19); the module holds it since AM2.
+// It sat in the core under the first move; the module holds it since the second move.
 #include "scriptPCH.h"
 
 namespace mod_stormwrought_ruins

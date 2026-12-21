@@ -1,6 +1,6 @@
 // Karazhan Crypt's scripts, registered from the module: the core has no copy of them. The module
-// holds all of the dungeon's built C++ (AM1, handoff/manager-091: the instance, the Necrotic Runes,
-// the Crypt Watcher, the Skeletal Remains, the Tomb Bats; AM2: the two trigger objects and the
+// holds all of the dungeon's built C++ (the instance, the Necrotic Runes,
+// the Crypt Watcher, the Skeletal Remains, the Tomb Bats; the second move: the two trigger objects and the
 // Karazhan Crypt Gate, which stands on map 0, in Deadwind Pass). The legacy Script + RegisterSelf
 // registers each under the script_name the world database gives it.
 #include "scriptPCH.h"

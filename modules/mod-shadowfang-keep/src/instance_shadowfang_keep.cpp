@@ -341,7 +341,7 @@ struct instance_shadowfang_keep : public ScriptedInstance
         {
             OUT_SAVE_INST_DATA;
 
-            // trt B221: token k = type k (the array is by type, the legacy save began at token 0 = type 1).
+            // token k = type k (the array is by type, the legacy save began at token 0 = type 1).
             strInstData = GenSaveDataByType({
                 { TYPE_FREE_NPC, m_auiEncounter[TYPE_FREE_NPC] }, { TYPE_RETHILGORE, m_auiEncounter[TYPE_RETHILGORE] },
                 { TYPE_FENRUS, m_auiEncounter[TYPE_FENRUS] }, { TYPE_NANDOS, m_auiEncounter[TYPE_NANDOS] },
@@ -388,7 +388,7 @@ struct instance_shadowfang_keep : public ScriptedInstance
 
         OUT_LOAD_INST_DATA(chrIn);
 
-        // trt B221: a marked string is read by type; an unmarked one is the legacy layout, by position.
+        // a marked string is read by type; an unmarked one is the legacy layout, by position.
         std::vector<uint32> t;
         std::vector<uint64> tail;
         if (LoadSaveDataByType(chrIn, t, tail))

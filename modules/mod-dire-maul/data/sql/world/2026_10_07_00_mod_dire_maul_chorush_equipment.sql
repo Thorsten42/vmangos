@@ -1,4 +1,4 @@
--- mod-dire-maul: Cho'Rush the Observer's weapon by his class variant (trt B112).
+-- mod-dire-maul: Cho'Rush the Observer's weapon by his class variant.
 --
 -- boss_gordok_king.cpp has Cho'Rush (14324) LoadEquipment 12070 (priest), 12071 (shaman) or
 -- 12072 (mage), by the variant he rolled. No database carried those three rows, and LoadEquipment

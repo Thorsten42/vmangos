@@ -1,5 +1,5 @@
 // The Gong of Bethekk, taken out of boss_arlokk.cpp: it goes to mod-zulgurub and its rows (the gong's
-// own event), while Arlokk and her prowlers stay in the core (trt A25, AM1).
+// own event), while Arlokk and her prowlers stay in the core.
 #include "scriptPCH.h"
 #include "zulgurub.h"
 

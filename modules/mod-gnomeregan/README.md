@@ -1,6 +1,6 @@
-# mod-gnomeregan (cut to the punchographs, MCM-1473)
+# mod-gnomeregan (cut to the punchographs)
 
-Gnomeregan deliberately follows upstream vmangos (director's order), not Tortoise. The upstream rework (core 4cde98158,
+Gnomeregan deliberately follows upstream vmangos (by design), not Tortoise. The upstream rework (core 4cde98158,
 migration 20261204135142) is layered over the converted world by the db repo's overlay 98 and the core's own
 `instance_gnomeregan.cpp` runs map 90. The module's C++ (Thermaplugg and the face buttons, Emi Shortfuse, Kernobee, the instance,
 the Matrix Punchographs) did the same work the rework now does with rows, and it would have shadowed the core's instance and
@@ -13,18 +13,18 @@ The text below describes the module as it was before the cut.
 
 # mod-gnomeregan (local only, not for the core)
 
-Gnomeregan's C++ lives here and nowhere else (EPIC10's AM1, `handoff/manager-091`):
+Gnomeregan's C++ lives here and nowhere else:
 its files are gone from the core, with their lines in `src/scripts/CMakeLists.txt` and
 `ScriptLoader.cpp`; the module registers their scripts under the names the world database gives.
-After AM2 map 90 has no C++ outside this module, and the module registers 6 script names (the punchograph, the instance,
+After the second move map 90 has no C++ outside this module, and the module registers 6 script names (the punchograph, the instance,
 Thermaplugg, the gnome-face buttons, Emi Shortfuse and Kernobee).
 
 Taken from the core:
 
 - `src/scripts/dungeons/gnomeregan/gnomeregan_punchograph.cpp`
 
-AM2 (built on `trt/am2-molten-core` `13070480`, which is on 1181dev `d85f4df8`) took the last four files of the folder, by `git mv`,
-inside `namespace mod_gnomeregan` (the header too, inside its include guard); the AM1 line above stays as history:
+The second move took the last four files of the folder, by `git mv`,
+inside `namespace mod_gnomeregan` (the header too, inside its include guard); the first move line above stays as history:
 
 - `src/scripts/dungeons/gnomeregan/boss_thermaplugg.cpp` (Thermaplugg and `go_gnomeface_button`)
 - `src/scripts/dungeons/gnomeregan/gnomeregan.cpp` (Emi Shortfuse's escort, Grubbis, Kernobee's follower quest)
@@ -60,6 +60,6 @@ no `ai_name`, so the old EventAI rows 780001-780006 (Knock Away, three yells, a 
 either: a tank-and-spank Thermaplugg with no abilities.
 
 The save layout loads both ways. The full list, covered and not covered, is `docs/am2-gnomeregan-module-move-spec.md`
-("What module off means for the map") and `docs/am2-gnomeregan-module-off-findings.md` in the trt repo.
+("What module off means for the map").
 
-Made by trt's `scripts/am1_modules.py` (AM1); the AM2 move was by hand, from `docs/am2-gnomeregan-module-move-spec.md`.
+Split out of the core by script; the remaining files were moved by hand.

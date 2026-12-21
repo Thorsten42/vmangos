@@ -333,7 +333,7 @@ class DataFolderTest(unittest.TestCase):
 
 
 class DeadRowsStage(unittest.TestCase):
-    """MCM-1472: the Linux installer runs the dead-row stage the Windows one does, and the boot gate counts only unexplained lines."""
+    """The Linux installer runs the dead-row stage the Windows one does, and the boot gate counts only unexplained lines."""
 
     def test_both_installers_apply_and_check_dead_rows_on_a_converted_world_and_on_a_dump(self):
         ps1, sh = read("Install-Testlab.ps1"), read("setup-testlab.sh")

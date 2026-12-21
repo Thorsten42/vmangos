@@ -1,6 +1,6 @@
 # mod-event-naxxramas (local only, not for the core)
 
-Naxxramas's C++ lives here and nowhere else (AM1):
+Naxxramas's C++ lives here and nowhere else:
 its files are gone from the core, with their lines in `src/scripts/CMakeLists.txt` and
 `ScriptLoader.cpp`; the module registers their scripts under the names the world database gives.
 

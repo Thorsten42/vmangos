@@ -1,6 +1,6 @@
 # mod-zone-silithus (local only, not for the core)
 
-Silithus's C++ lives here and nowhere else (EPIC10's AM1, `handoff/manager-088`):
+Silithus's C++ lives here and nowhere else:
 its files are gone from the core, with their lines in `src/scripts/CMakeLists.txt` and
 `ScriptLoader.cpp`; the module registers their scripts under the names the world database gives.
 
@@ -40,4 +40,4 @@ Checked against the Tortoise source world (`tw_world_cur`); the converted world 
 - The Scarab Gong (180717, `go_scarab_gong`, spell 49451) works only while game event 85 ("AQ War Effort (gong)") runs; the event is in the source with a 999999999 minute occurrence and is not active by default.
 - The wind stone script reacts to its activation spell only (OnActivateBySpell).
 
-Made by trt's `scripts/am1_modules.py`.
+Split out of the core by script.

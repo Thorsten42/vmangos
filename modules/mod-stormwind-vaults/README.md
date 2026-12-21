@@ -1,9 +1,9 @@
 # mod-stormwind-vaults (local only, not for the core)
 
-Stormwind Vaults's C++ lives here and nowhere else (AM1 and AM2):
+Stormwind Vaults's C++ lives here and nowhere else:
 its files are gone from the core, with their lines in `src/scripts/CMakeLists.txt` and
 `ScriptLoader.cpp`; the module registers their scripts under the names the world database gives.
-After AM2 the core has no built C++ of map 35 left. An older, never-built copy is still under
+After the second move the core has no built C++ of map 35 left. An older, never-built copy is still under
 `src/scripts/events/vault/` (no CMakeLists line since the Initial Upload), and the module does not take it.
 The module registers 9 names (8 AddSC functions).
 
@@ -15,7 +15,7 @@ Taken from the core:
 - `src/scripts/dungeons/stormwind_vaults/boss_nazorna.cpp`
 - `src/scripts/dungeons/stormwind_vaults/boss_thamgrarr.cpp`
 
-AM2 (1181dev, base `df6d9df1`) took the last three, wrapped in `namespace mod_stormwind_vaults`:
+The second move took the last three, wrapped in `namespace mod_stormwind_vaults`:
 
 - `src/scripts/dungeons/stormwind_vaults/boss_damian_the_ripper.cpp`
 - `src/scripts/dungeons/stormwind_vaults/boss_volkan_cruelblade.cpp`

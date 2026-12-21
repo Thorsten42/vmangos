@@ -8,8 +8,8 @@ The normal way to stop a run is Ctrl+C in its window. This is for a run whose wi
 from <testlab_root>\install_running.lock, kills that process and its whole tree (taskkill /T /F, only that PID), and
 removes the lock. Nothing is picked by image name. Without -Root the testlab_root of the config file is used.
 
-    Stop-Testlab.ps1 -ConfigPath C:\WOW\testlab\testlab.config.json
-    Stop-Testlab.ps1 -Root C:\WOW\testlab
+    Stop-Testlab.ps1 -ConfigPath <testlab dir>\testlab.config.json
+    Stop-Testlab.ps1 -Root <testlab dir>
 #>
 param(
     [string]$ConfigPath = ".\testlab.config.json",

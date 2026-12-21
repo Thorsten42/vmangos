@@ -1,6 +1,6 @@
 # mod-scarlet-monastery (local only, not for the core)
 
-Scarlet Monastery's C++ lives here and nowhere else (EPIC10's AM1, `handoff/manager-091`, and AM2):
+Scarlet Monastery's C++ lives here and nowhere else:
 its files are gone from the core, with their lines in `src/scripts/CMakeLists.txt` and
 `ScriptLoader.cpp`; the module registers their scripts under the names the world database gives.
 It registers 10 names. Map 189 has no built C++ outside it.
@@ -15,7 +15,7 @@ Taken from the core:
 - `src/scripts/dungeons/scarlet_monastery/boss_interrogator_vishas.cpp`
 - `src/scripts/dungeons/scarlet_monastery/boss_scorn.cpp`
 
-AM2 (1181dev, base `5711d689`) took the last four files of the folder:
+The second move took the last four files of the folder:
 
 - `src/scripts/dungeons/scarlet_monastery/scarlet_monastery.h`
 - `src/scripts/dungeons/scarlet_monastery/instance_scarlet_monastery.cpp` (the Mograine and Whitemane stages, the Ashbringer event)
@@ -41,8 +41,6 @@ With the module unloaded map 189 gets a `GenericInstanceData` and the rows. Lost
 - the Cathedral's assist pull, and the reset that respawns a dead partner and shuts the door;
 - the Ashbringer event.
 
-The C++ saves nothing, so a save loads both ways. The full list, covered and not covered, is
-`docs/am2-scarlet-monastery-module-move-spec.md` ("What module off means for the map") and
-`docs/am2-scarlet-monastery-module-off-findings.md` in the trt repo.
+The C++ saves nothing, so a save loads both ways.
 
-Made by trt's `scripts/am1_modules.py` (AM1); the AM2 move was by hand, from `docs/am2-scarlet-monastery-module-move-spec.md`.
+Split out of the core by script; the remaining files were moved by hand.

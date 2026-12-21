@@ -19,7 +19,7 @@ No rows were edited here; no core file was touched. Nothing here was built (230 
 13. **Fixed** e374c8ef1: the rat traps' reset timer compares before it subtracts. Rows: none, the rows' trap timers run on the trigger (header 3).
 14. **Fixed** fab6cf598: removed the rat-trap helpers, `npc_placeEcarlateGUID`, the service-entrance and elders' port guids with their enum values, and `mobs_rat_pestifere`. Rows: none (dead code).
 15. **Fixed** d13811c1d: `boss_order_of_silver_hand.cpp` removed (never registered, no row names `boss_silver_hand_bosses`); the instance's TYPE_SH_* slots stay, unused. Rows: none.
-16. **Stays** (open): the cage opening at the fail (BR6) waits on the director's word, as the SHEET says. Rows: none until he decides.
+16. **Stays** (open): the cage opening at the fail (BR6) is left open, as the SHEET says. Rows: none until it is decided.
 17. **Stays** (parity): `Load` turning IN_PROGRESS into NOT_STARTED loses the clock after an unload, but the rows lose it too (header 1, D22, slot flag 1) and the save layout is shared with `GenericInstanceData`; a fix is a design change for both modes. Rows: none here.
 18. **Stays** (not a bug): `SummonCreature` with x = y = z = 0 places the summon at the summoner (`Object.cpp:2235-2236`, `CreatureCreatePos(this, ..., CONTACT_DISTANCE, ...)`), so the Freed Soul already appears at the soul. Rows: none, 3290003 also summons at the source.
 19. **Stays** (no such spawn): a crystal whose first scan finds no acolyte (CR4) needs a crystal with no acolyte spawned, which the world has not (class E); falling on an empty scan would let a crystal fall while its acolytes' grid is not loaded yet. Rows: none.

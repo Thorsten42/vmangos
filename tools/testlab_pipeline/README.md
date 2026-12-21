@@ -1,6 +1,6 @@
 # MCM testlab pipeline installer
 
-This folder contains the MCM-1327 testlab installer deliverables:
+This folder contains the testlab installer deliverables:
 
 - `selection.contract.md` — authoritative selection/config contract.
 - `testlab.config.example.json` — example config file.

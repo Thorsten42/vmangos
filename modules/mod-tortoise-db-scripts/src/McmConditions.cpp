@@ -672,7 +672,7 @@ bool ConditionEntry::Evaluate(WorldObject const* target, Map const* map, WorldOb
         }
         case CONDITION_THREAT_LIST_COUNT:
         {
-            // trt TE-M4 / MCM-1053: the same list size the Twins' C++ reads (boss_twinemperors.cpp, GetPlayerInP2PRange)
+            // the same list size the Twins' C++ reads (boss_twinemperors.cpp, GetPlayerInP2PRange)
             uint32 const count = uint32(source->ToUnit()->GetThreatManager().getThreatList().size());
             return m_value2 ? count > uint32(m_value1) : count <= uint32(m_value1);
         }

@@ -91,7 +91,7 @@ void instance_razorfen_kraul::SetData(uint32 uiType, uint32 uiData)
     {
         OUT_SAVE_INST_DATA;
 
-        // trt B221: token k = type k (position 0 holds type 1, TYPE_AGATHELOS).
+        // token k = type k (position 0 holds type 1, TYPE_AGATHELOS).
         m_strInstData = GenSaveDataByType({ { TYPE_AGATHELOS, m_auiEncounter[0] } });
 
         SaveToDB();
@@ -109,7 +109,7 @@ void instance_razorfen_kraul::Load(const char* chrIn)
 
     OUT_LOAD_INST_DATA(chrIn);
 
-    // trt B221: a marked string is read by type; an unmarked one is the legacy layout, by position.
+    // a marked string is read by type; an unmarked one is the legacy layout, by position.
     std::vector<uint32> t;
     std::vector<uint64> tail;
     if (LoadSaveDataByType(chrIn, t, tail))

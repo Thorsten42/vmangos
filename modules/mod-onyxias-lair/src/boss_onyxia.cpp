@@ -209,7 +209,7 @@ struct boss_onyxiaAI : public ScriptedAI
     {
         // The base class re-arms melee (and re-sends SMSG_ATTACKSTART) on every SelectHostileTarget tick, which
         // makes the client stand in the ground Ready idle between the flight points. No melee in Phase 2, nor
-        // from the lift-off until the landing is done (trt B265).
+        // from the lift-off until the landing is done.
         if (m_uiPhase != PHASE_TWO && IsMeleeAttackEnabled())
         {
             ScriptedAI::AttackStart(pWho);
@@ -664,7 +664,7 @@ struct boss_onyxiaAI : public ScriptedAI
             else if (m_uiTransTimer < uiDiff && m_uiTransCount == 3)
             {
                 // she has landed (SetFly(false) in MovementInform): the step in is a walk, or the client flies her
-                // the last yard and keeps the fly animation on the ground (trt B270)
+                // the last yard and keeps the fly animation on the ground
                 m_creature->GetMotionMaster()->MovePoint(0, -8.860f, -212.752f, -87.482f, MOVE_PATHFINDING);
                 m_uiTransTimer = 2000;
                 m_uiTransCount = 4;

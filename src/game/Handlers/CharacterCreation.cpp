@@ -184,7 +184,7 @@ namespace CharacterCreation
         {
             // module caller: count from the player cache. SaveNewPlayer inserts every new character into the cache at once,
             // while its rows are queued in a transaction: a COUNT on `characters` does not see a character created a moment
-            // ago and let back-to-back creates write a stale numchars (devops-1454: 2 instead of 4).
+            // ago and let back-to-back creates write a stale numchars (2 instead of 4 in a test).
             std::vector<PlayerCacheData const*> accountCharacters;
             sObjectMgr.GetPlayerDataForAccount(accountId, accountCharacters);
             charCount = uint32(accountCharacters.size());

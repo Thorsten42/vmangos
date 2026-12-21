@@ -5,7 +5,7 @@ Contract: `tools/testlab_pipeline/selection.contract.md`. Example config:
 `tools/testlab_pipeline/testlab.config.example.json`.
 
 v1 built the core plus at most one rows DLL on a stock vmangos world. v2 installs what the
-accept server runs: every module, a converted Tortoise world, the module SQL, and a
+reference server runs: every module, a converted Tortoise world, the module SQL, and a
 self-check that decides PASS or FAIL before the server starts.
 
 ## 1. Module selection: all modules, with an off list
@@ -30,7 +30,7 @@ self-check that decides PASS or FAIL before the server starts.
   error.
 
 On today's tree (core main 3bceeea68) `all` discovers 150 modules, the same 150 DLLs as
-the accept build (`MODULES=dynamic`). Lab-only modules (`mod-lab`, `mod-probe`,
+the reference build (`MODULES=dynamic`). Lab-only modules (`mod-lab`, `mod-probe`,
 `mod-trttemplate`) are modules like any other. Put them in `modules.off` for a
 player-facing install.
 
@@ -51,8 +51,7 @@ the base, so no separate `vmlin_vmbase` is needed.
 4. rows package `00_schema`, `10_conditions`, `20_generic_scripts`, `30_hook_tables`
 5. `convert_run --groups C1,C3,C2,C4,C5,C7,C6 [--table-list]`
 6. package overlays `40,45,46,47,48,53,90`, then `sql/overlay/90_repo_newer_values.sql`,
-   then the package's remaining files (`49-52`, `54-58`), which devops also applies on
-   accept
+   then the package's remaining files (`49-52`, `54-58`), which the reference setup also applies
 7. `carry_src apply`, the last write, then the conversion gates
 8. move `<w>_conv` into `<prefix>` (`RENAME TABLE`), then drop the work DBs (unless
    `keep_work_dbs`)
@@ -87,14 +86,14 @@ comes from the db repository's `setup_databases.ps1`, the source from its `dumps
 and 1,416,955 rows as the lab's `tw_world_src`. 282 tables are byte-equal (`CHECKSUM TABLE`). 18 tables differ only
 in FLOAT values: the lab's `tw_world_src` and the published dump went through a mysqldump, which writes a FLOAT
 with 6 significant digits, while the build keeps the digits of the Tortoise SQL. A mysqldump round trip of the
-built database is `CHECKSUM TABLE`-equal to `tw_world_src` in all 300 tables. The dump is what every accept world
-so far was converted from.
+built database is `CHECKSUM TABLE`-equal to `tw_world_src` in all 300 tables. The dump is what the reference worlds
+were converted from.
 
 **Private inputs, and what replaces them on a fresh machine:**
 
 | input | private? | used by | without it |
 |---|---|---|---|
-| `tw_world_src` | Tortoise data | the conversion | the db repo's `dumps/tw_world_src` (private GitLab only) or `tortoise_sql_dir` |
+| `tw_world_src` | Tortoise data | the conversion | the db repo's `dumps/tw_world_src` (not part of this repository) or `tortoise_sql_dir` |
 | `tw_world_cur` (live dump) | yes, lab only | `live_overlay build`/`diff` (making `sql/live_overlay/live_only_rows.sql`), `live_overlay check`, `generic_spell_ai` source | `live_overlay stage` needs only the committed `live_only_rows.sql`. `live_overlay check` runs with `--cur <w>_srclive` (the source plus the staged live rows): it proves every staged live-only row reached the converted world. `generic_spell_ai` compares with the source |
 | `docs/mcm-tortoise-db-step1-diff.tsv` (manager repo) | no | `convert_run --table-list` | optional; leave `table_list` empty |
 
@@ -109,7 +108,7 @@ class-level stats from `--base` (the stock world), not from a fixed `vmlin_vmbas
 ### 2b. `dump` (option): load a published converted world
 
 - `dump.file` is a `.sql` or `.sql.gz` mysqldump of a pipeline result, for example the
-  accept world.
+  reference world.
 - `dump.sha256` is checked when set. `<file>.manifest.json` (source SHAs, db repo SHA, gate
   results of the producer) is printed when present.
 - `<prefix>` is dropped and re-created with `utf8mb4_general_ci`, then the dump is imported.
@@ -133,7 +132,7 @@ The installer applies `modules/<m>/data/sql/<kind>/*.sql` of each selected modul
 - then `character` / `characters` files, into `<prefix>_characters`, and `auth` files, into
   `<prefix>_logon`.
 
-Each pass runs in byte order of the full path, the same order devops uses on accept. Today
+Each pass runs in byte order of the full path, the same order the reference setup uses. Today
 that is 37 files in 32 modules, about 305 KB. Then the bots SQL, when bots is on.
 
 ### Recommendation
@@ -144,18 +143,16 @@ that is 37 files in 32 modules, about 305 KB. Then the bots SQL, when bots is on
   a db repo SHA and a core SHA, and it is the only route that shows the conversion still
   works. Its source comes from the db repo's dump or a Tortoise repo checkout; it takes tens
   of minutes.
-- The dump takes minutes and gives exactly the world that passed accept. Use it for a
-  fresh tester machine or a CI box, from a dump produced by the pipeline on accept.
+- The dump takes minutes and gives exactly the world that passed the checks. Use it for a
+  fresh machine or a CI box, from a dump produced by the pipeline.
 
-**Legal and size.** Both routes put Tortoise world content on the machine. Rules:
+**Legal and size.** Both routes put Tortoise world content on the machine; this repository does not contain it.
 
-- The source dump `dumps/tw_world_src/tw_world_src.sql.gz` (35.6 MB gz / 146 MB plain) is committed to the
-  private db repository on our GitLab, by decision, so the pipeline route runs on a fresh machine. It never goes
-  to GitHub, a public mirror or a public release. A new version replaces it in the same path; each version
-  stays in the private history.
-- A converted world dump (`dump` route, 36 MB gz / 166 MB plain) is stored only in our private GitLab (package
-  registry or release asset of the private db or core project), not committed.
-- Only people with access to the private repos get either.
+- The source dump `tw_world_src.sql.gz` (about 36 MB gz / 146 MB plain) is not part of this repository. The
+  pipeline route reads it from a database repository you provide (`db_repo` in the config) or from a SQL folder
+  (`tortoise_sql_dir`).
+- A converted world dump (`dump` route, about 36 MB gz / 166 MB plain) is a build product of the pipeline and is
+  not committed either.
 
 ## 3. Self-check gates
 

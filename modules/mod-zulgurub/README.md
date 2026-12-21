@@ -1,6 +1,6 @@
 # mod-zulgurub (local only, not for the core)
 
-Zulgurub's C++ lives here and nowhere else (EPIC10's AM1, `handoff/manager-091`, then AM2 for the rest):
+Zulgurub's C++ lives here and nowhere else:
 its files are gone from the core, with their lines in `src/scripts/CMakeLists.txt` and `ScriptLoader.cpp` (the whole
 Zulgurub folder under `src/scripts/dungeons` left the core); the module registers their scripts under the names the world
 database gives.
@@ -16,12 +16,12 @@ Taken from the core:
 - `src/scripts/dungeons/zulgurub/zulgurub_brazier_tablets.cpp`
 - `src/scripts/dungeons/zulgurub/zulgurub_shade_of_jindo.cpp`
 - `src/scripts/dungeons/zulgurub/zulgurub_ohgan.cpp`
-- AM2, `git mv` into the namespace `mod_zulgurub` (the header too, as `mod-temple-of-ahnqiraj`'s
+- The second move, `git mv` into the namespace `mod_zulgurub` (the header too, as `mod-temple-of-ahnqiraj`'s
   `temple_of_ahnqiraj.h`: class `instance_zulgurub` has members defined out of class in `instance_zulgurub.cpp`),
   13 files: `zulgurub.h`, `instance_zulgurub.cpp` (the instance and `event_summon_gahzranka`), `boss_arlokk.cpp`,
   `boss_grilek.cpp`, `boss_hakkar.cpp`, `boss_hazzarah.cpp`, `boss_jindo.cpp`, `boss_mandokir.cpp`, `boss_marli.cpp`,
   `boss_renataki.cpp`, `boss_thekal.cpp`, `boss_wushoolay.cpp`, `zulgurub_pile_dechets.cpp`. The loader calls their
-  nine live `AddSC_*` functions after the nine AM1 ones; `boss_grilek`, `boss_hazzarah` and `boss_wushoolay` were never
+  nine live `AddSC_*` functions after the nine of the first move; `boss_grilek`, `boss_hazzarah` and `boss_wushoolay` were never
   registered in the core (ScriptLoader had their `AddSC_*` commented out) and stay as comments in the loader: their
   code compiles into the DLL and registers nothing (Gri'lek, Hazza'rah and Wushoolay run EventAI both ways). The
   module registers 31 script names in all (34 `Name =` lines, 3 of them dead).
@@ -44,7 +44,6 @@ creatures the moved AIs summon (Ohgan, the Shade of Jin'do, prowlers, spirits, t
 Hakkar, the boss-done removals on spawn and the Edge of Madness force-start. The C++ stores `SetData(type)` in
 `m_auiEncounter[n]` where n is not the type, so a save made with the module on loads shifted with it off, and the
 other way round. The map's two doors are unaffected. Map 309 engine code that stays in the core, uncoupled (Hakkar's
-spells 24320/24324/24693, their aura handling, the 24322/24323 exceptions, mounts in 309) is out of scope. The full
-list is `docs/am2-zg-module-move-spec.md` ("What module off means for map 309") in the trt repo.
+spells 24320/24324/24693, their aura handling, the 24322/24323 exceptions, mounts in 309) is out of scope.
 
-Made by trt's `scripts/am1_modules.py` (AM1); the AM2 move was by hand, from `docs/am2-zg-module-move-spec.md`.
+Split out of the core by script; the remaining files were moved by hand.

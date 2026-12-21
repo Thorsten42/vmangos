@@ -1,6 +1,6 @@
 // The Tablet of Theka and the Ward of Zum'rah, taken out of zulfarrak.cpp: the ward is a totem, which
 // gets TotemAI whatever its ai_name, and the tablet explores 2936 while hiding the quest's turn-in there.
-// AM1 kept them in the core (trt A37); AM2 moved them into mod-zulfarrak with the rest of map 209.
+// The first move kept them in the core; the second move moved them into mod-zulfarrak with the rest of map 209.
 #include "scriptPCH.h"
 
 namespace mod_zulfarrak
