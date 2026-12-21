@@ -58,6 +58,12 @@ class InstallerLook(unittest.TestCase):
             self.assertIn(line, ps1, "Install-Testlab.ps1 lacks: " + line)
             self.assertIn(line, sh, "setup-testlab.sh lacks: " + line)
 
+    def test_stdin_pipe_closed_by_the_child_is_not_an_exception(self):
+        # a client that stops at the first failing statement closes its input early: the exit code decides, not the write
+        ps1 = read("Install-Testlab.ps1")
+        self.assertIn("catch [System.IO.IOException]", ps1)
+        self.assertIn("$pipeClosed", ps1)
+
     def test_banner_rule_is_80_equals(self):
         ps1 = read("Install-Testlab.ps1")
         self.assertRegex(ps1, r"'=' \* 80|\"=\" \* 80")
