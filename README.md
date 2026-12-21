@@ -42,6 +42,13 @@ Vanilla" is VMaNGOS's own README.
   what is live but was not (fully) seen in game yet, with a guide for AI
   agents to check it unattended with the
   [benilla](https://github.com/Thorsten42/benilla) client.
+- **Coming from a TortoiseWoW realm, or updating a realm of this fork**:
+  there is no tutorial for either. Point your AI agent at
+  `docs/turtle-port/migrating.md` and let it work out the steps for your
+  realm. Accounts and characters move with
+  `sql/turtle/tools/convert_characters.py`. The branch is rebased and
+  force-pushed; replaced states stay as tags, and an update is worked out
+  from the difference between two states, not promised to be automatic.
 - **The server starts with Tortoise's world without new errors**: only the
   known log lines that `.claude/skills/port-tortoise/SKILL.md` lists. Each
   feature was tested in game on a test realm.
