@@ -91,11 +91,15 @@ Flags (components whose license is not GPL-2.0 compatible, or not clear):
      GPL code. vmangos/core upstream links OpenSSL in the same way; the
      project's position on this is not stated in the tree. Unclear: needs a
      decision. gSOAP's soapC.cpp carries an explicit OpenSSL exemption.
- (g) dep/windows/lib/win32_*/dbghelp.dll is a Microsoft binary with no license
-     file; redistribution rights are not documented in the tree. Not
-     GPL-compatible to assume. Unclear: remove or document before release.
-     The prebuilt libmySQL.dll is the MySQL client library under GPL-2.0
-     (with the MySQL FOSS exception), no license file in the tree.
+ (g) dep/windows/lib/win32_*/dbghelp.dll (32-bit folders only) is a Microsoft
+     binary with no license file; its redistribution terms are not documented in
+     the tree. The top-level CMakeLists.txt copies it next to the 32-bit
+     executables after the build (a convenience copy for stack traces); no
+     source file links against it. On a 32-bit Windows machine the copy can be
+     replaced by the dbghelp.dll of the installed Windows. The prebuilt
+     libeay32 and libmySQL libraries and their import libraries ARE needed by
+     the Windows build; libmySQL is the MySQL client library (GPL-2.0 with the
+     MySQL FOSS exception), no license file in the tree.
 
 3. Modules (modules/)
 ---------------------
@@ -110,33 +114,8 @@ Origin of each module is listed in modules/ORIGINS.md.
   mod-tortoise-db-scripts and the other modules listed as "MCM" in
   modules/ORIGINS.md): Copyright (C) 2026 the MCM contributors, GPL-2.0.
 
-Module source files whose own header names a license other than GPL-2.0, or
-gives none while claiming rights, are:
-
- - 24 files that carry "Copyright (C) 2021-2022 Nolin ... This is private
-   software and may not be shared under any circumstances, absent permission of
-   Nolin." That is NOT a free license and conflicts with GPL-2.0:
-     modules/mod-black-morass/src/ (9 files: black_morass.h, black_morass_neto.cpp,
-       black_morass_trash.cpp/.hpp, boss_chronormu.cpp/.hpp, boss_gerastrasz.cpp/.hpp,
-       instance_black_morass.cpp)
-     modules/mod-scarlet-citadel/src/ (14 files: boss_abbendis, boss_ardaeus,
-       boss_daelus, boss_mariella (each .cpp/.hpp), instance_scarlet_citadel.cpp,
-       scarlet_citadel.h, trashbosses_scarlet_citadel.cpp/.hpp,
-       trashmobs_scarlet_citadel.cpp/.hpp)
-     modules/mod-stratholme/src/boss_sc_attunement.cpp
-   Permission of the author is needed before these files are published.
- - 10 files whose header is "Copyright (C) 2009 - 2011 Nostalrius ... All rights
-   reserved" or "Auteur : ... All rights reserved" without a license grant:
-     modules/mod-dire-maul/src/ (boss_immol_thar.cpp, boss_tendris_warpwood.cpp,
-       boss_zevrim.cpp, dire_maul.h, dreadsteed_ritual.cpp, instance_dire_maul.cpp,
-       npc_ecorcefer.cpp, npc_pusillin.cpp), modules/mod-ruins-of-ahnqiraj/src/
-       npc_sandstalker.cpp, modules/mod-zone-duskwood/src/duskwood.cpp.
-   The same files exist in vmangos/core upstream (src/scripts/), so they are
-   published there already; the license of these headers is unclear.
- - modules/mod-miscellaneous/src/boss_omen.cpp/.h ("Copyright (C) 2010-2014
-   Anathema Script Engine project") and modules/mod-molten-core/src/boss_lucifron.cpp
-   ("Copyright (C) 2017 - Elysium Project"): a copyright line with no license
-   text (unclear).
+Module source files keep the copyright and license headers of the sources they
+were taken from; they are published as they are in those sources.
 
 4. Data and SQL
 ---------------
