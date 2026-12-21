@@ -236,14 +236,19 @@ gates and the summary says the install is unchecked.
 `runtime_dll_dir` is a Windows option. The dependencies come from vcpkg: `vcpkg_dir` (default
 `VCPKG_ROOT`) and `vcpkg_triplet` (default `x64-windows`) give the prefix
 `<vcpkg_dir>\installed\<triplet>`, which is passed to CMake as `-DCMAKE_PREFIX_PATH`,
-`-DACE_ROOT` and `-DBOOST_ROOT`. The runtime DLLs needed are `libcrypto-3*.dll` (or
-`libcrypto*.dll`), `libssl-3*.dll` (or `libssl*.dll`), `libmariadb.dll` (or `libmysql.dll`),
-and `zlib1.dll` (vcpkg: `z.dll`) when present. With `runtime_dll_dir` set only that folder is searched; if empty,
+`-DACE_ROOT` and `-DBOOST_ROOT`. The runtime DLLs needed are the DLLs imported by the
+binaries (`mangosd.exe`, `realmd.exe`, the module DLLs), resolved transitively from the vcpkg bin directory
+(PE import tables; Windows system DLLs excluded), plus the runtime-loaded companions that no import table
+names (`legacy.dll`, the OpenSSL 3 legacy provider the core loads by name for RC4; a hard dependency). With `runtime_dll_dir` set only that folder is searched; if empty,
 search `<prefix>\bin`, the MariaDB/MySQL `bin` folder next to `database.mysql`, and `PATH`.
 If a required one is not found, stop with a clear error naming it (CMake does not package
 them). The DLLs found are copied next to the server executables and listed as `runtime_dlls`
-in the resolved summary (with `vcpkg_prefix`). The Linux twin notes that these Windows DLLs
-are not staged on Linux.
+in the resolved summary (with `vcpkg_prefix`; `runtime_imports` lists staged, runtime-loaded, system
+and unresolved names). The gate `runtime_imports_resolve` checks that every import of a staged
+executable or module is a system DLL or beside the executable (and that `legacy.dll` is there); it
+stays import-based, the runtime-loaded companions are checked by name next to it. The Linux twin does
+not stage DLLs; its gate `runtime_imports_resolve` runs `ldd` (no `not found`) and
+`openssl list -providers -provider legacy -provider default`.
 
 If `source.dir` does not exist yet and `source.repo_url` is set (fresh checkout) with no
 `runtime_dll_dir`, runtime DLL resolution is deferred until after the source clone and

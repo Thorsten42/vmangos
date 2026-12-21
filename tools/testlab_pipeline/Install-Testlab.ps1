@@ -1142,6 +1142,219 @@ function Resolve-RuntimeDlls {
     }
 }
 
+function Get-RuntimeLoadedCompanions {
+    # Files the core loads at run time by name (LoadLibrary / OpenSSL provider), so no import table lists them.
+    # OpenSSL 3: src/shared/Crypto/InitializeCrypto.cpp loads the "legacy" provider for RC4 (the client protocol's
+    # stream cipher) and fails the boot with "Failed to load openssl legacy provider" without it. It tries the OpenSSL
+    # default module path first and then the working directory, so legacy.dll sits beside mangosd.exe.
+    return @(
+        [pscustomobject]@{ Name = "legacy.dll"; RequiredWith = "libcrypto-3*.dll"; Why = "OpenSSL 3 legacy provider (RC4)" }
+    )
+}
+
+function Get-RuntimeSearchDirs {
+    # Where the dependencies' DLLs are looked up: runtime_dll_dir alone when set, else <vcpkg prefix>\bin, the database
+    # mysql bin folder and PATH.
+    param([string]$RuntimeDir, [string]$MysqlPathHint, [string]$VcpkgPrefix)
+    $dirs = New-Object System.Collections.ArrayList
+    if (-not [string]::IsNullOrWhiteSpace($RuntimeDir)) {
+        [void]$dirs.Add($RuntimeDir)
+        return @($dirs)
+    }
+    if (-not [string]::IsNullOrWhiteSpace($VcpkgPrefix)) { [void]$dirs.Add((Join-Path $VcpkgPrefix "bin")) }
+    if (-not [string]::IsNullOrWhiteSpace($MysqlPathHint)) {
+        $mysqlDir = Split-Path -Parent $MysqlPathHint
+        if (-not [string]::IsNullOrWhiteSpace($mysqlDir)) { [void]$dirs.Add($mysqlDir) }
+    }
+    if (-not [string]::IsNullOrWhiteSpace($env:PATH)) {
+        foreach ($entry in ($env:PATH -split ';')) {
+            $trimmed = $entry.Trim().Trim('"')
+            if ($trimmed.Length -gt 0) { [void]$dirs.Add($trimmed) }
+        }
+    }
+    return @($dirs)
+}
+
+function Get-PeImportNames {
+    # The DLL names a PE file imports (import directory and delay-load directory), read from the file, no dumpbin.
+    param([string]$Path)
+    $b = [System.IO.File]::ReadAllBytes($Path)
+    if ($b.Length -lt 64 -or $b[0] -ne 0x4D -or $b[1] -ne 0x5A) { throw ("not a PE file (no MZ header): {0}" -f $Path) }
+    $pe = [BitConverter]::ToInt32($b, 60)
+    if ($pe -lt 0 -or ($pe + 24) -gt $b.Length -or [BitConverter]::ToUInt32($b, $pe) -ne 0x00004550) { throw ("not a PE file (no PE signature): {0}" -f $Path) }
+    $sectionCount = [int][BitConverter]::ToUInt16($b, $pe + 6)
+    $optSize = [int][BitConverter]::ToUInt16($b, $pe + 20)
+    $opt = $pe + 24
+    $magic = [BitConverter]::ToUInt16($b, $opt)
+    if ($magic -eq 0x20B) { $ddOff = $opt + 112 } elseif ($magic -eq 0x10B) { $ddOff = $opt + 96 } else { throw ("unknown optional header magic {0:X} in {1}" -f $magic, $Path) }
+    $dirCount = [int][BitConverter]::ToUInt32($b, $ddOff - 4)
+    $secOff = $opt + $optSize
+    $sections = @()
+    for ($i = 0; $i -lt $sectionCount; $i++) {
+        $o = $secOff + 40 * $i
+        $sections += ,@([long][BitConverter]::ToUInt32($b, $o + 12), [long][Math]::Max([BitConverter]::ToUInt32($b, $o + 8), [BitConverter]::ToUInt32($b, $o + 16)), [long][BitConverter]::ToUInt32($b, $o + 20))
+    }
+    $toOffset = {
+        param([long]$rva)
+        foreach ($s in $sections) {
+            if ($rva -ge $s[0] -and $rva -lt ($s[0] + $s[1])) { return [int]($rva - $s[0] + $s[2]) }
+        }
+        return -1
+    }
+    $readName = {
+        param([long]$rva)
+        $off = & $toOffset $rva
+        if ($off -lt 0) { return $null }
+        $end = $off
+        while ($end -lt $b.Length -and $b[$end] -ne 0) { $end++ }
+        return [System.Text.Encoding]::ASCII.GetString($b, $off, $end - $off)
+    }
+    $names = New-Object System.Collections.ArrayList
+    # (directory index, descriptor size, offset of the name RVA in a descriptor)
+    foreach ($spec in @(@(1, 20, 12), @(13, 32, 4))) {
+        if ($dirCount -le $spec[0]) { continue }
+        $dirRva = [long][BitConverter]::ToUInt32($b, $ddOff + 8 * $spec[0])
+        if ($dirRva -eq 0) { continue }
+        $off = & $toOffset $dirRva
+        if ($off -lt 0) { continue }
+        while (($off + $spec[1]) -le $b.Length) {
+            $nameRva = [long][BitConverter]::ToUInt32($b, $off + $spec[2])
+            $allZero = $true
+            for ($k = 0; $k -lt $spec[1]; $k++) { if ($b[$off + $k] -ne 0) { $allZero = $false; break } }
+            if ($allZero -or $nameRva -eq 0) { break }
+            $n = & $readName $nameRva
+            if ($null -ne $n -and $n.Length -gt 0 -and -not ($names -contains $n)) { [void]$names.Add($n) }
+            $off += $spec[1]
+        }
+    }
+    return @($names)
+}
+
+function Test-SystemDllName {
+    # A Windows system DLL: an API-set name or a file in System32.
+    param([string]$Name)
+    $n = $Name.ToLowerInvariant()
+    if ($n -like "api-ms-win-*" -or $n -like "ext-ms-win-*") { return $true }
+    if ([string]::IsNullOrWhiteSpace($env:SystemRoot)) { return $false }
+    return (Test-Path -LiteralPath (Join-Path (Join-Path $env:SystemRoot "System32") $Name) -PathType Leaf)
+}
+
+function Resolve-ImportClosure {
+    # The DLLs the binaries need, transitively: every imported name is a system DLL, a file in one of -LocalDirs (the
+    # server bin folders, already in place), a file in -SearchDirs (staged: its own imports are scanned in turn) or unresolved.
+    # The compiler runtime (vcruntime/msvcp/ucrt) missing from System32 is a warning, not an error.
+    param([string[]]$Roots, [string[]]$SearchDirs, [string[]]$LocalDirs = @())
+    $queue = New-Object System.Collections.Queue
+    foreach ($r in $Roots) { $queue.Enqueue($r) }
+    $seen = @{}
+    $staged = New-Object System.Collections.ArrayList
+    $system = New-Object System.Collections.ArrayList
+    $unresolved = New-Object System.Collections.ArrayList
+    $warnings = New-Object System.Collections.ArrayList
+    $importers = @{}
+    while ($queue.Count -gt 0) {
+        $file = [string]$queue.Dequeue()
+        foreach ($name in @(Get-PeImportNames -Path $file)) {
+            $key = $name.ToLowerInvariant()
+            if ($seen.ContainsKey($key)) { continue }
+            $seen[$key] = $true
+            $importers[$key] = (Split-Path -Leaf $file)
+            $local = $false
+            foreach ($dirPath in $LocalDirs) {
+                if (Test-Path -LiteralPath (Join-Path $dirPath $name) -PathType Leaf) { $local = $true; break }
+            }
+            if ($local) { continue }
+            $found = $null
+            if (-not ($key -like "api-ms-win-*" -or $key -like "ext-ms-win-*")) {
+                foreach ($dirPath in $SearchDirs) {
+                    if ([string]::IsNullOrWhiteSpace($dirPath)) { continue }
+                    $candidate = Join-Path $dirPath $name
+                    if (Test-Path -LiteralPath $candidate -PathType Leaf) { $found = (Get-Item -LiteralPath $candidate).FullName; break }
+                }
+            }
+            if ($null -ne $found) {
+                [void]$staged.Add($found)
+                $queue.Enqueue($found)
+            } elseif (Test-SystemDllName -Name $name) {
+                [void]$system.Add($name)
+            } elseif ($key -match '^(vcruntime|msvcp|msvcr|concrt|vcomp|ucrtbase)') {
+                [void]$warnings.Add(("{0} (imported by {1}) is neither in System32 nor in the dependency bin folder; install the Visual C++ redistributable" -f $name, $importers[$key]))
+            } else {
+                [void]$unresolved.Add(("{0} (imported by {1})" -f $name, $importers[$key]))
+            }
+        }
+    }
+    return [pscustomobject]@{ Staged = @($staged); System = @($system); Unresolved = @($unresolved); Warnings = @($warnings) }
+}
+
+function Find-RuntimeLoadedCompanions {
+    # The explicit list of run-time loaded files (Get-RuntimeLoadedCompanions) found in the search dirs, for the
+    # staged libraries that need them. A missing file is returned in Missing (the gate names it).
+    param([string[]]$StagedPaths, [string[]]$SearchDirs)
+    $found = New-Object System.Collections.ArrayList
+    $missing = New-Object System.Collections.ArrayList
+    foreach ($companion in @(Get-RuntimeLoadedCompanions)) {
+        $needed = @($StagedPaths | Where-Object { (Split-Path -Leaf $_) -like $companion.RequiredWith }).Count -gt 0
+        if (-not $needed) { continue }
+        $hit = $null
+        foreach ($dirPath in $SearchDirs) {
+            if ([string]::IsNullOrWhiteSpace($dirPath)) { continue }
+            $candidate = Join-Path $dirPath $companion.Name
+            if (Test-Path -LiteralPath $candidate -PathType Leaf) { $hit = (Get-Item -LiteralPath $candidate).FullName; break }
+        }
+        if ($null -ne $hit) { [void]$found.Add($hit) } else { [void]$missing.Add($companion.Name) }
+    }
+    return [pscustomobject]@{ Found = @($found); Missing = @($missing) }
+}
+
+function Test-RuntimeImportsResolve {
+    # Gate runtime_imports_resolve: every DLL a staged executable or module imports is a system DLL or sits in the
+    # executable's own folder (modules: their own folder or the executable's). The runtime-loaded companions
+    # (Get-RuntimeLoadedCompanions) are checked by name next to mangosd.exe; they are listed apart because no import
+    # table names them.
+    param([string]$BinDir, [string]$ModuleDir = "")
+    $problems = New-Object System.Collections.ArrayList
+    $warnings = New-Object System.Collections.ArrayList
+    $targets = New-Object System.Collections.ArrayList
+    foreach ($exeName in @("mangosd.exe", "realmd.exe")) {
+        $p = Join-Path $BinDir $exeName
+        if (Test-Path -LiteralPath $p -PathType Leaf) { [void]$targets.Add(@($p, @($BinDir))) }
+        else { [void]$problems.Add(("{0} is missing in {1}" -f $exeName, $BinDir)) }
+    }
+    if (-not [string]::IsNullOrWhiteSpace($ModuleDir) -and (Test-Path -LiteralPath $ModuleDir -PathType Container)) {
+        foreach ($m in @(Get-ChildItem -LiteralPath $ModuleDir -Filter "*.dll" -File -ErrorAction SilentlyContinue)) {
+            [void]$targets.Add(@($m.FullName, @($ModuleDir, $BinDir)))
+        }
+    }
+    foreach ($t in $targets) {
+        $file = $t[0]
+        $leaf = Split-Path -Leaf $file
+        try { $names = @(Get-PeImportNames -Path $file) } catch { [void]$problems.Add(("{0}: cannot read the import table: {1}" -f $leaf, $_.Exception.Message)); continue }
+        foreach ($name in $names) {
+            $key = $name.ToLowerInvariant()
+            if ($key -like "api-ms-win-*" -or $key -like "ext-ms-win-*") { continue }
+            $local = $false
+            foreach ($dirPath in $t[1]) {
+                if (Test-Path -LiteralPath (Join-Path $dirPath $name) -PathType Leaf) { $local = $true; break }
+            }
+            if ($local -or (Test-SystemDllName -Name $name)) { continue }
+            if ($key -match '^(vcruntime|msvcp|msvcr|concrt|vcomp|ucrtbase)') {
+                [void]$warnings.Add(("{0} imports {1}: not in System32 (Visual C++ redistributable)" -f $leaf, $name))
+            } else {
+                [void]$problems.Add(("{0} imports {1}, which is neither a Windows system DLL nor next to it in {2}" -f $leaf, $name, (@($t[1]) -join " or ")))
+            }
+        }
+    }
+    $stagedHere = @(Get-ChildItem -LiteralPath $BinDir -Filter "*.dll" -File -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName })
+    foreach ($companion in @(Get-RuntimeLoadedCompanions)) {
+        $needed = @($stagedHere | Where-Object { (Split-Path -Leaf $_) -like $companion.RequiredWith }).Count -gt 0
+        if ($needed -and -not (Test-Path -LiteralPath (Join-Path $BinDir $companion.Name) -PathType Leaf)) {
+            [void]$problems.Add(("runtime-loaded {0} ({1}) missing next to mangosd.exe in {2}" -f $companion.Name, $companion.Why, $BinDir))
+        }
+    }
+    return [pscustomobject]@{ Problems = @($problems); Warnings = @($warnings); Checked = $targets.Count }
+}
+
 function Get-CmakeGeneratorInfo {
     param([string]$CmakeExe, [string]$ConfiguredGenerator, [string]$ConfiguredArch)
     $arch = $ConfiguredArch
@@ -1598,6 +1811,7 @@ function Show-InstallPlan {
         if ($Context.GateAt) { [void]$gateNames.Add("areatrigger_scripts_bound") }
         if ($Context.GateConf) { [void]$gateNames.Add("conf_lab_keys") }
         if ($Context.GateHealth) { [void]$gateNames.Add("health_exact") }
+        [void]$gateNames.Add("runtime_imports_resolve")
         if ($Context.GateBoot) { [void]$gateNames.Add("boot_gate") }
         [void]$lines.Add("self-check gates: " + (@($gateNames) -join ", ") + " (any FAIL stops before the start)")
     }
@@ -1951,6 +2165,7 @@ function Invoke-Preflight {
         RuntimeDllDir         = $runtimeDllDir
         VcpkgPrefix           = $vcpkgPrefix
         RuntimeDlls           = @()
+        RuntimeImports        = $null
         Start                 = $start
         CmakeGenerator        = ""
         CmakeArch             = ""
@@ -3288,6 +3503,18 @@ function Invoke-ServerGates {
         Add-GateResult -Context $Context -Name "conf_lab_keys" -Status $confStatus -Detail (Get-LastLine -Text $confRes.Output) -Log (Join-Path $runDir $confLog)
     }
 
+    # FAIL = a staged executable or module imports a DLL that is neither a system DLL nor beside it, or the
+    # runtime-loaded provider (legacy.dll) is missing; the exe and the DLL are named.
+    $riBin = Join-Path $Context.ServerDir "bin"
+    $ri = Test-RuntimeImportsResolve -BinDir $riBin -ModuleDir (Join-Path $riBin "modules")
+    $riLog = "gate-runtime-imports.log"
+    Write-Utf8Text -Path (Join-Path $runDir $riLog) -Text ((@($ri.Problems | ForEach-Object { "FAIL " + $_ }) + @($ri.Warnings | ForEach-Object { "WARN " + $_ })) -join "`r`n")
+    $riStatus = "PASS"
+    $riDetail = ("{0} binaries checked, every imported DLL resolves" -f $ri.Checked)
+    if (@($ri.Problems).Count -gt 0) { $riStatus = "FAIL"; $riDetail = (@($ri.Problems) -join "; ") }
+    elseif (@($ri.Warnings).Count -gt 0) { $riDetail += (" (warnings: " + (@($ri.Warnings) -join "; ") + ")") }
+    Add-GateResult -Context $Context -Name "runtime_imports_resolve" -Status $riStatus -Detail $riDetail -Log (Join-Path $runDir $riLog)
+
     if ($Context.GateBoot) {
         if (Test-TcpPort -HostName "127.0.0.1" -Port $Context.WorldPort) {
             Add-GateResult -Context $Context -Name "boot_gate" -Status "FAIL" -Detail ("world port {0} is in use; the boot gate needs it free" -f $Context.WorldPort)
@@ -3719,6 +3946,35 @@ function Invoke-ServerLayout {
         Write-Ok ("Copied module DLL: {0}" -f $destName)
     }
 
+    # The runtime DLLs are the ones the staged binaries import (transitively, from the dependency bin folder), plus the
+    # run-time loaded companions (legacy.dll); a name-pattern guess is not used.
+    $searchDirs = @(Get-RuntimeSearchDirs -RuntimeDir $Context.RuntimeDllDir -MysqlPathHint $Context.MysqlExe -VcpkgPrefix $Context.VcpkgPrefix)
+    $importRoots = @(Get-ChildItem -LiteralPath $serverBin -Filter "*.exe" -File | ForEach-Object { $_.FullName }) + @(Get-ChildItem -LiteralPath $serverBinModules -Filter "*.dll" -File -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName })
+    $closure = Resolve-ImportClosure -Roots $importRoots -SearchDirs $searchDirs -LocalDirs @($serverBin, $serverBinModules)
+    foreach ($w in @($closure.Warnings)) { Write-Host ("WARNING: " + $w) -ForegroundColor Yellow }
+    if (@($closure.Unresolved).Count -gt 0) {
+        throw ("Imported DLLs not found (not a system DLL, not in {0}): {1}. Install the dependencies with vcpkg and set vcpkg_dir, or set runtime_dll_dir." -f (@($searchDirs | Select-Object -First 3) -join "; "), (@($closure.Unresolved) -join "; "))
+    }
+    $companions = Find-RuntimeLoadedCompanions -StagedPaths @($closure.Staged) -SearchDirs $searchDirs
+    foreach ($m in @($companions.Missing)) {
+        Write-Host ("WARNING: runtime-loaded {0} not found in the dependency bin folder; mangosd.exe cannot boot without it (gate runtime_imports_resolve will FAIL)" -f $m) -ForegroundColor Yellow
+    }
+    $Context.RuntimeDlls = @($closure.Staged) + @($companions.Found)
+    $Context.RuntimeImports = [ordered]@{
+        staged         = @($closure.Staged | ForEach-Object { Split-Path -Leaf $_ })
+        runtime_loaded = @($companions.Found | ForEach-Object { Split-Path -Leaf $_ })
+        system         = @($closure.System)
+        unresolved     = @($closure.Unresolved)
+        warnings       = @($closure.Warnings)
+    }
+    foreach ($searchDir in $searchDirs) {
+        $osslModules = Join-Path $searchDir "ossl-modules"
+        if (Test-Path -LiteralPath $osslModules -PathType Container) {
+            Copy-Item -LiteralPath $osslModules -Destination $serverBin -Recurse -Force
+            Write-Ok ("Copied OpenSSL provider folder: {0}" -f $osslModules)
+            break
+        }
+    }
     foreach ($runtimeDll in @($Context.RuntimeDlls)) {
         if (-not (Test-Path -LiteralPath $runtimeDll -PathType Leaf)) {
             throw ("Runtime DLL not found: {0}" -f $runtimeDll)
@@ -3868,7 +4124,8 @@ function Invoke-ServerLayout {
             gmlevel  = $Context.AccountGmlevel
             create   = ($Context.AccountUsername -ne "")
         }
-        runtime_dlls     = @($Context.RuntimeDlls)
+        runtime_dlls     = @($Context.RuntimeDlls | ForEach-Object { Split-Path -Leaf $_ })
+        runtime_imports  = $Context.RuntimeImports
         vcpkg_prefix     = $Context.VcpkgPrefix
         start            = $Context.Start
     }

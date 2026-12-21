@@ -278,11 +278,32 @@ Windows installer flow:
 - The core uses SRP6 verifier math with specific salt/digest byte order and ASCII-only
   upper-case normalization; `account_srp6.py` mirrors `SRP6.cpp`/`AccountMgr.cpp` and carries
   a deterministic self-test against the `Check_SRP6()` vector.
-- CMake does not package the dependencies' runtime DLLs in a plain build; the installer
-  locates `libcrypto`, `libssl` and the database client library (`libmariadb.dll` or
-  `libmysql.dll`) and `zlib1.dll` (vcpkg: `z.dll`) when present (from `runtime_dll_dir`, else the vcpkg
-  prefix `bin` folder, the configured MySQL/MariaDB `bin` folder, or `PATH`), copies them next
-  to the server executables, and stops with a clear error naming the missing ones.
+- CMake does not package the dependencies' runtime DLLs in a plain build. The installer
+  stages the DLLs imported by the binaries, resolved transitively from the vcpkg bin directory:
+  it reads the PE import tables of `mangosd.exe`, `realmd.exe` and the module DLLs (no
+  name list, no `dumpbin`), looks every imported name up in `runtime_dll_dir` (else the vcpkg
+  prefix `bin` folder, the configured MySQL/MariaDB `bin` folder, or `PATH`), skips Windows
+  system DLLs, scans each found DLL's own imports in turn, and copies the closed set next to
+  the server executables. An imported DLL found nowhere stops the install with its name and
+  the importing binary. The staged list is `runtime_dlls` in `etc/testlab.resolved.json`
+  (`runtime_imports` holds the staged, runtime-loaded, system and unresolved names). The gate
+  `runtime_imports_resolve` re-checks the staged result (every import is a system DLL or
+  beside the executable). The old name patterns (`libcrypto-3*`, `libssl-3*`, `libmariadb`)
+  remain only as the early existence check and for its error text.
+- Runtime-loaded companions are listed separately, because no import table names them:
+  `legacy.dll`, the OpenSSL 3 legacy provider. The core loads it by name
+  (`src/shared/Crypto/InitializeCrypto.cpp`, `OSSL_PROVIDER_load(nullptr, "legacy")`, then
+  again with the working directory as search path) because the client protocol needs RC4,
+  which OpenSSL 3 moved out of the default provider; without it `mangosd` stops with
+  `OpenSSL: Failed to load openssl legacy provider.`. It is a hard runtime dependency. vcpkg's
+  `openssl` puts `legacy.dll` in `<prefix>\bin` (there is no `ossl-modules` folder in the
+  `x64-windows` triplet; if a triplet has one, the installer copies it too); the installer
+  copies it beside `mangosd.exe`, which is where the core finds it (no `OPENSSL_MODULES` is
+  needed). Missing: the gate fails with `runtime-loaded legacy.dll ... missing next to mangosd.exe`.
+  On Linux the provider comes with OpenSSL itself: Debian/Ubuntu `libssl3` ships
+  `ossl-modules/legacy.so`; verify with `openssl list -providers -provider legacy -provider default`.
+  The Linux gate `runtime_imports_resolve` runs `ldd` on `mangosd`, `realmd` and the module
+  `.so` files, fails on any `not found` naming the library, and runs that `openssl` check.
 - Existing target databases are backed up before any rebuild (when `backup.enabled` is
   true), and the installer refuses to touch/drop/rebuild a prefix when any existing target
   database is non-empty (contains at least one table) unless `-ForceDb` is given.

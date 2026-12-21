@@ -24,8 +24,8 @@
 #     on Linux is NOT RUN / blocked.
 #   - Linux build outputs live under <build_dir>, not <source>/bin/Release.
 #   - Requires CMake >= 3.15 for multi-target `cmake --build --target`.
-#   - Windows runtime DLLs (libcrypto, libssl, libmariadb, zlib1) are NOT staged on
-#     Linux. The Linux binaries are staged without .exe suffixes.
+#   - Windows runtime DLLs are NOT staged on Linux (gate runtime_imports_resolve runs ldd instead).
+#     The Linux binaries are staged without .exe suffixes.
 #
 
 set -euo pipefail
@@ -1413,6 +1413,7 @@ print_install_plan() {
         [[ "$CFG_GATE_AT" == "1" ]] && gate_names+=("areatrigger_scripts_bound")
         [[ "$CFG_GATE_CONF" == "1" ]] && gate_names+=("conf_lab_keys")
         [[ "$CFG_GATE_HEALTH" == "1" ]] && gate_names+=("health_exact")
+        gate_names+=("runtime_imports_resolve")
         [[ "$CFG_GATE_BOOT" == "1" ]] && gate_names+=("boot_gate")
         lines+=("self-check gates: $(join_by ', ' "${gate_names[@]}") (any FAIL stops before the start)")
     fi
@@ -1533,7 +1534,7 @@ preflight() {
     if [[ -n "$CFG_RUNTIME_DLL_DIR" ]]; then
         note "Note: runtime_dll_dir is a Windows option; Windows runtime DLLs are not staged on Linux."
     else
-        note "Note: the vcpkg runtime DLLs (libcrypto, libssl, libmariadb, zlib1) are Windows-only and are not staged on Linux."
+        note "Note: the vcpkg runtime DLLs are Windows-only and are not staged on Linux; gate runtime_imports_resolve runs ldd on the staged binaries."
     fi
 
     if [[ "$NO_DB" == "0" ]]; then
@@ -2323,6 +2324,47 @@ add_gate_result() {
     printf '  gate %-20s %-4s %s\n' "$1" "$2" "$3"
 }
 
+check_runtime_imports_resolve() {
+    # Gate runtime_imports_resolve: `ldd` on every staged binary (mangosd, realmd, the extractors next to them) and every
+    # module .so; a line containing "not found" is a FAIL naming the binary and the library.
+    local problems=() checked=0 bin line target ldd_out
+    local log="$RUN_DIR/gate-runtime-imports.log"
+    : > "$log"
+    if ! command -v ldd >/dev/null 2>&1; then
+        add_gate_result "runtime_imports_resolve" "FAIL" "ldd is not installed; cannot check the imported libraries" "$log"
+        return
+    fi
+    local targets=("$CFG_SERVER_DIR/bin/mangosd" "$CFG_SERVER_DIR/bin/realmd")
+    for bin in "$CFG_SERVER_DIR"/bin/modules/*.so; do
+        [[ -f "$bin" ]] && targets+=("$bin")
+    done
+    for target in "${targets[@]}"; do
+        if [[ ! -f "$target" ]]; then
+            problems+=("$(basename "$target") is missing in $(dirname "$target")")
+            continue
+        fi
+        checked=$((checked + 1))
+        ldd_out="$(ldd "$target" 2>&1 || true)"
+        printf '== %s\n%s\n' "$target" "$ldd_out" >> "$log"
+        while IFS= read -r line; do
+            if [[ "$line" == *"not found"* ]]; then
+                problems+=("$(basename "$target") imports ${line%%=>*}, which is not found")
+            fi
+        done <<< "$ldd_out"
+    done
+    # The legacy provider is loaded by name at run time, so ldd cannot list it; `openssl` can say whether it loads.
+    if command -v openssl >/dev/null 2>&1; then
+        if ! openssl list -providers -provider legacy -provider default >> "$log" 2>&1; then
+            problems+=("runtime-loaded OpenSSL provider legacy missing (mangosd needs it for RC4; Debian/Ubuntu: libssl3 ships ossl-modules/legacy.so; check: openssl list -providers -provider legacy -provider default)")
+        fi
+    fi
+    if (( ${#problems[@]} > 0 )); then
+        add_gate_result "runtime_imports_resolve" "FAIL" "$(join_by '; ' "${problems[@]}")" "$log"
+    else
+        add_gate_result "runtime_imports_resolve" "PASS" "$checked binaries checked, every imported library resolves" "$log"
+    fi
+}
+
 invoke_gate_tool() {
     # invoke_gate_tool NAME TOOL LOGNAME ARGS...: one gate = one tools/db check; exit 0 PASS, anything else FAIL
     local name="$1" tool="$2" logname="$3" status="PASS"
@@ -2932,6 +2974,11 @@ invoke_server_gates() {
         (( conf_rc != 0 )) && conf_status="FAIL"
         add_gate_result "conf_lab_keys" "$conf_status" "$(last_line "$conf_out")" "$RUN_DIR/gate-conf-lab-keys.log"
     fi
+
+    # FAIL = ldd shows a library "not found" for a staged binary (the binary and the library are named), or the
+    # OpenSSL 3 legacy provider (runtime-loaded, in no ldd output; the core needs it for RC4) is not available.
+    ensure_run_dir
+    check_runtime_imports_resolve
 
     if [[ "$CFG_GATE_BOOT" == "1" ]]; then
         if tcp_ready "$CFG_PORT_WORLD"; then

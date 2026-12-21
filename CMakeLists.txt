@@ -265,6 +265,8 @@ if(WIN32)
     "${WINDOWS_RUNTIME_DLL_DIR}/libssl*.dll"
     "${WINDOWS_RUNTIME_DLL_DIR}/zlib*.dll"
     "${WINDOWS_RUNTIME_DLL_DIR}/z.dll"
+    # OpenSSL 3 legacy provider, loaded by name at run time (RC4); no import table lists it
+    "${WINDOWS_RUNTIME_DLL_DIR}/legacy.dll"
   )
   if(WINDOWS_RUNTIME_DLLS)
     install(FILES ${WINDOWS_RUNTIME_DLLS} DESTINATION ${LIBS_DIR})

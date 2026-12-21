@@ -2,6 +2,9 @@
 Instalation_pipeline.ps1 look; this pins the shared strings so one cannot drift from the other."""
 import os
 import re
+import shutil
+import subprocess
+import tempfile
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -362,6 +365,113 @@ class DeadRowsStage(unittest.TestCase):
         self.assertIn('"safe_db_prefixes": ["vmlin_"]', read("testlab.config.example.json"))
         for text in (ps1, sh):
             self.assertNotIn("(vmlin_|", text)
+
+
+VCPKG_BIN = next((d for d in (os.environ.get("VCPKG_BIN", ""), "C:/WOW/vcpkg/installed/x64-windows/bin",
+                              "C:/WOW/scratch/pub-vcpkg/installed/x64-windows/bin")
+                  if d and os.path.isfile(os.path.join(d, "libmariadb.dll"))), "C:/WOW/vcpkg/installed/x64-windows/bin")
+PS_FUNCTIONS = ("Get-RuntimeLoadedCompanions", "Get-RuntimeSearchDirs", "Get-PeImportNames", "Test-SystemDllName",
+                "Resolve-ImportClosure", "Find-RuntimeLoadedCompanions", "Test-RuntimeImportsResolve")
+
+
+def run_ps(body, **env):
+    """Load the runtime-import functions of Install-Testlab.ps1 through the PowerShell parser (the script itself
+    is not run) and evaluate body; returns stdout."""
+    if shutil.which("powershell") is None:
+        raise unittest.SkipTest("no powershell")
+    prefix = (
+        "$ErrorActionPreference='Stop';"
+        "$ast=[System.Management.Automation.Language.Parser]::ParseFile($env:T_PS1,[ref]$null,[ref]$null);"
+        "$names=@(" + ",".join("'%s'" % n for n in PS_FUNCTIONS) + ");"
+        "foreach($f in $ast.FindAll({param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $names -contains $n.Name},$true)){Invoke-Expression $f.Extent.Text};"
+    )
+    full_env = dict(os.environ, T_PS1=os.path.join(HERE, "Install-Testlab.ps1"), **env)
+    res = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", prefix + body],
+                         capture_output=True, text=True, env=full_env, timeout=120)
+    if res.returncode != 0:
+        raise AssertionError("powershell failed: " + res.stdout + res.stderr)
+    return res.stdout
+
+
+class RuntimeImports(unittest.TestCase):
+    def test_static_look(self):
+        ps1, sh = read("Install-Testlab.ps1"), read("setup-testlab.sh")
+        for name in PS_FUNCTIONS:
+            self.assertRegex(ps1, r"(?m)^function %s \{" % name)
+        self.assertIn('Add-GateResult -Context $Context -Name "runtime_imports_resolve"', ps1)
+        self.assertIn('gateNames.Add("runtime_imports_resolve")', ps1)
+        self.assertIn('gate_names+=("runtime_imports_resolve")', sh)
+        self.assertIn("check_runtime_imports_resolve", sh)
+        self.assertIn("not found", sh)
+        self.assertIn("legacy.dll", ps1)
+        self.assertIn("legacy.dll", read("../../CMakeLists.txt"))
+        self.assertNotIn('"z.dll"', ps1.split("function Get-PeImportNames")[1].split("function Get-CmakeGeneratorInfo")[0])
+        for doc in ("README.md", "selection.contract.md", "../../docs/INSTALLER-V2.md"):
+            self.assertIn("runtime_imports_resolve", read(doc))
+
+    def test_parse_has_no_errors(self):
+        if shutil.which("powershell") is None:
+            self.skipTest("no powershell")
+        out = run_ps("$e=$null;[void][System.Management.Automation.Language.Parser]::ParseFile($env:T_PS1,[ref]$null,[ref]$e);$e.Count")
+        self.assertEqual(out.strip(), "0")
+
+    def mariadb(self):
+        path = os.path.join(VCPKG_BIN, "libmariadb.dll")
+        if not os.path.isfile(path):
+            self.skipTest("no vcpkg libmariadb.dll at " + path)
+        return path
+
+    def test_pe_reader_on_real_dll(self):
+        out = run_ps("(Get-PeImportNames -Path $env:T_DLL) -join ';'", T_DLL=self.mariadb())
+        names = [n.lower() for n in out.strip().split(";")]
+        self.assertIn("z.dll", names)
+        self.assertIn("kernel32.dll", names)
+        self.assertTrue(any(n.startswith("api-ms-win-crt") for n in names), names)
+
+    def test_closure_from_libmariadb(self):
+        out = run_ps("$c=Resolve-ImportClosure -Roots @($env:T_DLL,(Join-Path $env:T_BIN 'libssl-3-x64.dll')) -SearchDirs @($env:T_BIN);"
+                     "'staged=' + ((@($c.Staged)|ForEach-Object{Split-Path -Leaf $_}) -join ';');"
+                     "'unresolved=' + (@($c.Unresolved) -join ';')", T_DLL=self.mariadb(), T_BIN=VCPKG_BIN)
+        lines = dict(l.split("=", 1) for l in out.strip().splitlines())
+        staged = [n.lower() for n in lines["staged"].split(";")]
+        self.assertIn("z.dll", staged)
+        self.assertTrue(any(n.startswith("libcrypto") for n in staged), staged)
+        self.assertEqual(lines["unresolved"].strip(), "")
+
+    def test_gate_fails_without_z_dll_and_legacy(self):
+        dll = self.mariadb()
+        tmp = tempfile.mkdtemp()
+        try:
+            bin_dir = os.path.join(tmp, "bin")
+            os.makedirs(bin_dir)
+            # libmariadb.dll stands in for an executable: the gate looks for mangosd.exe/realmd.exe by name
+            for exe in ("mangosd.exe", "realmd.exe"):
+                shutil.copy(dll, os.path.join(bin_dir, exe))
+            for name in os.listdir(VCPKG_BIN):
+                if name.lower().startswith(("libcrypto", "libssl")) and name.lower().endswith(".dll"):
+                    shutil.copy(os.path.join(VCPKG_BIN, name), bin_dir)
+            body = ("$r=Test-RuntimeImportsResolve -BinDir $env:T_B;"
+                    "$r.Problems -join ' | '")
+            out = run_ps(body, T_B=bin_dir)
+            self.assertIn("mangosd.exe imports z.dll", out)
+            self.assertIn("runtime-loaded legacy.dll", out)
+            # with z.dll and legacy.dll beside it the same folder passes
+            for name in ("z.dll", "legacy.dll"):
+                src = os.path.join(VCPKG_BIN, name)
+                if not os.path.isfile(src):
+                    self.skipTest("no " + src)
+                shutil.copy(src, bin_dir)
+            out = run_ps(body, T_B=bin_dir)
+            self.assertEqual(out.strip(), "")
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+    def test_companion_found_next_to_crypto(self):
+        if not os.path.isfile(os.path.join(VCPKG_BIN, "legacy.dll")):
+            self.skipTest("no vcpkg legacy.dll")
+        out = run_ps("$c=Find-RuntimeLoadedCompanions -StagedPaths @('x\\libcrypto-3-x64.dll') -SearchDirs @($env:T_BIN);"
+                     "(@($c.Found)|ForEach-Object{Split-Path -Leaf $_}) -join ';'", T_BIN=VCPKG_BIN)
+        self.assertEqual(out.strip(), "legacy.dll")
 
 
 if __name__ == "__main__":
