@@ -9,6 +9,7 @@
 #include "AccountMgr.h"
 #include "ObjectAccessor.h"
 #include "ObjectMgr.h"
+#include "../../mod-hardcore/src/mod_hardcore_api.h"
 #include <climits>
 #include <memory>
 #include <cstdlib>
@@ -121,8 +122,34 @@ namespace
         return digits.empty() ? 0 : uint32(std::stoul(digits));
     }
 
+    // Tortoise ShopMgr::RequestPurchase: the Egg (92010) is refused before any request is queued, in this order, with these notices.
+    bool EggRefused(Player* player, uint32 itemId)
+    {
+        if (itemId != 92010)
+            return false;
+        WorldSession* session = player->GetSession();
+        if (player->GetLevel() == 1)
+        {
+            session->SendNotification("You can't buy this item at level 1.");
+            return true;
+        }
+        if (player->GetLevel() < 10 && mod_hardcore::IsHardcore(player))
+        {
+            session->SendNotification("You can't buy this item if you are a Hardcore player under level 10.");
+            return true;
+        }
+        if (player->HasItemCount(50745, 1, false))
+        {
+            session->SendNotification("You can't buy this item because of your glyph.");
+            return true;
+        }
+        return false;
+    }
+
     void Buy(Player* player, uint32 itemId)
     {
+        if (EggRefused(player, itemId))
+            return;
         auto itr = g_byItem.find(itemId);
         if (itr == g_byItem.end())
         {
