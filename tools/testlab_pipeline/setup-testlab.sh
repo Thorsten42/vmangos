@@ -2997,7 +2997,7 @@ invoke_server_gates() {
     fi
 
     if [[ "$CFG_GATE_CONF" == "1" ]]; then
-        # FAIL = the generated mangosd.conf lacks a gameplay key the cards run under (conf_lab_keys.py lists them).
+        # FAIL = the generated mangosd.conf lacks a gameplay key the lab checks run under (conf_lab_keys.py lists them).
         ensure_run_dir
         local conf_out conf_rc=0 conf_status="PASS"
         conf_out="$("$PYTHON_BIN" "$SCRIPT_DIR/conf_lab_keys.py" "$CFG_SERVER_DIR/etc/mangosd.conf" 2>&1)" || conf_rc=$?

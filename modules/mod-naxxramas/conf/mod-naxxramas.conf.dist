@@ -13,7 +13,7 @@ mod-naxxramas.Enable = 1
 
 # mod-naxxramas.Gothik.SideHeadcount
 #     Before the balcony and at every wave Gothik evades when a side of the combat gate has this many living
-#     players or fewer (retail 10: a raid split in two). Read at his pull. A lab card with two players a side sets 1;
+#     players or fewer (retail 10: a raid split in two). Read at his pull. A lab check with two players a side sets 1;
 #     never set it on a live realm.
 #     Default: 10
 mod-naxxramas.Gothik.SideHeadcount = 10

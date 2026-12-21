@@ -10,7 +10,7 @@ Branch `fix/maleki-chase` off fork/1181dev aa4bd35af. Analysis: case 1 (run st-m
   `if (!m_owner->IsStopped()) m_owner->StopMoving();`, then mutates a new `ChaseMovementGenerator`.
 - So each tick stopped the spline the tick before had started, at the spawn spot. The wire shows it: 90 pairs in the
   same ms, `move 10438 run to <One>` then `move 10438 stop at 4035.8 -3647.8`, about every 50 ms. `m5m moved=no d=0`.
-- The rows world closes the range, so this is a C++ parity bug, not a card fault.
+- The rows world closes the range, so this is a C++ parity bug, not a lab check fault.
 
 ## Fix
 
@@ -54,5 +54,5 @@ The whole module dll was not linked here (no build dir on this tree); 230 builds
 ## Rerun
 
 st-maleki on the **C++** world (module on). Expected: MA5 DrainRange green, `ma5 close`, the wire shows one
-`move 10438 run to` toward One and no same-ms `stop` pairs. The rows world stays green. The card's `m5m moved=yes`
-premise (the card's lines 3033-3035) is a separate card change, see the analysis.
+`move 10438 run to` toward One and no same-ms `stop` pairs. The rows world stays green. The lab check's `m5m moved=yes`
+premise is a separate lab check change, see the analysis.

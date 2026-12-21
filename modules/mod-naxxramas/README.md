@@ -73,7 +73,7 @@ Still lost with the module off, from the C++ at `modules/mod-naxxramas/src/`:
   is not inert with the module on, `20261020140000` says so); no row.
 - and the five of the next section.
 
-**The class-D hits (census card 12, re-checked 2026-10-24 against the d6 line b08ce198).** All five scripts and the one hook
+**The class-D hits (lab check, re-checked 2026-10-24 against the d6 line b08ce198).** All five scripts and the one hook
 still have no rows. With the module off the script name stays on the spell (`script_name` in `spell_template`), finds
 no script, and the core logs it; the spell then runs with its plain effects. Details, from the C++:
 
@@ -96,7 +96,7 @@ no script, and the core logs it; the spell then runs with its plain effects. Det
 - *Grobbulus's cloud* (`spell_grobbulus_cloud_poison`, 28241, reads the cloud's own aura 28158). The C++ sets the
   radius of each tick to `2 + 18 * elapsed / total duration`, so the cloud grows from 2 to 20 yd. Module off the cloud
   is cast by its `creature_ai_scripts` row (1636302) and keeps the spell's fixed radius (radius index 10 by the
-  census; UNVERIFIED, the radius table is a DBC the repo does not hold). It does not grow.
+  survey; UNVERIFIED, the radius table is a DBC the repo does not hold). It does not grow.
 - *Gothik's anchors* (the `pEffectDummyCreature` hook of the script `spell_anchor`, 27892, 27893, 27915, 27928, 27929,
   27931, 27935, 27936, 27937). Module off the trigger creature (16137) has no script and no AI of this module, the
   instance's `GetClosestAnchorForGoth` and `GetGothSummonPointCreatures` do not exist (the instance is a

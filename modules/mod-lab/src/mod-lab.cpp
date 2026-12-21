@@ -267,7 +267,7 @@ struct LabCommandAccess
     }
 
     // .lab honor set <n> -- the spendable honor of mod-custom-merchant to exactly n (its own .merchantcurrency only adds),
-    // so a card can bring a character below a price. Reads and writes through the shared currency header.
+    // so a lab check can bring a character below a price. Reads and writes through the shared currency header.
     static bool LabHonorSet(ChatHandler* ch, char* args)
     {
         uint32 value = 0;
@@ -284,7 +284,7 @@ struct LabCommandAccess
     }
 
     // .lab durability <percent> -- every equipped item of the player to that percent of its maximum durability, through the core's
-    // own loss path (Player::DurabilityPointsLoss: the broken state and the item's save follow), so a card can wear gear down
+    // own loss path (Player::DurabilityPointsLoss: the broken state and the item's save follow), so a lab check can wear gear down
     // without a death. Nothing happens while the core's durability loss is switched off; the reply says so.
     static bool LabDurability(ChatHandler* ch, char* args)
     {
@@ -388,7 +388,7 @@ struct LabCommandAccess
     }
 
     // .lab equip <itemId> -- a new copy of the item straight into its equipment slot (Player::EquipNewItem: the same EquipItem path as
-    // a player's equip, so the modules' equip hooks run). For a card whose Setup needs the weapon worn and cannot rely on the client's equip.
+    // a player's equip, so the modules' equip hooks run). For a lab check whose setup needs the weapon worn and cannot rely on the client's equip.
     static bool LabEquip(ChatHandler* ch, char* args)
     {
         uint32 itemId = 0;
@@ -619,7 +619,7 @@ namespace
     }
 
     // a bot's own AI (stay: StopMoving, then a run back to the stay spot) cancels the spline: every 250 ms the walk is put back on its current
-    // leg target when the spline is gone, finished short of it, or heads elsewhere. The reissues are counted and traced, so a card can tell a true walk
+    // leg target when the spline is gone, finished short of it, or heads elsewhere. The reissues are counted and traced, so a lab check can tell a true walk
     constexpr uint32 LAB_WALK_TICK_MS = 250;
     void LabWalkTick(Unit* p, uint32 gen)
     {

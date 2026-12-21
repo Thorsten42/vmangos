@@ -2,7 +2,7 @@
 // Copyright (C) 2026 the MCM contributors
 /*
  * the test mechanics of the server trace. See ServerTraceTest.h.
- * The state of the server a test card needs to know before it judges, as one JSON (.trace state).
+ * The state of the server a lab check needs to know before it judges, as one JSON (.trace state).
  */
 
 #include "lab_trace.h"
@@ -265,7 +265,7 @@ namespace LabTrace
             AddBool(out, c && c->IsAlive());
             out += ",\"ai\":";
             AddString(out, c ? c->GetAIName() : std::string());
-            // raw and unmangled-by-us, as .npc aiinfo prints it: cards match a substring of it
+            // raw and unmangled-by-us, as .npc aiinfo prints it: lab checks match a substring of it
             out += ",\"class\":";
             AddString(out, c && c->AI() ? typeid(*c->AI()).name() : "");
             out += ",\"script\":";
@@ -513,7 +513,7 @@ namespace LabTrace
 
     namespace
     {
-        uint32 const kRespawnSecs = 7200;                       // a despawned creature stays away longer than any card runs
+        uint32 const kRespawnSecs = 7200;                       // a despawned creature stays away longer than any lab check runs
         uint32 const kWaitMs = 30000;                           // one transfer wait
         uint32 const kLinkByGuid = 0xFFFFFFFF;                  // CreatureLinkingInfo::mapId of a link by guid (INVALID_MAP_ID, CreatureLinkingMgr.cpp)
         float const kRMax = 300.0f;

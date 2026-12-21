@@ -13,8 +13,8 @@ EventAI still opens their doors when they die.
 
 The constructor of `boss_mr_smiteAI` logs `[mod-deadmines] ...` to show the module's copy runs.
 
-`instance_deadmines` makes the doors to the next boss not interactable (tortoise-wow#545 makes
-the same change in the core's copy).
+`instance_deadmines` makes the doors to the next boss not interactable (the core's copy
+makes the same change).
 
 ## Its settings
 
@@ -29,5 +29,4 @@ the module's scripts serve -- Mr. Smite (646), the map (36), the cannon (16398),
 DB auto-updater when `Database.AutoUpdate.AllowedModules` lets the module in; idempotent. The
 module owns no table; one it would own is named `mod_deadmines_...`, as `modules/README.md` says.
 
-Built dynamic on Windows it needs mangosd to export what it uses (tortoise-wow#544 and the branch
-`feature/windows-modules-core-data`); on Linux mangosd links with `-rdynamic`.
+Built dynamic on Windows it needs mangosd to export what it uses (the core's module data exports); on Linux mangosd links with `-rdynamic`.

@@ -3528,7 +3528,7 @@ function Invoke-ServerGates {
     }
 
     if ($Context.GateConf) {
-        # FAIL = the generated mangosd.conf lacks a gameplay key the cards run under (conf_lab_keys.py lists them).
+        # FAIL = the generated mangosd.conf lacks a gameplay key the lab checks run under (conf_lab_keys.py lists them).
         $confGate = Join-Path $script:ScriptDir "conf_lab_keys.py"
         $confLog = "gate-conf-lab-keys.log"
         $confRes = Invoke-External -FilePath $Context.PythonExe -ArgumentItems @($confGate, (Join-Path $Context.ServerDir "etc\mangosd.conf")) -AllowFailure

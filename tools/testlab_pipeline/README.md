@@ -354,7 +354,7 @@ because `extract_all.ps1` is Windows-only):
   `World initialized.`; world stayed up after the installer/SSH exit and answered `.server info`
   on the console FIFO; account `ADMIN` (gmlevel 3) and `allowed_clients` 1.18.1/7272 seeded.
   The installer creates the account only; the characters table is empty (0 rows).
-- No Linux game client or card-runner Linux binary is available on lab-dev, so no boss card was run
+- No Linux game client or lab-runner Linux binary is available on lab-dev, so no boss lab check was run
   (NOT RUN: no Linux client path).
 
 Fixes made during the first run: LF line endings (the Windows-exported copy arrived CRLF, so it was normalized to LF on Linux), MariaDB 11.8 client warning broke the `SELECT 1` check (added

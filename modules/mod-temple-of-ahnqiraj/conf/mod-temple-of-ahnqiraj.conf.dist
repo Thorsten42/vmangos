@@ -11,7 +11,7 @@
 #     Default: 1
 mod-temple-of-ahnqiraj.Enable = 1
 
-# Lab test knobs: shorten a long wait so a card can play a whole fight. Always read (no build option); never set on a live
+# Lab test knobs: shorten a long wait so a lab check can play a whole fight. Always read (no build option); never set on a live
 # realm. C'Thun reads his knob when he is pulled (the whisper clocks, which run before any pull, when the
 # instance is created and at every whisper re-arm), so a `.reload config` takes effect at the next pull; `.npc
 # aiinfo` on C'Thun or his eye prints the value the conf holds. At the default the fight is retail.

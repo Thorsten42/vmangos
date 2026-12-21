@@ -27,7 +27,7 @@ Chat commands for a test world: a decision clock, a timer scale, forced random d
 | `.lab loot` | administrator | no | prints canbelooted, dynflags and recipient of the selected creature |
 | `.lab walk <x> <y> <z> [back_s]`, `stop` | administrator | no | the selected player (a bot) walks a real spline, optionally to and fro |
 
-## State commands for cards
+## State commands for lab checks
 
 Opt-in GM commands that bring a character into a state no ordinary command reaches; each acts on the selected player, else on the GM's own character, and logs a `LABSTATE` line.
 

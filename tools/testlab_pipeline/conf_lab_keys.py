@@ -10,7 +10,7 @@ import json
 import re
 import sys
 
-# Values the installer writes into the lab conf; every card runs under these world rules.
+# Values the installer writes into the lab conf; every lab check runs under these world rules.
 LAB_KEYS = [
     ("ShowHealthValues", "1"),
     ("ServerTrace.Enable", "1"),

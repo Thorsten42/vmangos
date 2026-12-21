@@ -13,7 +13,7 @@ mod-molten-core.Enable = 1
 
 # TW_LAB_TESTS begin
 #
-# Lab test knobs: shorten a long wait so a card can play a whole fight. Always read
+# Lab test knobs: shorten a long wait so a lab check can play a whole fight. Always read
 #  (no build option); never set on a live realm. Garr reads his knob in Reset(); `.npc aiinfo` on Garr
 # prints the value the conf holds. At the default the fight is retail.
 #
@@ -25,7 +25,7 @@ mod-molten-core.Garr.ExplodeScale = 1.0
 
 # mod-molten-core.Ragnaros.DespawnMs
 #     Lab overlay: the TIMED_DESPAWN of Ragnaros when Majordomo summons him (retail 2 h).
-#     Shorten it for a card; never longer than retail, a missing or bad value is the retail 2 h.
+#     Shorten it for a lab check; never longer than retail, a missing or bad value is the retail 2 h.
 #     Default: 7200000
 mod-molten-core.Ragnaros.DespawnMs = 7200000
 #

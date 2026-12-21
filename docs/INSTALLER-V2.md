@@ -74,8 +74,7 @@ password only in `MYSQL_PWD`. The db repo is not changed.
 **Source DB.** The Tortoise world the conversion starts from. The installer takes the first of:
 
 1. `pipeline.source_db` (default `tw_world_src`) when it exists on the server: used as is (the lab).
-2. `pipeline.tortoise_sql_dir`: the private Tortoise repository's `sql/` folder (`tortoise/tortoise-wow` on our
-   GitLab, branch `1181dev`). The db repository's `tools/db/build_repo_world.py` builds `<w>_src`:
+2. `pipeline.tortoise_sql_dir`: an optional path to a local checkout of the Tortoise `sql/` files (the `1181dev` line). The db repository's `tools/db/build_repo_world.py` builds `<w>_src`:
    `base/tw_world_*.sql`, then the 93 client-DBC tables the Tortoise repo has no base file for
    (`sql/tortoise_source/client_dbc_tables.sql`, schema only), then `database_updates/world/*.sql` and
    `wip_updates/*.sql`, in name order. Any file with an error stops the install (log `source-build.log`).

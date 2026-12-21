@@ -8,7 +8,7 @@ namespace mod_blackwing_lair
 {
 
 // Lab test knobs (as the mod-temple-of-ahnqiraj ones in ahnqiraj_test_scale.h): the module conf may
-// shorten a long wait so a card can play a whole fight. A boss reads its knob when the fight starts; a missing,
+// shorten a long wait so a lab check can play a whole fight. A boss reads its knob when the fight starts; a missing,
 // zero or negative scale is the retail 1.0, and at 1.0 every timer is the literal one (byte-identical to the module
 // without the knob, with no extra random draw).
 inline float BwlTestScale(char const* name) { return LabScaleKnob::Read(name); }

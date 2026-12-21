@@ -11,7 +11,7 @@
 #     Default: 1
 mod-blackwing-lair.Enable = 1
 
-# Lab test knobs: shorten a long wait so a card can play a whole fight. Always read (no build option); never set on a live
+# Lab test knobs: shorten a long wait so a lab check can play a whole fight. Always read (no build option); never set on a live
 # realm. Nefarian reads his knob when the fight starts (his arrival yell, after Lord Victor Nefarius' drakonid
 # phase), so a `.reload config` takes effect at the next Nefarian; `.npc aiinfo` on Nefarian prints the value the
 # conf holds. At the default the fight is retail.
