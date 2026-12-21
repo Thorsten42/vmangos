@@ -46,7 +46,7 @@ keeps its C++ instance script until it is made again, so its rows keep waiting: 
 
 ## Module off
 
-A new instance of map 329 gets a `GenericInstanceData` and the tier-2 rows (`sql/d6/stratholme_as_rows.sql`). Their deviations from the C++
+A new instance of map 329 gets a `GenericInstanceData` and the tier-2 rows (`stratholme_as_rows.sql`). Their deviations from the C++
 are the numbered header of that file; the save layout loads both ways.
 
 Split out of the core by script; the remaining files were moved by hand.

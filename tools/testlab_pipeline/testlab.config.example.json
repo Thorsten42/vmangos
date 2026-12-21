@@ -27,7 +27,7 @@
         "live_db": "",
         "table_list": "",
         "work_prefix": "",
-        "safe_db_prefixes": ["vmlin_"],
+        "safe_db_prefixes": ["mcmwork_"],
         "run_dir": "",
         "keep_work_dbs": false,
         "apply_overlay_98": true

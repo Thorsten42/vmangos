@@ -21,7 +21,7 @@ The module registers 4 names.
 Lost with the C++ are Willix's escort (quest 1144, which can never be completed) and the Snufflenose gopher (it stands still, so the tubers stay locked and quest 1221 cannot be done).
 
 **The gopher's command spell (re-checked 2026-10-24).** The rows took most
-of it into rows (`sql/d6/razorfen_kraul_quests_as_rows.sql`, generator `a42_razorfen_kraul_quests.py`): the gopher's
+of it into rows (`razorfen_kraul_quests_as_rows.sql`, generator `a42_razorfen_kraul_quests.py`): the gopher's
 `creature_ai_events` 478102 / 478103 on Snufflenose Command 8283 give the emote, the search for the nearest hidden,
 covered, visible Blueleaf Tuber within 60 yd and the walk back to its owner, and the arrival uncovers the tuber for
 3 minutes. The "stands still" above holds for a world without those rows only. What the rows do not say: the

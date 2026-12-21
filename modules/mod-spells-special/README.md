@@ -45,7 +45,7 @@ data), the Sunnyglade battleground NPCs (need a core battleground) and the boss 
 | `spell_wisdom_of_the_makaru` | 51271 (1) | spell_special.cpp:683 | ported |
 | `spell_frostfire` | 51280 (1) | spell_special.cpp:702 | ported |
 | `spell_snowball_knockback` | 25677 (1) | spell_special.cpp:723 | ported |
-| `spell_cast_in_combat` | (creature spells, by script name) | spell_special.cpp:725 (fork/1181dev) | ported (core hook SpellScript::OnCanCastNonCombatSpellInCombat, API minor 28) |
+| `spell_cast_in_combat` | (creature spells, by script name) | spell_special.cpp:725 (Tortoise development line) | ported (core hook SpellScript::OnCanCastNonCombatSpellInCombat, API minor 28) |
 | `spell_burning_blood_visual` | 46434 (1) | spell_special.cpp:218 | ported |
 | `spell_dust_of_disappearance` | 52503 (1) | spell_special.cpp:229 | ported |
 | `spell_inactive_tracker` | 44025 (1) | spell_special.cpp:238 | ported |

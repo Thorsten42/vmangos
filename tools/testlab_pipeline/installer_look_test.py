@@ -383,9 +383,9 @@ class DeadRowsStage(unittest.TestCase):
         self.assertIn('"safe_db_prefixes"', sh)
         self.assertIn("MCM_SAFE_DB_PREFIXES", ps1)
         self.assertIn("MCM_SAFE_DB_PREFIXES", sh)
-        self.assertIn('"safe_db_prefixes": ["vmlin_"]', read("testlab.config.example.json"))
+        self.assertIn('"safe_db_prefixes": ["mcmwork_"]', read("testlab.config.example.json"))
         for text in (ps1, sh):
-            self.assertNotIn("(vmlin_|", text)
+            self.assertNotIn("(mcmwork_|", text)
 
     def test_overlay_98_is_applied_after_97_before_health_multiplier_and_is_switchable(self):
         ps1, sh = read("Install-Testlab.ps1"), read("setup-testlab.sh")
@@ -404,9 +404,9 @@ class DeadRowsStage(unittest.TestCase):
         self.assertIn('"apply_overlay_98": true', read("testlab.config.example.json"))
 
 
-VCPKG_BIN = next((d for d in (os.environ.get("VCPKG_BIN", ""), "C:/WOW/vcpkg/installed/x64-windows/bin",
-                              "C:/WOW/scratch/pub-vcpkg/installed/x64-windows/bin")
-                  if d and os.path.isfile(os.path.join(d, "libmariadb.dll"))), "C:/WOW/vcpkg/installed/x64-windows/bin")
+VCPKG_DEFAULT = os.path.join(os.environ.get("VCPKG_ROOT", "vcpkg"), "installed", "x64-windows", "bin")
+VCPKG_BIN = next((d for d in (os.environ.get("VCPKG_BIN", ""), VCPKG_DEFAULT)
+                  if d and os.path.isfile(os.path.join(d, "libmariadb.dll"))), VCPKG_DEFAULT)
 PS_FUNCTIONS = ("Get-RuntimeLoadedCompanions", "Get-RuntimeSearchDirs", "Get-PeImportNames", "Test-SystemDllName",
                 "Resolve-ImportClosure", "Find-RuntimeLoadedCompanions", "Test-RuntimeImportsResolve",
                 "Get-GateModuleNeeds", "Get-GateModuleSkip")

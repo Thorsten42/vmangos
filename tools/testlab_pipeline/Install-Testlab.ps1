@@ -2032,12 +2032,12 @@ function Invoke-Preflight {
     $pipeKeepWork = ConvertTo-ConfigBool -Value (Get-JsonValue $pipelineCfg "keep_work_dbs" $null) -Default $false -Name "database.world.pipeline.keep_work_dbs"
     $pipeOverlay98 = ConvertTo-ConfigBool -Value (Get-JsonValue $pipelineCfg "apply_overlay_98" $null) -Default $true -Name "database.world.pipeline.apply_overlay_98"
     if ([string]::IsNullOrWhiteSpace($pipeWorkPrefix)) {
-        $pipeWorkPrefix = "vmlin_" + $dbPrefix
+        $pipeWorkPrefix = "mcmwork_" + $dbPrefix
     }
-    # safe prefixes of disposable work databases: safe_db_prefixes (default vmlin_) plus "<database.prefix>_"
+    # safe prefixes of disposable work databases: safe_db_prefixes (default mcmwork_) plus "<database.prefix>_"
     $pipeSafePrefixes = New-Object System.Collections.Generic.List[string]
     $safeRaw = Get-JsonValue $pipelineCfg "safe_db_prefixes" $null
-    if ($null -eq $safeRaw) { $safeRaw = @("vmlin_") }
+    if ($null -eq $safeRaw) { $safeRaw = @("mcmwork_") }
     foreach ($sp in @($safeRaw)) {
         $spText = [string]$sp
         if ($spText -notmatch '^[A-Za-z0-9_]+_$') {

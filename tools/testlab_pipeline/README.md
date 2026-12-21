@@ -205,7 +205,7 @@ Windows installer flow:
    `<db_repo>/sql/setup_databases.ps1` (password via child `MYSQL_PASSWORD`, not the command
    line), verifies `migrations`, then builds the world content: `pipeline` (the Tortoise
    source from `source_db`, the db repo's `dumps/tw_world_src` dump or a Tortoise repo
-   checkout, then the database repo's conversion chain on work databases `vmlin_<prefix>_*`, result moved into
+   checkout, then the database repo's conversion chain on work databases `mcmwork_<prefix>_*`, result moved into
    `<prefix>`, conversion gates on the way), `dump` (gunzip + import, optional SHA-256) or
    `stock` (with `mod-tortoise-db-scripts` selected: `module_tables.sql` + `apply.py --package-dir <db_repo.dir>/sql/rows_package`,
    password via child `TW_DB_PASSWORD`, requiring `PACKAGE PASS` and the counts of the
@@ -341,7 +341,7 @@ stage the Windows-only runtime DLLs. Validate the Linux script in a
 disposable environment before relying on it.
 
 First real run on `lab-dev` (Ubuntu 26.04, gcc 15, MariaDB 11.8, Ninja, pwsh 7.7.1,
-`libfmt-dev`, `libboost-dev`, `libreadline-dev`), core main `97841e060`, DB prefix `vmlin_`,
+`libfmt-dev`, `libboost-dev`, `libreadline-dev`), core main `97841e060`, DB prefix `mcmwork_`,
 ports world 8095 / realm 3735 / SOAP 7890, data copied from the Windows extraction
 (`p5-extract-20261216-script`: dbc, maps, vmaps, mmaps; Linux extraction itself was NOT run
 because `extract_all.ps1` is Windows-only):
@@ -368,7 +368,7 @@ migration `20261216120000_world.sql` to be present in the db repo or applied by 
 
 ## Acceptance checks
 
-The manager/worker verification checklist for these deliverables:
+The verification checklist for these deliverables:
 
 - `bash -n tools/testlab_pipeline/setup-testlab.sh` — Bash syntax parse of the Linux twin.
 - PowerShell parser check on `tools/testlab_pipeline/Install-Testlab.ps1`

@@ -722,7 +722,7 @@ struct spell_frostfire : public AuraScript
     }
 };
 
-// Tortoise spell_special.cpp:725 (fork/1181dev)
+// Tortoise spell_special.cpp:725 (Tortoise development line)
 // For creature spells whose data carries the non-combat attribute while their caster's script casts them in combat.
 struct spell_cast_in_combat : public SpellScript
 {
