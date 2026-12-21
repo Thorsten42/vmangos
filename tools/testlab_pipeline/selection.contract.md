@@ -211,6 +211,30 @@ module DLLs under `<source>/bin/modules/Release/`.
   package is imported (`module_tables.sql`, then `apply.py` with `TW_DB_PASSWORD`), and the
   installer requires `PACKAGE PASS` and the counts in the package's own `EXPECTED.txt` (in the database repository's `sql/rows_package`, passed to `apply.py` with `--package-dir`)
   (`conditions`, `generic_scripts`, `mcm_condition_map`).
+- A `pipeline` or `dump` world is the Tortoise world in rows format: it uses condition types
+  of 1000 and above, target ids 128 and above and script commands that only
+  `mod-tortoise-db-scripts` registers, and the rows package is applied with it. The
+  installer therefore refuses the run in preflight (and in `-CheckOnly` / `--check-only`)
+  when the module is not selected: selection `cpp` or `mcm`, or `mod-tortoise-db-scripts` in
+  `modules.off`. Message: `The rows package needs mod-tortoise-db-scripts (it registers the
+  condition types, target types and script commands the package uses). Use selection all,
+  rows or both without modules.off for it, or world source stock for a world without the
+  rows package.`
+
+  | selection | `modules.off` | `pipeline` / `dump` | `stock` |
+  |---|---|---|---|
+  | `all` | without the rows module | supported | accepted, rows package imported |
+  | `all` | with `mod-tortoise-db-scripts` | refused | accepted, rows package not imported |
+  | `rows`, `both` | (not allowed) | supported | accepted, rows package imported |
+  | `cpp`, `mcm` | (not allowed) | refused | accepted, rows package not imported |
+
+  The supported worlds are selection `all` and `rows` with the rows module. A world on stock
+  data with C++ modules (data source stock) is unsupported: the raid modules depend on the
+  Tortoise data.
+  No C++ module has a build or link dependency on `mod-tortoise-db-scripts`. Three use rows
+  at runtime when they exist: `mod-blackwing-lair` (generic script 4690100),
+  `mod-ruins-of-ahnqiraj` (generic script 154710) and `mod-zone-ironforge` (condition 83029,
+  gossip script 4144901).
 - Module SQL: world files of all selected modules first, then character/characters
   (into `<prefix>_characters`) and auth (into `<prefix>_logon`), each pass in byte order of
   the full path. A failing file stops the install.
@@ -231,7 +255,7 @@ gates and the summary says the install is unchecked.
 | `bg_safe_locs` | `bg_safe_locs.py check --dbc <data_dir>/dbc/WorldSafeLocs.dbc` | pipeline, dump (after the module SQL) |
 | `areatrigger_scripts_bound` | `areatrigger_scripts_bound.py --source-roots <source>/src/scripts <source>/modules`; FAIL when a registered area-trigger script name with a `scripted_areatrigger` row is not in `areatrigger_template.script_name` | pipeline, dump (after the module SQL) |
 | `conf_lab_keys` | `conf_lab_keys.py <etc/mangosd.conf>` (beside the installer, reads only the conf; also usable on any lab conf); FAIL names each key with expected and actual; prints a `GATE_JSON` line | after the server layout |
-| `boot_gate` | `boot_gate.py` with the generated `etc/mangosd.conf`, the staged `mangosd.exe`, the world port | after the server layout; PASS needs `World initialized.` and a `Loaded dynamic module` line per selected module; `boot_max_errors` (-1 = report only) |
+| `boot_gate` | `boot_gate.py` with the generated `etc/mangosd.conf`, the staged `mangosd.exe`, the world port | after the server layout; PASS needs `World initialized.` and a `Loaded dynamic module` line per selected module; `boot_max_errors` (default 0, a negative value is refused; the gate FAILs when the unexplained ERROR count is above it, and the detail also prints `unexplained warnings N`, a plain number that does not fail the gate yet) |
 
 ### Selection-aware gates
 
@@ -356,13 +380,11 @@ checkout exists. If `runtime_dll_dir` is configured it is validated immediately.
 
 ## Linux twin status
 
-`setup-testlab.sh` implements the installer v1 contract (selections `mcm`, `rows`,
-`cpp`, `both`; stock world + rows package) in Bash, reading the JSON config through one
-`python3` helper. **The v2 keys (`all`, `modules.off`, `database.world`, `gates`) are not
-implemented there; it refuses them with a pointer to the Windows installer.** **It is written for parity and has
-NOT been run; Windows is the tested path.** It requires `pwsh` for the Windows PowerShell
-companion scripts. `tools/extract_all.ps1` is Windows-only, so client extraction on Linux
-is NOT RUN/blocked (use `extract.enabled=false` with pre-extracted data). Linux
-`Unix Makefiles` build outputs live under `<build_dir>`, not `<source>/bin/Release`. It
-must never include secrets in logs and must not run destructive commands outside the
-configured paths/prefix.
+`setup-testlab.sh` implements the same contract and config schema as the Windows installer
+(selections `all`, `mcm`, `rows`, `cpp`, `both`; `modules.off`; `database.world`; `gates`),
+reading the JSON config through one `python3` helper. It has been run to PASS on a Linux lab
+host with selection `all`. It requires `pwsh` for the PowerShell companion scripts.
+`tools/extract_all.ps1` is Windows-only, so client extraction on Linux is not run (use
+`extract.enabled=false` or `data_source` with pre-extracted data). Linux `Unix Makefiles`
+build outputs live under `<build_dir>`, not `<source>/bin/Release`. It must never include
+secrets in logs and must not run destructive commands outside the configured paths/prefix.

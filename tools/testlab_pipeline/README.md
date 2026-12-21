@@ -17,7 +17,7 @@ on by default (`selection: all` + `modules.off`), the world is converted from a 
 source (`database.world.source: pipeline`, default) or loaded from a published converted
 dump (`dump`), the selected modules' SQL is applied, and self-check gates (`boot_gate`,
 `carry_src`, `bg_safe_locs`, ...) decide PASS/FAIL before the server starts. Bots stay
-off by default. The Linux twin is still v1 and refuses v2 configs.
+off by default. The Linux twin (`setup-testlab.sh`) implements the same v2 contract and has been run to PASS with selection `all`.
 
 The installer is self-contained inside the core checkout. It reads one JSON config, derives
 CMake flags from `selection` and `bots`, and records resolved non-secret values in
@@ -44,9 +44,9 @@ Key config sections (full schema in `selection.contract.md`):
 | `modules` | `{ "off": [ ... ] }` — module folder names switched off; only with `selection: all`; an unknown name is an error. |
 | `bots` | `off` (default), `static`, or `dynamic`. When not `off`, `bots_dir` must be a TortoiseBots checkout containing `src/`. | Optional install step `bots-sql` (default off, with `bots`): the module's own `data/sql/world/*_world.sql` and `data/sql/character/*_char.sql` from `bots_dir` are imported into the world and characters DBs, tolerating exactly the 7 files listed in `bots_sql_tolerated.tsv` (each with its reason; the recruiter NPCs 95000..95067 stay excluded); both confs are placed (`etc/modules/tortoise_bots.conf`, `etc/aiplayerbot.conf`, an edited `aiplayerbot.conf` is kept) and a missing `tortoise_bots.conf` stops the install with a clear line. No bot data lives in this repo. Gate: `bots_sql_tolerated_test.py` (live part with `BOTS_DIR`, `BOTS_SCRATCH_*`). The DLL is rebuilt per core API.
 | `extract` | `{ "enabled", "threads", "flags", "extractor_dir" }`; when enabled the installer configures `-DBUILD_EXTRACTORS=ON` and builds the extractor targets. |
-| `database` | MySQL connection (`host`, `port`, `user`, `password`, `prefix`) and optional `mysql`/`mysqldump` paths. |
+| `database` | MySQL connection (`host`, `port`, `user`, `password`, `prefix`; an empty `password` falls back to the environment variable `MCM_DB_PASSWORD`) and optional `mysql`/`mysqldump` paths. |
 | `database.world` | World content: `source` = `pipeline` (default; convert `pipeline.source_db`, by default `tw_world_src`, on the same server; when it does not exist, import `pipeline.source_dump` / the db repo's published `dumps/tw_world_src` dump, or build it from `pipeline.tortoise_sql_dir`), `dump` (`dump.file` `.sql`/`.sql.gz`, optional `dump.sha256`) or `stock`; `module_sql` (default true). Keys in `selection.contract.md`. |
-| `gates` | Self-check gates, all on by default: `boot_gate`, `carry_src`, `bg_safe_locs`, `areatrigger_scripts_bound`, `conf_lab_keys`, `health_exact`, `generic_spell_ai`, `live_overlay`, `flags_extra_remap`, `ai_name_blank` (ai_name left empty on the entries the reference leaves without an AI name; applied last, after every step that sets ai_name, and checked against `flags_extra_source_db` or `carry_source_db` when set), plus `boot_max_errors` (-1 = report only), `boot_wait`, `carry_source_db`, `flags_extra_source_db` (the reference-numbering source world of a dump: the remap is applied and checked against it; defaults to `carry_source_db`; without it the dump route only checks for bits this core does not define). The pipeline route remaps in the converter, applies `flags_extra_remap.py apply` after `carry_src` (a no-op on a fresh conversion) and gates on `check`. |
+| `gates` | Self-check gates, all on by default: `boot_gate`, `carry_src`, `bg_safe_locs`, `areatrigger_scripts_bound`, `conf_lab_keys`, `health_exact`, `generic_spell_ai`, `live_overlay`, `flags_extra_remap`, `ai_name_blank` (ai_name left empty on the entries the reference leaves without an AI name; applied last, after every step that sets ai_name, and checked against `flags_extra_source_db` or `carry_source_db` when set), plus `boot_max_errors` (0 or more, default 0; the boot gate FAILs when the unexplained ERROR count is above it; its detail also prints `unexplained warnings N`, not enforced), `boot_wait`, `carry_source_db`, `flags_extra_source_db` (the reference-numbering source world of a dump: the remap is applied and checked against it; defaults to `carry_source_db`; without it the dump route only checks for bits this core does not define). The pipeline route remaps in the converter, applies `flags_extra_remap.py apply` after `carry_src` (a no-op on a fresh conversion) and gates on `check`. |
 | `backup` | `{ "enabled", "dir" }`; existing target databases are dumped before any rebuild. |
 | `ports` | `{ "world", "realm", "soap" }`, each 1–65535. |
 | `realm_name` | Name written to `realmlist` id 1. |
@@ -73,6 +73,16 @@ Selections:
 `-DCMAKE_BUILD_TYPE=Release` is always added. When `bots` is not `off`,
 `-DMODULE_TORTOISEBOTS=<static|dynamic>` is added, plus `-DTB_CORE=mcm` if `bots_dir` contains `compat/mcm` (the checkout's own adapter for this core; the core's overlay is then not applied). When `extract.enabled` is true,
 `-DBUILD_EXTRACTORS=ON` is added.
+
+**World and rows module.** A `pipeline` or `dump` world is in rows format and needs
+`mod-tortoise-db-scripts`: the installer refuses it in preflight (and with `-CheckOnly` /
+`--check-only`) with selection `cpp` or `mcm`, or with the module in `modules.off`. The
+supported worlds are selection `all` and `rows`. A world on stock data with C++ modules (data
+source stock) is unsupported: the raid modules depend on the Tortoise data. No C++ module needs
+the rows module to build; `mod-blackwing-lair`, `mod-ruins-of-ahnqiraj` and `mod-zone-ironforge`
+read some rows at runtime. The boot gate FAILs when the unexplained ERROR count is above
+`gates.boot_max_errors` (default 0, negative refused); its detail also prints `unexplained warnings N`
+(not enforced). See `selection.contract.md`.
 
 ## Run on Windows
 
@@ -403,3 +413,11 @@ The verification checklist for these deliverables:
   the core `SRP6.cpp`/`InitializeCrypto.cpp Check_SRP6()` check.
 - Review the diff for scope: changes only under `tools/testlab_pipeline/`, no hardcoded lab
   paths/ports/databases, no secrets in logs/resolved JSON.
+
+## For AI agents
+
+`AGENTS.md` in the repository root is the step-by-step install guide for AI coding agents
+(questions to ask, preflight, commands, completion check, real errors). `make_config.py`
+writes a valid `testlab.config.json` from command-line flags without prompts (it never writes
+the database password; the installers read it only from `database.password`); its test is
+`make_config_test.py`.

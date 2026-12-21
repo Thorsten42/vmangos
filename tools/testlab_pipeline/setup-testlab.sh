@@ -2,10 +2,9 @@
 #
 # setup-testlab.sh - Linux twin of Install-Testlab.ps1 for the MCM testlab.
 #
-# STATUS: first real run PASS on lab-dev (Ubuntu 26.04) 2026-12-16, mcm and rows (v1 contract).
-# The v2 steps (selection all + modules.off, the pipeline/dump/stock world routes, module SQL, the
-# self-check gates) are WRITTEN, NOT RUN on Linux: only bash -n and --check-only were exercised
-# (docs/INSTALLER-V2.md section 7).
+# STATUS: run to PASS on a Linux lab host (Ubuntu): selections mcm and rows (v1 contract), and selection all
+# with the pipeline/dump world routes, module SQL and the self-check gates (150 modules, 13 gates, boot gate
+# without unexplained errors).
 # Windows (Install-Testlab.ps1) remains the primary path. It implements the same selection
 # contract and config schema as tools/testlab_pipeline/selection.contract.md:
 # the JSON config is read through one embedded python3 helper; all paths come
@@ -400,8 +399,8 @@ usage() {
     cat <<'USAGE'
 Usage: setup-testlab.sh [options]
 
-Linux twin of Install-Testlab.ps1 (v1 steps: first real run PASS on lab-dev
-2026-12-16; v2 steps are written, not run). Windows is the primary path.
+Linux twin of Install-Testlab.ps1 (run to PASS on a Linux lab host, selection all
+included). Windows is the primary path.
 
 Options:
   --config PATH       Config file (default: ./testlab.config.json)
@@ -745,7 +744,8 @@ values = {
     "CFG_DB_HOST": text(database, "host", "127.0.0.1").strip() or "127.0.0.1",
     "CFG_DB_PORT": integer(database, "port", 3306),
     "CFG_DB_USER": text(database, "user", ""),
-    "CFG_DB_PASSWORD": text(database, "password", ""),
+    # the file value wins when it is non-empty, else the environment variable MCM_DB_PASSWORD (never printed)
+    "CFG_DB_PASSWORD": text(database, "password", "") or os.environ.get("MCM_DB_PASSWORD", ""),
     "CFG_DB_PREFIX": text(database, "prefix", "").strip(),
     "CFG_MYSQL": mysql,
     "CFG_MYSQLDUMP": mysqldump,
@@ -1091,7 +1091,10 @@ validate_config() {
             fi
         done
     done
-    if [[ ! "$CFG_GATE_BOOT_MAX_ERRORS" =~ ^-?[0-9]+$ ]]; then
+    if [[ "$CFG_GATE_BOOT_MAX_ERRORS" =~ ^-[0-9]+$ ]]; then
+        die "gates.boot_max_errors must be 0 or more (got $CFG_GATE_BOOT_MAX_ERRORS); report-only (-1) is for boot_gate.py run by hand, an install must not pass a boot with unexplained errors."
+    fi
+    if [[ ! "$CFG_GATE_BOOT_MAX_ERRORS" =~ ^[0-9]+$ ]]; then
         die "gates.boot_max_errors must be an integer (got '$CFG_GATE_BOOT_MAX_ERRORS')"
     fi
     if [[ ! "$CFG_GATE_BOOT_WAIT" =~ ^[0-9]+$ ]]; then
@@ -1624,6 +1627,18 @@ test_world_preflight() {
     # Validates the world-source inputs before any write.
     if [[ "$NO_DB" == "1" ]]; then
         return 0
+    fi
+    # A pipeline or dump world is in rows format: only mod-tortoise-db-scripts registers its condition types, target types and script commands.
+    if [[ "$CFG_WORLD_SOURCE" == "pipeline" || "$CFG_WORLD_SOURCE" == "dump" ]]; then
+        local rows_module_off=0
+        if [[ "$CFG_SELECTION" == "cpp" || "$CFG_SELECTION" == "mcm" ]]; then
+            rows_module_off=1
+        elif [[ "$CFG_SELECTION" == "all" ]] && (( ${#OFF_MODULES[@]} > 0 )) && in_list "mod-tortoise-db-scripts" "${OFF_MODULES[@]}"; then
+            rows_module_off=1
+        fi
+        if (( rows_module_off == 1 )); then
+            die "The rows package needs mod-tortoise-db-scripts (it registers the condition types, target types and script commands the package uses). Use selection all, rows or both without modules.off for it, or world source stock for a world without the rows package."
+        fi
     fi
     PIPE_SOURCE_MODE="db"
     PIPE_SOURCE_DB="$CFG_PIPE_SOURCE_DB"
@@ -3038,7 +3053,7 @@ invoke_server_gates() {
                 if [[ "$CFG_BOTS" == "dynamic" ]]; then
                     expected=$((expected + 1))
                 fi
-                if ! report="$(BOOT_EXPECTED="$expected" "$PYTHON_BIN" - "$json_out" <<'PYBOOT'
+                if ! report="$(BOOT_EXPECTED="$expected" BOOT_MAX="$CFG_GATE_BOOT_MAX_ERRORS" "$PYTHON_BIN" - "$json_out" <<'PYBOOT'
 import json
 import os
 import sys
@@ -3048,9 +3063,12 @@ with open(sys.argv[1], "r", encoding="utf-8-sig") as fh:
 loaded = len(report.get("loaded_dynamic_modules") or [])
 expected = int(os.environ["BOOT_EXPECTED"])
 booted = bool(report.get("booted"))
-detail = "booted=%s in %ss, %d/%d dynamic modules loaded, ERROR lines %s" % (
-    booted, report.get("elapsed_seconds"), loaded, expected, report.get("error_count"))
-sys.stdout.write(("OK|" if booted and loaded >= expected else "BAD|") + detail)
+unexplained = int(report.get("unexplained_error_count") or 0)
+detail = "booted=%s in %ss, %d/%d dynamic modules loaded, ERROR lines %s (unexplained %d, allow-listed %s), unexplained warnings %s" % (
+    booted, report.get("elapsed_seconds"), loaded, expected, report.get("error_count"),
+    unexplained, report.get("explained_error_count"), report.get("unexplained_warning_count"))
+good = booted and loaded >= expected and unexplained <= int(os.environ["BOOT_MAX"])
+sys.stdout.write(("OK|" if good else "BAD|") + detail)
 PYBOOT
 )"; then
                     status="FAIL"
