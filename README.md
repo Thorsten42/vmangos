@@ -38,6 +38,10 @@ Vanilla" is VMaNGOS's own README.
 - **Open questions**: `docs/turtle-port/review_wanted.md` lists claims from
   other forks that still lack a second source. Answers from people who know
   the original realm are welcome.
+- **In-game checks for agents**: `docs/turtle-port/ingame_checks.md` lists
+  what is live but was not (fully) seen in game yet, with a guide for AI
+  agents to check it unattended with the
+  [benilla](https://github.com/Thorsten42/benilla) client.
 - **The server starts with Tortoise's world without new errors**: only the
   known log lines that `.claude/skills/port-tortoise/SKILL.md` lists. Each
   feature was tested in game on a test realm.
