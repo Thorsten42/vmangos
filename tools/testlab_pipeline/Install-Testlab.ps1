@@ -3757,7 +3757,8 @@ function Read-BotsSqlTolerated {
         if ($cols.Count -lt 4) { throw ("bots-sql: malformed line in bots_sql_tolerated.tsv: {0}" -f $line) }
         [void]$entries.Add([pscustomobject]@{ Side = $cols[0]; File = $cols[1]; Marker = $cols[2]; Reason = $cols[3] })
     }
-    return ,$entries.ToArray()
+    # No unary comma: the caller wraps the call in @(), so the entries must come out one by one, not as one array object.
+    return $entries.ToArray()
 }
 
 function Invoke-BotsSql {
