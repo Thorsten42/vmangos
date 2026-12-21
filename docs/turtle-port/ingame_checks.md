@@ -1,0 +1,306 @@
+# In-game checks for agents
+
+Changes on `tortoise-1181` that are live but were never (fully) seen in game,
+written so that an AI agent can check them on a test realm. Each check has an
+id, what to do and what to look for. State: 2026-12-21.
+
+A check counts as done only with evidence: a log line, a value read from the
+game's UI or a screenshot. "The data looks right" is not a check; that part
+was already done.
+
+## What you need
+
+- **A realm built from this branch**, on a machine you control
+  ([README](../../README.md), "Building and running"). Never run checks on a
+  realm other people play on.
+- **A test account of its own** with the top GM level and one character. A
+  login kicks whoever holds the account, so never use a player's.
+- **The 1.18.1 client's files** (the install folder with `Data/`).
+- **benilla**, a from-scratch 1.12.1 client that can be driven by environment
+  variables without a person: fork
+  [Thorsten42/benilla](https://github.com/Thorsten42/benilla), branch
+  `tortoise_version` (the branch that speaks the 1.18.1 protocol). Its
+  `docs/CONTRIBUTING.md`, "Running it unattended", and `docs/METHOD.md`,
+  "The local server", are the full reference; the part needed here follows.
+
+## Driving benilla
+
+Build once (`cargo build --release -p benilla`, needs a display to run), link
+the client install as `WoW` at the repo root (or set `WOW_DATA` to its `Data`
+folder), then start one run per check from the repo root:
+
+```bash
+WOW_HOST=127.0.0.1:3724 WOW_USER=<account> WOW_PASS=<password> WOW_CHAR=<character> \
+WOW_UNATTENDED=1 WOW_NOSOUND=1 \
+WOW_PROBE_CHAT=".server info" \
+WOW_PROBE_LUA='ProbeLog("level="..UnitLevel("player").." zone="..GetRealZoneText())' \
+WOW_LIVE_SHOT=/tmp/check.png WOW_LIVE_SHOT_AT=20 \
+WOW_PROBE_EXIT_AT=30 \
+target/release/benilla > /tmp/check.log 2>&1
+```
+
+| Variable | What it does |
+| --- | --- |
+| `WOW_USER`, `WOW_PASS`, `WOW_CHAR` | The test account and its character; without them the client waits at the login screen. Keep the password out of logs and reports |
+| `WOW_UNATTENDED=1`, `WOW_NOSOUND=1` | Declares a scripted run: own state folder, no dialogs, non-zero exit on a failed login, no sound |
+| `WOW_PROBE_CHAT="<line>[;<line>...]"` | Types the lines into chat once in the world, from `WOW_PROBE_CHAT_AT` seconds (default 8), `WOW_PROBE_CHAT_EVERY` seconds apart. GM commands go here. Replies are logged as `net: server says` |
+| `WOW_PROBE_LUA="<chunk>"` | Runs Lua in the live UI at `WOW_PROBE_LUA_AT` seconds (default 10). `ProbeLog(text)` writes a `probe-log:` line. The game's whole 1.12 Lua API is there (quest log, gossip, trainer, target, buffs) |
+| `WOW_LIVE_SHOT=<png>` | One screenshot at `WOW_LIVE_SHOT_AT` seconds (default 12) |
+| `WOW_PROBE_EXIT_AT=<seconds>` | Ends the run |
+
+Read the result with
+`grep -E "probe-log:|server says|probe-chat:" /tmp/check.log`.
+
+Notes:
+
+- Order the timers: commands first, Lua some seconds later, the screenshot
+  after that, the exit last. A teleport needs a few seconds before the next
+  step sees the new place.
+- One run does one thing. For a sequence that depends on answers (accept,
+  then hand in), use several runs; the character keeps its state.
+- Useful GM commands of this core: `.go creature <guid>`, `.go xyz x y z map`,
+  `.tele <name>`, `.lookup creature|quest|item <text>`, `.list creature
+  <entry>`, `.npc info` (on the target), `.quest add|complete|remove <id>`,
+  `.additem <id> [count]`, `.levelup [n]`, `.learn <spell>`, `.cast <spell>`,
+  `.cheat god on`. `.help <command>` prints the syntax.
+- To talk to an NPC from Lua: `TargetByName("<name>", true)`, then
+  `InteractUnit("target")` (the fork's ClassicAPI layer), then read
+  `GetGossipOptions()`, `GetGossipAvailableQuests()`,
+  `GetNumTrainerServices()` and `GetTrainerServiceInfo(i)` a second or two
+  later (a second `WOW_PROBE_LUA` run, or an `OnUpdate` timer in the chunk).
+- After each check read the server's `DBErrors.log` and the `ERROR` lines of
+  `Server.log`. A line that the start alone did not give belongs in the
+  report.
+- Fights by GM command are fine on a test realm: `.cheat god on` keeps the
+  character alive, `.damage <amount>` hits the target, `.die` kills it,
+  `.respawn` brings the creatures around back. This shows that a scene or a
+  drop works, not how a fight feels to a player; the checks under "Checks
+  that need real play" stay open until a person has played them.
+- A second group member without a second client: `.bot hire <class>
+  [level=<n>]` (the TortoiseBots module) hires a companion into the party.
+- Two clients: start two runs with two test accounts at the same time. Each
+  unattended run keeps its own state folder, so they do not disturb each
+  other. Set the timers so that one side acts first and the other reads the
+  result some seconds later.
+- A battleground alone: `WOW_PROBE_BG=wsg|ab|av` queues at the battlemaster,
+  accepts the invite, enters and logs a census from inside. It switches the
+  realm's battleground test mode (`.debug bg`) on and back off, which is
+  announced to everyone online.
+
+## Reporting
+
+The report is read by another agent that fixes what you found, and it cannot
+ask you back. It has to be able to reproduce every result from the report
+alone. Give it to the person who pointed you here, as one text or Markdown
+file; the fork takes no issues.
+
+### Head of the report
+
+Once, at the top:
+
+- **Realm:** the core revision that `.server info` prints, the branch
+  commit it was built from if you know it, and the date of the world dump
+  or the newest applied migration (`SELECT MAX(id) FROM migrations` in the
+  world database).
+- **Local differences:** your own commits, modules built in, changed
+  settings in `mangosd.conf`. Say "none" if there are none.
+- **Client:** benilla's build line from its log (`benilla build ...`), and
+  which client patches or HD packs the install has.
+- **Baseline:** the lines of `DBErrors.log` and the `ERROR` lines of
+  `Server.log` after a fresh start, before any check, or their count if
+  they are the known ones.
+- **Date** of the run.
+
+### One entry per check
+
+| Field | What to write |
+| --- | --- |
+| Id | The check's id from this file (`T1`). For something that is not on the list, `NEW` and a short title |
+| Result | `ok`, `differs`, `partly` (say which part was not done) or `not possible` (say why) |
+| Character | Race, class, level, faction; relevant state such as quests done, skill values, group members. Never the account name or password |
+| Steps | The exact commands and Lua chunks, in order, with their timers: the run's command line without the credentials is best |
+| Expected | What this file says, or what you expected and why |
+| Seen | The values as read, not a summary: the `probe-log:` and `server says` lines, copied |
+| Ids | Every creature, object, quest, item and spell involved, with its entry id and, for a spawn, its guid and position (`.npc info`, `.gobject target`) and the map |
+| Server log | New lines in `DBErrors.log` and new `ERROR` lines in `Server.log` since the baseline, copied, or "none" |
+| Evidence | The screenshot file, the log file |
+| Repeats | How often you tried and how often it happened (`3 of 3`). For chances: the number of tries and hits |
+
+For a `differs` entry add:
+
+- **What the original does**, if you know it, and from where (a video, a
+  database site, the Tortoise core's code or data, your own memory). Say
+  plainly when you do not know: a guess labelled as a guess is useful, a
+  guess written as a fact is not.
+- **Whether it comes from this port.** If you can, try the same on a plain
+  VMaNGOS realm or on a TortoiseWoW realm and say which of them shows it
+  too.
+- **Your reading of the cause**, separate from what you saw, and marked as
+  yours.
+
+### Example
+
+```
+Id: T1 (Horsekeeper Geringt)
+Result: differs
+Character: human warrior 40, Alliance
+Steps: WOW_PROBE_CHAT=".go creature 2571234" WOW_PROBE_LUA_AT=16
+  WOW_PROBE_LUA='TargetByName("Horsekeeper Geringt",true) InteractUnit("target")'
+  second run, WOW_PROBE_LUA='ProbeLog("n="..GetNumTrainerServices())'
+Expected: a trainer window with horse riding
+Seen: probe-log: n=0
+  net: server says - Horsekeeper Geringt has nothing to teach you
+Ids: creature 61234 (guid 2571234, map 0, -8870.1 652.3 96.2), spell 33388
+Server log: none new
+Evidence: t1-geringt.png, t1-geringt.log
+Repeats: 2 of 2; a level 40 dwarf gets the same
+Original: unknown
+Port or not: not tried elsewhere
+My reading: npc_trainer has no row for entry 61234 (guess, not queried)
+```
+
+### What makes a report hard to use
+
+- "Works" or "broken" without the values that were read.
+- Names without ids: several NPCs and quests share a name.
+- Several checks in one entry, or one check spread over the report.
+- A result from a realm with local changes that the head does not name.
+- Fixes applied on the way without saying so. Report first; if you changed
+  data or code to go on, list each change.
+- Private data: account names, passwords, e-mail addresses, IP addresses,
+  other players' character names. Leave them out of logs and screenshots.
+
+## Checks an agent can do alone
+
+| Id | What changed | Do | Expect |
+| --- | --- | --- | --- |
+| T1 | Nine trainers got their trainer flag and lists back: Ragnaz, Mhulf Nighthorn, Ornak Starstrider, Sprite of Aessina, Ortak Runetotem, Elder Krasheen, Horsekeeper Geringt, Twinkie Boomstick, Mayten Boomrifle | Go to each, interact, list the trainer services | A trainer window with a sensible list for the NPC's class or skill; Geringt teaches horse riding, Mayten Boomrifle Mail |
+| T2 | Stable masters Leander Hering (Northwind), Farwyn Barleynight (Grim Reaches), Badel Wildlance and Hula Swiftmane (Moonwhisper Coast) got the stable master flag | With a hunter character and a pet, interact | The stable window opens; a pet can be stabled and taken back |
+| S1 | 91 Loch Modan spawns restored from VMaNGOS's data | Visit Ironband's Excavation Site, the island in the Loch and the Silver Stream Mine; screenshot each | Populated; nothing stands inside the 1.18.1 models there; four troggs and kobolds patrol |
+| S2 | Zalsu the Wanderer (Tanaris), the Withered Cross (Elwynn, west of the Fargodeep Mine), Moonfeather (Thalassian Highlands, a pool of two points) | Go to each | Zalsu gives and takes The Farraki Ancient; the cross takes After All This Time and stands on a grave, not beside one; only one Moonfeather exists at a time |
+| S3 | Blasted Lands: 15 creatures with new guids; Westfall tin veins (pool moved) | Visit | Creatures stand and behave normally; tin veins spawn in Westfall |
+| S4 | Continent instance borders for Tortoise's zones | Cross into Balor and Windhorn Caverns and across the middle of the Eastern Kingdoms | No loading gaps, creatures on the far side visible |
+| Q1 | A one-time hand-in quest shows a golden "!" instead of a golden "?" | Stand before Bubulo Acerbus (Ironforge, wool donation) at level 12+ without Wool Cloth; screenshot | Golden "!" over him; the quest window's Continue button is disabled without 60 Wool Cloth; a repeatable hand-in quest still shows a blue "?" |
+| Q2 | Onu in Darkshore, "Onu is meditating" | With The Master's Glaive handed in and The Twilight Camp not done, open his gossip | He offers exactly one quest, the other "Onu is meditating" |
+| Q3 | Matrix Punchographs 3005-B and 3005-C in Gnomeregan | With Data Rescue incomplete and the fitting card, open each | Card text and option only while Data Rescue is incomplete; the right card, not yet the next one |
+| Q4 | Quest scripts taken from VMaNGOS: the scenes in "Quest scenes" below | `.quest add`, `.quest complete`, then accept or hand in at the NPC | The scene plays to its end, nobody stays without a quest flag, the quest can be handed in |
+| F1 | Fishing levels for Tel'Abim and five more zones; Moonwhisper Coast fishes Azshara's sea fish | Fish there at skill below and above the zone's level (205 or 330) | Catches below the level get away; the fish match the list |
+| I1 | Illusion items and `.toggleillusions` | Use one, use it again, use it shapeshifted | A model, the model gone, nothing while shapeshifted; with `.toggleillusions` others show their own model |
+| I2 | Skin change tokens | Use one, relog | The new skin at once and after the relog; a message for a token without that gender |
+| I3 | Item scripts: scaler, hair dye, schnapps, winter tree, roleplay effect, Holystrike libram, holy wings, soulwell ritual, gnome enlargement, tauren shrink | Use each once | The effect once per use; a consumed item works although it is gone; nothing when the use spell failed |
+| I4 | Guild tabard teleport, `.guild house on/off` | Give a guild a house, use the tabard | Teleport to the house |
+| G1 | GM flight: Toggle GM Flight Mode (spell 56046), Flying Riding Gryphon (47036) | Cast, fly, land | Flight works and the movement anticheat stays quiet |
+| M1 | Core texts 3, 283, 712, 717, 6615 | Trigger a system message, a GM announcement, a battleground queue announcement | Printed with the right values, no raw `%s` |
+| M2 | Stand-state changes are handled in the spell packet queue | `/sit`, `/stand`, eat and drink, cast while seated | Each works; a seated cast stands up first |
+| L1 | Quest loot module (only when `mod-twow-quest-party-loot` is built in): `.qpl status` | Run the command | It answers with the module's settings |
+
+## Checks an agent can do with fights or a bot
+
+| Id | What changed | Do | Expect |
+| --- | --- | --- | --- |
+| C1 | Loot: seven 100% reference rolls back to VMaNGOS's chances | Kill Diseased Wolves, Entropic Horrors and Infernal Bodyguards with `.die`, open the loot and read it (`GetNumLootItems()`, `GetLootSlotLink(i)`), 20 kills each; the same for Zevrim, Hydrospawn and Pusillin with `.respawn` | No blue item on every kill; a class book from the three bosses only rarely |
+| C2 | Auction bids | Put an item up with a second character or a bot's auction, bid, raise your own bid, buy out; read the money before and after (`GetMoney()`) | Raising your own bid costs only the difference; a buyout costs the buyout price |
+| C3 | Mail saves | Send items and money to another character of the account, relog, take them | Nothing duplicated or lost |
+| C4 | VMaNGOS: AoE traps fire only with a player inside the spell radius | Walk over dungeon traps in god mode | They still trigger |
+| C5 | VMaNGOS: pet dismiss sounds | Dismiss a hunter and a warlock pet, also one of Tortoise's custom pets; trace the sound (`WOW_MOVE_TRACE=<file> WOW_MOVE_TRACE_TAGS=snd`) | The dismiss sound is in the trace; no server errors |
+| C6 | Stable swap with a dismissed pet | With a hunter: stable swap while the active pet is dismissed, and once where the summon fails | A failed summon leaves both pets in their old slots |
+| C7 | Battleground queues change only on the world thread | `WOW_PROBE_BG=wsg`; in a second run queue and leave the queue by hand (`AcceptBattlefieldPort(1, nil)`) | The invite comes, the port works, the census prints from inside; leaving empties the queue slot |
+| C8 | VMaNGOS: Alterac Valley recall spells 22563 and 22564 | `WOW_PROBE_BG=av`, then use the recall | The recall lands at the own side's base |
+| C9 | Quest loot module (when `mod-twow-quest-party-loot` is built in) | Hire a bot, give both a "collect N" quest (`.quest add`), kill the quest's creatures, loot | Each member who needs the item gets a copy of their own; after misses the next chance is higher (`.lootluck`) |
+| C10 | Quest chains merged from VMaNGOS (234 quests) and its quest corrections since 2019 (1,244 quests) | A sweep instead of play: for a list of quests, with a character of each race of the quest's faction at the quest's level and with its prerequisites completed (`.quest complete`), open the quest giver and read `GetGossipAvailableQuests()` | The quest is offered by the right NPC, once, not before its prerequisites; High Elves and Goblins get their faction's quests. Report the quests that differ, with the race |
+| C11 | Escorts and scenes with fights: Emi Shortfuse and Kernobee in Gnomeregan, the escorts and wave scenes in "Quest scenes" | Start the scene in god mode, kill what attacks with `.die`, follow to the end | The scene runs to its end and the quest completes. This does not replace P1 |
+
+## Checks that need two clients
+
+| Id | What changed | Do | Expect |
+| --- | --- | --- | --- |
+| D1 | Paladin Hands do not replace Blessings | Two paladins and a target: Hand and Blessing in both orders, a second Hand from the same paladin, a Hand from each | Hand and Blessing stay together; the same paladin's second Hand replaces the first; two paladins' Hands stack |
+| D2 | Trade saves | Trade items and money between two characters, relog both | Nothing duplicated or lost |
+| D3 | Battleground group queue | Two characters in a party queue together | Both get the invite to the same battleground |
+| D4 | Mage Ignite | Two mages, each alone in a copy of the same dungeon, both crit with fire spells | Each Ignite ticks only for its own mage's damage |
+
+## Checks that need real play
+
+An agent can prepare these, but a person has to play them.
+
+| Id | What changed | Look for |
+| --- | --- | --- |
+| P1 | Gnomeregan, reworked by VMaNGOS | Played as a group: Emi Shortfuse's escort (waves, both blasts, Grubbis), Kernobee's escort with the Alarm-a-bomb, Thermaplugg (gnome faces, bombs, door), trash packs and patrols, the Dark Iron Ambassador's rare spawn |
+| P2 | Shaman Ancient Rites wolf lunge, hunter Lock and Load | The wolf bites only when it reaches the target (a GM cast does not trigger it); Lock and Load procs only for targets in the trap's line, also with a height difference |
+| P3 | Raid loot trade | A raid member who zoned in after the boss died cannot receive its loot by trade; chest loot goes to everyone in the instance; the two-hour trade window survives a relog |
+| P4 | Anything a player notices while levelling | A quest offered too early, twice or by the wrong NPC; an objective that never counts; an odd reward |
+
+## Quest scenes (check Q4)
+
+"Scene on" says when the replaced script runs.
+
+| Level | Quest | Where | Side | Scene on | Look for |
+| --- | --- | --- | --- | --- | --- |
+| 7 | Collecting Kelp (112), The Escape (114) | Elwynn Forest | Alliance | hand-in | |
+| 10 | The Glowing Fruit (930) | Teldrassil | Alliance | hand-in | |
+| 10 | The Shimmering Frond (931) | Teldrassil | Alliance | hand-in | Denalan's lines, the fronds sprout |
+| 11 | A New Plague (492) | Tirisfal Glades | Horde | hand-in | |
+| 11 | Tormus Deepforge (1680) | warrior quest | Alliance | accept | |
+| 11 | Wild Hearts (429) | Silverpine Forest | Horde | hand-in | |
+| 15 | Pyrewood Ambush (452) | Silverpine Forest | Horde | accept | Three waves; completes when the last councilman dies, also by Faerleia's blow; fails if she dies |
+| 17 | Cave Mushrooms (947) | Darkshore | Alliance | accept | |
+| 18 | Raptor Horns (865) | The Barrens | both | hand-in | |
+| 20 | Counterattack! (4021) | The Barrens | Horde | accept | |
+| 20 | The Shattered Salute (2460) | rogue quest | Horde | accept | |
+| 22 | The Defias Brotherhood (166) | The Deadmines | Alliance | hand-in | |
+| 22 | The Rethban Gauntlet (1699) | warrior quest | Alliance | hand-in | |
+| 22 | The Test of Righteousness (1806) | paladin quest | Alliance | accept | Jordan Stilwell forges |
+| 23 | Call of Water (96, 100) | shaman quest | Horde | accept | One Minor Manifestation of Water; the Water Spirits walk their path and vanish |
+| 23 | Call of Water (1103) | shaman quest | Horde | hand-in | |
+| 23 | Vorsha the Lasher (6641) | Ashenvale | Horde | accept | |
+| 24 | In Search of Thaelrid (1198) | Blackfathom Deeps | Alliance | hand-in | |
+| 24 | Klaven's Tower (2359) | rogue quest | Alliance | accept | |
+| 26 | Alien Egg (4821) | Thousand Needles | Horde | hand-in | Shows VMaNGOS's egg |
+| 28 | Raene's Cleansing (1028), Forsaken Diseases (1011) | Ashenvale | Alliance | hand-in | |
+| 30 | A Noble Brew (336) | Stormwind | Alliance | hand-in | |
+| 30 | Sully Balloo's Letter (637) | Ironforge | Alliance | hand-in | |
+| 30 | The Binding (1795) | warlock quest | both | accept | |
+| 30 | Wait for Sirra to Finish (401) | Duskwood | Alliance | hand-in | Watcher Cutford spawns (seen); his 57-point walk with his lines not yet |
+| 31 | The Thandol Span (632) | Wetlands | Alliance | accept | |
+| 35 | Captain Vimes (1220), Suspicious Hoofprints (1284) | Dustwallow Marsh | Alliance | hand-in | |
+| 35 | Digging Through the Dirt (254) | Duskwood | Alliance | hand-in | |
+| 35 | Gizmo for Warug (1371) | Desolace | both | hand-in | |
+| 35 | Gnomer-gooooone! (2843), Rig Wars (2841) | Gnomeregan | Horde | accept | |
+| 37 | Headhunting (582) | Stranglethorn Vale | Horde | hand-in | Nimboya's heads |
+| 37 | Patrol Schedules (330) | Stranglethorn Vale | Alliance | hand-in | |
+| 37 | Pearl Diving (705) | Badlands | both | hand-in | |
+| 39 | Indurium (1108) | Thousand Needles | both | hand-in | |
+| 40 | Down the Scarlet Path (1052) | Desolace | Alliance | hand-in | |
+| 40 | Mana Surges (1957) | mage quest | both | accept | Tabetha walks |
+| 40 | Prospect of Faith (723, 724) | Badlands | Alliance | accept, hand-in | |
+| 40 | Rituals of Power (1951) | mage quest | both | hand-in | |
+| 40 | Solution to Doom (709) | Uldaman | both | hand-in | Theldurin kneels and stands up |
+| 42 | Nothing But The Truth (1391) | Duskwood | Horde | hand-in | |
+| 44 | Get the Gnomes Drunk (1120), Get the Goblins Drunk (1121), Zanzil's Mixture and a Fool's Stout (1119) | Thousand Needles | both | hand-in | |
+| 45 | Expert Blacksmith! (2765) | blacksmithing | both | accept | |
+| 45 | Rescue OOX-22/FE! (2767) | Feralas | both | accept | Escort |
+| 46 | Freed from the Hive (4265) | Feralas | Alliance | accept | |
+| 47 | The Platinum Discs (2278) | Uldaman | both | accept and hand-in | |
+| 48 | Proof of Deed (3182) | Loch Modan | Alliance | hand-in | |
+| 48 | Rescue OOX-09/HL! (836), Rescue OOX-17/TN! (648) | The Hinterlands, Tanaris | both | accept | Escort |
+| 48 | Suntara Stones (3367) | Searing Gorge | Alliance | accept | |
+| 50 | Did You Lose This? (3321) | blacksmithing | both | accept | |
+| 50 | Seeing What Happens (2946, 2966) | Ironforge, Thunder Bluff | Alliance, Horde | hand-in | |
+| 50 | Shadoweaver (3379) | tailoring | both | hand-in | |
+| 52 | A Gnome's Assistance (3941) | Un'Goro Crater | both | hand-in | |
+| 52 | Disharmony of Flame (3906) | Blackrock Mountain | Horde | hand-in | |
+| 52 | Passing the Burden (3448) | Ironforge | Alliance | hand-in | |
+| 52 | Seeking Spiritual Aid (5158) | Felwood | both | hand-in | |
+| 53 | Bloodpetal Sprouts (4144) | Un'Goro Crater | Alliance | hand-in | |
+| 53-58 | The cauldrons: Felstone Field (5218), Dalson's Tears (5221), Writhing Haunt (5224), Gahrron's Withering (5227) | Western Plaguelands | both | hand-in | |
+| 55 | A Plague Upon Thee (6389, 6390) | Western Plaguelands | both | accept | |
+| 55 | Kroshius' Infernal Core (7603) | warlock quest | both | hand-in | |
+| 55 | Pamela's Doll (5149) | Eastern Plaguelands | both | hand-in | |
+| 55 | To Serve Kum'isha (2521) | Blasted Lands | both | hand-in | |
+| 57 | Fragments of the Past (5247) | Eastern Plaguelands | Alliance | hand-in | |
+| 57 | Heroes of Old (2701, 2702) | Blasted Lands | both | accept | |
+| 60 | Araj's Scarab (5803, 5804), Catalogue of the Wayward (5164) | Western Plaguelands | both | hand-in, accept | |
+| 60 | Avast Ye, Admiral! (4621) | Stranglethorn Vale | both | hand-in | |
+| 60 | Barov Family Fortune (5341, 5343) | Scholomance | both | hand-in | |
+| 60 | The Heart of Hakkar (8183) | Zul'Gurub | both | hand-in | The Heart still lights the emitters |
+| 60 | The Madness Within (7461) | Dire Maul | both | hand-in | |
