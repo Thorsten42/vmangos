@@ -1,0 +1,148 @@
+NOTICE
+
+This repository is licensed under the GNU General Public License, version 2
+(see LICENSE). It is a derived work; this file names the upstream project, the
+third-party components that are bundled in the tree, and the origin of the
+modules. Copyright and license headers inside individual files are kept as
+they are and take precedence for those files.
+
+1. Upstream
+-----------
+
+vmangos/core (https://github.com/vmangos/core), "Progressive Vanilla",
+GPL-2.0-or-later (source headers: "either version 2 of the License, or (at your
+option) any later version"). vmangos/core is itself derived from MaNGOS (and
+MaNGOS Zero, ScriptDev2, Nostalrius, Elysium, Light's Hope and others, as the
+file headers say). All upstream copyright lines are kept.
+
+2. Bundled third-party components (dep/)
+----------------------------------------
+
+Each license below was read from the files named in the third column.
+
+Component          License                        Where the text is
+-----------------  -----------------------------  -----------------------------------------
+cpptrace           MIT                            dep/cpptrace/LICENSE
+                   (Copyright (c) 2023-2024 Jeremy Rifkin)
+G3D lite (G3D 9)   "Modified BSD" (BSD 3-clause)  Text embedded in dep/g3dlite/source/license.cpp;
+                   (Copyright 2000-2011 Morgan McGuire)  no stand-alone license file. File headers
+                                                  only carry the author. Compatible with GPL-2.0;
+                                                  see flag (b) below.
+gSOAP              GPL (generated files and       Headers of dep/gsoap/stdsoap2.h,
+                   stdsoap2.*: "GPL or the gSOAP  stdsoap2.cpp, soapC.cpp. No license text file.
+                   public license"; soapC.cpp     The GPL option is used here. The GPL version is
+                   adds an OpenSSL exemption)     not named in the headers; see flag (c) below.
+libmpq             GPL-2.0-or-later               dep/libmpq/COPYING (GPL v2 text) and the
+                   (Copyright 2003-2011 Maik      headers of each file; parts adapted from StormLib
+                   Broemme; parts adapted from    (see flag (d) below).
+                   StormLib, L. Zezula)
+loadlib            GPL-2.0-or-later               Headers of dep/loadlib/*.h, *.cpp
+                   ("Continued-MaNGOS Project")
+recastnavigation   zlib license                   dep/recastnavigation/License.txt
+                   (Copyright 2009 Mikko Mononen)
+bzip2              bzip2 license (BSD-style)      Header of dep/src/bzip2/bzlib.c and
+                   (Copyright 1996-2010 Julian    dep/include/bzip2/bzlib.h refer to a file
+                   Seward)                        "LICENSE" which is NOT in the tree; see flag (e).
+zlib               zlib license                   Header of dep/windows/include/zlib/zlib.h; the
+                   (Copyright 1995-2022 J.-l.     sources in dep/src/zlib refer to it.
+                   Gailly, Mark Adler)
+libseh             MIT-style permissive license   Header of dep/src/libseh/seh.h
+                   (Copyright 2008 Tom Bramer)    (its CMakeLists carries the vmangos GPL header)
+MersenneTwister    BSD 3-clause                   Header of
+                   (Copyright 1997-2003 Matsumoto, dep/include/mersennetwister/MersenneTwister.h
+                   Nishimura, Wagner)
+nlohmann/json      MIT (SPDX-License-Identifier:  Header of dep/include/nlohmann/json.hpp
+                   MIT; Copyright 2013-2019
+                   Niels Lohmann)
+utf8cpp            Boost Software License 1.0     dep/include/utf8cpp/LICENSE
+dep/windows/include/mysql   (MySQL client headers, Oracle)
+                   GPL-2.0 only ("version 2 of     Headers of the files (for example mysql.h);
+                   the License"), MySQL Community  mysql_version.h says "GPL"
+                   Server (GPL) 
+dep/windows/include/openssl (OpenSSL 1.0.2k headers, 26 Jan 2017)
+                   OpenSSL License + original     File headers (Eric Young / OpenSSL Project);
+                   SSLeay License                 no license file in the tree; see flag (f).
+dep/windows/lib    Prebuilt Windows binaries      No license files; see flags (f) and (g).
+                   libeay32.dll/.lib (OpenSSL), libmySQL.dll/.lib (MySQL client library),
+                   dbghelp.dll (Microsoft, 32-bit folders only)
+dep/windows/optional_dependencies   A build script only (curl download and build); no third-party code.
+
+Flags (components whose license is not GPL-2.0 compatible, or not clear):
+
+ (a) None of the source libraries above is incompatible with GPL-2.0 for the
+     way it is used here (MIT, BSD, zlib, Boost, GPL-2.0 are compatible).
+ (b) G3D lite: the Modified BSD text exists only inside a source file
+     (license.cpp), and the G3D v9 sources contain a few files adapted from
+     other projects; no stand-alone license file. Unclear packaging, not an
+     incompatibility.
+ (c) gSOAP: dual-licensed "GPL or the gSOAP public license". The gSOAP public
+     license is not GPL-compatible, so this project relies on the GPL option
+     (the generated files say "released under the GPL"). The GPL version is not
+     stated in the headers, so combining it with GPL-2.0-only code needs
+     checking before release. If in doubt, gSOAP can be built without
+     (it is used for the optional remote-command SOAP interface).
+ (d) libmpq: GPL-2.0-or-later, with encryption/decryption code adapted from
+     StormLib; the StormLib license is not stated in the libmpq sources.
+ (e) bzip2: the license file the headers point to is missing from the tree.
+     The bzip2 license text should be added; it is BSD-style and compatible.
+ (f) OpenSSL 1.0.2k headers and prebuilt libeay32 binaries: the OpenSSL / SSLeay
+     license is NOT compatible with the GPL (advertising clause) unless an
+     exception for linking OpenSSL is granted by the copyright holders of the
+     GPL code. vmangos/core upstream links OpenSSL in the same way; the
+     project's position on this is not stated in the tree. Unclear: needs a
+     decision. gSOAP's soapC.cpp carries an explicit OpenSSL exemption.
+ (g) dep/windows/lib/win32_*/dbghelp.dll is a Microsoft binary with no license
+     file; redistribution rights are not documented in the tree. Not
+     GPL-compatible to assume. Unclear: remove or document before release.
+     The prebuilt libmySQL.dll is the MySQL client library under GPL-2.0
+     (with the MySQL FOSS exception), no license file in the tree.
+
+3. Modules (modules/)
+---------------------
+
+Origin of each module is listed in modules/ORIGINS.md.
+
+- Modules from Tortoise WoW (copied from the Tortoise WoW core's modules/ folder,
+  or ported from its scripts): distributed under GPL-2.0 as part of this derived
+  work (originally from Tortoise WoW core). Their original file headers
+  (ScriptDev2, Nostalrius, Light's Hope, Elysium, MaNGOS and others) are kept.
+- Modules written for this project (the module system, mod-lab, the rows engine
+  mod-tortoise-db-scripts and the other modules listed as "MCM" in
+  modules/ORIGINS.md): Copyright (C) 2026 the MCM contributors, GPL-2.0.
+
+Module source files whose own header names a license other than GPL-2.0, or
+gives none while claiming rights, are:
+
+ - 24 files that carry "Copyright (C) 2021-2022 Nolin ... This is private
+   software and may not be shared under any circumstances, absent permission of
+   Nolin." That is NOT a free license and conflicts with GPL-2.0:
+     modules/mod-black-morass/src/ (9 files: black_morass.h, black_morass_neto.cpp,
+       black_morass_trash.cpp/.hpp, boss_chronormu.cpp/.hpp, boss_gerastrasz.cpp/.hpp,
+       instance_black_morass.cpp)
+     modules/mod-scarlet-citadel/src/ (14 files: boss_abbendis, boss_ardaeus,
+       boss_daelus, boss_mariella (each .cpp/.hpp), instance_scarlet_citadel.cpp,
+       scarlet_citadel.h, trashbosses_scarlet_citadel.cpp/.hpp,
+       trashmobs_scarlet_citadel.cpp/.hpp)
+     modules/mod-stratholme/src/boss_sc_attunement.cpp
+   Permission of the author is needed before these files are published.
+ - 10 files whose header is "Copyright (C) 2009 - 2011 Nostalrius ... All rights
+   reserved" or "Auteur : ... All rights reserved" without a license grant:
+     modules/mod-dire-maul/src/ (boss_immol_thar.cpp, boss_tendris_warpwood.cpp,
+       boss_zevrim.cpp, dire_maul.h, dreadsteed_ritual.cpp, instance_dire_maul.cpp,
+       npc_ecorcefer.cpp, npc_pusillin.cpp), modules/mod-ruins-of-ahnqiraj/src/
+       npc_sandstalker.cpp, modules/mod-zone-duskwood/src/duskwood.cpp.
+   The same files exist in vmangos/core upstream (src/scripts/), so they are
+   published there already; the license of these headers is unclear.
+ - modules/mod-miscellaneous/src/boss_omen.cpp/.h ("Copyright (C) 2010-2014
+   Anathema Script Engine project") and modules/mod-molten-core/src/boss_lucifron.cpp
+   ("Copyright (C) 2017 - Elysium Project"): a copyright line with no license
+   text (unclear).
+
+4. Data and SQL
+---------------
+
+sql/ and modules/*/data/sql, modules/mod-tortoise-db-scripts/sql contain game
+content (creature, item and quest data). The vmangos SQL is upstream content.
+The Tortoise-derived rows (modules/mod-tortoise-db-scripts/sql/import) are
+Tortoise WoW content; the rights to publish them are those of the Tortoise WoW
+project and are not stated in the tree.
