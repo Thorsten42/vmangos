@@ -101,6 +101,13 @@ class InstallerLook(unittest.TestCase):
             self.assertIn("05a: Clearing script names of modules that are not built", text, name)
             self.assertLess(text.index("05a: Clearing script names"), text.index("05b: Importing module SQL data"), name)
 
+    def test_dangling_battlemasters_after_module_sql_in_both_installers(self):
+        for name in ("Install-Testlab.ps1", "setup-testlab.sh"):
+            text = read(name)
+            self.assertIn("dangling_battlemasters.sql", text, name)
+            self.assertIn("05c: Removing battlemaster rows without a battleground type", text, name)
+        self.assertIn("bg_template` >= 4", read("dangling_battlemasters.sql"))
+
     def test_banner_rule_is_80_equals(self):
         ps1 = read("Install-Testlab.ps1")
         self.assertRegex(ps1, r"'=' \* 80|\"=\" \* 80")
@@ -182,6 +189,7 @@ class InstallerLook(unittest.TestCase):
         "05: Database Generation & Imports",
         "05a",
         "05b: Importing module SQL data",
+        "05c: Removing battlemaster rows without a battleground type",
         "06: Database User Configuration",
         "07: Honor Maintenance Tables",
         "08: Compilation and Build",
@@ -249,7 +257,7 @@ class InstallerLook(unittest.TestCase):
 
     def test_ps1_banners_run_in_the_expected_order(self):
         seq = self._ps1_sequence()
-        self._ascending([n for n in seq if n != "05a"] )
+        self._ascending([n for n in seq if n != "05a"])
         self.assertEqual(seq, self.EXPECTED_ORDER)
 
     def test_sh_banners_run_in_the_expected_order(self):

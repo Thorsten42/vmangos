@@ -13,7 +13,7 @@ import os
 import re
 import sys
 
-REGISTER = re.compile(r'(?:\bName\s*=\s*|\bScript\(\s*|\bAddScript\(\s*|\bRegister\w*\(\s*)"([A-Za-z0-9_]+)"')
+REGISTER = re.compile(r'(?:\bName\s*=\s*|\b\w*Script\(\s*|\bAddScript\(\s*|\bRegister\w*\(\s*)"([A-Za-z0-9_]+)"')
 LITERAL = re.compile(r'"([A-Za-z][A-Za-z0-9_]*)"')
 TABLES = ("areatrigger_template", "creature_template", "gameobject_template", "scripted_event_id",
           "spell_template", "map_template", "item_template")
@@ -27,9 +27,12 @@ def _sources(root):
                 yield os.path.join(base, name)
 
 
+COMMENTS = re.compile(r"/\*.*?\*/|//[^\n]*", re.S)
+
+
 def _read(path):
     with open(path, encoding="utf-8", errors="replace") as handle:
-        return handle.read()
+        return COMMENTS.sub("", handle.read())
 
 
 def module_names(module_dir, pattern):

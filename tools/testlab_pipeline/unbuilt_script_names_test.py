@@ -35,6 +35,11 @@ class UnbuiltScriptNames(unittest.TestCase):
         self.assertNotIn("npc_core_literal", names)
         self.assertEqual(names, ["boss_a", "npc_b", "spell_a"])
 
+    def test_a_name_in_a_comment_is_not_a_registration_and_a_script_constructor_is(self):
+        write(os.path.join(self.core, "src", "scripts", "c.cpp"), '/* UPDATE x SET script_name="boss_a" */ // "npc_b"\n')
+        write(os.path.join(self.core, "modules", "mod-c", "src", "c.cpp"), 'class X : AreaTriggerScript { X() : AreaTriggerScript("at_c") {} };')
+        self.assertEqual(u.unbuilt_names(self.core, {"mod-b"}), ["at_c", "boss_a", "spell_a"])
+
     def test_sql_guards_every_table_and_is_a_noop_without_names(self):
         sql = u.build_sql(["boss_a"])
         for table in u.TABLES:

@@ -3441,6 +3441,15 @@ function Invoke-UnbuiltScriptNames {
     }
 }
 
+function Invoke-DanglingBattlemasters {
+    # After the module SQL: battlemaster rows of module battleground types the world does not have are removed (the core logs and ignores each).
+    param($Context)
+    if (-not $Context.ModuleSql) { return }
+    Write-PipelineHeader -StepName "05c: Removing battlemaster rows without a battleground type"
+    Invoke-MySql -Context $Context -Database $Context.DbNames[0] -InputFile (Join-Path $PSScriptRoot "dangling_battlemasters.sql") | Out-Null
+    Write-Ok "Battlemaster rows without a battleground type are removed."
+}
+
 function Invoke-ModuleSql {
     # data/sql of every selected module: world files first, then character(s) and auth files, each pass sorted by path.
     param($Context)
@@ -3783,6 +3792,7 @@ function Invoke-DatabasePrep {
     Invoke-CoreMigrationSync -Context $Context
     Invoke-UnbuiltScriptNames -Context $Context
     Invoke-ModuleSql -Context $Context
+    Invoke-DanglingBattlemasters -Context $Context
 }
 
 # Step 06 of the original creates the 'mangos' database user. Here the user is database.user from the config and is

@@ -2826,6 +2826,14 @@ invoke_unbuilt_script_names() {
     ok "Script names of modules that are not built are cleared."
 }
 
+invoke_dangling_battlemasters() {
+    # After the module SQL: battlemaster rows of module battleground types the world does not have are removed (the core logs and ignores each).
+    [[ "$CFG_MODULE_SQL" == "1" ]] || return 0
+    step_header "05c: Removing battlemaster rows without a battleground type"
+    mysql_file "$DB_WORLD" "$SCRIPT_DIR/dangling_battlemasters.sql"
+    ok "Battlemaster rows without a battleground type are removed."
+}
+
 invoke_module_sql() {
     # data/sql of every selected module: world files first, then character(s) and auth files, each pass sorted by path.
     if [[ "$CFG_MODULE_SQL" != "1" ]]; then
@@ -3247,6 +3255,7 @@ prep_database() {
     sync_core_migrations
     invoke_unbuilt_script_names
     invoke_module_sql
+    invoke_dangling_battlemasters
 }
 
 # Step 06 of the original creates the 'mangos' database user. Here the user is database.user from the config, used as is.
