@@ -251,16 +251,10 @@ target_include_directories(shared PUBLIC
 )
 target_compile_definitions(shared PUBLIC OPENSSL_NO_DEPRECATED) # Disable the usage of deprecated OpenSSL functions
 
-if(WIN32)
-  target_include_directories(shared PUBLIC
-    ${CMAKE_SOURCE_DIR}/dep/windows/include
+if(WIN32 AND MINGW)
+  target_include_directories(shared PRIVATE
+    ${CMAKE_SOURCE_DIR}/dep/src/libseh
   )
-
-  if(MINGW)
-    target_include_directories(shared PRIVATE
-      ${CMAKE_SOURCE_DIR}/dep/src/libseh
-    )
-  endif()
 endif()
 
 if (REQUIRES_LIBCURL)
@@ -295,11 +289,7 @@ if (ENABLE_CPPTRACE)
   target_link_libraries(shared PRIVATE cpptrace::cpptrace)
 endif()
 
-if(WIN32)
-  target_link_libraries(shared PUBLIC zlib)
-else()
-  target_link_libraries(shared PUBLIC ${ZLIB_LIBRARIES})
-endif()
+target_link_libraries(shared PUBLIC ${ZLIB_LIBRARIES})
 
 SET_TARGET_PROPERTIES(shared PROPERTIES FOLDER "Game Libs")
 

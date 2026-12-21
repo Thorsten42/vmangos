@@ -71,12 +71,6 @@ include_directories(
   ${OPENSSL_INCLUDE_DIR}
 )
 
-if(WIN32)
-  include_directories(
-    ${CMAKE_SOURCE_DIR}/dep/windows/include
-  )
-endif()
-
 # Display some debug informations at server startup
 set_directory_properties(PROPERTIES COMPILE_DEFINITIONS "${DEFINITIONS}")
 

@@ -153,8 +153,8 @@ PROBE_DEFINES = ['NDEBUG', '__ACE_INLINE__', 'USE_ANTICHEAT', 'DO_MYSQL', 'WIN32
 
 def probe_flags(root, generated):
     sub = lambda top: [os.path.relpath(d, root).replace('\\', '/') for d, _, _ in os.walk(os.path.join(root, top)) if os.path.relpath(d, os.path.join(root, top)) != '.']
-    inc = ['src/game', 'src/shared', 'src/framework', 'src', 'dep/include', 'dep/fmt/include', 'dep/windows/include/mysql', 'dep/windows/include', 'dep/include/g3dlite', 'dep/g3dlite/include', 'dep/recastnavigation/Detour', 'dep/recastnavigation', 'dep/libdeflate', 'dep/re2', 'dep/fmt', 'src/scripts'] + sub('src/game') + sub('src/framework')
-    # ACE (and anything else the headers need that is not in the tree): MCM_PROBE_INCLUDES, ';'-separated; else ACE_ROOT/include, else the vcpkg of the lab
+    inc = ['src/game', 'src/shared', 'src/framework', 'src', 'dep/include', 'dep/fmt/include', 'dep/include/g3dlite', 'dep/g3dlite/include', 'dep/recastnavigation/Detour', 'dep/recastnavigation', 'dep/libdeflate', 'dep/re2', 'dep/fmt', 'src/scripts'] + sub('src/game') + sub('src/framework')
+    # ACE, the MySQL client and OpenSSL headers (anything the headers need that is not in the tree): MCM_PROBE_INCLUDES, ';'-separated; else ACE_ROOT/include, else the vcpkg of the lab
     extra = [d for d in os.environ.get('MCM_PROBE_INCLUDES', '').split(';') if d] or [os.path.join(os.environ.get('ACE_ROOT', r'vcpkg_installed/x64-windows'), 'include')]
     incs = ['/I"%s"' % os.path.join(root, i) for i in inc] + ['/I"%s"' % d for d in extra] + (['/I"%s"' % generated] if generated else []) + ['/D' + d for d in PROBE_DEFINES]
     return incs[:-len(PROBE_DEFINES)], incs[-len(PROBE_DEFINES):]

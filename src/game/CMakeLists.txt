@@ -598,12 +598,6 @@ include_directories(
   ${ZLIB_INCLUDE_DIRS}
 )
 
-if(WIN32)
-  include_directories(
-    ${CMAKE_SOURCE_DIR}/dep/windows/include
-  )
-endif()
-
 source_group("Object"
   REGULAR_EXPRESSION .*
 )
