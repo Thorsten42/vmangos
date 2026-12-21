@@ -298,8 +298,8 @@ The converter's rules:
   again").
 
 Characters and accounts move once, when the realm leaves TortoiseWoW, with
-the wrapper's `tools/convert_characters.py` and `./control.sh
-import_characters`; after that only migrations change them. The import
+`sql/turtle/tools/convert_characters.py` and the wrapper's `./control.sh
+import_characters` (for other realms: `docs/turtle-port/migrating.md`); after that only migrations change them. The import
 takes shared columns only. Turtle's extra character and account columns and its
 character-side tables (hardcore, titles, transmog, PvP currency, shop,
 TortoiseBots) go to a private `heldback.sql` next to the wrapper's backups,
@@ -309,11 +309,11 @@ restores its part from that file.
 
 When a ported feature needs data, look in `heldback/` (world) or the
 character `heldback.sql` first. `./control.sh restore_heldback DIR
-[TABLE[.COLUMN]]` (wrapper `tools/restore_heldback.py`) puts back what the
+[TABLE[.COLUMN]]` (`sql/turtle/tools/restore_heldback.py`) puts back what the
 schema has by now: `UPDATE` lines only for existing columns, whole tables
 through a scratch database with `REPLACE` on the shared columns. Name a
 Turtle column the same as Tortoise where possible; otherwise add it to the
-tool's `COLUMN_MAP` (already there: `customFlags` -> `custom_flags`,
+tool's `COLUMN_MAP` and to the converter's `RENAMED` (already there: `customFlags` -> `custom_flags`,
 `extraBonusTalentCount` -> `extra_bonus_talent_count`, `item_instance`
 `transmogrifyId` -> `transmogrify_id`). Turtle-only tables keep Tortoise's
 name and columns (`character_spell_dual_spec`, `character_transmogs`,
