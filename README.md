@@ -57,6 +57,9 @@ services.
    [TortoiseBots](https://gitlab.com/tortoisebots/TortoiseBots), checked out
    as `modules/TortoiseBots`. Support for this core is being added to it
    together with its author; until then, build without the module.
+   A realm that does build it applies `sql/turtle/heldback/tortoisebots.sql`
+   after the world migrations: the spawns of the module's recruiters, which
+   a build without the module would show as NPCs that do nothing.
 3. Extract the DBCs, maps, vmaps and mmaps with the built extractors from a
    1.18.1 client (build 7272).
 4. Create the databases from `sql/logon.sql`, `sql/characters.sql` and
