@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // First include of every file of this module: the rows layer's Map members (declarations only) and the profile switch.
 #pragma once
 #ifndef MCM_ROWS_LAYER

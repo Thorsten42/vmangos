@@ -1,4 +1,5 @@
-﻿#include "scriptPCH.h"
+﻿// SPDX-License-Identifier: GPL-2.0-or-later
+#include "scriptPCH.h"
 #include "quest_stormwind_rendezvous.h"
 #include <cmath>
 #include <ctime>

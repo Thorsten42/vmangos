@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Custom merchant over the addon bus (prefix TW_Merchant, guild chat, JSON): a creature with rows in `custom_merchant` sells items for
 // item barter, honor and arena (conquest) points, gated by an optional condition. `itemextendedcost` gives the prices.
 // This core has no spendable honor / conquest points: the module keeps them in `character_merchant_currency` (guid, honor, conquest,

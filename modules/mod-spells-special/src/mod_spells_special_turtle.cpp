@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Tortoise spells_turtle.cpp, ported to the MCM core spell and aura script API.
 // Each script carries the Tortoise file and line it was taken from.
 #include "mod_spells_special.h"

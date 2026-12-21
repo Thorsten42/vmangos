@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #pragma once
 
 // Family 2 (default B): core-consumed state absent on the upstream core. Each shim does nothing and yields a zero value;

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 /*
 Script NOSTALRIUS - Event Scourge Invasion (Patch 1.11)
 Script des mobs en capitale

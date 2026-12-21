@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Tortoise paladin spell scripts, ported verbatim to the MCM core's spell and aura script API.
 // Each struct carries the Tortoise file and line it was taken from. The names that the core's own
 // src/scripts/spells/spell_paladin.cpp registers as well (hammer_of_wrath, holy_shock,

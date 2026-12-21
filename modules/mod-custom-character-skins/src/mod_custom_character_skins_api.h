@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // The skin a skin token item gives, for a module that needs to know whether a character wears it (the shop refund NPC).
 // Header only; the table is small and read when asked.
 #pragma once

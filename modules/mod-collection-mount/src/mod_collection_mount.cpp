@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Collection items (mount): the item's use casts spell 46499 (script spell_turtle_mount_collection), which looks the item up in `collection_mount`
 // (itemId -> spellId), teaches that spell and takes the item. Duplicate itemIds: the highest spellId wins (as the Tortoise map overwrote).
 #include "scriptPCH.h"

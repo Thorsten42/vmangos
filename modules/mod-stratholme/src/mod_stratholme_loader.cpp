@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Stratholme's scripts, registered from the module: the module holds the whole of the map's C++.
 // The legacy Script + RegisterSelf registers each under the script_name the world database
 // gives it. boss_order_of_silver_hand.cpp (boss_silver_hand_bosses, never registered here nor in the

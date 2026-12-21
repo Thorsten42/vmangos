@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Skin tokens: spell 56053 (script spell_item_skin_change_token) sets the skin byte of PLAYER_BYTES from `custom_character_skins`
 // (token item -> male / female skin) and forces a client texture reload. Skins above the stock ChrSections need the Turtle client files.
 #include "scriptPCH.h"

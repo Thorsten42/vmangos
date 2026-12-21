@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // The title masker (gossip script title_masker, random_scripts_1.cpp) hides the honor rank title of a character: the variable
 // IgnoreTitles of mod-player-state is "1". The core asks every rank update (MCM_HOOK_PLAYER_HONOR_RANK_DISPLAY) and
 // this module keeps the rank byte and the honor bar as they are for such a character.

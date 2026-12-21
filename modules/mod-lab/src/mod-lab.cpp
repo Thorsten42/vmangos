@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (C) 2026 the MCM contributors
 // mod-lab: the lab's chat commands for a test world. A release world does not load this module.
 // The core carries only the seams (game/Mcm/McmLab.h: timer scale, decision clock offset, roll hooks); the commands and the
 // force tables live here.

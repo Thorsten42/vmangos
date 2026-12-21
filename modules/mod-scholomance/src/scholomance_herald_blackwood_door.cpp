@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // The Brazier of the Herald, Lord Blackwood and the Viewing Room door.
 #include "scriptPCH.h"
 #include "scholomance.h"

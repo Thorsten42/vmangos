@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // The runes a raid douses with Aqual Quintessence.
 #include "scriptPCH.h"
 #include "molten_core.h"

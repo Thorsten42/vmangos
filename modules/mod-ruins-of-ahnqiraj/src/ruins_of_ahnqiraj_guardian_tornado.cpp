@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // The Anubisath Guardian and Ossirian's tornadoes.
 #include "scriptPCH.h"
 #include "ruins_of_ahnqiraj.h"

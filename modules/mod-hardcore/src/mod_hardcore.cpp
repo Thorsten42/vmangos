@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // The hardcore mode: one life, trade and groups only among hardcore characters.
 // The way in is the Mysterious Stranger (creature 81030, script_name
 // npc_mysterious_stranger): the reward of quest 80388 "Stay Awhile and Listen..."

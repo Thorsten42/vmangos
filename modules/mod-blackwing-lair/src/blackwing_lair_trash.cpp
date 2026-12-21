@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // The Death Talons, the corrupted whelps and the Vael-room trigger. The module holds the whole of Blackwing Lair's C++;
 // the technicians share one threat list through the instance.
 #include "scriptPCH.h"

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef DEF_DRAGONMAW_RETREAT_H
 #define DEF_DRAGONMAW_RETREAT_H
 

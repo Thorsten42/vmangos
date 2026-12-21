@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // mod-hardcore: the death of a hardcore character, its levels, the way into the mode and its deletion.
 #include "mod_hardcore_internal.h"
 #include "Bag.h"

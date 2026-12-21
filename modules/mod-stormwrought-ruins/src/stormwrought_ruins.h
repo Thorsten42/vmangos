@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef DEF_STORMWROUGHT_RUINS_H
 #define DEF_STORMWROUGHT_RUINS_H
 

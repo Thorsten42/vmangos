@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Collection items (pet): the item's use casts spell 46498 (script spell_turtle_companion_collection), which looks the item up in `collection_pet`
 // (itemId -> spellId), teaches that spell and takes the item. Duplicate itemIds: the highest spellId wins (as the Tortoise map overwrote).
 #include "scriptPCH.h"

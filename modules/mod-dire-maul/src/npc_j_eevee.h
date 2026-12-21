@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef MOD_DIRE_MAUL_NPC_J_EEVEE_H
 #define MOD_DIRE_MAUL_NPC_J_EEVEE_H
 #include "scriptPCH.h"

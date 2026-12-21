@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Molten Core's scripts, registered from the module: the module holds the whole of the map's C++.
 // The legacy Script + RegisterSelf registers each under the script_name the world database gives it.
 #include "scriptPCH.h"

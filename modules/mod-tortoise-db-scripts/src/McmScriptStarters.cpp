@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // rows layer: the starters of the rows layer's own tables (area trigger, map player, aura, instance hook rows) and the polygon test.
 // Ported from the TW core's ScriptMgr; the generic script is started through Map::ScriptsStart.
 #include "McmTwDefine.h"

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // generic_spell_ai registered from the module: the MCM core has no copy of the Tortoise generic creature AI.
 // The creature spells are read once when the world loads its custom tables, before any map spawns a creature.
 #include "scriptPCH.h"

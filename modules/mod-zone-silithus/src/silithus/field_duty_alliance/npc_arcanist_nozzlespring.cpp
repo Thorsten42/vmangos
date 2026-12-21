@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #include "npc_arcanist_nozzlespring.h"
 
 namespace mod_zone_silithus

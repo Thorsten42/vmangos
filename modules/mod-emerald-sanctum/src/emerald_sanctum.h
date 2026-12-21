@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef DEF_EMERALD_SANCTUM_H
 #define DEF_EMERALD_SANCTUM_H
 

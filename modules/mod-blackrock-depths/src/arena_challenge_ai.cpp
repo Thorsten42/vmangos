@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 /* ScriptData
 SDName: Blackrock Depths T0.5 Arena Challenge NPC AI
 SDCategory: Blackrock Depths

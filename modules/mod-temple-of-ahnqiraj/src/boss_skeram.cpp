@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 /* ScriptData
 SDName: Boss_Skeram
 SDCategory: Temple of Ahn'Qiraj

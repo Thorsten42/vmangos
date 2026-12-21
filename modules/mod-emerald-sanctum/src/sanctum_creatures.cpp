@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // The Emerald Sanctum's trash and Erennius, taken out of instance_emerald_sanctum.cpp: they go to
 // mod-emerald-sanctum and their rows, while the instance stays in the core with Solnius, who reads
 // its list of the trash.

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Per-area visibility distance from `dynamic_visibility_template`: each area's current distance starts at max_vis_distance, falls by
 // one yard on a world tick longer than decrease_tick_diff ms and rises by one on a tick shorter than increase_tick_diff ms, within
 // [min, max]. Objects in an area with a row see that distance instead of the map's. Without rows nothing is registered.

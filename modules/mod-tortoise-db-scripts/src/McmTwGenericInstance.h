@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // module-private instance store of the rows layer (the TW core calls it McmGenericInstanceData).
 #pragma once
 #include "AI/ScriptedInstance.h"

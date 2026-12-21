@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Per-character variables and saved talent specs (character_variables, character_spell_dual_spec), and the free respec
 // the variable FreeTalentResets grants. The API other modules use is mod_player_state_api.h.
 #include "mod_player_state_api.h"

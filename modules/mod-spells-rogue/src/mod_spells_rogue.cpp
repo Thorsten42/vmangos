@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Tortoise rogue spell scripts, ported to the MCM core's spell and aura script API.
 // Each struct carries the Tortoise file and line it was taken from; the bodies are the Tortoise bodies
 // with only API shims (see README.md). The names that the core's own src/scripts/spells/spell_rogue.cpp

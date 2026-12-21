@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Freeze Rookery Egg, taken out of instance_blackrock_spire.cpp: a spell script, which rows cannot
 // say. The second move moved it from the core into mod-blackrock-spire with the rest of Blackrock Spire's C++;
 // the instance and Urok's challenge are the module's and their rows'.

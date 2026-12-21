@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // SkillRaceClassInfo overrides: the DBC rows (by id) merged with `skill_race_class_info_mod` (-1 keeps the DBC field, >= 0 replaces it;
 // an id the DBC does not have adds a row), answered first to the core's GetSkillRaceClassInfo (McmRegisterSkillRaceClassLookup).
 #include "scriptPCH.h"

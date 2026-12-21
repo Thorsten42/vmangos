@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // The destroyers, soldiers, feeders, swarmguards, gladiators, stingers, Captain Tuubid and his warriors and needlers.
 #include "scriptPCH.h"
 #include "ruins_of_ahnqiraj.h"

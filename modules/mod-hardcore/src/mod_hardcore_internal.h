@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // mod-hardcore inside: what its files share. Other modules use mod_hardcore_api.h.
 #pragma once
 

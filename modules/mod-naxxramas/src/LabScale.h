@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef MCM_NAXX_LABSCALE_H
 #define MCM_NAXX_LABSCALE_H
 

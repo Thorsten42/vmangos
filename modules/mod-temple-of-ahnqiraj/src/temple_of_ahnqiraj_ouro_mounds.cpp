@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // The Ouro Spawner, the dirt mounds, the scarabs and the sandworm base.
 #include "scriptPCH.h"
 #include "temple_of_ahnqiraj.h"

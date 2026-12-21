@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // module-private constants: the Tortoise script-command, condition and flag ids the rows layer uses, with the values they have in the Tortoise core.
 // Upstream vmangos does not declare them; the rows layer owns them (ids stay equal to the Tortoise core so rows data is portable).
 #pragma once

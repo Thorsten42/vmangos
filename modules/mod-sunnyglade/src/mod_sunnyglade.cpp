@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Sunnyglade Valley (battleground type 5, map 27): two towers and a herald point, Time Sparks turned in
 // at the herald, NPC skirmishes over the valley and the two leaders as the final fight. The core gives
 // the type registry (BattleGroundMgr::RegisterBattleGroundType, BattlegroundScript::CreateBattleground),

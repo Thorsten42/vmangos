@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // mod-hardcore: the rules of the hardcore mode, on the hooks of the core.
 #include "mod_hardcore_internal.h"
 #include "Mcm/McmHooks.h"

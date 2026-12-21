@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Viscidus's globs and toxin trigger.
 #include "scriptPCH.h"
 #include "temple_of_ahnqiraj.h"

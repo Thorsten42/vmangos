@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Tortoise gameobject scripts that belong to spell/aura state: the Warsong Gulch flag pickup check and the
 // Alterac Valley Ryson's All Seeing Eye, ported to the MCM core gameobject AI API.
 #include "mod_spells_special.h"

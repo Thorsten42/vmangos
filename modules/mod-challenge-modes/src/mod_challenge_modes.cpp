@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // The challenge modes of TortoiseWoW as a module: the create-screen choice (MCM_HOOK_CHAR_CREATE_EXTRA stores the mask, the
 // first login learns the spells), the XP rules (MCM_HOOK_PLAYER_XP_RATE, OnGiveXP, the quest, exploration and rest XP hooks and
 // the XP loss of a Slow & Steady death), War mode PvP (MCM_HOOK_PLAYER_PVP_STATE) and the equip rules of Craftmaster and

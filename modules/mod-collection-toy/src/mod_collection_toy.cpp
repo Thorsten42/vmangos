@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Collection items (toy): the item's use casts spell 46096 (script spell_turtle_toy_collection), which looks the item up in `collection_toy`
 // (itemId -> spellId), teaches that spell and takes the item. Duplicate itemIds: the highest spellId wins (as the Tortoise map overwrote).
 // The item is taken by the cast itself (Spell::ForceConsumeCastItem, as in Tortoise), not in a later event.

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef DEF_GILNEAS_CITY_H
 #define DEF_GILNEAS_CITY_H
 

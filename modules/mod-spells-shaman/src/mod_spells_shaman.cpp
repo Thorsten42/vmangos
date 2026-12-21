@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Tortoise shaman spell scripts, ported to the MCM core's spell and aura script API.
 // Each struct carries the Tortoise file and line it was taken from. The names that the core's own
 // src/scripts/spells/spell_shaman.cpp registers as well (spell_shaman_mana_tide) are registered here

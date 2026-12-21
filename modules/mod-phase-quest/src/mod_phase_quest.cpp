@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Phase quests: a creature or gameobject listed in `creature_phase_quest` / `gameobject_phase_quest` stays hidden from a player until
 // that player has been rewarded the quest (Tortoise had this as phase_quest_id on the templates). The core asks the visibility filter
 // whenever it decides what a player sees; a player's view is refreshed the next time he moves or an object enters his range.

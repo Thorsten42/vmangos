@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // The Tortoise core's src/game/AI/GenericSpellAI.cpp (Nostalrius, Giperion), body unchanged. Two shims:
 // InitializeGenericSpellAI reads the creature's spell_id1..4 from the map loaded out of tw_x_creature_template
 // (Tortoise: CreatureInfo::spells[]), and the spell duration of SUMMON_GUARDIAN spells comes from

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Tortoise item spell scripts as a module for the MCM core: registration entry.
 // The script bodies are in mod_spells_item_*.cpp, one file per item group.
 #include "mod_spells_item.h"

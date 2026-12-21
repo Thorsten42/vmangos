@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // The Shades and Spirits of Naxxramas, the plague slimes and the toxic tunnels.
 #include "scriptPCH.h"
 #include "naxxramas.h"

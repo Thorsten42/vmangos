@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // The Death Talon Captain and Seethers.
 #include "scriptPCH.h"
 #include "blackwing_lair.h"

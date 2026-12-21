@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Chat channels from the world database (`chat_channels`) instead of ChatChannels.dbc: answers the core's channel lookups first
 // (McmRegisterChannelLookup); the id 27 "World" channel exists only here.
 #include "scriptPCH.h"

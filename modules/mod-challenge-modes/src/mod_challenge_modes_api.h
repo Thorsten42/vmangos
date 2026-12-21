@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // The challenge modes of TortoiseWoW (Slow & Steady, Exhaustion, War, Hardcore, Vagrant's Endeavor, Boaring, Craftmaster, Lunatic,
 // Brewmaster, Heroic): the ids, the spell of each and HasChallenge. The core has no member for them; a module that needs to know
 // whether a player takes part in a challenge includes this file and calls HasChallenge(player, CHALLENGE_X).

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // The Crypt Guards and Anub'Rekhan's door.
 #include "scriptPCH.h"
 #include "naxxramas.h"

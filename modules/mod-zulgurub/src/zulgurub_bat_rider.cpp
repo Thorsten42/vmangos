@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // The Gurubashi Bat Rider, taken out of boss_jeklik.cpp: it goes to mod-zulgurub and its rows, while
 // Jeklik and her bomb-dropping bats stay in the core.
 #include "scriptPCH.h"

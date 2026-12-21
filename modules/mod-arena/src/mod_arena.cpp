@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // The Blood Ring arena (battleground type 4, map 26): three against three, joined at an arena
 // master (gossip script arena_master) and through the Blood Ring battlemasters. The core gives the
 // type registry and the arena rules (BattleGround::IsArena, Player::InArena); this module is the

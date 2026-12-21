@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Uldaman's scripts, registered from the module: the core has no copy of them.
 // A later step moved the instance, Archaedas, the Keystone and the altars' events in, so the module holds the whole of
 // map 70's C++. The legacy Script + RegisterSelf registers each under the script_name the world database gives.

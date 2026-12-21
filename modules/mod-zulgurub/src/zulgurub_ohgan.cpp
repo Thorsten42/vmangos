@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Ohgan, taken out of boss_mandokir.cpp: it goes to mod-zulgurub and its rows, while Mandokir stays in the
 // core -- Ohgan's kills reach his KilledUnit, by its rows a script event.
 #include "scriptPCH.h"

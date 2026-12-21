@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // module-private view of a script row with the Tortoise field names. The first words (id, delay, command, condition, then the union of
 // raw data words) have the same layout as the core ScriptInfo; McmTwScriptInfo.cpp checks the size.
 #pragma once

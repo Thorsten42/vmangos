@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // GM ticket templates: a GM's addon asks "GM_ADDON ... GET_TEMPLATES" on guild chat and gets the rows of `gm_ticket_template` back.
 // Reply: GM_ADDON\ttickets;;start, one GM_ADDON\ttickets;;<id>;;<name>;;<text> per row, GM_ADDON\ttickets;;end. `.tickettemplates reload` rereads the table.
 #include "scriptPCH.h"

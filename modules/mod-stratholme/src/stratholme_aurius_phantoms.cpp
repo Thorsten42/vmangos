@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Aurius and the Haunting Phantoms aura: Aurius feigns death as no row command can, and the aura picks its own
 // period and acts on its ticks.
 #include "scriptPCH.h"

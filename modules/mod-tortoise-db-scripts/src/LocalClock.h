@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef MANGOS_LOCALCLOCK_H
 #define MANGOS_LOCALCLOCK_H
 #include "Common.h"

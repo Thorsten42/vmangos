@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // The brazier's lightning trigger and the tablets of madness, taken out of instance_zulgurub.cpp: they go to
 // mod-zulgurub and their rows, while the instance stays in the core.
 #include "scriptPCH.h"

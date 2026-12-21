@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef DEF_LOWER_KARAZHAN_HALLS_H
 #define DEF_LOWER_KARAZHAN_HALLS_H
 

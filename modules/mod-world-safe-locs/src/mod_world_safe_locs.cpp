@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // WorldSafeLocs aliases: TortoiseWoW's WorldSafeLocs.dbc numbers the locations 1..174, while the core's battlegrounds use the
 // 1.12 ids (battleground_template start points 610/611, 769/770, 889/890 and the fixed graveyard ids of WS, AB and AV). Every
 // row of `world_safe_locs_alias` gives such an id the record of the data set's own id, before the battleground templates load.

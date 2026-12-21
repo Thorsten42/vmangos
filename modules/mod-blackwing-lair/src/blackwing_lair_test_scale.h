@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef MOD_BLACKWING_LAIR_TEST_SCALE_H
 #define MOD_BLACKWING_LAIR_TEST_SCALE_H
 

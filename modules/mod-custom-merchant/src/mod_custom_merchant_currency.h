@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // The spendable PvP currency of a character (honor and conquest points), shared by the modules that give or take it.
 // The state lives on the Player in the core's keyed store (one copy for every module that includes this header) and every
 // change is written through to `character_merchant_currency` (guid, honor, conquest, weekly_honor, week_begin_day).

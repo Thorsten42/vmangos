@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // mod-tortoise-db-scripts: the numbering of the rows layer's tables onto the numbering of the core they run on.
 // The rows were written for a core whose target types, script flags and condition types are numbered differently from this core's:
 // the same ids mean other things. Without this, a row loads with the wrong meaning (a TW "owner" target type reads as "nearest hostile").

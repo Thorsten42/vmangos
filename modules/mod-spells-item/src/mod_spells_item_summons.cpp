@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Tortoise item spell scripts, group summons: ported verbatim to the MCM core's spell and aura script API.
 // Each struct carries the Tortoise file and line it was taken from.
 #include "mod_spells_item.h"

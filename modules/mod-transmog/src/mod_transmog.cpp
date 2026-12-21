@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Transmogrification (TW_TRANSMOG addon protocol). A character learns the appearance of every item it equips; a Fashion Coin
 // (item 51217) lets it show a learned appearance on an equipped item of a compatible type. The appearance is stored per item
 // instance (`mod_transmog_item`) and shown by changing the entry the core writes into PLAYER_VISIBLE_ITEM_* (McmRegisterVisibleItemEntry);

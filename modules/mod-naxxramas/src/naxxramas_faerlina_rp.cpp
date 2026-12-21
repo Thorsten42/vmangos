@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Faerlina's worshippers at prayer.
 #include "scriptPCH.h"
 #include "naxxramas.h"

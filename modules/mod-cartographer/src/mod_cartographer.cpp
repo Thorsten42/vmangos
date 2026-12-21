@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Cartographer: every area of the `cartographer` table explored -> the player is told once; `.cartographer` lists what is left.
 // The Tortoise title (TITLE_CARTOGRAPHER) has no counterpart in this core: the module announces and counts, a title system can listen to the same hook.
 #include "scriptPCH.h"

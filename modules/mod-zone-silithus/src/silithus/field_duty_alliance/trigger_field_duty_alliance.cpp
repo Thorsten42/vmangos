@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #include "trigger_field_duty_alliance.h"
 #include <cstdint>
 

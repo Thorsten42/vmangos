@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #include "scriptPCH.h"
 #include "blackwing_lair.h"
 #include "blackwing_lair_test_scale.h"

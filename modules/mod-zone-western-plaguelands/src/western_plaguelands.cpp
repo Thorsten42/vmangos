@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 /* ScriptData
 SDName: Western_Plaguelands
 SD%Complete: 90

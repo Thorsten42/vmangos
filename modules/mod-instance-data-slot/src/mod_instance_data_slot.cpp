@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // instance_data_slot: describes the slots of the generic instance store (flags 0x1 back to 0 on load, 0x2 an encounter, 0x4 transient,
 // 0x8 with 0x2: state 4 is an encounter too, 0x10 saved as a shadow copy when a 3 is written). This core has no generic instance store; the module loads and validates the rows and
 // keeps them for the raid modules, which own their instance scripts (a lookup is left to the module that needs it).

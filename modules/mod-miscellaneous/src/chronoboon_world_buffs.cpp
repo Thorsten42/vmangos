@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Chronoboon Displacer (item 83000) and Supercharged Chronoboon Displacer (item 83001): the world buffs of a
 // character are saved in `character_aura_suspended` (owned by this module) and taken off; the supercharged item
 // applies them again. While a set is suspended the same buffs are stripped from the character every 3 minutes.

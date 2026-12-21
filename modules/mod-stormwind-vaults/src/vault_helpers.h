@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #pragma once
 
 // Two WorldObject helpers of the Tortoise core (WorldObject::GetPointBehindObject, WorldObject::isFacing) that the

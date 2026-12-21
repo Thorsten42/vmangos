@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Karazhan Crypt's scripts, registered from the module: the core has no copy of them. The module
 // holds all of the dungeon's built C++ (the instance, the Necrotic Runes,
 // the Crypt Watcher, the Skeletal Remains, the Tomb Bats; the second move: the two trigger objects and the

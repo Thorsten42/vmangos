@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Daily quests: every quest with SpecialFlags & 4 that a player has finished is made available again when the stored reset time
 // (`daily_quest_timer.nextResetTime`, one row) has passed; the next reset is the coming midnight (database clock). Checked every 60 s.
 // Offline players' finished dailies are removed from character_queststatus.

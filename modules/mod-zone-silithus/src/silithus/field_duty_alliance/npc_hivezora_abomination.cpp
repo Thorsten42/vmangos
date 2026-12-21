@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #include "npc_hivezora_abomination.h"
 #include <cstdint>
 

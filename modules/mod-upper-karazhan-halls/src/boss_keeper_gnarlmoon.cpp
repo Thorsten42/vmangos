@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #include "scriptPCH.h"
 
 // Its spell and aura scripts are in upper_karazhan_halls_spells.cpp, in this module.

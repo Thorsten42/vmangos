@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Belnistrasz's escort and the Idol ritual, taken out of razorfen_downs.cpp: an escort quest whose
 // failure reads the escorting group. The first move kept it in the core; the second move moved it into
 // mod-razorfen-downs with the rest of map 129.

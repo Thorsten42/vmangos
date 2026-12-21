@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // rows layer: the instance of the private script tables and the instance data slot loader (ported from ObjectMgr of the TW core).
 #include "McmTwDefine.h"
 #include "McmScriptCommon.h"

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Tortoise special, turtle and gameobject spell scripts as one module for the MCM core.
 #include "mod_spells_special.h"
 #include "Config/Config.h"

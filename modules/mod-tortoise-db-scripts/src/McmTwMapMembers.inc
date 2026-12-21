@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // rows layer member declarations of class Map (declarations only: no virtual, no data).
 bool ScriptCommand_FieldSet(const TwScriptInfo& script, WorldObject* source, WorldObject* target);
 bool ScriptCommand_ModifyFlags(const TwScriptInfo& script, WorldObject* source, WorldObject* target);

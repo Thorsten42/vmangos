@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // The per-character variables and the saved talent specializations of TortoiseWoW, kept in the module: the core has
 // no member for them. Everything here is inline and header-only, so a module that wants a variable or a spec just
 // includes this file; the state lives in the player's keyed module data (McmObjectData), whoever created it.

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #include "scriptPCH.h"
 #include "instance_onyxia_lair.h"
 #include <sstream>

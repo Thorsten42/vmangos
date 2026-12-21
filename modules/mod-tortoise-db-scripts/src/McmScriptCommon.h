@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // MCM: shared declarations of the script command files (tier S in McmScriptCommandsCore.cpp, tier R in ScriptCommands*.cpp)
 #ifndef MANGOS_MCM_SCRIPTCOMMON_H
 #define MANGOS_MCM_SCRIPTCOMMON_H

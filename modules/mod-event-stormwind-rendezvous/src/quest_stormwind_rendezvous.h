@@ -1,4 +1,5 @@
-﻿
+﻿// SPDX-License-Identifier: GPL-2.0-or-later
+
 #ifndef DEF_STORMWIND_RENDEZVOUS_H
 #define DEF_STORMWIND_RENDEZVOUS_H
 

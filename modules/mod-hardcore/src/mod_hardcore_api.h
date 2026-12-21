@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // The hardcore mode of mod-hardcore for other modules: the status of a character and the way into the mode.
 // Header-only. It reaches mod-hardcore through its WorldScript (a private hook id answered with a table of
 // functions), so a module that includes it links nothing of mod-hardcore. Without mod-hardcore, or with

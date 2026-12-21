@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (C) 2026 the MCM contributors
 /*
  * lab roll: the force tables. See lab_roll.h.
  */

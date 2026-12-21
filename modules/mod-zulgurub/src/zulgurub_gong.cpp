@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // The Gong of Bethekk, taken out of boss_arlokk.cpp: it goes to mod-zulgurub and its rows (the gong's
 // own event), while Arlokk and her prowlers stay in the core.
 #include "scriptPCH.h"

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // All of Scarlet Monastery's (map 189) C++ is registered from this module: the core has no copy of it.
 // The first move: Doan, Thalnos, Herod with the trainees and the lever, Fairbanks, Loksey,
 // Vishas, Scorn. The second move: the instance (the Mograine and Whitemane stages, the Ashbringer event), its header,

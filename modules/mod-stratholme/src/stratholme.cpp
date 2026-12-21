@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 /* ContentData
 go_gauntlet_gate
 mob_freed_soul

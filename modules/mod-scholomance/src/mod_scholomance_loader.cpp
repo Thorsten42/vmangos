@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Scholomance's scripts, registered from the module: the module holds the whole of map 289's C++
 // (Gandling, the bosses, Jandice, Ras, the corpses, the brazier, Blackwood, the door;
 // The second move: the instance, Vectus and the students, and the unregistered Kormok). The legacy Script + RegisterSelf

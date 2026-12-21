@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef DEF_STRATHOLME_H
 #define DEF_STRATHOLME_H
 namespace mod_stratholme

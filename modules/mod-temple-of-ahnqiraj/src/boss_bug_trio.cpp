@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 /*
 AQ40 - The Bug Trio -- NOSTALRIUS VERSION
 Reference: http://forum.nostalrius.org/viewtopic.php?f=51&t=35154

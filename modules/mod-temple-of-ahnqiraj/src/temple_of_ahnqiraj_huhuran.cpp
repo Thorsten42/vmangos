@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Princess Huhuran.
 #include "scriptPCH.h"
 #include "temple_of_ahnqiraj.h"

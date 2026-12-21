@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Tanaris's scripts, registered from the module: the core has no copy of them.
 // The legacy Script + RegisterSelf registers each under the script_name
 // the world database gives it.

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Shared registration helpers of mod-spells-special: Tortoise spell and aura scripts ported to the MCM core.
 #pragma once
 

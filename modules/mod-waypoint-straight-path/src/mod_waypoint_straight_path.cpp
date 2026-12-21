@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Waypoint nodes that must be walked in a straight line (creature_movement.straight_path = 1): the module adds MOVE_STRAIGHT_PATH to the
 // move options of those nodes (MCM_HOOK_WAYPOINT_MOVE_OPTIONS), so the spline skips the navmesh. Guid paths only (creature_movement).
 #include "scriptPCH.h"

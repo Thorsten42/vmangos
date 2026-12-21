@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Definitions of the McmTw:: gap helpers declared in McmTwCompat.h that map onto upstream vmangos or live in the module store.
 // Family 2 (default B): cooldown writes are inert here, the core's cooldown map is not reachable through a neutral member.
 #include "McmTwDefine.h"

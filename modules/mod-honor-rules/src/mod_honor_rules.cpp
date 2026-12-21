@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Honor rules where they differ from the core's weekly pool: earned honor becomes rank points at once (x10, capped by level),
 // a fixed rank point table, a weekly decay that never drops below the highest rank reached, dishonorable kills that may
 // make the rank points negative, and spendable honor (the currency of mod-custom-merchant) with a weekly cap.

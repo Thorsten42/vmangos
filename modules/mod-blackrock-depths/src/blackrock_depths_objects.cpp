@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // What rows replace in Blackrock Depths: the braziers, Kharan's gossip, the portrait, the kegs and Hurley, the relic
 // coffer doors and Doomgrip, Argelmach and the Shadowforge bridge.
 #include "scriptPCH.h"

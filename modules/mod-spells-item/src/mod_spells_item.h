@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Tortoise item spell scripts (src/scripts/spells/spell_item.cpp of the Tortoise core), shared declarations.
 // The scripts are split over several .cpp files by item group so that each one builds fast; the enums
 // and helper functions of the Tortoise file (spell_item.cpp:5-167) live here.

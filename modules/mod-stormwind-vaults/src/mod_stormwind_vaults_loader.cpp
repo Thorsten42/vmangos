@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Stormwind Vaults's scripts, registered from the module. The module holds
 // all of map 35's built C++: Arc'tiras, Aszosh, the Black Bride, Nazorna,
 // Tham'Grarr, Damian, Volkan, the instance and the rat trap. The legacy Script + RegisterSelf

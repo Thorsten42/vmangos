@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #pragma once
 // Members the Tortoise core has on its own classes and upstream has not, as rows layer free functions (call: McmTw::Name(object, args)).
 // "mapped": an upstream equivalent exists. "gap": declared only, no upstream equivalent (patch 14 or module-private state decides; the link

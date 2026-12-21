@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Dark Reaver of Karazhan
 // Author: Henhouse
 #include "scriptPCH.h"

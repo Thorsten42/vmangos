@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // module-private per-object state of the rows layer. The Tortoise core keeps these as members of WorldObject/Creature/Player; the
 // rows layer keeps them in the module store (McmStore.h) so no class changes: the store frees them with the object.
 #pragma once

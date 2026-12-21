@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // The purchase log of the cash shop and the shop catalogue lookup, for a module that works on a purchase (the refund
 // NPC in mod-miscellaneous). Header only. Nothing is cached: the log is read from the auth table `shop_logs` and the
 // catalogue entry from the world table `shop_items` when asked, so a purchase mod-shop wrote a moment ago is seen.

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // The shell coin of TortoiseWoW: one item whose vendor price rises with the number of coins in the world. The core has
 // no member for it, so the count lives in one row of the characters table `mod_shell_coin` and every module (the
 // vendor script in mod-miscellaneous, the broadcast in mod-shell-coin) reads and moves it through this header. The row,

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Shell coin price broadcast: every AnnounceMinutes the world's price is logged to logs_shellcoin and the online players
 // who carry a coin are told when it changed. The count and the price functions are in mod_shell_coin_api.h.
 #include "mod_shell_coin_api.h"

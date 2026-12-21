@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // mod-tortoise-db-scripts: the TW condition types that this core does not number the same way (11, 24, 44, 59, 60 and up), registered as MCM conditions
 // 1000 + the TW number. The functions are generated from the TW evaluators and validators (tools/gen_conditions.py).
 // MCM tier R: the condition evaluators (the rows layer, built only with MCM_ROWS_LAYER).

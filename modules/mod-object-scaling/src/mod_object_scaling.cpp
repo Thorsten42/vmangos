@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Per-guid scale overrides from `object_scaling` (fullGuid = ObjectGuid raw value): a Creature / GameObject takes the stored scale
 // instead of the template's, before its model and bounding radius are built (MCM_HOOK_OBJECT_SCALE).
 #include "scriptPCH.h"

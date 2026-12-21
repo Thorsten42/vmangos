@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef MOD_TEMPLE_OF_AHNQIRAJ_TEST_SCALE_H
 #define MOD_TEMPLE_OF_AHNQIRAJ_TEST_SCALE_H
 

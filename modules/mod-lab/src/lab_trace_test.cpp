@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (C) 2026 the MCM contributors
 /*
  * the test mechanics of the server trace. See ServerTraceTest.h.
  * The state of the server a test card needs to know before it judges, as one JSON (.trace state).

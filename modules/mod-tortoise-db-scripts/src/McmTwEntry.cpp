@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // mod-tortoise-db-scripts: the rows layer of the script engine as a module of an upstream core. Registers the TW script commands over the core's
 // override registry (ids below SCRIPT_COMMAND_MAX replace the core handler, the others are claimed), the rows layer loaders, and prints
 // the list of TW-only features this core cannot carry.

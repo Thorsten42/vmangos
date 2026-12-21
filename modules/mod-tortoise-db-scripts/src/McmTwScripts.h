@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // module-private slice of ScriptMgr: the rows layer's script tables and loaders (polygons, instance hooks, aura events, area trigger / map
 // player rows). In the Tortoise core they are members of ScriptMgr; upstream ScriptMgr has none of them.
 #pragma once

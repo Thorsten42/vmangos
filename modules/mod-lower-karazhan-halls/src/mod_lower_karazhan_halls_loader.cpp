@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Lower Karazhan Halls's scripts, registered from the module.
 // The legacy Script + RegisterSelf registers each under the script_name
 // the world database gives it.

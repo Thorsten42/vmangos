@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // mod-hardcore: the commands, the hardcore chat, the GM commands that would kill a hardcore
 // character, .pinfo and a lost socket.
 #include "mod_hardcore_internal.h"

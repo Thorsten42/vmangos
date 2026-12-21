@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // TW script target types as registered MCM target types (id = 128 + TW type - 28), for the types a resolver can answer from
 // (source, target, map, param1, param2, spell) alone, and the types that read the step (28, 29, 36: the step's condition) through core patch 19's step argument.
 #include "McmTwDefine.h"

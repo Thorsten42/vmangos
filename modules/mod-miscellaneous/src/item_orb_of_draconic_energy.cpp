@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #include "Spell.h"
 #include "ScriptMgr.h"
 

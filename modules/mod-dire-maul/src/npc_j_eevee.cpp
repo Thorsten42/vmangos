@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // J'eevee, taken out of random_scripts_2.cpp and moved into mod-dire-maul: Dire Maul's
 // dreadsteed ritual (dreadsteed_ritual.cpp, same module) calls her AI through npc_j_eevee.h; the
 // Scholomance variant of the same script name goes with her.

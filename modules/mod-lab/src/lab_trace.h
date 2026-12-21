@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (C) 2026 the MCM contributors
 /*
  * mod-lab: the server trace and the test mechanics that share its switch (.trace, .lab ...). The implementation of the core's
  * observation seam (ServerTrace::ITraceSink, ServerTrace.h); installed by Install() when the module loads.

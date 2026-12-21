@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Emerald Sanctum's scripts, registered from the module: all of map 807's C++ is here -- the first move: the
 // trash and Erennius, the second move the instance, Solnius and the auras' dispel
 // counterpart. The legacy Script + RegisterSelf registers each under the world database's name.

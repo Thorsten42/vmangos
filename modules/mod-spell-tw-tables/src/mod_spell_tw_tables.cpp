@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Rows for spells without a script: spell_damage_falloff (a school damage effect gains a distance-dependent addition:
 //   damage += clamp(add_max - (d - full_until_yd) * per_yd, 0, add_max), d the 3d yards from the caster to the target;
 //   skip_caster = 1 deals 0 to the caster itself) and spell_target_condition (a `conditions` entry the candidate must meet to be a

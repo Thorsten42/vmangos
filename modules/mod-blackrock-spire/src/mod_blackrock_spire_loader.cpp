@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Blackrock Spire's scripts, registered from the module: the module holds all of map 229's C++ and the
 // core has no copy of it (three passes, then the header, the egg's spell and the
 // unregistered Mother Smolderweb). The legacy Script + RegisterSelf registers each under the world database's script_name.

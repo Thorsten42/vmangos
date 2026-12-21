@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Cash shop over the addon bus (prefix TW_SHOP, guild chat): Balance, Categories, Entries:<category>, Buy:<item>. The catalogue comes
 // from world `shop_categories` / `shop_items`; the coins and the purchase log live in the auth database (`shop_coins`, `shop_logs`).
 // The queries run on the world thread (no worker thread): a purchase is one UPDATE and one SELECT. `.shop reload` rereads the catalogue.

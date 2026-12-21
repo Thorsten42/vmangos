@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // The Shade of Jin'do, taken out of boss_jindo.cpp: it goes to mod-zulgurub and its rows, while Jin'do and
 // his brain wash totem (which reaches into his AI) stay in the core.
 #include "scriptPCH.h"

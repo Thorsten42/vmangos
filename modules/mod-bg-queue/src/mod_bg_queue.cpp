@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Battleground queue without a battlemaster: the client's minimap addon sends "TW_BGQueue <name>" as an addon message on guild
 // chat and gets the battleground list window, the same one a battlemaster opens. The join from that window carries the
 // player's own guid, so the core takes it as a portal join and checks the entry point set here (same map, 50 yd).

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #include "npc_captain_blackanvil.h"
 #include "defines.h"
 #include <cstdint>
