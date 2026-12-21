@@ -2294,6 +2294,7 @@ EXPORTS
     ?GetMailTemplateId@MailDraft@@QEBAGXZ
     ?GetMailTextTemplate@ObjectMgr@@QEAAPEBDIW4LocaleConstant@@@Z
     ?GetManaBonusFromIntellect@Player@@CAMM@Z
+    ?GetManagedBotRoles@LFGMgr@@SA?AW4LfgRoles@@PEAVPlayer@@@Z
     ?GetMangosString@ChatHandler@@UEBAPEBDH@Z
     ?GetMangosString@ObjectMgr@@QEBAPEBDHH@Z
     ?GetMangosString@WorldSession@@QEBAPEBDH@Z
