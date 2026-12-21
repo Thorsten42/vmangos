@@ -74,7 +74,7 @@ password only in `MYSQL_PWD`. The db repo is not changed.
 **Source DB.** The Tortoise world the conversion starts from. The installer takes the first of:
 
 1. `pipeline.source_db` (default `tw_world_src`) when it exists on the server: used as is (the lab).
-2. `pipeline.tortoise_sql_dir`: an optional path to a local checkout of the Tortoise `sql/` files (the `1181dev` line). The db repository's `tools/db/build_repo_world.py` builds `<w>_src`:
+2. `pipeline.tortoise_sql_dir`: an optional path to a local checkout of the Tortoise `sql/` files (the Tortoise development line). The db repository's `tools/db/build_repo_world.py` builds `<w>_src`:
    `base/tw_world_*.sql`, then the 93 client-DBC tables the Tortoise repo has no base file for
    (`sql/tortoise_source/client_dbc_tables.sql`, schema only), then `database_updates/world/*.sql` and
    `wip_updates/*.sql`, in name order. Any file with an error stops the install (log `source-build.log`).
@@ -88,7 +88,7 @@ Setting both `tortoise_sql_dir` and `source_dump` is an error. A built or import
 So a fresh machine needs only the core checkout, the db repository and a MySQL/MariaDB server: the stock base
 comes from the db repository's `setup_databases.ps1`, the source from its `dumps/tw_world_src`.
 
-**Built vs dumped source.** At Tortoise `1181dev` `4a5eafd08`, `build_repo_world.py` gives the same 300 tables
+**Built vs dumped source.** At Tortoise development line commit `4a5eafd08`, `build_repo_world.py` gives the same 300 tables
 and 1,416,955 rows as the lab's `tw_world_src`. 282 tables are byte-equal (`CHECKSUM TABLE`). 18 tables differ only
 in FLOAT values: the lab's `tw_world_src` and the published dump went through a mysqldump, which writes a FLOAT
 with 6 significant digits, while the build keeps the digits of the Tortoise SQL. A mysqldump round trip of the

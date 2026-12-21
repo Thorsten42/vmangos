@@ -1,8 +1,8 @@
 # Maleki the Pallid never leaves his spawn (st-maleki MA5, DrainRange)
 
-Branch `fix/maleki-chase` off fork/1181dev aa4bd35af. Analysis: case 1 (run st-maleki__pc__w2__20261108-164620).
+Branch `fix/maleki-chase` off the Tortoise development line at aa4bd35af. Analysis: case 1 (run st-maleki__pc__w2__20261108-164620).
 
-## Cause (confirmed on 1181dev)
+## Cause (confirmed on the Tortoise development line)
 
 - `src/boss_maleki_the_pallid.cpp:145-151` (before the fix): while the victim is past 20 yd (NeedMoveCloser: HP < 60 %
   or mana < 50 %) or past 40 yd, or mana < 10 %, every `UpdateAI` called `MoveChase(pTarget)`.

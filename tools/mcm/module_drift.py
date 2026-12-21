@@ -13,7 +13,7 @@ reported with the normalized diff line count and the newest reference commit tou
 Kinds: diff (content differs), local-only (we have a file the reference lacks), ref-only (the
 reference has a source file we lack), no-reference (the module has no reference counterpart).
 
-Defaults: --reference $MCM_REFERENCE_REPO (the Tortoise core checkout), --ref fork/1181dev,
+Defaults: --reference $MCM_REFERENCE_REPO (the Tortoise core checkout), --ref $MCM_REFERENCE_REF (default HEAD of the reference checkout),
 --allow tools/mcm/module_drift_allow.tsv (tab separated: module, file, reason; file may be
 "*" for the whole module; "#" starts a comment line). The allow-list is for intentional
 divergence only: local-only files, our SpellHit signature, our own fixes not in the reference,
@@ -151,7 +151,7 @@ def check(reference, ref, modules_dir, allow, only=None):
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     ap.add_argument('--reference', default=DEF_REF_REPO)
-    ap.add_argument('--ref', default='fork/1181dev')
+    ap.add_argument('--ref', default=os.environ.get('MCM_REFERENCE_REF', 'HEAD'))
     ap.add_argument('--modules-dir', default=os.path.join(REPO, 'modules'))
     ap.add_argument('--allow', default=os.path.join(HERE, 'module_drift_allow.tsv'))
     ap.add_argument('--module')

@@ -60,6 +60,6 @@ OnPeriodicHealingBonus) exist at API minor 22. Not run-tested.
 
 The Tortoise world update `20260721231140_world.sql` sets `spell_template.script_name = 'spell_druid_wrath'` on the
 Wrath ranks (5176-5180, 6780, 8905, 9912, 26984), but no Tortoise C++ registers that name (neither
-`spell_druid.cpp` nor any other file of `fork/1181dev`). On the Tortoise core these spells find no script and Wrath
+`spell_druid.cpp` nor any other file of the Tortoise development line). On the Tortoise core these spells find no script and Wrath
 runs as the plain spell; the module registers nothing for the name, so the MCM core behaves the same. If a
 Wrath script appears in Tortoise later, it is ported here under that name.
