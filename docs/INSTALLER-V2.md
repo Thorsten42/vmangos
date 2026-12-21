@@ -43,7 +43,7 @@ how the world gets its content.
 ### 2a. `pipeline` (default): convert a Tortoise source
 
 This is the db repo's `tools/db/regen_world_live.sh` chain. The stock world created above is
-the base, so no separate `vmlin_vmbase` is needed.
+the base, so no separate `mcmwork_vmbase` is needed.
 
 1. `live_overlay stage`: source DB + `sql/live_overlay/live_only_rows.sql` -> `<w>_srclive`
 2. `convert_c0` -> `<w>_vm` (schema layer)
@@ -63,8 +63,8 @@ the base, so no separate `vmlin_vmbase` is needed.
 8. move `<w>_conv` into `<prefix>` (`RENAME TABLE`), then drop the work DBs (unless
    `keep_work_dbs`)
 
-`<w>` is `pipeline.work_prefix`, default `vmlin_<prefix>`. `convert_run.py` only accepts
-target names that start with a safe prefix (`pipeline.safe_db_prefixes`, default `["vmlin_"]`, plus `<database.prefix>_`; the list reaches it as `MCM_SAFE_DB_PREFIXES`). Leftover work DBs are refused unless `-ForceDb` is given.
+`<w>` is `pipeline.work_prefix`, default `mcmwork_<prefix>`. `convert_run.py` only accepts
+target names that start with a safe prefix (`pipeline.safe_db_prefixes`, default `["mcmwork_"]`, plus `<database.prefix>_`; the list reaches it as `MCM_SAFE_DB_PREFIXES`). Leftover work DBs are refused unless `-ForceDb` is given.
 
 The db tools hard-code the lab server (`127.0.0.1:3317`, `mangos`); the mysql/mysqldump binaries come from `MCM_MYSQL` / `MCM_MYSQLDUMP`, which the installer sets.
 The installer runs them through `tools/testlab_pipeline/dbtool_shim.py`. The shim rewrites
@@ -106,10 +106,10 @@ were converted from.
 Only regenerating `live_only_rows.sql` after a new live dump needs `tw_world_cur`; that is a lab task, not an
 install step.
 
-**Work database names.** The pipeline tools refuse other target names, so every work database is `vmlin_*`:
-`convert_run.py` and `live_overlay.py stage` accept `vmlin_*`, and `convert_c0.py` accepts a new `vmlin_*`
+**Work database names.** The pipeline tools refuse other target names, so every work database is `mcmwork_*`:
+`convert_run.py` and `live_overlay.py stage` accept `mcmwork_*`, and `convert_c0.py` accepts a new `mcmwork_*`
 database (an existing one only with `--drop-existing`). C0's `creature_template` override reads the vmangos
-class-level stats from `--base` (the stock world), not from a fixed `vmlin_vmbase`.
+class-level stats from `--base` (the stock world), not from a fixed `mcmwork_vmbase`.
 
 ### 2b. `dump` (option): load a published converted world
 
@@ -122,7 +122,7 @@ class-level stats from `--base` (the stock world), not from a fixed `vmlin_vmbas
 - Produce a dump with:
   `mysqldump --single-transaction --routines --triggers --events --hex-blob --skip-add-locks <world> | gzip -6`
 
-Measured on `vmlin_dbconv_tw7` (348 tables): 166 MB plain, **36 MB gzip**, about 3 s each.
+Measured on `a work database` (348 tables): 166 MB plain, **36 MB gzip**, about 3 s each.
 
 ### 2c. `stock`
 

@@ -39,7 +39,7 @@ intro, Sartura's pull, C'Thun's stomach), the boss states in slots 0-2 and 4-8, 
 whispers, the obsidian chunks, and the two spell scripts. A save made with the module on loads with it off, and the
 other way round.
 
-**Viscidus's freeze reset (lab check; re-checked 2026-10-24 against the d6 line b08ce198, still lost).** The `pEffectAuraDummy` hook of `boss_viscidus`
+**Viscidus's freeze reset (lab check; re-checked 2026-10-24 against the Tortoise rows line, commit b08ce198, still lost).** The `pEffectAuraDummy` hook of `boss_viscidus`
 (`boss_viscidus.cpp:492`) watches effect 1 of Viscidus Freeze 25937 on Viscidus and, when it is removed, calls the
 boss AI's `ResetFrozenPhase` (`:360`): the phase goes back from frozen to normal and the frost-hit count to 0, unless he
 has already exploded. The C++ phase machine it resets counts frost hits (a slow at 100, a stronger slow at 150, the
@@ -47,7 +47,7 @@ freeze at 200; `:78-80`, `:326-355`), casts the freeze, and while he is not in t
 Poison Shock and toxin timers (`:435`); without the reset he would stay out of the normal phase when the freeze wore
 off. Module off Viscidus has no such AI, so there is no phase and no hit count to reset: the hook has nothing to
 do, and nothing counts frost hits or casts 25937 (no row in the repo names it). What he does instead comes from rows:
-`sql/d6/temple_of_ahnqiraj_as_rows.sql` (generator `temple_of_ahnqiraj.py`, which lists "Viscidus's frost and globs"
+`temple_of_ahnqiraj_as_rows.sql` (generator `temple_of_ahnqiraj.py`, which lists "Viscidus's frost and globs"
 among what is not rows) has his aggro, home, death and spawn events, Poison Shock, Membrane and Weakness and the toxin
 trigger, and nothing for the frost-hit count, the slow, the freeze or the shatter. The AQ40 rows are the two spell
 scripts' flags, not this hook.

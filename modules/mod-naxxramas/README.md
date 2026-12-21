@@ -43,12 +43,12 @@ Construct wings stop at their first boss, the wing-end portals never open), so S
 unreachable (areatrigger 4156 has no teleport row); the Four Horsemen's death counter (four `SPECIAL` deaths never
 reach `DONE`) and their chest; the Kel'Thuzad and Sapphiron gating; the instance's timers and dialogues; the creature
 hooks (Anub'Rekhan's scarabs, the despawn timers, the Bile Sludge cap); and the 18 spell and aura scripts plus the
-instance's two, less the ones rows now cover (next paragraph; re-checked 2026-10-24 against the d6 line b08ce198). The Naxxramas rows write slots 1 and 10 and read 1 and 4, all
+instance's two, less the ones rows now cover (next paragraph; re-checked 2026-10-24 against the Tortoise rows line, commit b08ce198). The Naxxramas rows write slots 1 and 10 and read 1 and 4, all
 below 64, and the C++ writes the same values. A save made with the module on loads with it off, and the other way
 round.
 
-**The 18 spell and aura scripts, what rows cover (re-checked 2026-10-24 against the d6 line b08ce198).** Since the
-first write-up the d6 line has taken most of them as rows (`sql/database_updates/world/`, with the table
+**The 18 spell and aura scripts, what rows cover (re-checked 2026-10-24 against the Tortoise rows line, commit b08ce198).** Since the
+first write-up the Tortoise rows line has taken most of them as rows (`sql/database_updates/world/`, with the table
 `aura_event_script` and the filter table `spell_target_condition`; the rows act only with the module off). Covered:
 `spell_noth_curse_of_the_plaguebringer` (`spell_mod` 29213, `20261020140000`), `spell_sapphiron_life_drain`
 (`spell_mod` 28542 with a cap of 9, `20261020140000`; only approximately, the C++ takes a random 7 to 10),
@@ -57,7 +57,7 @@ first write-up the d6 line has taken most of them as rows (`sql/database_updates
 `spell_unrelenting_rider_shadow_bolt_volley` (27831), `spell_thaddius_positive_charge` (28062),
 `spell_thaddius_negative_charge` (28085) and `spell_maexxna_web_spray` (29484) as `spell_target_condition` rows
 (`20261020163015`), `spell_mutating_injection` (`aura_event_script` 28169, `20261020203000`) and
-`spell_gluth_decimate` (the Decimate rows of `sql/d6/naxxramas_as_rows.sql`: `creature_ai_scripts` 1593212 and its
+`spell_gluth_decimate` (the Decimate rows of `naxxramas_as_rows.sql`: `creature_ai_scripts` 1593212 and its
 generic script 5330100, and the chows' 1636012).
 
 Still lost with the module off, from the C++ at `modules/mod-naxxramas/src/`:
@@ -73,7 +73,7 @@ Still lost with the module off, from the C++ at `modules/mod-naxxramas/src/`:
   is not inert with the module on, `20261020140000` says so); no row.
 - and the five of the next section.
 
-**The class-D hits (lab check, re-checked 2026-10-24 against the d6 line b08ce198).** All five scripts and the one hook
+**The class-D hits (lab check, re-checked 2026-10-24 against the Tortoise rows line, commit b08ce198).** All five scripts and the one hook
 still have no rows. With the module off the script name stays on the spell (`script_name` in `spell_template`), finds
 no script, and the core logs it; the spell then runs with its plain effects. Details, from the C++:
 
@@ -83,7 +83,7 @@ no script, and the core logs it; the spell then runs with its plain effects. Det
   removes it at zero) and removes the bonus when the charge goes. Module off nothing counts and nothing removes:
   29659 / 29660 never get their stacks (the base `spell_mod` rows for them only set `Custom` flags). The charges
   themselves are put on the players by Thaddius's own AI (`boss_thaddius.cpp:855`, `:862`, with Polarity Shift 28089),
-  which is also gone with the module: the rows in `sql/d6/naxxramas_as_rows.sql` carry his add phase only and
+  which is also gone with the module: the rows in `naxxramas_as_rows.sql` carry his add phase only and
   leave phase 2 a plain fight (no Polarity Shift, Chain Lightning or Ball Lightning), so the practical loss is the
   whole polarity mechanic, not only the stacking.
 - *The two pulls* (`spell_thaddius_magnetic_pull`, 28337, and `spell_maexxna_spider_web`, 28434). Both are effect 124
@@ -105,7 +105,7 @@ no script, and the core logs it; the spell then runs with its plain effects. Det
   high anchor on the other, which casts at a random low summon point, where Gothik's AI spawns a spectral trainee,
   death knight or rider with a horse) therefore never runs, and no spectral add arrives on the other side. The
   `spell_script_target` rows (27892, 27893, 27928, 27929, 27935, 27936 -> 16137) are inert on their own. Gothik's rows in
-  `sql/d6/naxxramas_as_rows.sql` write his encounter slot, gates and zone pull only: nothing for the living side.
+  `naxxramas_as_rows.sql` write his encounter slot, gates and zone pull only: nothing for the living side.
 
 ## Spell script `spell_void_zone_destination`
 

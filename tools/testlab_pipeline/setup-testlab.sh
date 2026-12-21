@@ -669,10 +669,10 @@ gates = obj("gates")
 db_name_default = text(database, "prefix", "").strip()
 work_prefix = text(pipeline, "work_prefix", "").strip()
 if work_prefix == "":
-    work_prefix = "vmlin_" + db_name_default
+    work_prefix = "mcmwork_" + db_name_default
 safe_raw = pipeline.get("safe_db_prefixes") if isinstance(pipeline, dict) else None
 if safe_raw is None:
-    safe_raw = ["vmlin_"]
+    safe_raw = ["mcmwork_"]
 if not isinstance(safe_raw, list):
     sys.stderr.write("ERROR: database.world.pipeline.safe_db_prefixes must be an array of strings\n")
     sys.exit(1)

@@ -29,7 +29,7 @@ The module registers 26 names, from eight AddSC functions.
 
 With the module off the spell and aura hooks are gone with the C++, and the world database's rows
 (`spell_scripts`, `aura_event_script`, the creatures' EventAI and generic scripts, from
-`sql/d6/upper_karazhan_halls_as_rows.sql` and the world updates) do their work: the creatures run on their `ai_name` and the
+`upper_karazhan_halls_as_rows.sql` and the world updates) do their work: the creatures run on their `ai_name` and the
 spells' effects come from the rows instead of the hooks.
 
 ## The switch

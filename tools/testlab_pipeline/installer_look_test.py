@@ -362,9 +362,9 @@ class DeadRowsStage(unittest.TestCase):
         self.assertIn('"safe_db_prefixes"', sh)
         self.assertIn("MCM_SAFE_DB_PREFIXES", ps1)
         self.assertIn("MCM_SAFE_DB_PREFIXES", sh)
-        self.assertIn('"safe_db_prefixes": ["vmlin_"]', read("testlab.config.example.json"))
+        self.assertIn('"safe_db_prefixes": ["mcmwork_"]', read("testlab.config.example.json"))
         for text in (ps1, sh):
-            self.assertNotIn("(vmlin_|", text)
+            self.assertNotIn("(mcmwork_|", text)
 
     def test_overlay_98_is_applied_after_97_before_health_multiplier_and_is_switchable(self):
         ps1, sh = read("Install-Testlab.ps1"), read("setup-testlab.sh")

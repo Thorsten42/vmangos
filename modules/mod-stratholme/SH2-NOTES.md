@@ -1,7 +1,7 @@
 # SH2: the module defects of Stratholme's audit SHEET (section 8.2) and board items 24-27
 
 Branch off the Tortoise development line at 068f11d8a (the module unchanged since the SHEET's 156b0b977, so its line cites
-hold). One line per item: the fix commit or why it stays, then what the d6 rows (`sql/d6/stratholme_as_rows.sql`) need.
+hold). One line per item: the fix commit or why it stays, then what the rows (`stratholme_as_rows.sql`) need.
 No rows were edited here; no core file was touched. Nothing here was built (230 builds GCC and MSVC).
 
 1. **Fixed** 774c7fad5 (with item 2): the author's "Crashes the server" is not reproduced by this code (SummonAdds ran on i1 in r226 and r238, eight spirits, the world lived). The likeliest root of the TODO is fixed in the base: the spirits (2000013) run mod-scarlet-citadel's `npc_fallen_spirit` (ScriptName in `sql/base/tw_world_creature_template.sql`), whose `static_cast<instance_scarlet_citadel*>` read Stratholme's instance as the Citadel's on map 329; 60577863d made it a `dynamic_cast` (`mod-scarlet-citadel/src/boss_daelus.cpp:565-569`), and r226 and r238 ran after it. No lab run has proven the crash fixed (review condition 4a). The risk left in this file was `DespawnAdds`' unchecked `TemporarySummon` cast, reached once the guids are whole, so a spirit is unsummoned only when `IsTemporarySummon()`. The phase-2 lambdas lived in the creature's own `m_Events` (killed with it) and went with item 3. Rows: none, the rows remove the spirits at death and at evade (14009243, 14009244).

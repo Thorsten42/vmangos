@@ -17,7 +17,7 @@ Taken from the core:
 ## Module off
 
 Unloaded with no rows, every one of the module's eight names loses what its C++ did: each creature runs its `ai_name`,
-which is empty for all eight, and its gossip is the core's default. Read 2026-10-24 against feralas.cpp. The rows in `sql/d6/feralas_as_rows.sql`
+which is empty for all eight, and its gossip is the core's default. Read 2026-10-24 against feralas.cpp. The rows in `feralas_as_rows.sql`
 give it back. Shay is done; the other seven are still open.
 
 - **`npc_shay_leafrunner` 7774, Wandering Shay (2845).** With no C++, accepting the quest starts no follow, and Shay's

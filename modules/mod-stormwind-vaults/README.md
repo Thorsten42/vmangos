@@ -31,7 +31,7 @@ The second move took the last three, wrapped in `namespace mod_stormwind_vaults`
 
 With the module unloaded, map 35 gets a `GenericInstanceData` and the creatures run their `ai_name`.
 
-With the rows applied (`sql/d6/stormwind_vaults_as_rows.sql`, on the core build it names), all nine names are
+With the rows applied (`stormwind_vaults_as_rows.sql`, on the core build it names), all nine names are
 carried: the seven bosses' fights (Damian's and Volkan's too; Nazorna's rules wait for a spawn she does not
 have), the Vault Door, the rat trap's ambush with its portcullises, and the Maddened Vault Guards' aggro lines.
 The open differences between the two are listed in that file's header.
