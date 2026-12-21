@@ -114,3 +114,7 @@ no script, and the core logs it; the spell then runs with its plain effects. Det
 the target, as the core's own special case for 28863 does when no script is bound).
 
 Split out of the core by script; the remaining files were moved by hand.
+
+## Rebinding after the rows package
+
+The rows package clears the script name of Thaddius, Stalagg and Feugen (15928, 15929, 15930) for a world without this module, so that EventAI runs there. The module's world SQL (`data/sql/world/2026_12_21_00_thaddius_script_names.sql`) gives the name back after the package (the installer applies module SQL after the world step); it only fills an empty `script_name`, so it is idempotent. Loaded: the module's script runs; module not selected: the rows run. The names of the other creatures the package clears stay cleared and run as rows.

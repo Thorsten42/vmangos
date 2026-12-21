@@ -53,3 +53,7 @@ trigger, and nothing for the frost-hit count, the slow, the freeze or the shatte
 scripts' flags, not this hook.
 
 Split out of the core by script; the remaining files were moved by hand.
+
+## Rebinding after the rows package
+
+The rows package clears the script name of the Master's Eye (15963) for a world without this module, so that EventAI runs there. The module's world SQL (`data/sql/world/2026_12_21_00_masters_eye_script_name.sql`) gives the name back after the package (the installer applies module SQL after the world step); it only fills an empty `script_name`, so it is idempotent. Loaded: the module's script runs; module not selected: the rows run. The names of the other creatures the package clears stay cleared and run as rows.

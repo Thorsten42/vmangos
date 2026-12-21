@@ -52,3 +52,7 @@ The save layout does not carry the runes across a switch (the C++ saves them at 
 slots 16-22).
 
 Split out of the core by script; the remaining files were moved by hand.
+
+## Rebinding after the rows package
+
+The rows package clears the script name of Magmadar (11982) for a world without this module, so that EventAI runs there. The module's world SQL (`data/sql/world/2026_12_21_00_magmadar_script_name.sql`) gives the name back after the package (the installer applies module SQL after the world step); it only fills an empty `script_name`, so it is idempotent. Loaded: the module's script runs; module not selected: the rows run. The names of the other creatures the package clears stay cleared and run as rows.
