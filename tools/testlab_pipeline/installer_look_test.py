@@ -108,6 +108,13 @@ class InstallerLook(unittest.TestCase):
             self.assertIn("05c: Removing battlemaster rows without a battleground type", text, name)
         self.assertIn("bg_template` >= 4", read("dangling_battlemasters.sql"))
 
+    def test_areatrigger_gate_scans_only_built_modules_in_both_installers(self):
+        for name in ("Install-Testlab.ps1", "setup-testlab.sh"):
+            text = read(name)
+            self.assertIn("Only the modules built into this install are scanned", text, name)
+        self.assertNotIn('(Join-Path $Context.SourceDir "modules") | Where-Object', read("Install-Testlab.ps1"))
+        self.assertNotIn('at_roots+=("$CFG_SOURCE_DIR/modules")', read("setup-testlab.sh"))
+
     def test_banner_rule_is_80_equals(self):
         ps1 = read("Install-Testlab.ps1")
         self.assertRegex(ps1, r"'=' \* 80|\"=\" \* 80")

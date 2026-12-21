@@ -3024,7 +3024,11 @@ invoke_server_gates() {
         # that areatrigger_template.script_name does not carry; names bound but owned by no script are only listed (WARN).
         local at_roots=()
         [[ -d "$CFG_SOURCE_DIR/src/scripts" ]] && at_roots+=("$CFG_SOURCE_DIR/src/scripts")
-        [[ -d "$CFG_SOURCE_DIR/modules" ]] && at_roots+=("$CFG_SOURCE_DIR/modules")
+        # Only the modules built into this install are scanned: step 05a cleared the names an unbuilt module would register.
+        local at_mod
+        for at_mod in "${SELECTED_MODULES[@]-}"; do
+            [[ -n "$at_mod" && -d "$CFG_SOURCE_DIR/modules/$at_mod" ]] && at_roots+=("$CFG_SOURCE_DIR/modules/$at_mod")
+        done
         if (( ${#at_roots[@]} == 0 )); then
             add_gate_result "areatrigger_scripts_bound" "SKIP" "no C++ source folder under $CFG_SOURCE_DIR"
         else

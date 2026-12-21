@@ -3543,7 +3543,9 @@ function Invoke-ServerGates {
     if ($Context.GateAt) {
         # FAIL = a script name registered by the C++ sources (core scripts, modules) has a scripted_areatrigger row
         # that areatrigger_template.script_name does not carry; names bound but owned by no script are only listed (WARN).
-        $atRoots = @((Join-Path $Context.SourceDir "src\scripts"), (Join-Path $Context.SourceDir "modules") | Where-Object { Test-Path -LiteralPath $_ -PathType Container })
+        # Only the modules built into this install are scanned: step 05a cleared the names an unbuilt module would register.
+        $atRoots = @((Join-Path $Context.SourceDir "src\scripts")) + @($Context.SelectedModules | ForEach-Object { Join-Path (Join-Path $Context.SourceDir "modules") $_ })
+        $atRoots = @($atRoots | Where-Object { Test-Path -LiteralPath $_ -PathType Container })
         if ($atRoots.Count -eq 0) {
             Add-GateResult -Context $Context -Name "areatrigger_scripts_bound" -Status "SKIP" -Detail ("no C++ source folder under " + $Context.SourceDir)
         } else {
