@@ -80,12 +80,24 @@ class MakeConfigTest(unittest.TestCase):
         self.assertIn(os.path.abspath(self.out), r.stdout)
 
     def test_windows_cpp_style(self):
-        r = self.run_tool("--os", "windows", *BASE, "--modules-off", "mod-tortoise-db-scripts")
+        r = self.run_tool("--os", "windows", *BASE, "--modules-off", "mod-tortoise-db-scripts", "--world-source", "stock")
         self.assertEqual(0, r.returncode, r.stderr)
         cfg = self.load()
         self.check_shape(cfg)
         self.assertEqual("all", cfg["selection"])
         self.assertEqual(["mod-tortoise-db-scripts"], cfg["modules"]["off"])
+
+    def test_refuses_rows_world_without_rows_module(self):
+        for extra in (["--modules-off", "mod-tortoise-db-scripts"], ["--selection", "cpp"], ["--selection", "mcm"],
+                      ["--modules-off", "mod-tortoise-db-scripts", "--world-source", "dump", "--world-dump", "w.sql"]):
+            r = self.run_tool("--os", "windows", *BASE, *extra)
+            self.assertEqual(2, r.returncode, extra)
+            self.assertIn("The rows package needs mod-tortoise-db-scripts", r.stderr, extra)
+            self.assertFalse(os.path.exists(self.out), extra)
+        for extra in (["--selection", "both"], ["--selection", "rows"], ["--selection", "cpp", "--world-source", "stock"]):
+            r = self.run_tool("--os", "windows", *BASE, *extra)
+            self.assertEqual(0, r.returncode, (extra, r.stderr))
+            os.remove(self.out)
 
     def test_rows(self):
         r = self.run_tool("--os", "windows", *BASE, "--selection", "rows", "--data-source", "D:/data")

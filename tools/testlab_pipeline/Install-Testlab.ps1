@@ -2065,6 +2065,9 @@ function Invoke-Preflight {
     $gateBootMaxErrors = 0
     $gateBootMaxRaw = Get-JsonValue $gatesCfg "boot_max_errors" $null
     if ($null -ne $gateBootMaxRaw) { $gateBootMaxErrors = [int]$gateBootMaxRaw }
+    if ($gateBootMaxErrors -lt 0) {
+        throw ("gates.boot_max_errors must be 0 or more (got {0}); report-only (-1) is for boot_gate.py run by hand, an install must not pass a boot with unexplained errors." -f $gateBootMaxErrors)
+    }
     $gateBootWait = 300
     $gateBootWaitRaw = Get-JsonValue $gatesCfg "boot_wait" $null
     if ($null -ne $gateBootWaitRaw) { $gateBootWait = [int]$gateBootWaitRaw }
@@ -2759,6 +2762,11 @@ function Test-WorldPreflight {
     param($Context)
     if ($Context.NoDb) {
         return
+    }
+    # A pipeline or dump world is in rows format: only mod-tortoise-db-scripts registers its condition types, target types and script commands.
+    $rowsModuleOff = (@("cpp", "mcm") -ccontains $Context.Selection) -or ($Context.Selection -ceq "all" -and (@($Context.OffModules) -ccontains "mod-tortoise-db-scripts"))
+    if (@("pipeline", "dump") -ccontains $Context.WorldSource -and $rowsModuleOff) {
+        throw "The rows package needs mod-tortoise-db-scripts (it registers the condition types, target types and script commands the package uses). Use selection all, rows or both without modules.off for it, or world source stock for a world without the rows package."
     }
     switch -CaseSensitive ($Context.WorldSource) {
         "pipeline" {
@@ -3581,8 +3589,9 @@ function Invoke-ServerGates {
                 $loaded = @($report.loaded_dynamic_modules).Count
                 $expected = @($Context.SelectedModules).Count
                 if ($Context.Bots -ceq "dynamic") { $expected++ }
-                $detail = ("booted={0} in {1}s, {2}/{3} dynamic modules loaded, ERROR lines {4} (unexplained {5}, allow-listed {6})" -f $report.booted, $report.elapsed_seconds, $loaded, $expected, $report.error_count, $report.unexplained_error_count, $report.explained_error_count)
+                $detail = ("booted={0} in {1}s, {2}/{3} dynamic modules loaded, ERROR lines {4} (unexplained {5}, allow-listed {6}), unexplained warnings {7}" -f $report.booted, $report.elapsed_seconds, $loaded, $expected, $report.error_count, $report.unexplained_error_count, $report.explained_error_count, $report.unexplained_warning_count)
                 if ((-not $report.booted) -or ($loaded -lt $expected)) { $status = "FAIL" }
+                if ([int]$report.unexplained_error_count -gt [int]$Context.GateBootMaxErrors) { $status = "FAIL" }
             } else {
                 $detail = "no boot report written"
                 $status = "FAIL"

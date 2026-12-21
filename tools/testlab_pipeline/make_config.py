@@ -66,6 +66,9 @@ def build(args):
             raise ConfigError("modules-off entry is not a module folder name: " + m)
     if off and args.selection != "all":
         raise ConfigError("--modules-off is used only with --selection all")
+    if args.world_source in ("pipeline", "dump") and (
+            args.selection in ("cpp", "mcm") or (args.selection == "all" and "mod-tortoise-db-scripts" in off)):
+        raise ConfigError("The rows package needs mod-tortoise-db-scripts (it registers the condition types, target types and script commands the package uses). Use selection all, rows or both without modules.off for it, or world source stock for a world without the rows package.")
     if args.bots != "off" and not args.bots_dir:
         raise ConfigError("--bots " + args.bots + " needs --bots-dir (a TortoiseBots checkout containing src/)")
     if not args.root:
@@ -128,7 +131,7 @@ def build(args):
 def parser():
     p = argparse.ArgumentParser(description="Write a testlab.config.json (never a password; the installers read MCM_DB_PASSWORD).")
     p.add_argument("--os", choices=("windows", "linux"), required=True)
-    p.add_argument("--selection", default="all", help="all|rows|cpp|mcm|both (default all)")
+    p.add_argument("--selection", default="all", help="all|rows|cpp|mcm|both (default all; supported worlds: all and rows)")
     p.add_argument("--modules-off", default="", help="comma list of module folder names, selection all only")
     p.add_argument("--bots", default="off", help="off|static|dynamic")
     p.add_argument("--bots-dir", default="")

@@ -15,9 +15,11 @@ database repository, which must be checked out too.
 ## Ask the human first (do not guess any of these)
 
 1. OS: Windows or Linux.
-2. Variant: `all` (every module, the default), `rows` (core + the rows module only), `cpp`
-   (core + the legacy C++ module list). For "C++ scripts only" use `all` with
-   `--modules-off mod-tortoise-db-scripts`.
+2. Variant: `all` (every module, the default) or `rows` (core + the rows module only). These
+   are the supported worlds; both include `mod-tortoise-db-scripts`. A Tortoise world
+   (`pipeline`/`dump`) cannot run without it, so never put it in `--modules-off`: the
+   installer refuses that in preflight. A world on stock data with C++ modules (data source
+   stock) is unsupported: the raid modules depend on the Tortoise data.
 3. Bots: `off` (default), `static` or `dynamic`; for the last two the path of a bots checkout
    with `src/` (`--bots-dir`).
 4. Install root folder (everything is created below it); the core and database repo checkouts.
@@ -113,6 +115,9 @@ database repository, which must be checked out too.
 | `Database connectivity check failed (SELECT 1)` | Server not running, wrong host/port/user, or the password is not set: export `MCM_DB_PASSWORD`. |
 | `Target database(s) already contain tables ... without -ForceDb` | Expected guard. Get the human's approval, then `-ForceDb`. |
 | `Pipeline world source: source database ... does not exist` | Set `database.world.pipeline.source_dump` (`--world-source-dump`) or use `--world-source dump` / `stock`. |
+| `The rows package needs mod-tortoise-db-scripts ...` | A `pipeline`/`dump` world was asked for with the rows module off (`modules.off`, or selection `cpp`/`mcm`). Use selection `all` or `rows` without turning the module off. |
+| `gates.boot_max_errors must be 0 or more` | A negative value (report only) is refused for an install; remove it (default 0). |
+| gate `boot_gate` FAIL with `(unexplained N, ...)`, N above 0 | The core logged ERROR lines the allow-list does not explain. Read `gate-boot.md` in the run folder and root-cause each class; never raise `boot_max_errors`. |
 | `modules.off names module(s) that do not exist under modules/` / `modules.off is used only by selection 'all'` | Module folder names are case-sensitive; use selection `all`. |
 | `Invalid selection` / `Invalid bots value` / `bots_dir does not contain a src/ folder` | Use the listed values; give a bots checkout with `src/`. |
 | gate `boot_gate` FAIL `world port 8085 is in use` | Another server holds the port; change `ports` or let the human stop it. |

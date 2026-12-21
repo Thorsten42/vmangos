@@ -1091,7 +1091,10 @@ validate_config() {
             fi
         done
     done
-    if [[ ! "$CFG_GATE_BOOT_MAX_ERRORS" =~ ^-?[0-9]+$ ]]; then
+    if [[ "$CFG_GATE_BOOT_MAX_ERRORS" =~ ^-[0-9]+$ ]]; then
+        die "gates.boot_max_errors must be 0 or more (got $CFG_GATE_BOOT_MAX_ERRORS); report-only (-1) is for boot_gate.py run by hand, an install must not pass a boot with unexplained errors."
+    fi
+    if [[ ! "$CFG_GATE_BOOT_MAX_ERRORS" =~ ^[0-9]+$ ]]; then
         die "gates.boot_max_errors must be an integer (got '$CFG_GATE_BOOT_MAX_ERRORS')"
     fi
     if [[ ! "$CFG_GATE_BOOT_WAIT" =~ ^[0-9]+$ ]]; then
@@ -1620,6 +1623,18 @@ test_world_preflight() {
     # Validates the world-source inputs before any write.
     if [[ "$NO_DB" == "1" ]]; then
         return 0
+    fi
+    # A pipeline or dump world is in rows format: only mod-tortoise-db-scripts registers its condition types, target types and script commands.
+    if [[ "$CFG_WORLD_SOURCE" == "pipeline" || "$CFG_WORLD_SOURCE" == "dump" ]]; then
+        local rows_module_off=0
+        if [[ "$CFG_SELECTION" == "cpp" || "$CFG_SELECTION" == "mcm" ]]; then
+            rows_module_off=1
+        elif [[ "$CFG_SELECTION" == "all" ]] && (( ${#OFF_MODULES[@]} > 0 )) && in_list "mod-tortoise-db-scripts" "${OFF_MODULES[@]}"; then
+            rows_module_off=1
+        fi
+        if (( rows_module_off == 1 )); then
+            die "The rows package needs mod-tortoise-db-scripts (it registers the condition types, target types and script commands the package uses). Use selection all, rows or both without modules.off for it, or world source stock for a world without the rows package."
+        fi
     fi
     PIPE_SOURCE_MODE="db"
     PIPE_SOURCE_DB="$CFG_PIPE_SOURCE_DB"
@@ -3034,7 +3049,7 @@ invoke_server_gates() {
                 if [[ "$CFG_BOTS" == "dynamic" ]]; then
                     expected=$((expected + 1))
                 fi
-                if ! report="$(BOOT_EXPECTED="$expected" "$PYTHON_BIN" - "$json_out" <<'PYBOOT'
+                if ! report="$(BOOT_EXPECTED="$expected" BOOT_MAX="$CFG_GATE_BOOT_MAX_ERRORS" "$PYTHON_BIN" - "$json_out" <<'PYBOOT'
 import json
 import os
 import sys
@@ -3044,9 +3059,12 @@ with open(sys.argv[1], "r", encoding="utf-8-sig") as fh:
 loaded = len(report.get("loaded_dynamic_modules") or [])
 expected = int(os.environ["BOOT_EXPECTED"])
 booted = bool(report.get("booted"))
-detail = "booted=%s in %ss, %d/%d dynamic modules loaded, ERROR lines %s" % (
-    booted, report.get("elapsed_seconds"), loaded, expected, report.get("error_count"))
-sys.stdout.write(("OK|" if booted and loaded >= expected else "BAD|") + detail)
+unexplained = int(report.get("unexplained_error_count") or 0)
+detail = "booted=%s in %ss, %d/%d dynamic modules loaded, ERROR lines %s (unexplained %d, allow-listed %s), unexplained warnings %s" % (
+    booted, report.get("elapsed_seconds"), loaded, expected, report.get("error_count"),
+    unexplained, report.get("explained_error_count"), report.get("unexplained_warning_count"))
+good = booted and loaded >= expected and unexplained <= int(os.environ["BOOT_MAX"])
+sys.stdout.write(("OK|" if good else "BAD|") + detail)
 PYBOOT
 )"; then
                     status="FAIL"

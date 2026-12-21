@@ -45,7 +45,7 @@ Key config sections (full schema in `selection.contract.md`):
 | `extract` | `{ "enabled", "threads", "flags", "extractor_dir" }`; when enabled the installer configures `-DBUILD_EXTRACTORS=ON` and builds the extractor targets. |
 | `database` | MySQL connection (`host`, `port`, `user`, `password`, `prefix`; an empty `password` falls back to the environment variable `MCM_DB_PASSWORD`) and optional `mysql`/`mysqldump` paths. |
 | `database.world` | World content: `source` = `pipeline` (default; convert `pipeline.source_db`, by default `tw_world_src`, on the same server; when it does not exist, import `pipeline.source_dump` / the db repo's published `dumps/tw_world_src` dump, or build it from `pipeline.tortoise_sql_dir`), `dump` (`dump.file` `.sql`/`.sql.gz`, optional `dump.sha256`) or `stock`; `module_sql` (default true). Keys in `selection.contract.md`. |
-| `gates` | Self-check gates, all on by default: `boot_gate`, `carry_src`, `bg_safe_locs`, `areatrigger_scripts_bound`, `conf_lab_keys`, `health_exact`, `generic_spell_ai`, `live_overlay`, `flags_extra_remap`, `ai_name_blank` (ai_name left empty on the entries the reference leaves without an AI name; applied last, after every step that sets ai_name, and checked against `flags_extra_source_db` or `carry_source_db` when set), plus `boot_max_errors` (-1 = report only), `boot_wait`, `carry_source_db`, `flags_extra_source_db` (the reference-numbering source world of a dump: the remap is applied and checked against it; defaults to `carry_source_db`; without it the dump route only checks for bits this core does not define). The pipeline route remaps in the converter, applies `flags_extra_remap.py apply` after `carry_src` (a no-op on a fresh conversion) and gates on `check`. |
+| `gates` | Self-check gates, all on by default: `boot_gate`, `carry_src`, `bg_safe_locs`, `areatrigger_scripts_bound`, `conf_lab_keys`, `health_exact`, `generic_spell_ai`, `live_overlay`, `flags_extra_remap`, `ai_name_blank` (ai_name left empty on the entries the reference leaves without an AI name; applied last, after every step that sets ai_name, and checked against `flags_extra_source_db` or `carry_source_db` when set), plus `boot_max_errors` (0 or more, default 0; the boot gate FAILs when the unexplained ERROR count is above it; its detail also prints `unexplained warnings N`, not enforced), `boot_wait`, `carry_source_db`, `flags_extra_source_db` (the reference-numbering source world of a dump: the remap is applied and checked against it; defaults to `carry_source_db`; without it the dump route only checks for bits this core does not define). The pipeline route remaps in the converter, applies `flags_extra_remap.py apply` after `carry_src` (a no-op on a fresh conversion) and gates on `check`. |
 | `backup` | `{ "enabled", "dir" }`; existing target databases are dumped before any rebuild. |
 | `ports` | `{ "world", "realm", "soap" }`, each 1–65535. |
 | `realm_name` | Name written to `realmlist` id 1. |
@@ -72,6 +72,16 @@ Selections:
 `-DCMAKE_BUILD_TYPE=Release` is always added. When `bots` is not `off`,
 `-DMODULE_TORTOISEBOTS=<static|dynamic>` is added. When `extract.enabled` is true,
 `-DBUILD_EXTRACTORS=ON` is added.
+
+**World and rows module.** A `pipeline` or `dump` world is in rows format and needs
+`mod-tortoise-db-scripts`: the installer refuses it in preflight (and with `-CheckOnly` /
+`--check-only`) with selection `cpp` or `mcm`, or with the module in `modules.off`. The
+supported worlds are selection `all` and `rows`. A world on stock data with C++ modules (data
+source stock) is unsupported: the raid modules depend on the Tortoise data. No C++ module needs
+the rows module to build; `mod-blackwing-lair`, `mod-ruins-of-ahnqiraj` and `mod-zone-ironforge`
+read some rows at runtime. The boot gate FAILs when the unexplained ERROR count is above
+`gates.boot_max_errors` (default 0, negative refused); its detail also prints `unexplained warnings N`
+(not enforced). See `selection.contract.md`.
 
 ## Run on Windows
 
