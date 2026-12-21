@@ -353,6 +353,16 @@ class DeadRowsStage(unittest.TestCase):
         self.assertIn("$gateBootMaxErrors = 0", ps1)
         self.assertIn('"boot_max_errors": 0', read("testlab.config.example.json"))
 
+    def test_safe_db_prefixes_are_configurable_in_both_installers(self):
+        ps1, sh = read("Install-Testlab.ps1"), read("setup-testlab.sh")
+        self.assertIn('"safe_db_prefixes"', ps1)
+        self.assertIn('"safe_db_prefixes"', sh)
+        self.assertIn("MCM_SAFE_DB_PREFIXES", ps1)
+        self.assertIn("MCM_SAFE_DB_PREFIXES", sh)
+        self.assertIn('"safe_db_prefixes": ["vmlin_"]', read("testlab.config.example.json"))
+        for text in (ps1, sh):
+            self.assertNotIn("(vmlin_|", text)
+
 
 if __name__ == "__main__":
     unittest.main()

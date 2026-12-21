@@ -61,9 +61,9 @@ the base, so no separate `vmlin_vmbase` is needed.
    `keep_work_dbs`)
 
 `<w>` is `pipeline.work_prefix`, default `vmlin_<prefix>`. `convert_run.py` only accepts
-target names `vmlin_*` / `t1_*`. Leftover work DBs are refused unless `-ForceDb` is given.
+target names that start with a safe prefix (`pipeline.safe_db_prefixes`, default `["vmlin_"]`, plus `<database.prefix>_`; the list reaches it as `MCM_SAFE_DB_PREFIXES`). Leftover work DBs are refused unless `-ForceDb` is given.
 
-The db tools hard-code the lab server (`127.0.0.1:3317`, `mangos`, the lab mysql.exe path).
+The db tools hard-code the lab server (`127.0.0.1:3317`, `mangos`); the mysql/mysqldump binaries come from `MCM_MYSQL` / `MCM_MYSQLDUMP`, which the installer sets.
 The installer runs them through `tools/testlab_pipeline/dbtool_shim.py`. The shim rewrites
 every mysql/mysqldump call to the configured client, host, port and user, and passes the
 password only in `MYSQL_PWD`. The db repo is not changed.

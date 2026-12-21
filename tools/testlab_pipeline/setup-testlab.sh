@@ -670,6 +670,20 @@ db_name_default = text(database, "prefix", "").strip()
 work_prefix = text(pipeline, "work_prefix", "").strip()
 if work_prefix == "":
     work_prefix = "vmlin_" + db_name_default
+safe_raw = pipeline.get("safe_db_prefixes") if isinstance(pipeline, dict) else None
+if safe_raw is None:
+    safe_raw = ["vmlin_"]
+if not isinstance(safe_raw, list):
+    sys.stderr.write("ERROR: database.world.pipeline.safe_db_prefixes must be an array of strings\n")
+    sys.exit(1)
+safe_prefixes = []
+for item in safe_raw + [db_name_default + "_"]:
+    item = str(item).strip()
+    if not re.match(r"^[A-Za-z0-9_]+_$", item):
+        sys.stderr.write("ERROR: database.world.pipeline.safe_db_prefixes entries must match ^[A-Za-z0-9_]+_$ (got '%s')\n" % item)
+        sys.exit(1)
+    if item not in safe_prefixes:
+        safe_prefixes.append(item)
 bots = text(cfg, "bots", "off").strip() or "off"
 extract_enabled = boolean(extract, "enabled", True)
 backup_enabled = boolean(backup, "enabled", True)
@@ -701,6 +715,7 @@ values = {
     "CFG_PIPE_SOURCE_DUMP_SHA": text(pipeline, "source_dump_sha256", "").strip().upper(),
     "CFG_PIPE_TABLE_LIST": resolve(text(pipeline, "table_list", "")),
     "CFG_PIPE_WORK_PREFIX": work_prefix,
+    "CFG_SAFE_DB_PREFIXES": ",".join(safe_prefixes),
     "CFG_PIPE_RUN_DIR": resolve(text(pipeline, "run_dir", "")),
     "CFG_PIPE_KEEP_WORK": 1 if boolean(pipeline, "keep_work_dbs", False) else 0,
     "CFG_DUMP_FILE": resolve(text(dump, "file", "")),
@@ -1053,8 +1068,15 @@ validate_config() {
             die "database.world.source must be pipeline (default), dump or stock (got '$CFG_WORLD_SOURCE')."
             ;;
     esac
-    if [[ ! "$CFG_PIPE_WORK_PREFIX" =~ ^(vmlin_|t1_)[A-Za-z0-9_]+$ ]]; then
-        die "database.world.pipeline.work_prefix must match ^(vmlin_|t1_)[A-Za-z0-9_]+\$ (convert_run.py accepts only those target names); got '$CFG_PIPE_WORK_PREFIX'."
+    local safe_ok=0 safe_p
+    IFS=',' read -r -a safe_list <<< "$CFG_SAFE_DB_PREFIXES"
+    for safe_p in "${safe_list[@]}"; do
+        if [[ -n "$safe_p" && "$CFG_PIPE_WORK_PREFIX" == "$safe_p"* && ${#CFG_PIPE_WORK_PREFIX} -gt ${#safe_p} && "$CFG_PIPE_WORK_PREFIX" =~ ^[A-Za-z0-9_]+$ ]]; then
+            safe_ok=1
+        fi
+    done
+    if [[ $safe_ok -ne 1 ]]; then
+        die "database.world.pipeline.work_prefix must start with one of the safe prefixes ($CFG_SAFE_DB_PREFIXES) and match ^[A-Za-z0-9_]+\$ (convert_run.py accepts only such target names); got '$CFG_PIPE_WORK_PREFIX'."
     fi
     local name_check target
     for name_check in "$CFG_PIPE_SOURCE_DB" "$CFG_PIPE_LIVE_DB"; do
@@ -2278,7 +2300,7 @@ invoke_db_tool() {
         DBSHIM_PASSWORD="$CFG_DB_PASSWORD" \
         MCM_MYSQL="$MYSQL_BIN" MCM_MYSQLDUMP="$MYSQLDUMP_BIN" \
         MCM_DB_HOST="$CFG_DB_HOST" MCM_DB_PORT="$CFG_DB_PORT" MCM_DB_USER="$CFG_DB_USER" \
-        MCM_DB_PASSWORD="$CFG_DB_PASSWORD" \
+        MCM_DB_PASSWORD="$CFG_DB_PASSWORD" MCM_SAFE_DB_PREFIXES="$CFG_SAFE_DB_PREFIXES" \
         PYTHONIOENCODING=utf-8 \
         "$PYTHON_BIN" "$SCRIPT_DIR/dbtool_shim.py" "$CFG_DB_DIR/tools/db/$tool" "$@" || rc=$?
     raw="$(cat "$tmp")"

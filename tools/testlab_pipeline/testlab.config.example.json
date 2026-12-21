@@ -27,6 +27,7 @@
         "live_db": "",
         "table_list": "",
         "work_prefix": "",
+        "safe_db_prefixes": ["vmlin_"],
         "run_dir": "",
         "keep_work_dbs": false
       },

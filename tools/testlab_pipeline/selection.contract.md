@@ -187,7 +187,8 @@ module DLLs under `<source>/bin/modules/Release/`.
 | `pipeline.tortoise_sql_dir` | empty | used only when `source_db` does not exist: the private Tortoise repository's `sql/` folder (`tortoise/tortoise-wow`, branch `1181dev`); the installer builds `<work_prefix>_src` with the db repository's `tools/db/build_repo_world.py` (`base/tw_world_*.sql`, the client-DBC tables of `sql/tortoise_source/client_dbc_tables.sql`, `database_updates/world/*.sql`, `wip_updates/*.sql`); any file with an error stops the install. Setting both `tortoise_sql_dir` and `source_dump` is an error |
 | `pipeline.live_db` | empty | the private live world dump database (`tw_world_cur` in the lab). Empty: the `live_overlay` check runs against the staged copy `<work_prefix>_srclive` instead (proves every staged live-only row reached the result), and `generic_spell_ai` compares with the source |
 | `pipeline.table_list` | empty | `convert_run.py --table-list` TSV (optional) |
-| `pipeline.work_prefix` | `vmlin_<prefix>` | work databases `<work_prefix>_src` (only when built or imported), `_srclive`, `_vm`, `_conv`; must match `^(vmlin_` or `t1_)[A-Za-z0-9_]+$` (a `convert_run.py` rule) |
+| `pipeline.work_prefix` | `vmlin_<prefix>` | work databases `<work_prefix>_src` (only when built or imported), `_srclive`, `_vm`, `_conv`; must start with one of the safe prefixes (`pipeline.safe_db_prefixes`) and match `^[A-Za-z0-9_]+$` (a `convert_run.py` rule) |
+| `pipeline.safe_db_prefixes` | `["vmlin_"]` | array of prefixes (each ending in `_`) that mark a database as disposable; `<database.prefix>_` is always added; passed to `convert_run.py` as `MCM_SAFE_DB_PREFIXES` (comma list) |
 | `pipeline.run_dir` | `<server_dir>/logs/world-<source>-<stamp>` | logs of every step and gate |
 | `pipeline.keep_work_dbs` | `false` | keep `_src` / `_srclive` / `_vm` after the run |
 | `dump.file` | empty | `.sql` or `.sql.gz` converted world dump (required for `dump`) |

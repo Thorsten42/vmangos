@@ -1800,8 +1800,24 @@ function Invoke-Preflight {
     if ([string]::IsNullOrWhiteSpace($pipeWorkPrefix)) {
         $pipeWorkPrefix = "vmlin_" + $dbPrefix
     }
-    if ($pipeWorkPrefix -notmatch '^(vmlin_|t1_)[A-Za-z0-9_]+$') {
-        throw ("database.world.pipeline.work_prefix must match ^(vmlin_|t1_)[A-Za-z0-9_]+$ (convert_run.py accepts only those target names); got '{0}'." -f $pipeWorkPrefix)
+    # safe prefixes of disposable work databases: safe_db_prefixes (default vmlin_) plus "<database.prefix>_"
+    $pipeSafePrefixes = New-Object System.Collections.Generic.List[string]
+    $safeRaw = Get-JsonValue $pipelineCfg "safe_db_prefixes" $null
+    if ($null -eq $safeRaw) { $safeRaw = @("vmlin_") }
+    foreach ($sp in @($safeRaw)) {
+        $spText = [string]$sp
+        if ($spText -notmatch '^[A-Za-z0-9_]+_$') {
+            throw ("database.world.pipeline.safe_db_prefixes entries must match ^[A-Za-z0-9_]+_$ (got '{0}')." -f $spText)
+        }
+        if (-not $pipeSafePrefixes.Contains($spText)) { [void]$pipeSafePrefixes.Add($spText) }
+    }
+    if (-not $pipeSafePrefixes.Contains($dbPrefix + "_")) { [void]$pipeSafePrefixes.Add($dbPrefix + "_") }
+    $pipeSafeOk = $false
+    foreach ($sp in $pipeSafePrefixes) {
+        if ($pipeWorkPrefix.StartsWith($sp, [System.StringComparison]::Ordinal) -and $pipeWorkPrefix.Length -gt $sp.Length -and $pipeWorkPrefix -match '^[A-Za-z0-9_]+$') { $pipeSafeOk = $true }
+    }
+    if (-not $pipeSafeOk) {
+        throw ("database.world.pipeline.work_prefix must start with one of the safe prefixes ({0}) and match ^[A-Za-z0-9_]+$ (convert_run.py accepts only such target names); got '{1}'." -f ($pipeSafePrefixes -join ", "), $pipeWorkPrefix)
     }
     foreach ($dbNameCheck in @($pipeSourceDb, $pipeLiveDb)) {
         if ($dbNameCheck -ne "" -and $dbNameCheck -notmatch '^[A-Za-z0-9_]+$') {
@@ -1957,6 +1973,7 @@ function Invoke-Preflight {
         PipeSqlDir            = (Resolve-ConfigPath -Path $pipeSqlDirRaw -Root $root)
         PipeTableList         = (Resolve-ConfigPath -Path $pipeTableListRaw -Root $root)
         PipeWorkPrefix        = $pipeWorkPrefix
+        PipeSafePrefixes      = ($pipeSafePrefixes -join ",")
         PipeRunDir            = (Resolve-ConfigPath -Path $pipeRunDirRaw -Root $root)
         PipeKeepWork          = $pipeKeepWork
         PipeBuildSource       = $false
@@ -2661,6 +2678,7 @@ function Get-DbToolEnvironment {
         MCM_DB_PORT       = [string]$Context.DbPort
         MCM_DB_USER       = $Context.DbUser
         MCM_DB_PASSWORD   = [string]$Context.DbPassword
+        MCM_SAFE_DB_PREFIXES = [string]$Context.PipeSafePrefixes
         PYTHONIOENCODING  = "utf-8"
     }
     return $envMap
