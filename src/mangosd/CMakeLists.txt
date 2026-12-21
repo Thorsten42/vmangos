@@ -114,6 +114,7 @@ if(WIN32)
     optimized ${OPENSSL_LIBRARIES}
     debug ${MYSQL_DEBUG_LIBRARY}
     debug ${OPENSSL_DEBUG_LIBRARIES}
+    ${OPENSSL_EXTRA_LIBRARIES}
   )
   if(MINGW)
     target_link_libraries(${EXECUTABLE_NAME}

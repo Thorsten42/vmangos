@@ -18,15 +18,14 @@
 
 set -euo pipefail
 
-if [ "$#" -ne 2 ]; then
-  echo "Usage: $0 <dependency-dir-name> <archive-filename>" >&2
+if [ "$#" -ne 1 ]; then
+  echo "Usage: WINDOWS_RUNTIME_DLL_DIR=<vcpkg>/installed/x64-windows/bin $0 <archive-filename>" >&2
   exit 1
 fi
 
-dep_dir_name="$1"
-archive_filename="$2"
+archive_filename="$1"
 release_dir="$PWD/bin/Release"
-dep_dir="$PWD/dep/windows/lib/${dep_dir_name}_release"
+dep_dir="${WINDOWS_RUNTIME_DLL_DIR:?set WINDOWS_RUNTIME_DLL_DIR to the bin folder of the installed dependencies}"
 archive_path="$PWD/bin/$archive_filename"
 
 if [ ! -d "$release_dir" ]; then
@@ -39,8 +38,9 @@ if [ ! -d "$dep_dir" ]; then
   exit 1
 fi
 
-cp -f "$dep_dir/libmySQL.dll" "$release_dir/libmySQL.dll"
-cp -f "$dep_dir/libeay32.dll" "$release_dir/libeay32.dll"
+for pattern in 'libmariadb*.dll' 'libcrypto*.dll' 'libssl*.dll' 'zlib*.dll'; do
+  cp -f "$dep_dir"/$pattern "$release_dir/"
+done
 
 rm -f "$archive_path"
 

@@ -56,10 +56,17 @@ else( OPENSSL_INCLUDE_DIR AND OPENSSL_LIBRARIES )
       "Specify the directory containing ssl.h."
   )
 
+  # OpenSSL 1.1 and later (3.x from vcpkg) name the Windows libraries libssl / libcrypto.
+  if(WIN32)
+    set(TMP_OPENSSL_SSL_NAMES libssl ssleay32 ssl)
+    set(TMP_OPENSSL_CRYPTO_NAMES libcrypto)
+  else()
+    set(TMP_OPENSSL_SSL_NAMES ssleay32 ssl)
+  endif()
+
   find_library(OPENSSL_LIBRARIES
     NAMES
-      ssleay32
-      ssl
+      ${TMP_OPENSSL_SSL_NAMES}
     PATHS
       /usr/lib
       /usr/lib/ssl
@@ -77,7 +84,7 @@ else( OPENSSL_INCLUDE_DIR AND OPENSSL_LIBRARIES )
   if( WIN32 )
     find_library(OPENSSL_EXTRA_LIBRARIES
     NAMES
-      libeay32
+      ${TMP_OPENSSL_CRYPTO_NAMES}
     PATHS
       ${TMP_OPENSSL_LIBRARIES}
     DOC

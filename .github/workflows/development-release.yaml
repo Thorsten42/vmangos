@@ -210,6 +210,13 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v6
 
+      - name: Install dependencies with vcpkg
+        shell: bash # Windows runners default to PowerShell.
+        run: |
+          set -euo pipefail
+          "$VCPKG_INSTALLATION_ROOT/vcpkg.exe" install ace boost openssl libmariadb zlib --triplet x64-windows
+          echo "VCPKG_PREFIX=$VCPKG_INSTALLATION_ROOT/installed/x64-windows" >> "$GITHUB_ENV"
+
       - name: Build release binaries
         shell: bash # Windows runners default to PowerShell.
         run: |
@@ -217,6 +224,9 @@ jobs:
           mkdir -p build
           cd build
           cmake ../ \
+            -DCMAKE_PREFIX_PATH="$VCPKG_PREFIX" \
+            -DACE_ROOT="$VCPKG_PREFIX" \
+            -DBOOST_ROOT="$VCPKG_PREFIX" \
             -DBUILD_EXTRACTORS=1 \
             -DBUILD_WARNINGS_AS_ERROR=1 \
             -G "Visual Studio 17 2022" \
@@ -231,7 +241,7 @@ jobs:
         shell: bash # Windows runners default to PowerShell.
         run: |
           set -euo pipefail
-          ./.github/scripts/package-windows-release.sh x64 "$ARCHIVE_FILENAME"
+          WINDOWS_RUNTIME_DLL_DIR="$VCPKG_PREFIX/bin" ./.github/scripts/package-windows-release.sh "$ARCHIVE_FILENAME"
 
       - name: Upload release artifact
         uses: actions/upload-artifact@v7

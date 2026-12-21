@@ -67,15 +67,6 @@ endif()
 
 find_package(Git)
 
-# Find out what system we use to include the needed libs
-if(WIN32)
-  if(PLATFORM MATCHES X86) # 32-bit
-    set(DEP_ARCH win32)
-  else() # 64-bit
-    set(DEP_ARCH x64)
-  endif()
-endif()
-
 # Set up the install-prefix
 if(CMAKE_INSTALL_PREFIX STREQUAL "/usr/local")
   get_filename_component(PREFIX_ABSOLUTE "../server" ABSOLUTE)
@@ -117,28 +108,32 @@ else()
   set(REQUIRES_LIBCURL OFF)
 endif()
 
-# Using the prepackages Windows dependencies from the repo
-if(WIN32)
-  set(MYSQL_INCLUDE_DIR ${CMAKE_SOURCE_DIR}/dep/windows/include/mysql)
-  set(MYSQL_LIBRARY ${CMAKE_SOURCE_DIR}/dep/windows/lib/${DEP_ARCH}_release/libmySQL.lib)
-  set(MYSQL_DEBUG_LIBRARY ${CMAKE_SOURCE_DIR}/dep/windows/lib/${DEP_ARCH}_debug/libmySQL.lib)
-  set(OPENSSL_INCLUDE_DIR ${CMAKE_SOURCE_DIR}/dep/windows/include/openssl)
-  set(OPENSSL_LIBRARIES ${CMAKE_SOURCE_DIR}/dep/windows/lib/${DEP_ARCH}_release/libeay32.lib)
-  set(OPENSSL_DEBUG_LIBRARIES ${CMAKE_SOURCE_DIR}/dep/windows/lib/${DEP_ARCH}_debug/libeay32.lib)
-  set(ZLIB_INCLUDE_DIRS ${CMAKE_SOURCE_DIR}/dep/windows/include/zlib)
-  if (REQUIRES_LIBCURL AND MSVC)
-    # MinGW falls through to find_package(CURL) below, which picks up
-    # libcurl from the toolchain environment (e.g., MSYS2).
+# On Windows the dependencies (ACE, Boost, OpenSSL, the MySQL/MariaDB client,
+# zlib and optionally curl) are installed by the user, for example with vcpkg
+# (triplet x64-windows), and found through CMAKE_PREFIX_PATH:
+#   -DCMAKE_PREFIX_PATH=<vcpkg>/installed/x64-windows
+if(WIN32 AND REQUIRES_LIBCURL AND MSVC)
+  # A curl built by dep/windows/optional_dependencies is used when present;
+  # otherwise find_package(CURL) below searches CMAKE_PREFIX_PATH.
+  if(EXISTS ${CMAKE_SOURCE_DIR}/dep/windows/optional_dependencies/curl/lib/libcurl.lib)
     set(CURL_INCLUDE_DIR ${CMAKE_SOURCE_DIR}/dep/windows/optional_dependencies/curl/include)
     set(CURL_LIBRARY     ${CMAKE_SOURCE_DIR}/dep/windows/optional_dependencies/curl/lib/libcurl.lib)
   endif()
 endif()
 
-# *nix-specific packages
-if(UNIX)
-  find_package(MySQL REQUIRED)
-  find_package(OpenSSL REQUIRED)
-  find_package(ZLIB REQUIRED)
+find_package(MySQL REQUIRED)
+find_package(OpenSSL REQUIRED)
+find_package(ZLIB REQUIRED)
+
+if(WIN32)
+  # The targets link `debug ${MYSQL_DEBUG_LIBRARY}` / `debug ${OPENSSL_DEBUG_LIBRARIES}`;
+  # vcpkg's default libraries serve both configurations.
+  if(NOT MYSQL_DEBUG_LIBRARY)
+    set(MYSQL_DEBUG_LIBRARY ${MYSQL_LIBRARY})
+  endif()
+  if(NOT OPENSSL_DEBUG_LIBRARIES)
+    set(OPENSSL_DEBUG_LIBRARIES ${OPENSSL_LIBRARIES})
+  endif()
 endif()
 
 if(REQUIRES_LIBCURL)
@@ -147,7 +142,7 @@ if(REQUIRES_LIBCURL)
     if(NOT CURL_FOUND OR NOT CURL_VERSION_STRING)
       message(FATAL_ERROR
               "Your build options require CURL to be present, but it was not found.\n"
-              "You can find a script to automatically download CURL in dep/windows/optional_dependencies"
+              "Install curl (for example 'vcpkg install curl --triplet x64-windows') or use the script in dep/windows/optional_dependencies"
       )
     endif()
   else()
@@ -258,34 +253,22 @@ set(CMAKE_INSTALL_RPATH ${LIBS_DIR})
 set(CMAKE_INSTALL_RPATH_USE_LINK_PATH TRUE)
 
 if(WIN32)
-  install(
-    FILES
-      ${CMAKE_SOURCE_DIR}/dep/windows/lib/${DEP_ARCH}_release/libeay32.dll
-      ${CMAKE_SOURCE_DIR}/dep/windows/lib/${DEP_ARCH}_release/libmySQL.dll
-    DESTINATION ${LIBS_DIR}
-    CONFIGURATIONS Release
+  # Runtime libraries of the dependencies (OpenSSL, MariaDB client, zlib) are copied next to the
+  # binaries. They sit in the bin folder beside the lib folder the MySQL library was found in
+  # (vcpkg: <prefix>/lib and <prefix>/bin); WINDOWS_RUNTIME_DLL_DIR overrides it.
+  get_filename_component(MYSQL_LIBRARY_DIR "${MYSQL_LIBRARY}" DIRECTORY)
+  set(WINDOWS_RUNTIME_DLL_DIR "${MYSQL_LIBRARY_DIR}/../bin" CACHE PATH
+    "Folder holding the runtime DLLs (libmariadb, libcrypto, libssl, zlib) of the dependencies")
+  file(GLOB WINDOWS_RUNTIME_DLLS
+    "${WINDOWS_RUNTIME_DLL_DIR}/libmariadb*.dll"
+    "${WINDOWS_RUNTIME_DLL_DIR}/libcrypto*.dll"
+    "${WINDOWS_RUNTIME_DLL_DIR}/libssl*.dll"
+    "${WINDOWS_RUNTIME_DLL_DIR}/zlib*.dll"
   )
-  install(
-    FILES
-      ${CMAKE_SOURCE_DIR}/dep/windows/lib/${DEP_ARCH}_debug/libeay32.dll
-      ${CMAKE_SOURCE_DIR}/dep/windows/lib/${DEP_ARCH}_debug/libmySQL.dll
-    DESTINATION ${LIBS_DIR}
-    CONFIGURATIONS Debug
-  )
-  if(PLATFORM MATCHES X86)
-    # Copy dll's Windows needs
-    install(
-      FILES
-        ${CMAKE_SOURCE_DIR}/dep/windows/lib/win32_release/dbghelp.dll
-      DESTINATION ${LIBS_DIR}
-      CONFIGURATIONS Release
-    )
-    install(
-      FILES
-        ${CMAKE_SOURCE_DIR}/dep/windows/lib/win32_debug/dbghelp.dll
-      DESTINATION ${LIBS_DIR}
-      CONFIGURATIONS Debug
-    )
+  if(WINDOWS_RUNTIME_DLLS)
+    install(FILES ${WINDOWS_RUNTIME_DLLS} DESTINATION ${LIBS_DIR})
+  else()
+    message(STATUS "No runtime DLLs found in ${WINDOWS_RUNTIME_DLL_DIR}; none will be installed")
   endif()
 endif()
 

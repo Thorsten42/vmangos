@@ -71,6 +71,11 @@ if( UNIX )
   endif( MYSQL_CONFIG )
 endif( UNIX )
 
+# vcpkg's libmariadb keeps mysql.h in include/mariadb; Windows only, the *nix search stays as it was.
+if( WIN32 )
+  set(TMP_MYSQL_INCLUDE_SUFFIXES mysql mariadb)
+endif( WIN32 )
+
 find_path(MYSQL_INCLUDE_DIR
   NAMES
     mysql.h
@@ -98,6 +103,8 @@ find_path(MYSQL_INCLUDE_DIR
     "[HKEY_LOCAL_MACHINE\\SOFTWARE\\Wow6432Node\\MySQL AB\\MySQL Server 5.0;Location]/include"
     "[HKEY_LOCAL_MACHINE\\SOFTWARE\\Wow6432Node\\MySQL AB\\MySQL Server 5.1;Location]/include"
     "c:/msys/local/include"
+  PATH_SUFFIXES
+    ${TMP_MYSQL_INCLUDE_SUFFIXES}
   DOC
     "Specify the directory containing mysql.h."
 )
@@ -128,9 +135,10 @@ endforeach(LIB ${MYSQL_ADD_LIBRARY})
 endif( UNIX )
 
 if( WIN32 )
+  # libmariadb is what vcpkg installs ("libmariadb" in the package of that name).
   find_library( MYSQL_LIBRARY
     NAMES
-      mysql libmysql ${LIB}
+      mysql libmysql libmariadb mariadb ${LIB}
     PATHS
       ${MYSQL_ADD_LIBRARIES_PATH}
       "C:/Program Files/MySQL/lib"

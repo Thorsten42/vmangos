@@ -119,7 +119,10 @@ jobs:
             mingw-w64-x86_64-cmake
             mingw-w64-x86_64-curl
             mingw-w64-x86_64-gcc
+            mingw-w64-x86_64-libmariadbclient
             mingw-w64-x86_64-ninja
+            mingw-w64-x86_64-openssl
+            mingw-w64-x86_64-zlib
 
       - name: Build and install on Ubuntu
         if: matrix.config.os == 'ubuntu-24.04'
@@ -160,14 +163,17 @@ jobs:
         shell: bash # Windows runners default to PowerShell.
         run: |
           set -euo pipefail
-          # Build cURL.
-          cd "$GITHUB_WORKSPACE/dep/windows/optional_dependencies"
-          ./curl_download_and_build.bat
+          # Dependencies come from vcpkg.
+          "$VCPKG_INSTALLATION_ROOT/vcpkg.exe" install ace boost openssl libmariadb zlib curl --triplet x64-windows
+          VCPKG_PREFIX="$VCPKG_INSTALLATION_ROOT/installed/x64-windows"
           # Build VMaNGOS.
           cd "$GITHUB_WORKSPACE"
           mkdir -p build
           cd build
           cmake ../ \
+            -DCMAKE_PREFIX_PATH="$VCPKG_PREFIX" \
+            -DACE_ROOT="$VCPKG_PREFIX" \
+            -DBOOST_ROOT="$VCPKG_PREFIX" \
             -DBUILD_EXTRACTORS=1 \
             -DENABLE_MAILSENDER=1 \
             -DBUILD_WARNINGS_AS_ERROR=1 \
