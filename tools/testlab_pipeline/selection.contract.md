@@ -228,7 +228,7 @@ module DLLs under `<source>/bin/modules/Release/`.
   | `rows`, `both` | (not allowed) | supported | accepted, rows package imported |
   | `cpp`, `mcm` | (not allowed) | refused | accepted, rows package not imported |
 
-  The supported worlds are selection `all` and `rows` with the rows module. A world on stock
+  The supported worlds are selection `all`, `rows` and `both` with the rows module (`both` proven on Windows by a real install: 35/35 modules, boot gate 0 unexplained errors and warnings); `cpp` and `mcm` stay rejected with the pipeline. A world on stock
   data with C++ modules (data source stock) is unsupported: the raid modules depend on the
   Tortoise data.
   No C++ module has a build or link dependency on `mod-tortoise-db-scripts`. Three use rows

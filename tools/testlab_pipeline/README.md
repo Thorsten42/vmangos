@@ -77,7 +77,7 @@ Selections:
 **World and rows module.** A `pipeline` or `dump` world is in rows format and needs
 `mod-tortoise-db-scripts`: the installer refuses it in preflight (and with `-CheckOnly` /
 `--check-only`) with selection `cpp` or `mcm`, or with the module in `modules.off`. The
-supported worlds are selection `all` and `rows`. A world on stock data with C++ modules (data
+supported worlds are selection `all`, `rows` and `both` (`both` proven on Windows: a real install, 35/35 modules, boot gate 0 unexplained); `cpp` and `mcm` stay rejected. A world on stock data with C++ modules (data
 source stock) is unsupported: the raid modules depend on the Tortoise data. No C++ module needs
 the rows module to build; `mod-blackwing-lair`, `mod-ruins-of-ahnqiraj` and `mod-zone-ironforge`
 read some rows at runtime. The boot gate FAILs when the unexplained ERROR count is above
