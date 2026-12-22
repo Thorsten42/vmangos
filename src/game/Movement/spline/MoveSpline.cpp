@@ -24,17 +24,6 @@
 namespace Movement
 {
 
-thread_local void const* g_splineProbeUnit = nullptr;
-thread_local char const* g_splineProbeType = nullptr;
-
-void SplineProbeReport(int index, int prevLength, int newLength, int indexHi, G3D::Vector3 const& from, G3D::Vector3 const& to)
-{
-    Unit const* u = static_cast<Unit const*>(g_splineProbeUnit);
-    sLog.Out(LOG_BASIC, LOG_LVL_ERROR, "SplineProbe: length table not monotonic ending at point %d of %d: prev=%d new=%d unit=%s entry=%u pet=%d type=%s from=(%f %f %f) to=(%f %f %f)",
-        index, indexHi, prevLength, newLength, u ? u->GetGuidStr().c_str() : "?", u ? u->GetEntry() : 0u, u ? int(u->IsPet()) : -1,
-        g_splineProbeType ? g_splineProbeType : "?", from.x, from.y, from.z, to.x, to.y, to.z);
-}
-
 extern float computeFallTime(float path_length, bool isSafeFall);
 extern float computeFallElevation(float time_passed, bool isSafeFall, float start_velocy);
 extern float computeFallElevation(float time_passed);
@@ -140,7 +129,11 @@ struct CommonInitializer
     int32 time;
     inline int32 operator()(Spline<int32>& s, int32 i)
     {
-        time += (s.SegLength(i) * velocityInv);
+        // The total is summed in double and saturates at the largest duration. A unit whose speed is tiny but above zero (a totem
+        // with speed 0.00001 is 1e8 ms per yard) overflowed the int32 sum; the wrapped total then made later segments shorter
+        // than earlier ones, which initLengths asserts against. NaN saturates too.
+        double const total = double(time) + double(s.SegLength(i)) * double(velocityInv);
+        time = total < double(std::numeric_limits<int32>::max()) ? int32(total) : std::numeric_limits<int32>::max();
         return time;
     }
 };
