@@ -1520,6 +1520,7 @@ preflight() {
                 die "missing $ds_sub under data_source $CFG_DATA_SOURCE"
             fi
         done
+        assert_client_data_version "$CFG_DATA_SOURCE"
         note "data_source $CFG_DATA_SOURCE is used as the data set ($CFG_DATA_SOURCE_MODE); client_dir/Data check skipped."
     elif [[ "$CFG_EXTRACT_ENABLED" == "1" ]]; then
         if [[ "$NO_EXTRACT" == "1" ]]; then
@@ -2064,6 +2065,16 @@ remove_link_only() {
     rm -f -- "$path"
 }
 
+# Client-data VERSION gate (data_version_check.py): the counts cannot tell data made by other extractors; this reads the headers of a
+# sample of files (map tag z1.4, vmap magic VMAP_7.0, mmap generator 6). Dies with the first wrong file named.
+assert_client_data_version() {
+    local path="$1" out
+    if ! out="$("${PYTHON_BIN:-python3}" "$SCRIPT_DIR/data_version_check.py" "$path" 2>&1)"; then
+        die "$out"
+    fi
+    ok "$out"
+}
+
 data_counts_exact_at() {
     local base="$1"
     [[ "$(count_files "$base/dbc")" == "158" && "$(count_files "$base/maps")" == "2805" && "$(count_files "$base/vmaps")" == "6940" && "$(count_files "$base/mmaps")" == "2029" ]]
@@ -2075,6 +2086,7 @@ install_data_from_source() {
     if ! data_counts_exact_at "$src"; then
         die "data_source is not a complete data set (expected dbc=158 maps=2805 vmaps=6940 mmaps=2029): $src"
     fi
+    assert_client_data_version "$src"
     if [[ -e "$dst" ]] && data_counts_exact_at "$dst"; then
         ok "data_dir already has the expected counts (dbc=158 maps=2805 vmaps=6940 mmaps=2029); nothing to copy or link."
         return 0
@@ -2155,11 +2167,13 @@ run_extraction() {
     fi
     if [[ "$CFG_EXTRACT_ENABLED" != "1" ]]; then
         step_skipped "08a: Client Data Extraction" "extract.enabled=false, the existing data layout is verified"
+        if [[ -d "$CFG_DATA_DIR" ]]; then assert_client_data_version "$CFG_DATA_DIR"; fi
         return 0
     fi
     if [[ "$NO_EXTRACT" == "1" ]]; then
         step_skipped "08a: Client Data Extraction" "--no-extract"
         if [[ -d "$CFG_DATA_DIR" ]]; then
+            assert_client_data_version "$CFG_DATA_DIR"
             ensure_data_layout
             note "Verified 5875 data layout under $CFG_DATA_DIR."
         fi
@@ -2190,6 +2204,7 @@ run_extraction() {
         fi
         CMD_PROBE="" CMD_SHOW_OUTPUT=0
     fi
+    assert_client_data_version "$CFG_DATA_DIR"
     ensure_data_layout
     local dbc maps vmaps mmaps
     dbc="$(count_files "$CFG_DATA_DIR/dbc")"

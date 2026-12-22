@@ -2311,6 +2311,7 @@ function Invoke-Preflight {
         if ($issues.Count -gt 0) {
             throw ("data_source check failed: " + ($issues -join "; "))
         }
+        Assert-ClientDataVersion -Context $ctx -Path $dataSource
         Write-Host ("data_source {0} is used as the data set ({1}); client_dir/Data check skipped." -f $dataSource, $dataSourceMode)
     } elseif ($extractEnabled) {
         if ($ctx.NoExtract) {
@@ -2607,6 +2608,25 @@ function Get-DataSourceIssues {
     return $issues.ToArray()
 }
 
+# Client-data VERSION gate (data_version_check.py): the counts cannot tell data made by other extractors; this reads the headers of a
+# sample of files (map tag z1.4, vmap magic VMAP_7.0, mmap generator 6). Throws with the first wrong file named.
+function Assert-ClientDataVersion {
+    param($Context, [string]$Path)
+    $py = ""
+    if ($null -ne $Context -and $Context.PSObject.Properties.Name -contains "PythonExe") { $py = [string]$Context.PythonExe }
+    if ([string]::IsNullOrWhiteSpace($py)) {
+        $cmd = Get-Command python -ErrorAction SilentlyContinue | Select-Object -First 1
+        if ($null -eq $cmd) { throw "python is needed for the client data version check (data_version_check.py) and was not found" }
+        $py = $cmd.Source
+    }
+    $script = Join-Path $PSScriptRoot "data_version_check.py"
+    $out = & $py $script $Path 2>&1 | Out-String
+    $code = $LASTEXITCODE
+    $global:LASTEXITCODE = 0
+    if ($code -ne 0) { throw ($out.Trim()) }
+    Write-Ok $out.Trim()
+}
+
 function Test-DataLayoutCounts {
     param([string]$Path)
     return ((Get-FileCount -Path (Join-Path $Path "dbc")) -eq 158 -and (Get-FileCount -Path (Join-Path $Path "maps")) -eq 2805 -and
@@ -2639,6 +2659,7 @@ function Install-DataFromSource {
     if (-not (Test-DataLayoutCounts -Path $src)) {
         throw ("data_source is not a complete data set (expected dbc=158 maps=2805 vmaps=6940 mmaps=2029): {0}" -f $src)
     }
+    Assert-ClientDataVersion -Context $Context -Path $src
     if ((Test-Path -LiteralPath $dst) -and (Test-DataLayoutCounts -Path $dst)) {
         Write-Ok "data_dir already has the expected counts (dbc=158 maps=2805 vmaps=6940 mmaps=2029); nothing to copy or link."
         return
@@ -2694,11 +2715,13 @@ function Invoke-Extraction {
     }
     if (-not $Context.ExtractEnabled) {
         Write-StepSkipped -StepName "08a: Client Data Extraction" -Reason "extract.enabled=false, the existing data layout is verified"
+        if (Test-Path -LiteralPath $Context.DataDir -PathType Container) { Assert-ClientDataVersion -Context $Context -Path $Context.DataDir }
         return
     }
     if ($Context.NoExtract) {
         Write-StepSkipped -StepName "08a: Client Data Extraction" -Reason "-NoExtract"
         if (Test-Path -LiteralPath $Context.DataDir -PathType Container) {
+            Assert-ClientDataVersion -Context $Context -Path $Context.DataDir
             Complete-DataLayout -Context $Context
         } else {
             Write-Sub ("Data directory not found; skipping 5875 data layout links: {0}" -f $Context.DataDir)
@@ -2748,6 +2771,7 @@ function Invoke-Extraction {
         }
     }
 
+    Assert-ClientDataVersion -Context $Context -Path $Context.DataDir
     Complete-DataLayout -Context $Context
     $counts = @{}
     foreach ($name in @("dbc", "maps", "vmaps", "mmaps")) {
