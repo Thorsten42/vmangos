@@ -3678,6 +3678,8 @@ function Invoke-ServerGates {
                 "--out", (Join-Path $runDir "gate-boot.md"),
                 "--json-out", $jsonOut
             )
+            # the stock route boots a vmangos base: its own floor lines (stock_*_allowlist.tsv) are explained, a converted world has none
+            if ($Context.WorldSource -ceq "stock") { $bootArgs += "--stock" }
             $res = Invoke-DbTool -Context $Context -Tool "boot_gate.py" -ToolArgs $bootArgs -LogName "gate-boot.log" -AllowFailure
             $status = "PASS"
             $detail = ""

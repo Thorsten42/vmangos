@@ -3102,7 +3102,11 @@ invoke_server_gates() {
             local boot_dir="$RUN_DIR/boot-gate" json_out="$RUN_DIR/gate-boot.json" status="PASS" detail=""
             # mangosd appends to <boot_dir>/logs/Server.log and the gate looks for "World initialized." in it: drop an earlier run's log
             rm -rf -- "$boot_dir"
+            # the stock route boots a vmangos base: its own floor lines (stock_*_allowlist.tsv) are explained, a converted world has none
+            local boot_stock=()
+            [[ "$CFG_WORLD_SOURCE" == "stock" ]] && boot_stock=(--stock)
             invoke_db_tool boot_gate.py gate-boot.log 1 \
+                ${boot_stock[@]+"${boot_stock[@]}"} \
                 --db "$world" \
                 --conf-template "$CFG_SERVER_DIR/etc/mangosd.conf" \
                 --mangosd "$CFG_SERVER_DIR/bin/mangosd" \
