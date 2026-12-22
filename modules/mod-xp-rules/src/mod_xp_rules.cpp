@@ -31,7 +31,7 @@ namespace mod_xp_rules
         std::unique_ptr<QueryResult> table(WorldDatabase.PQuery("SHOW TABLES LIKE 'tw_x_creature_template'"));
         std::unique_ptr<QueryResult> column;
         if (table)
-            column.reset(WorldDatabase.PQuery("SHOW COLUMNS FROM `tw_x_creature_template` LIKE 'health_min'"));
+            column = WorldDatabase.PQuery("SHOW COLUMNS FROM `tw_x_creature_template` LIKE 'health_min'");
         if (!column)
         {
             sLog.outString("[mod-xp-rules] no tw_x_creature_template.health_min: summoned creatures use the core's health rule");
