@@ -2842,7 +2842,6 @@ invoke_unbuilt_script_names() {
     # The world data names the script of every Tortoise module; a module that is not built registers nothing, and the core logs
     # "No script found for script_name" for each such name. unbuilt_script_names.py lists the names only unbuilt modules register
     # (not the legacy tree, not a built module) and clears them in the world tables the core reads. With every module built it is a no-op.
-    [[ "$CFG_WORLD_SOURCE" == "stock" ]] && return 0
     [[ -d "$CFG_SOURCE_DIR/modules" ]] || return 0
     step_header "05a: Clearing script names of modules that are not built"
     local sql_file built

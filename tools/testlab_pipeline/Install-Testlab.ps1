@@ -3469,7 +3469,6 @@ function Invoke-UnbuiltScriptNames {
     # "No script found for script_name" for each such name. unbuilt_script_names.py lists the names only unbuilt modules register
     # (not the legacy tree, not a built module) and clears them in the world tables the core reads. With every module built it is a no-op.
     param($Context)
-    if ($Context.WorldSource -ceq "stock") { return }
     if (-not (Test-Path -LiteralPath (Join-Path $Context.SourceDir "modules") -PathType Container)) { return }
     Write-PipelineHeader -StepName "05a: Clearing script names of modules that are not built"
     $sqlFile = [System.IO.Path]::GetTempFileName()

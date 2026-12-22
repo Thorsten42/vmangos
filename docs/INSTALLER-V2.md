@@ -151,10 +151,10 @@ only) sorts every ERROR/warning line into a named class and fails on any line ou
 - Warnings expected from the package itself, not allow-listed away: generic_scripts without a caller, creature_ai_scripts
   without a creature, and references to quests/items/creatures/loot the base lacks. Their number is the size of the
   Tortoise content the base does not carry; it does not grow with a module selection.
-- Two script-name classes follow the module selection: `No script found for script_name X` (a carried creature, object
-  or spell row names a C++ script of a module that is not selected) and `Script registering but script_name X is not
-  assigned` (an upstream raid script whose rows replaced it; its `script_name` is cleared by design, see 53/54).
-  Neither changes behaviour: the script is simply not used.
+- `No script found for script_name X` does not appear: a carried row naming the C++ script of a module that is not
+  selected is cleared by step 05a (`unbuilt_script_names.py`, the same selection logic as on the other routes).
+- `Script registering but script_name X is not assigned`: an upstream raid script whose rows replaced it; its
+  `script_name` is cleared by design (53/54). The script is simply not used.
 
 The counts and the classes are fixed by `boot_gate_stock_test.py`; a new unclassified line fails the gate.
 
