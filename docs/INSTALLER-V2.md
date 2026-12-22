@@ -148,9 +148,10 @@ only) sorts every ERROR/warning line into a named class and fails on any line ou
   (taxi/transport/gameobject/game_event/dbc/loot/eventai/spell/display/empty).
 - *`tortoise_map_absent`*: rows keyed to a Tortoise map id that stock `Map.dbc` lacks (instance slots, map and
   instance hooks, aura events, type-33 conditions, creatures and EventAI rows on those maps).
-- Warnings expected from the package itself, not allow-listed away: generic_scripts without a caller, creature_ai_scripts
-  without a creature, and references to quests/items/creatures/loot the base lacks. Their number is the size of the
-  Tortoise content the base does not carry; it does not grow with a module selection.
+- `package_*` (warnings only): rows of the package that name Tortoise content the base lacks, four documented causes:
+  `package_script_without_caller` (scripts whose creature/quest/object is absent), `package_script_target_absent`,
+  `package_content_absent` (quests, items, loot, displays), `package_condition_target_absent`. They are kept, not dropped:
+  the same package serves the converted world, where every target exists.
 - `No script found for script_name X` does not appear: a carried row naming the C++ script of a module that is not
   selected is cleared by step 05a (`unbuilt_script_names.py`, the same selection logic as on the other routes).
 - `Script registering but script_name X is not assigned`: an upstream raid script whose rows replaced it; its
