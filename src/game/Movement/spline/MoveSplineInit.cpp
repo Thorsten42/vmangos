@@ -134,7 +134,10 @@ int32 MoveSplineInit::Launch()
     unit.m_movementInfo.ctime = 0;
     unit.m_movementInfo.SetMovementFlags((MovementFlags)moveFlags);
     move_spline.SetMovementOrigin(movementType);
+    g_splineProbeUnit = &unit;
+    g_splineProbeType = movementType;
     move_spline.Initialize(args);
+    g_splineProbeUnit = nullptr;
     
     WorldPacket data(SMSG_MONSTER_MOVE, 64);
 #if SUPPORTED_CLIENT_BUILD > CLIENT_BUILD_1_8_4

@@ -27,6 +27,10 @@
 
 namespace Movement
 {
+    // Diagnostic: describes the segment that breaks the monotonic length table
+    void SplineProbeReport(int index, int prevLength, int newLength, int indexHi, G3D::Vector3 const& from, G3D::Vector3 const& to);
+    extern thread_local void const* g_splineProbeUnit;
+    extern thread_local char const* g_splineProbeType;
 
     class SplineBase
     {
@@ -193,6 +197,8 @@ namespace Movement
                         new_length = std::numeric_limits<length_type>::max();
                     lengths[++i] = new_length;
 
+                    if (prev_length > new_length)
+                        SplineProbeReport(i, int(prev_length), int(new_length), int(index_hi), getPoint(i - 1), getPoint(i));
                     MANGOS_ASSERT(prev_length <= new_length);
                     prev_length = new_length;
                 }
