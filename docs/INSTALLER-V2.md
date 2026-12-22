@@ -152,6 +152,10 @@ only) sorts every ERROR/warning line into a named class and fails on any line ou
   `package_script_without_caller` (scripts whose creature/quest/object is absent), `package_script_target_absent`,
   `package_content_absent` (quests, items, loot, displays), `package_condition_target_absent`. They are kept, not dropped:
   the same package serves the converted world, where every target exists.
+- `module_*` (selection `all` on stock): the modules are built and boot, their Tortoise data is not there.
+  `module_script_without_rows` (a registered C++ script whose `script_name` no row names), `module_data_item_absent`
+  (shop rows naming absent items), plus `tortoise_map_absent` for the module form of the instance-slot refusal and the
+  custom battleground maps 26/27. Counted by fixtures; a new kind of line fails the gate.
 - `No script found for script_name X` does not appear: a carried row naming the C++ script of a module that is not
   selected is cleared by step 05a (`unbuilt_script_names.py`, the same selection logic as on the other routes).
 - `Script registering but script_name X is not assigned`: an upstream raid script whose rows replaced it; its
