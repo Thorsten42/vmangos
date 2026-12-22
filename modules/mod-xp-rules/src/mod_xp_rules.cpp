@@ -26,7 +26,12 @@ namespace mod_xp_rules
     void LoadHealthMin()
     {
         g_healthMin.clear();
-        std::unique_ptr<QueryResult> column(WorldDatabase.PQuery("SHOW COLUMNS FROM `tw_x_creature_template` LIKE 'health_min'"));
+        // The table exists only in a world converted from the Tortoise source; a query on a missing table is a MySQL error
+        // and the core asserts on it, so look for the table first (as mod-generic-spell-ai does).
+        std::unique_ptr<QueryResult> table(WorldDatabase.PQuery("SHOW TABLES LIKE 'tw_x_creature_template'"));
+        std::unique_ptr<QueryResult> column;
+        if (table)
+            column.reset(WorldDatabase.PQuery("SHOW COLUMNS FROM `tw_x_creature_template` LIKE 'health_min'"));
         if (!column)
         {
             sLog.outString("[mod-xp-rules] no tw_x_creature_template.health_min: summoned creatures use the core's health rule");
