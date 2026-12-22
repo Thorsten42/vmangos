@@ -11,32 +11,7 @@ The core itself carries no Tortoise-specific content; that lives in the modules.
 
 ## Quick install (installer)
 
-The installer in `tools/testlab_pipeline/` builds the core and its modules, extracts the client data, creates the four databases from the database repository, loads the world content, applies the module SQL, boots the server and runs the self-check gates (boot gate: every dynamic module loaded, no unexplained error line). It ends with `RESULT: PASS` and a first account, or it stops and names the failing step.
-
-Prerequisites:
-- this repository and the [database repository](https://github.com/kalistoking/mcm-tortoise-vmangos-db) checked out as siblings (`<root>/core`, `<root>/db`), or give both paths to `make_config.py`;
-- the game client folder (the one that contains `Data/`) or an already extracted data set;
-- a running MariaDB/MySQL server and its `mysql` / `mysqldump` clients; the password goes in the environment variable `MCM_DB_PASSWORD`, never in a file;
-- Windows: Visual Studio 2022 or 2026 Build Tools (C++ workload), CMake, Python 3, PowerShell 5.1+, and [vcpkg](https://github.com/microsoft/vcpkg) (`vcpkg install ace boost openssl libmariadb zlib --triplet x64-windows`); Linux: GCC or Clang, CMake, Python 3, `pwsh`, and the development packages for ACE, Boost, OpenSSL, MariaDB client and zlib.
-
-Three commands (from the core root):
-
-```
-python tools/testlab_pipeline/make_config.py --os windows --root <install-root> --client-dir <client-dir> --vcpkg-dir <vcpkg-dir> --db-user <user> --out testlab.config.json
-powershell -NoProfile -ExecutionPolicy Bypass -File tools/testlab_pipeline/Install-Testlab.ps1 -ConfigPath testlab.config.json -CheckOnly   # dry run, writes nothing
-powershell -NoProfile -ExecutionPolicy Bypass -File tools/testlab_pipeline/Install-Testlab.ps1 -ConfigPath testlab.config.json            # the real run
-```
-
-On Linux use `--os linux` (no `--vcpkg-dir`) and `bash tools/testlab_pipeline/setup-testlab.sh --config testlab.config.json --check-only`, then without `--check-only`.
-
-Which world (`--selection`):
-- `all` (default): every module, the full Tortoise-style world. Pick this unless you have a reason not to.
-- `rows`: the core and the rows engine only; the smallest build that still runs the converted world.
-- `both`: the rows engine plus the C++ compatibility list of the scripts (Windows).
-
-Where the data comes from: the vmangos base database is downloaded by the database repository's `setup_databases` script as a checksummed archive (sha256 pinned in `sql/base.source`; set `MCM_BASE_ARCHIVE=<file>` for an offline machine). The default world content is the converted world dump, a release asset of the database repository named in its `sql/world-converted.source`; the installer downloads it and verifies its SHA-256, or you give a local file with `--world-dump`. The installer never creates the database server and asks before touching a database that already holds tables.
-
-More: [AGENTS.md](AGENTS.md) (every question the installer needs answered, step by step, for people and for AI agents), [REVIEW.md](REVIEW.md) (what to look at), [docs/INSTALLER-V2.md](docs/INSTALLER-V2.md) (routes, gates, design).
+The fastest way to a running test server is the installer script: `tools/testlab_pipeline/Install-Testlab.ps1` (Windows) or `tools/testlab_pipeline/setup-testlab.sh` (Linux). It builds the core and its modules, prepares the databases from the database repository, boots the server and runs the self-check gates. Steps, prerequisites and the choice of world (`all`, `rows`, `both`) are in [Installing](#installing), variant A; see also [AGENTS.md](AGENTS.md), [REVIEW.md](REVIEW.md) and [docs/INSTALLER-V2.md](docs/INSTALLER-V2.md).
 
 ## Building
 
@@ -98,6 +73,39 @@ cmake --build build-all --config Release
 
 ## Installing
 
+Two variants: A uses the installer script (recommended), B lists the manual steps.
+
+### Variant A: installer script (recommended), Windows and Linux
+
+The installer in `tools/testlab_pipeline/` builds the core and its modules, extracts the client data, creates the four databases from the database repository, loads the world content, applies the module SQL, boots the server and runs the self-check gates (boot gate: every dynamic module loaded, no unexplained error line). It ends with `RESULT: PASS` and a first account, or it stops and names the failing step.
+
+Prerequisites:
+- this repository and the [database repository](https://github.com/kalistoking/mcm-tortoise-vmangos-db) checked out as siblings (`<root>/core`, `<root>/db`), or give both paths to `make_config.py`;
+- the game client folder (the one that contains `Data/`) or an already extracted data set;
+- a running MariaDB/MySQL server and its `mysql` / `mysqldump` clients; the password goes in the environment variable `MCM_DB_PASSWORD`, never in a file;
+- Windows: Visual Studio 2022 or 2026 Build Tools (C++ workload), CMake, Python 3, PowerShell 5.1+, and [vcpkg](https://github.com/microsoft/vcpkg) (`vcpkg install ace boost openssl libmariadb zlib --triplet x64-windows`); Linux: GCC or Clang, CMake, Python 3, `pwsh`, and the development packages for ACE, Boost, OpenSSL, MariaDB client and zlib.
+
+Steps (from the core root):
+
+```
+python tools/testlab_pipeline/make_config.py --os windows --root <install-root> --client-dir <client-dir> --vcpkg-dir <vcpkg-dir> --db-user <user> --out testlab.config.json
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/testlab_pipeline/Install-Testlab.ps1 -ConfigPath testlab.config.json -CheckOnly   # dry run, writes nothing
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/testlab_pipeline/Install-Testlab.ps1 -ConfigPath testlab.config.json            # the real run
+```
+
+On Linux use `--os linux` (no `--vcpkg-dir`) and `bash tools/testlab_pipeline/setup-testlab.sh --config testlab.config.json --check-only`, then without `--check-only`.
+
+Which world (`--selection`):
+- `all` (default): every module, the full Tortoise-style world. Pick this unless you have a reason not to.
+- `rows`: the core and the rows engine only; the smallest build that still runs the converted world.
+- `both`: the rows engine plus the C++ compatibility list of the scripts (Windows).
+
+Where the data comes from: the vmangos base database is downloaded by the database repository's `setup_databases` script as a checksummed archive (sha256 pinned in `sql/base.source`; set `MCM_BASE_ARCHIVE=<file>` for an offline machine). The default world content is the converted world dump, a release asset of the database repository named in its `sql/world-converted.source`; the installer downloads it and verifies its SHA-256, or you give a local file with `--world-dump`. The installer never creates the database server and asks before touching a database that already holds tables.
+
+More: [AGENTS.md](AGENTS.md) (every question the installer needs answered, step by step, for people and for AI agents), [REVIEW.md](REVIEW.md) (what to look at), [docs/INSTALLER-V2.md](docs/INSTALLER-V2.md) (routes, gates, design).
+
+### Variant B: manual steps
+
 1. **Client data.** The extractors are in `contrib/` (`-DBUILD_EXTRACTORS=ON`): `MapExtractor`, `VMapExtractor`, `VMapAssembler`, `MoveMapGenerator`. `tools/extract_all.ps1` runs all stages on Windows:
    ```powershell
    powershell -NoProfile -ExecutionPolicy Bypass -File tools\extract_all.ps1 `
@@ -107,8 +115,6 @@ cmake --build build-all --config Release
 2. **Databases.** Create the world, characters, logon and logs databases as described for vmangos/core, then apply the world migrations in `sql/migrations/` that are not yet recorded in the `migrations` table (the core refuses to start when one is missing). Module SQL under `modules/<module>/data/sql/` is applied by the database auto-updater when the module is allowed with `Database.AutoUpdate.AllowedModules`.
 3. **Rows engine (optional).** Apply `modules/mod-tortoise-db-scripts/sql/module_tables.sql`, then the import package with `python modules/mod-tortoise-db-scripts/sql/import/apply.py --db <database> --package-dir <database repository>/sql/rows_package --host <host> --port <port> --user <user> --password <password> --mysql <path to mysql client>`. The package content lives in the database repository (`sql/rows_package`), the module keeps only its mechanism files; see `modules/mod-tortoise-db-scripts/sql/import/README.md`.
 4. **Server folder.** Copy `mangosd` and `realmd` (and the dynamic modules under `modules/`), copy `mangosd.conf.dist` and `realmd.conf.dist` to `mangosd.conf` and `realmd.conf`, and set `DataDir`, `LogsDir`, the database connection strings and the ports. Module configuration templates are `conf/<module>.conf.dist` in each module; copy one to the same name without `.dist` to use it. Add the realm to the `realmlist` table and an account, then start `realmd` and `mangosd`.
-
-`tools/testlab_pipeline/` automates these steps for a throw-away test world (`Install-Testlab.ps1` on Windows, `setup-testlab.sh` on Linux); see its README and `docs/INSTALLER-V2.md`.
 
 ## Modules
 
