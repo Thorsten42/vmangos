@@ -139,6 +139,25 @@ The plain vmangos world, the v1 behaviour. With `mod-tortoise-db-scripts` select
 package is imported (`apply.py --package-dir <db_repo.dir>/sql/rows_package`) and checked against the counts in the package's own `EXPECTED.txt` (v1 hard-coded
 6704; the package says 6705).
 
+**What a stock boot reports, and why.** The rows package was cut from a Tortoise world; on a plain vmangos base it
+refers to content the base does not have (items, quests, creatures, loot of Tortoise-only content, maps 35/45/532/800-822
+that stock `Map.dbc` lacks). The server still boots; the boot gate (`--stock`, set by the installer on this route
+only) sorts every ERROR/warning line into a named class and fails on any line outside the classes:
+
+- *base floor* (`base_floor_*`): lines a pristine vmangos base with no module and no package produces already
+  (taxi/transport/gameobject/game_event/dbc/loot/eventai/spell/display/empty).
+- *`tortoise_map_absent`*: rows keyed to a Tortoise map id that stock `Map.dbc` lacks (instance slots, map and
+  instance hooks, aura events, type-33 conditions, creatures and EventAI rows on those maps).
+- Warnings expected from the package itself, not allow-listed away: generic_scripts without a caller, creature_ai_scripts
+  without a creature, and references to quests/items/creatures/loot the base lacks. Their number is the size of the
+  Tortoise content the base does not carry; it does not grow with a module selection.
+- Two script-name classes follow the module selection: `No script found for script_name X` (a carried creature, object
+  or spell row names a C++ script of a module that is not selected) and `Script registering but script_name X is not
+  assigned` (an upstream raid script whose rows replaced it; its `script_name` is cleared by design, see 53/54).
+  Neither changes behaviour: the script is simply not used.
+
+The counts and the classes are fixed by `boot_gate_stock_test.py`; a new unclassified line fails the gate.
+
 ### 2d. Module SQL (every route)
 
 The installer applies `modules/<m>/data/sql/<kind>/*.sql` of each selected module:
