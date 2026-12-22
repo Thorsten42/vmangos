@@ -115,6 +115,13 @@ class InstallerLook(unittest.TestCase):
         self.assertNotIn('(Join-Path $Context.SourceDir "modules") | Where-Object', read("Install-Testlab.ps1"))
         self.assertNotIn('at_roots+=("$CFG_SOURCE_DIR/modules")', read("setup-testlab.sh"))
 
+    def test_rows_selection_builds_the_worldsafelocs_adapter_in_both_installers(self):
+        # the Tortoise dbc numbers WorldSafeLocs differently: without the adapter the core battlegrounds are not created
+        self.assertIn('"rows" { [void]$selected.Add("mod-tortoise-db-scripts"); [void]$selected.Add("mod-world-safe-locs") }', read("Install-Testlab.ps1"))
+        self.assertIn('SELECTED_MODULES+=("mod-tortoise-db-scripts" "mod-world-safe-locs")', read("setup-testlab.sh"))
+        self.assertIn("-DMODULE_MOD_WORLD_SAFE_LOCS=dynamic", read("Install-Testlab.ps1"))
+        self.assertIn("-DMODULE_MOD_WORLD_SAFE_LOCS=dynamic", read("setup-testlab.sh"))
+
     def test_banner_rule_is_80_equals(self):
         ps1 = read("Install-Testlab.ps1")
         self.assertRegex(ps1, r"'=' \* 80|\"=\" \* 80")

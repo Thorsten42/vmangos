@@ -18,7 +18,7 @@ lab worlds, ports, or databases.
 |---|---|---|
 | `all` (default) | `-DMODULES=dynamic -DMCM_CPP_COMPILES=OFF` plus `-DMODULE_<NAME>=dynamic` for every module and `=disabled` for each `modules.off` entry | core + every module under `modules/` (a folder with `src/`, `TortoiseBots` excluded) except `modules.off` |
 | `mcm` | `-DMODULES=disabled` | core only (`mangosd`, `realmd`), no content module |
-| `rows` | `-DMODULES=disabled -DMODULE_MOD_TORTOISE_DB_SCRIPTS=dynamic` | core + rows DLL (`mod-tortoise-db-scripts`) |
+| `rows` | `-DMODULES=disabled -DMODULE_MOD_TORTOISE_DB_SCRIPTS=dynamic -DMODULE_MOD_WORLD_SAFE_LOCS=dynamic` | core + rows DLL (`mod-tortoise-db-scripts`) + the WorldSafeLocs adapter (`mod-world-safe-locs`: no script names, no content; the Tortoise dbc numbers differ from 1.12) |
 | `cpp` | `-DMODULES=disabled -DMCM_CPP_COMPILES=ON` | core + only the modules listed in `<source>/modules/COMPILES.txt` |
 | `both` | `-DMODULES=disabled -DMCM_CPP_COMPILES=ON -DMODULE_MOD_TORTOISE_DB_SCRIPTS=dynamic` | rows DLL + the `COMPILES.txt` list |
 

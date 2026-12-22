@@ -1210,7 +1210,7 @@ resolve_module_selection() {
             fi
             ;;
         rows)
-            SELECTED_MODULES+=("mod-tortoise-db-scripts")
+            SELECTED_MODULES+=("mod-tortoise-db-scripts" "mod-world-safe-locs")
             ;;
         cpp)
             if (( ${#CPP_MODULES[@]} > 0 )); then
@@ -1262,7 +1262,7 @@ derive_cmake_flags() {
             CMAKE_FLAGS+=("-DMODULES=disabled")
             ;;
         rows)
-            CMAKE_FLAGS+=("-DMODULES=disabled" "-DMODULE_MOD_TORTOISE_DB_SCRIPTS=dynamic")
+            CMAKE_FLAGS+=("-DMODULES=disabled" "-DMODULE_MOD_TORTOISE_DB_SCRIPTS=dynamic" "-DMODULE_MOD_WORLD_SAFE_LOCS=dynamic")
             ;;
         cpp)
             CMAKE_FLAGS+=("-DMODULES=disabled" "-DMCM_CPP_COMPILES=ON")

@@ -66,7 +66,7 @@ Selections:
 |---|---|---|
 | `all` (default) | `-DMODULES=dynamic -DMCM_CPP_COMPILES=OFF` + `-DMODULE_<NAME>=dynamic` per module (`disabled` for `modules.off`) | core + every module except `modules.off` |
 | `mcm` | `-DMODULES=disabled` | core only (`mangosd`, `realmd`) |
-| `rows` | `-DMODULES=disabled -DMODULE_MOD_TORTOISE_DB_SCRIPTS=dynamic` | core + `mod-tortoise-db-scripts.dll` |
+| `rows` | `-DMODULES=disabled -DMODULE_MOD_TORTOISE_DB_SCRIPTS=dynamic -DMODULE_MOD_WORLD_SAFE_LOCS=dynamic` | core + `mod-tortoise-db-scripts.dll` + the WorldSafeLocs adapter (`mod-world-safe-locs`, the Tortoise dbc numbers differ from 1.12) |
 | `cpp` | `-DMODULES=disabled -DMCM_CPP_COMPILES=ON` | core + only the modules listed in `modules/COMPILES.txt` (legacy allow-list; `all` ignores it) |
 | `both` | `-DMODULES=disabled -DMCM_CPP_COMPILES=ON -DMODULE_MOD_TORTOISE_DB_SCRIPTS=dynamic` | rows DLL + the C++ list |
 

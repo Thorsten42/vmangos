@@ -1629,7 +1629,7 @@ function Resolve-ModuleSelection {
                 if (-not (@($Context.OffModules) -ccontains $moduleName)) { [void]$selected.Add($moduleName) }
             }
         }
-        "rows" { [void]$selected.Add("mod-tortoise-db-scripts") }
+        "rows" { [void]$selected.Add("mod-tortoise-db-scripts"); [void]$selected.Add("mod-world-safe-locs") }
         "cpp" {
             foreach ($moduleName in @($Context.CppModules)) { [void]$selected.Add($moduleName) }
         }
@@ -1662,6 +1662,7 @@ function Resolve-ModuleSelection {
         "rows" {
             [void]$cmakeArgs.Add("-DMODULES=disabled")
             [void]$cmakeArgs.Add("-DMODULE_MOD_TORTOISE_DB_SCRIPTS=dynamic")
+            [void]$cmakeArgs.Add("-DMODULE_MOD_WORLD_SAFE_LOCS=dynamic")
         }
         "cpp" {
             [void]$cmakeArgs.Add("-DMODULES=disabled")
