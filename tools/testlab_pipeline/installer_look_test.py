@@ -431,6 +431,9 @@ class DeadRowsStage(unittest.TestCase):
         self.assertIn('integer(gates, "boot_max_errors", 0)', sh)
         self.assertIn("$gateBootMaxErrors = 0", ps1)
         self.assertIn('"boot_max_errors": 0', read("testlab.config.example.json"))
+        self.assertIn('integer(gates, "boot_max_warnings", 0)', sh)
+        self.assertIn("$gateBootMaxWarnings = 0", ps1)
+        self.assertIn('"boot_max_warnings": 0', read("testlab.config.example.json"))
 
     def test_safe_db_prefixes_are_configurable_in_both_installers(self):
         ps1, sh = read("Install-Testlab.ps1"), read("setup-testlab.sh")

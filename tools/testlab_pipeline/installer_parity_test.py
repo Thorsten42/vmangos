@@ -143,6 +143,10 @@ class BootGateAndRowsWorld(unittest.TestCase):
         self.assertRegex(read("Install-Testlab.ps1"), r'@\("pipeline", "dump"\) -ccontains \$Context\.WorldSource')
         self.assertRegex(read("setup-testlab.sh"), r'"\$CFG_WORLD_SOURCE" == "pipeline" \|\| "\$CFG_WORLD_SOURCE" == "dump"')
 
+    def test_negative_boot_max_warnings_refused_in_both(self):
+        for name in ("Install-Testlab.ps1", "setup-testlab.sh"):
+            self.assertIn("gates.boot_max_warnings must be 0 or more", read(name), name)
+
     def test_negative_boot_max_errors_refused_in_both(self):
         for name in ("Install-Testlab.ps1", "setup-testlab.sh"):
             self.assertIn("gates.boot_max_errors must be 0 or more", read(name), name)

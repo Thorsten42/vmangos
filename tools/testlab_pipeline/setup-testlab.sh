@@ -735,6 +735,7 @@ values = {
     "CFG_GATE_ANB": 1 if boolean(gates, "ai_name_blank", True) else 0,
     "CFG_GATE_LIVE": 1 if boolean(gates, "live_overlay", True) else 0,
     "CFG_GATE_BOOT_MAX_ERRORS": integer(gates, "boot_max_errors", 0),
+    "CFG_GATE_BOOT_MAX_WARNINGS": integer(gates, "boot_max_warnings", 0),
     "CFG_GATE_BOOT_WAIT": integer(gates, "boot_wait", 300),
     "CFG_GATE_CARRY_SOURCE_DB": text(gates, "carry_source_db", "").strip(),
     "CFG_GATE_FER_SOURCE_DB": (text(gates, "flags_extra_source_db", "").strip() or text(gates, "carry_source_db", "").strip()),
@@ -1099,6 +1100,12 @@ validate_config() {
     fi
     if [[ ! "$CFG_GATE_BOOT_MAX_ERRORS" =~ ^[0-9]+$ ]]; then
         die "gates.boot_max_errors must be an integer (got '$CFG_GATE_BOOT_MAX_ERRORS')"
+    fi
+    if [[ "$CFG_GATE_BOOT_MAX_WARNINGS" =~ ^-[0-9]+$ ]]; then
+        die "gates.boot_max_warnings must be 0 or more (got $CFG_GATE_BOOT_MAX_WARNINGS); report-only (-1) is for boot_gate.py run by hand, an install must not pass a boot with unexplained warnings."
+    fi
+    if [[ ! "$CFG_GATE_BOOT_MAX_WARNINGS" =~ ^[0-9]+$ ]]; then
+        die "gates.boot_max_warnings must be an integer (got '$CFG_GATE_BOOT_MAX_WARNINGS')"
     fi
     if [[ ! "$CFG_GATE_BOOT_WAIT" =~ ^[0-9]+$ ]]; then
         die "gates.boot_wait must be a non-negative integer (got '$CFG_GATE_BOOT_WAIT')"
@@ -3083,6 +3090,7 @@ invoke_server_gates() {
                 --data-dir "$CFG_DATA_DIR" \
                 --wait "$CFG_GATE_BOOT_WAIT" \
                 --max-errors "$CFG_GATE_BOOT_MAX_ERRORS" \
+                --max-warnings "$CFG_GATE_BOOT_MAX_WARNINGS" \
                 --out "$RUN_DIR/gate-boot.md" \
                 --json-out "$json_out"
             if [[ -f "$json_out" ]]; then
@@ -3090,7 +3098,7 @@ invoke_server_gates() {
                 if [[ "$CFG_BOTS" == "dynamic" ]]; then
                     expected=$((expected + 1))
                 fi
-                if ! report="$(BOOT_EXPECTED="$expected" BOOT_MAX="$CFG_GATE_BOOT_MAX_ERRORS" "$PYTHON_BIN" - "$json_out" <<'PYBOOT'
+                if ! report="$(BOOT_EXPECTED="$expected" BOOT_MAX="$CFG_GATE_BOOT_MAX_ERRORS" BOOT_MAX_WARN="$CFG_GATE_BOOT_MAX_WARNINGS" "$PYTHON_BIN" - "$json_out" <<'PYBOOT'
 import json
 import os
 import sys
@@ -3104,7 +3112,7 @@ unexplained = int(report.get("unexplained_error_count") or 0)
 detail = "booted=%s in %ss, %d/%d dynamic modules loaded, ERROR lines %s (unexplained %d, allow-listed %s), unexplained warnings %s" % (
     booted, report.get("elapsed_seconds"), loaded, expected, report.get("error_count"),
     unexplained, report.get("explained_error_count"), report.get("unexplained_warning_count"))
-good = booted and loaded >= expected and unexplained <= int(os.environ["BOOT_MAX"])
+good = booted and loaded >= expected and unexplained <= int(os.environ["BOOT_MAX"]) and int(report.get("unexplained_warning_count") or 0) <= int(os.environ["BOOT_MAX_WARN"])
 sys.stdout.write(("OK|" if good else "BAD|") + detail)
 PYBOOT
 )"; then

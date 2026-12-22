@@ -81,8 +81,8 @@ supported worlds are selection `all` and `rows`. A world on stock data with C++ 
 source stock) is unsupported: the raid modules depend on the Tortoise data. No C++ module needs
 the rows module to build; `mod-blackwing-lair`, `mod-ruins-of-ahnqiraj` and `mod-zone-ironforge`
 read some rows at runtime. The boot gate FAILs when the unexplained ERROR count is above
-`gates.boot_max_errors` (default 0, negative refused); its detail also prints `unexplained warnings N`
-(not enforced). See `selection.contract.md`.
+`gates.boot_max_errors` (default 0, negative refused) or the unexplained WARNING count is above
+`gates.boot_max_warnings` (default 0, negative refused); its detail prints `unexplained warnings N`. See `selection.contract.md`.
 
 ## Run on Windows
 

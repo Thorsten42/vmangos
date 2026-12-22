@@ -40,7 +40,7 @@
     "boot_gate": true, "carry_src": true, "bg_safe_locs": true,
     "areatrigger_scripts_bound": true, "conf_lab_keys": true, "health_exact": true,
     "generic_spell_ai": true, "live_overlay": true, "flags_extra_remap": true, "ai_name_blank": true,
-    "boot_max_errors": 0, "boot_wait": 300,
+    "boot_max_errors": 0, "boot_max_warnings": 0, "boot_wait": 300,
     "carry_source_db": ""
   },
   "backup": { "enabled": true, "dir": "C:/testlab/backups" },

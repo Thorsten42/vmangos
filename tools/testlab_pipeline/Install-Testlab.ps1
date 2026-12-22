@@ -2087,6 +2087,12 @@ function Invoke-Preflight {
     if ($gateBootMaxErrors -lt 0) {
         throw ("gates.boot_max_errors must be 0 or more (got {0}); report-only (-1) is for boot_gate.py run by hand, an install must not pass a boot with unexplained errors." -f $gateBootMaxErrors)
     }
+    $gateBootMaxWarnings = 0
+    $gateBootMaxWarnRaw = Get-JsonValue $gatesCfg "boot_max_warnings" $null
+    if ($null -ne $gateBootMaxWarnRaw) { $gateBootMaxWarnings = [int]$gateBootMaxWarnRaw }
+    if ($gateBootMaxWarnings -lt 0) {
+        throw ("gates.boot_max_warnings must be 0 or more (got {0}); report-only (-1) is for boot_gate.py run by hand, an install must not pass a boot with unexplained warnings." -f $gateBootMaxWarnings)
+    }
     $gateBootWait = 300
     $gateBootWaitRaw = Get-JsonValue $gatesCfg "boot_wait" $null
     if ($null -ne $gateBootWaitRaw) { $gateBootWait = [int]$gateBootWaitRaw }
@@ -2236,6 +2242,7 @@ function Invoke-Preflight {
         GateGsai              = $gateGsai
         GateLive              = $gateLive
         GateBootMaxErrors     = $gateBootMaxErrors
+        GateBootMaxWarnings   = $gateBootMaxWarnings
         GateBootWait          = $gateBootWait
         GateCarrySourceDb     = $gateCarrySourceDb
         GateFer               = $gateFer
@@ -3633,6 +3640,7 @@ function Invoke-ServerGates {
                 "--data-dir", $Context.DataDir,
                 "--wait", [string]$Context.GateBootWait,
                 "--max-errors", [string]$Context.GateBootMaxErrors,
+                "--max-warnings", [string]$Context.GateBootMaxWarnings,
                 "--out", (Join-Path $runDir "gate-boot.md"),
                 "--json-out", $jsonOut
             )
@@ -3647,6 +3655,7 @@ function Invoke-ServerGates {
                 $detail = ("booted={0} in {1}s, {2}/{3} dynamic modules loaded, ERROR lines {4} (unexplained {5}, allow-listed {6}), unexplained warnings {7}" -f $report.booted, $report.elapsed_seconds, $loaded, $expected, $report.error_count, $report.unexplained_error_count, $report.explained_error_count, $report.unexplained_warning_count)
                 if ((-not $report.booted) -or ($loaded -lt $expected)) { $status = "FAIL" }
                 if ([int]$report.unexplained_error_count -gt [int]$Context.GateBootMaxErrors) { $status = "FAIL" }
+                if ([int]$report.unexplained_warning_count -gt [int]$Context.GateBootMaxWarnings) { $status = "FAIL" }
             } else {
                 $detail = "no boot report written"
                 $status = "FAIL"
