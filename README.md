@@ -99,10 +99,10 @@ On Linux use `--os linux` (no `--vcpkg-dir`) and `bash tools/testlab_pipeline/se
 
 Which world (`--selection`):
 - `all` (default): every module, the full Tortoise-style world. Pick this unless you have a reason not to.
-- `rows`: the core and the rows engine only; the smallest build that still runs the converted world.
+- `rows`: the core and the rows engine only; the smallest build that still runs the rows package.
 - `both`: the rows engine plus the C++ compatibility list of the scripts (Windows).
 
-Where the data comes from: the vmangos base database is downloaded by the database repository's `setup_databases` script as a checksummed archive (sha256 pinned in `sql/base.source`; set `MCM_BASE_ARCHIVE=<file>` for an offline machine). The default world content is the converted world dump, a release asset of the database repository named in its `sql/world-converted.source`; the installer downloads it and verifies its SHA-256, or you give a local file with `--world-dump`. The installer never creates the database server and asks before touching a database that already holds tables.
+Where the data comes from: the vmangos base database is downloaded by the database repository's `setup_databases` script as a checksummed archive (sha256 pinned in `sql/base.source`; set `MCM_BASE_ARCHIVE=<file>` for an offline machine). The default world content (`--world-source stock`) is the vmangos base plus the rows package of the database repository; nothing built is downloaded. `--world-source dump --world-dump <file>` loads a converted world dump of your own. The installer never creates the database server and asks before touching a database that already holds tables.
 
 More: [AGENTS.md](AGENTS.md) (every question the installer needs answered, step by step, for people and for AI agents), [REVIEW.md](REVIEW.md) (what to look at), [docs/INSTALLER-V2.md](docs/INSTALLER-V2.md) (routes, gates, design).
 

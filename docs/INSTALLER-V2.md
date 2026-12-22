@@ -42,13 +42,11 @@ how the world gets its content.
 
 ### 2. Routes at a glance
 
-- `dump` (default, the public route): `database.world.dump.url` + `sha256`, or the database repository's `sql/world-converted.source`
-  (`asset_url`, `asset_sha256`), name the converted world dump, a release asset. The installer downloads it into `<root>/downloads`,
-  verifies the SHA-256 (a download without a SHA-256 is refused) and imports it. `dump.file` replaces the download with a local file
-  (offline machines, tests). A `<asset>.manifest.json` next to it is printed. Gates whose tool the database repository does not carry
-  (the private conversion and audit tools: `carry_src`, `generic_spell_ai`, `flags_extra_remap`, `live_overlay`) report SKIP with the
-  reason; they ran at the producer of the dump.
-- `stock`: the vmangos base (downloaded and verified by the database repository's `setup_databases`) plus the rows package.
+- `stock` (default, the public route): the vmangos base (downloaded and verified by the database repository's `setup_databases`)
+  plus the rows package. Nothing built is downloaded. Gates whose tool the database repository does not carry (the private conversion
+  and audit tools: `carry_src`, `generic_spell_ai`, `flags_extra_remap`, `live_overlay`) report SKIP with the reason.
+- `dump` (option, your own file): `database.world.dump.file` names a `.sql` or `.sql.gz` converted world dump you made yourself
+  (`dump.sha256` is checked when set); no dump is published and there is no download route. The same SKIP rule applies.
 - `pipeline`: the own-source mode, below. It needs your own Tortoise source (`source_db`, `source_dump` or `tortoise_sql_dir`) and the
   private conversion tools in the database repository; the public database repository carries neither.
 
@@ -97,7 +95,7 @@ Setting both `tortoise_sql_dir` and `source_dump` is an error. A built or import
 (dropped at the end unless `keep_work_dbs`).
 
 A fresh machine on the default route needs the core checkout, the db repository and a MySQL/MariaDB server: the stock base comes
-from the db repository's `setup_databases.ps1` (downloaded and verified), the world from the dump asset.
+from the db repository's `setup_databases.ps1` (downloaded and verified), the world from the rows package.
 
 **Built vs dumped source.** At Tortoise development line commit `4a5eafd08`, `build_repo_world.py` gives the same 300 tables
 and 1,416,955 rows as the lab's `tw_world_src`. 282 tables are byte-equal (`CHECKSUM TABLE`). 18 tables differ only
@@ -122,7 +120,7 @@ install step.
 database (an existing one only with `--drop-existing`). C0's `creature_template` override reads the vmangos
 class-level stats from `--base` (the stock world), not from a fixed `mcmwork_vmbase`.
 
-### 2b. `dump` (option): load a published converted world
+### 2b. `dump` (option): load a converted world dump of your own
 
 - `dump.file` is a `.sql` or `.sql.gz` mysqldump of a pipeline result, for example the
   reference world.
@@ -154,21 +152,20 @@ that is 37 files in 32 modules, about 305 KB. Then the bots SQL, when bots is on
 
 ### Recommendation
 
-**The default is `dump`; `pipeline` is the own-source mode.**
+**The default is `stock`; `pipeline` is the own-source mode, `dump` loads your own dump.**
 
 - The pipeline traces every row to a Tortoise repo SHA (the source dump's README names it),
   a db repo SHA and a core SHA, and it is the only route that shows the conversion still
   works. Its source comes from your own Tortoise database, dump or repo checkout; it takes tens
   of minutes.
 - The dump takes minutes and gives exactly the world that passed the checks. Use it for a
-  fresh machine or a CI box, from a dump produced by the pipeline.
+  fresh machine or a CI box, from a dump you produced with the pipeline.
 
 **Legal and size.** Both routes put Tortoise world content on the machine; this repository does not contain it.
 
 - The Tortoise source world is not part of this repository or of the public database repository. The pipeline route
   reads your own copy (`source_db`, `source_dump` or `tortoise_sql_dir`).
-- The converted world dump (`dump` route, about 36 MB gz / 166 MB plain) is a build product of the pipeline: a release
-  asset of the database repository, not committed.
+- A converted world dump (`dump` route) is a build product of the pipeline; none is published and none is committed.
 
 ## 3. Self-check gates
 

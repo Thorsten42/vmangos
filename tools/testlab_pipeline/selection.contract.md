@@ -180,7 +180,7 @@ module DLLs under `<source>/bin/modules/Release/`.
 
 | key | default | meaning |
 |---|---|---|
-| `source` | `dump` | `dump` (the converted world dump, downloaded unless `dump.file` is set), `stock` (vmangos base + rows package) or `pipeline` (own-source mode) |
+| `source` | `stock` | `stock` (vmangos base + rows package), `dump` (a converted world dump of your own, needs `dump.file`) or `pipeline` (own-source mode) |
 | `module_sql` | `true` | apply `modules/<m>/data/sql/{world,character,characters,auth}/*.sql` of every selected module |
 | `pipeline.source_db` | `tw_world_src` | database on the same server holding the Tortoise world to convert; used as is when it exists |
 | `pipeline.source_dump` | empty | used only when `source_db` does not exist: a `.sql`/`.sql.gz` mysqldump of `tw_world_src`, imported into `<work_prefix>_src`. Checked: SHA-256 (`source_dump_sha256`, else `<file>.sha256`) and, when `tw_world_src.counts.tsv` sits next to the file, every table's row count |
@@ -193,9 +193,8 @@ module DLLs under `<source>/bin/modules/Release/`.
 | `pipeline.run_dir` | `<server_dir>/logs/world-<source>-<stamp>` | logs of every step and gate |
 | `pipeline.keep_work_dbs` | `false` | keep `_src` / `_srclive` / `_vm` after the run |
 | `pipeline.apply_overlay_98` | `true` | apply the database repository's `sql/overlay/98_gnomeregan_upstream.sql` (the upstream Gnomeregan rework) after `97_dangling_conditions.sql`; set `false` only to isolate the CHECKSUM TABLE diff against an older pair. Skipped with `overlay 98 skipped by config (apply_overlay_98 = false)`; the state is `overlay_98_applied` in `testlab.resolved.json` |
-| `dump.file` | empty | `.sql` or `.sql.gz` converted world dump; empty = download (`dump.url`, else `asset_url` of the database repository's `sql/world-converted.source`) |
-| `dump.url` | empty | URL of the dump asset (needs `dump.sha256`, else `asset_sha256` of `sql/world-converted.source`) |
-| `dump.sha256` | empty | verified when set (required for a download); `<file>.manifest.json` is printed when present |
+| `dump.file` | empty | `.sql` or `.sql.gz` converted world dump of your own (required when `source` is `dump`; no dump is published) |
+| `dump.sha256` | empty | verified when set; `<file>.manifest.json` is printed when present |
 
 - `pipeline`: the regen chain of the database repository (`tools/db/regen_world_live.sh`)
   with the stock world as the base: `live_overlay stage` -> `convert_c0` -> clone of the
