@@ -144,6 +144,7 @@ the place in Tortoise.
 | Teleport: Alah'Thalas (52615) and Portal Effect: Alah'Thalas (52619) have no `spell_target_position` row | Teleport: Alah'Thalas and its portal arrive in Alah'Thalas | UpsetLobster |
 | Balor, Northwind, the Grim Reaches, Gilneas and Moonwhisper Coast have no fishing loot and no fishing skill level: every catch is empty (the fix uses vanilla zones of the same level as a stand-in) | Fishing in Balor, Northwind, the Grim Reaches, Gilneas and Moonwhisper Coast | UpsetLobster (Gilneas) |
 | Blackrock Mountain, Gillijim's Isle, Lapidis Isle, Tel'Abim, The Great Sea and North Sea have no fishing skill level: any skill catches something on every cast, and every cast logs that the area is not defined. The two seas have no fishing loot either. Moonwhisper Coast, a sea coast, has a lake's fish | Fishing levels for Tel'Abim and five more zones, sea fish on Moonwhisper Coast | UpsetLobster |
+| Eight permanent Flares of Justice (181987) stand on one spot outside Stormwind's gate (`20260821154713_world.sql`, among the survival trainers' camps), so the signal of the quest Stormwind Rendezvous goes off for everyone who comes near; the quest's script summons its own | Stormwind's gate: the quest's signal flare is not a permanent object | |
 
 ## Extractors and map data
 
