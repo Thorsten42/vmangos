@@ -1,7 +1,9 @@
 -- 00: schema. The clean tables are too narrow for this core's rows: conditions.type carries 1000+type of the module's own conditions
--- (tinyint cannot), generic_scripts.data_flags carries the flags 0x20..0x4000 (tinyint cannot). Both ALTERs are repeatable.
+-- (tinyint cannot), generic_scripts.data_flags carries the flags 0x20..0x4000 (tinyint cannot), gossip_menu.entry / gossip_menu_option.menu_id carry menu ids above 65535 (smallint cannot). The ALTERs are repeatable.
 ALTER TABLE `conditions` MODIFY `type` smallint(6) NOT NULL DEFAULT 0;
 ALTER TABLE `generic_scripts` MODIFY `data_flags` smallint(5) unsigned NOT NULL DEFAULT 0;
+ALTER TABLE `gossip_menu` MODIFY `entry` mediumint(8) unsigned NOT NULL DEFAULT 0;
+ALTER TABLE `gossip_menu_option` MODIFY `menu_id` mediumint(8) unsigned NOT NULL DEFAULT 0;
 CREATE TABLE IF NOT EXISTS `mcm_import_state` (
   `numbering_version` int(10) unsigned NOT NULL,
   `tool_version` int(10) unsigned NOT NULL,

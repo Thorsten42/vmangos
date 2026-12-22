@@ -1,4 +1,4 @@
-e25ae75e2d94b7251469299aa83dee1c *00_schema.sql
+ce5e727122f84a9022c7fdddf20718d5 *00_schema.sql
 db482c1c0d9a3237ed206a3fcc8fcf4e *47_drop_legacy_script_table.sql
 85142abe8b67adafcec9184d6c18aa8b *55_deal_damage_kill_datalong.sql
 7f69429448b60a30983534cfce6ef5fe *90_state.sql

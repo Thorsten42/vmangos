@@ -20,7 +20,9 @@ FILES = ['00_schema.sql', '10_conditions.sql', '20_generic_scripts.sql', '30_hoo
          '45_condition_content.sql', '46_script_tables.sql', '47_drop_legacy_script_table.sql', '47_legacy_shadow_rows.sql', '48_vmangos_parity_flags.sql', '49_naxx_creature_rows.sql', '50_mc_creature_rows.sql', '51_taq_creature_rows.sql', '52_raq_creature_rows.sql', '53_raid_script_name_shadow.sql', '54_raid_script_name_shadow_module_scripts.sql', '55_deal_damage_kill_datalong.sql', '56_creature_ai_missing_conditions.sql', '57_majordomo_add_counter_order.sql', '58_kt_pull_portal_z.sql', '59_kt_pull_guard_script_loaded.sql', '60_stock_conditions_repointed.sql', '61_script_callers.sql', '62_held_callers.sql', '90_state.sql', '91_content_version.sql']
 COUNTS = [('conditions', 'SELECT COUNT(*) FROM conditions'),
           ('generic_scripts', 'SELECT COUNT(*) FROM generic_scripts'),
-          ('mcm_condition_map', 'SELECT COUNT(*) FROM mcm_condition_map')]
+          ('mcm_condition_map', 'SELECT COUNT(*) FROM mcm_condition_map'),
+          ('gossip_menu', 'SELECT COUNT(*) FROM gossip_menu WHERE entry IN (202,30185,30187,30189,30191,30193,41285,60077,61001,62498,1201800,1201801,1201802,5502902)'),
+          ('gossip_menu_option', 'SELECT COUNT(*) FROM gossip_menu_option WHERE menu_id IN (202,30185,30187,30189,30191,30193,41285,60077,61001,62498,1201800,1201801,1201802,5502902)')]
 
 
 def main():
