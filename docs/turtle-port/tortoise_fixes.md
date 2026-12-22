@@ -159,6 +159,7 @@ data. They need a new extraction.
 | Liquid cells the client draws dry are extracted as water | Map extractor: liquid cells the client draws dry are dry | Serajnik `29aa60b` |
 | Models with the same file name in different folders share one file (the custom farm's walls on every stock farmhouse) | Vmap extractor: models that share a file name get a file each | PR #610 |
 | The edited WDT/ADT files (no MWMO, version 19, MCLQ offsets out of the chunk, garbage MH2O) are handled by dropping checks instead of reading them | Extractors: read TortoiseWoW's Noggit-edited map files | |
+| A map chunk with any dark water loses its whole navmesh, dry shore included: 619 spawns on the two continents (the furbolg camp at the lake in northern Felwood, Camp Mojache, the Plaguelands' coast) cannot path and stand still in a fight | MoveMapGen: the shore of deep water keeps its navmesh (ground down to 60 yards below the surface is kept) | Thaldran named the Felwood camp; VMaNGOS has the same code |
 | MPQ list files are read past their end; a failed extraction exits 0; files outside DBFilesClient count as DBCs; a navmesh that failed to initialize is used | Extractors: read MPQ list files without reading past their end; Map extractor: exit with an error when the extraction fails; Map extractor: only DBC files in DBFilesClient count as DBC files; MoveMapGen: a navmesh that failed to initialize is not used | Serajnik `43b9986`, `c4451bb`, `1f6b19b`, `9154235` |
 
 ## TortoiseWoW pull requests merged and tested here
