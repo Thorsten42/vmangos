@@ -26,8 +26,9 @@ database repository, which must be checked out too.
 4. Install root folder (everything is created below it); the core and database repo checkouts.
 5. Game client folder (contains `Data/`) OR an already extracted data set (`--data-source`,
    folders `dbc`, `maps`, `vmaps`, `mmaps`).
-6. World content: `pipeline` (default; needs the Tortoise source database or its dump), `dump`
-   (a converted world dump file), `stock` (plain VMaNGOS world).
+6. World content: `dump` (default; the converted world dump, downloaded from the database repository's release asset and
+   verified by SHA-256, or a local file with `--world-dump`), `stock` (VMaNGOS base + the rows package), `pipeline` (own-source
+   mode: needs your own Tortoise source database or dump; the public repositories do not carry it).
 7. Windows: the vcpkg folder (`--vcpkg-dir`; else the `VCPKG_ROOT` variable is used).
 8. Database: the full paths of `mysql` and `mysqldump` if they are not on PATH (`--mysql`, `--mysqldump`), host, port, user, database prefix. The password is not written to any file: the
    human exports it as `MCM_DB_PASSWORD` in the shell that runs the installer. Never ask for
@@ -56,7 +57,7 @@ database repository, which must be checked out too.
    `--data-source`, `--data-source-mode copy|link`, `--source-dir <core-checkout>` and `--db-repo-dir <db-checkout>` (required when a checkout is not
    at `<install-root>/core` / `<install-root>/db`; the preflight error is `source.dir does not exist
    and source.repo_url is empty`), `--db-host`, `--db-port`, `--mysql`, `--mysqldump`,
-   `--world-source pipeline|dump|stock`, `--world-dump`, `--db-prefix`, `--no-start`, `--force`.
+   `--world-source dump|stock|pipeline`, `--world-dump`, `--world-dump-url` (+ `--world-dump-sha256`), `--db-prefix`, `--no-start`, `--force`.
    It refuses to overwrite an existing file without `--force` and never writes a password.
    On Linux the same flags apply (`--os linux`, no `--vcpkg-dir`).
 3. Password: both installers use `database.password` from the file if it is non-empty, else the
@@ -119,7 +120,7 @@ database repository, which must be checked out too.
 | `vcpkg_dir has no installed packages for triplet 'x64-windows'` | `vcpkg_dir` must be the vcpkg root that contains `installed/x64-windows`. |
 | `Database connectivity check failed (SELECT 1)` | Server not running, wrong host/port/user, or the password is not set: export `MCM_DB_PASSWORD`. |
 | `Target database(s) already contain tables ... without -ForceDb` | Expected guard. Get the human's approval, then `-ForceDb`. |
-| `Pipeline world source: source database ... does not exist` | Set `database.world.pipeline.source_dump` (`--world-source-dump`) or use `--world-source dump` / `stock`. |
+| `Pipeline world source: source database ... does not exist` | Use the default `--world-source dump` (or `stock`); the pipeline route needs your own source (`--world-source-dump`). |
 | `The rows package needs mod-tortoise-db-scripts ...` | A `pipeline`/`dump` world was asked for with the rows module off (`modules.off`, or selection `cpp`/`mcm`). Use selection `all` or `rows` without turning the module off. |
 | `gates.boot_max_errors must be 0 or more` | A negative value (report only) is refused for an install; remove it (default 0). |
 | gate `boot_gate` FAIL with `(unexplained N, ...)`, N above 0 | The core logged ERROR lines the allow-list does not explain. Read `gate-boot.md` in the run folder and root-cause each class; never raise `boot_max_errors`. |
@@ -127,3 +128,12 @@ database repository, which must be checked out too.
 | `Invalid selection` / `Invalid bots value` / `bots_dir does not contain a src/ folder` | Use the listed values; give a bots checkout with `src/`. |
 | gate `boot_gate` FAIL `world port 8085 is in use` | Another server holds the port; change `ports` or let the human stop it. |
 | `No supported Visual Studio generator found` | Install the VS Build Tools C++ workload or set `cmake_generator` in the config. |
+
+## Maintainer checks (not part of an install)
+
+- Installer tests, no database or build needed: `python tools/testlab_pipeline/installer_parity_test.py` (the Windows and Linux
+  installers agree on config keys and steps), `installer_look_test.py` (look of the summary), `make_config_test.py`; run them
+  after changing either installer.
+- Interface acceptance (what the interface repository's `spec/G-stability.md` names): `tools/mcm/abi_diff.py`,
+  `abi_vtable_check.py`, `enum_compare.py` and `module_drift.py` with their `*_test.py`; see the docstring of each script. Run
+  them before changing the module API.

@@ -129,7 +129,7 @@ class MakeConfigTest(unittest.TestCase):
 
     def test_bad_input(self):
         for extra in (["--selection", "everything"], ["--bots", "maybe"], ["--selection", "rows", "--modules-off", "a"],
-                      ["--bots", "static"], ["--db-prefix", "bad prefix!"], ["--world-source", "dump"],
+                      ["--bots", "static"], ["--db-prefix", "bad prefix!"], ["--world-dump-url", "https://example.invalid/w.sql.gz"],
                       ["--db-password-env", "X"]):
             r = self.run_tool("--os", "linux", *BASE, *extra)
             self.assertEqual(2, r.returncode, extra)
@@ -143,7 +143,7 @@ class MakeConfigTest(unittest.TestCase):
         self.assertIsNotNone(m)
         self.assertEqual(sorted(re.findall(r'"([^"]+)"', m.group(1))), sorted(make_config.SELECTIONS))
         self.assertIn("Expected off, static, or dynamic", ps1)
-        self.assertIn("must be pipeline (default), dump or stock", ps1)
+        self.assertIn("must be dump (default), stock or pipeline", ps1)
         self.assertIn("must be 'copy' or 'link'", ps1)
         self.assertIn("database.prefix must match ^[A-Za-z0-9_]+$", ps1)
 

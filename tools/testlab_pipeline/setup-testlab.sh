@@ -708,7 +708,7 @@ values = {
     "CFG_SERVER_DIR": server_dir,
     "CFG_SELECTION": selection,
     "CFG_MODULES_OFF": "\n".join(off_list),
-    "CFG_WORLD_SOURCE": text(world, "source", "pipeline").strip(),
+    "CFG_WORLD_SOURCE": text(world, "source", "dump").strip(),
     "CFG_MODULE_SQL": 1 if boolean(world, "module_sql", True) else 0,
     "CFG_PIPE_SOURCE_DB": text(pipeline, "source_db", "tw_world_src").strip(),
     "CFG_PIPE_LIVE_DB": text(pipeline, "live_db", "").strip(),
@@ -723,6 +723,7 @@ values = {
     "CFG_PIPE_OVERLAY_98": 1 if boolean(pipeline, "apply_overlay_98", True) else 0,
     "CFG_DUMP_FILE": resolve(text(dump, "file", "")),
     "CFG_DUMP_SHA": text(dump, "sha256", "").strip().upper(),
+    "CFG_DUMP_URL": text(dump, "url", "").strip(),
     "CFG_GATES_ENABLED": 1 if boolean(gates, "enabled", True) else 0,
     "CFG_GATE_BOOT": 1 if boolean(gates, "boot_gate", True) else 0,
     "CFG_GATE_CARRY": 1 if boolean(gates, "carry_src", True) else 0,
@@ -943,6 +944,7 @@ GATE_STATUSES=()
 GATE_DETAILS=()
 GATE_LOGS=()
 DBTOOL_RC=0
+DBTOOL_SKIPPED=0
 DBTOOL_OUT=""
 NORMALIZED_USERNAME=""
 MYSQL_BIN=""
@@ -1070,7 +1072,7 @@ validate_config() {
         pipeline|dump|stock)
             ;;
         *)
-            die "database.world.source must be pipeline (default), dump or stock (got '$CFG_WORLD_SOURCE')."
+            die "database.world.source must be dump (default), stock or pipeline (got '$CFG_WORLD_SOURCE')."
             ;;
     esac
     local safe_ok=0 safe_p
@@ -1400,7 +1402,7 @@ print_install_plan() {
                 fi
                 ;;
             dump)
-                lines+=("world: import converted dump $CFG_DUMP_FILE")
+                if [[ -n "$CFG_DUMP_FILE" ]]; then lines+=("world: import converted dump $CFG_DUMP_FILE"); else lines+=("world: download the converted world dump (dump.url or sql/world-converted.source of the db repository), verify its SHA-256, import it"); fi
                 ;;
             stock)
                 lines+=("world: stock vmangos world (rows package if mod-tortoise-db-scripts is on)")
@@ -1665,18 +1667,6 @@ test_world_preflight() {
                 if (( has_sql_dir && has_dump )); then
                     die "database.world.pipeline: set tortoise_sql_dir or source_dump, not both (the source database does not exist, so one of them builds it)."
                 fi
-                if (( ! has_sql_dir && ! has_dump )); then
-                    local published="$CFG_DB_DIR/dumps/tw_world_src/tw_world_src.sql.gz"
-                    local not_cloned=0
-                    if [[ ! -d "$CFG_DB_DIR" && -n "$CFG_DB_URL" ]]; then
-                        not_cloned=1
-                    fi
-                    if [[ -f "$published" ]] || (( not_cloned )); then
-                        # a db repository cloned by this run is checked for the dump after the clone
-                        PIPE_SOURCE_DUMP="$published"
-                        has_dump=1
-                    fi
-                fi
                 if (( has_sql_dir )); then
                     local base_count
                     base_count="$(find "$CFG_PIPE_SQL_DIR/base" -maxdepth 1 -type f -name 'tw_world_*.sql' 2>/dev/null | wc -l | tr -d '[:space:]')"
@@ -1699,7 +1689,7 @@ test_world_preflight() {
                     fi
                     PIPE_SOURCE_MODE="dump"
                 else
-                    die "Pipeline world source: source database '$PIPE_SOURCE_DB' does not exist on $CFG_DB_HOST:$CFG_DB_PORT, and there is no source to make it: set database.world.pipeline.source_dump (the db repository's dumps/tw_world_src/tw_world_src.sql.gz, used by default when present), tortoise_sql_dir (the Tortoise repository's sql/ folder), or use database.world.source=dump."
+                    die "Pipeline world source: source database '$PIPE_SOURCE_DB' does not exist on $CFG_DB_HOST:$CFG_DB_PORT, and there is no source to make it: set database.world.pipeline.source_dump (a dump of your own Tortoise source database), tortoise_sql_dir (the Tortoise repository's sql/ folder) or an existing source_db. The pipeline route is the own-source mode; the public default is database.world.source=dump."
                 fi
                 PIPE_BUILD_SOURCE=1
                 PIPE_SOURCE_DB="${CFG_PIPE_WORK_PREFIX}_src"
@@ -1719,13 +1709,17 @@ test_world_preflight() {
             ;;
         dump)
             if [[ -z "$CFG_DUMP_FILE" ]]; then
-                die "database.world.source is dump but database.world.dump.file is empty."
-            fi
-            if [[ ! -f "$CFG_DUMP_FILE" ]]; then
-                die "World dump not found: $CFG_DUMP_FILE"
-            fi
-            if [[ ! "$CFG_DUMP_FILE" =~ \.sql(\.gz)?$ ]]; then
-                die "World dump must be a .sql or .sql.gz file: $CFG_DUMP_FILE"
+                # No file: the asset is downloaded (dump.url + dump.sha256, else the db repository's sql/world-converted.source).
+                if [[ -z "$CFG_DUMP_URL" && ! -f "$CFG_DB_DIR/sql/world-converted.source" ]] && ! [[ ! -d "$CFG_DB_DIR" && -n "$CFG_DB_URL" ]]; then
+                    die "database.world.source is dump: set database.world.dump.file (a local converted world dump) or dump.url + dump.sha256, or provide $CFG_DB_DIR/sql/world-converted.source."
+                fi
+            else
+                if [[ ! -f "$CFG_DUMP_FILE" ]]; then
+                    die "World dump not found: $CFG_DUMP_FILE"
+                fi
+                if [[ ! "$CFG_DUMP_FILE" =~ \.sql(\.gz)?$ ]]; then
+                    die "World dump must be a .sql or .sql.gz file: $CFG_DUMP_FILE"
+                fi
             fi
             if [[ -n "$CFG_DUMP_SHA" && ! "$CFG_DUMP_SHA" =~ ^[0-9A-F]{64}$ ]]; then
                 die "database.world.dump.sha256 must be 64 hex characters (or empty)."
@@ -1753,7 +1747,9 @@ test_db_tools_present() {
         needed+=(live_overlay.py convert_c0.py widen_to_source.py convert_run.py carry_src.py generic_spell_ai.py flags_extra_remap.py ai_name_blank.py health_multiplier.py dead_rows.py)
     fi
     if [[ "$GATES_ON" == "1" ]]; then
-        for name in bg_safe_locs.py areatrigger_scripts_bound.py boot_gate.py carry_src.py generic_spell_ai.py flags_extra_remap.py ai_name_blank.py dead_rows.py; do
+        local gate_tools=(bg_safe_locs.py areatrigger_scripts_bound.py boot_gate.py ai_name_blank.py dead_rows.py)
+        if [[ "$CFG_WORLD_SOURCE" == "pipeline" ]]; then gate_tools+=(carry_src.py generic_spell_ai.py flags_extra_remap.py); fi
+        for name in "${gate_tools[@]}"; do
             if (( ${#needed[@]} == 0 )) || ! in_list "$name" "${needed[@]}"; then
                 needed+=("$name")
             fi
@@ -2320,6 +2316,15 @@ invoke_db_tool() {
     local tool="$1" logname="$2" allow="$3"
     shift 3
     ensure_run_dir
+    if [[ ! -f "$CFG_DB_DIR/tools/db/$tool" && "$CFG_WORLD_SOURCE" != "pipeline" ]]; then
+        # a tool the public database repository does not carry (private conversion/audit tool): its check belongs to the dump producer
+        note "  $tool is not in the database repository (private tool); skipped."
+        DBTOOL_RC=0
+        DBTOOL_OUT="SKIPPED: $tool is not in the database repository"
+        DBTOOL_SKIPPED=1
+        return 0
+    fi
+    DBTOOL_SKIPPED=0
     local log="$RUN_DIR/$logname" rc=0 raw
     note "  $tool $* (log $log)"
     cmd_begin python3
@@ -2418,6 +2423,10 @@ invoke_gate_tool() {
     local name="$1" tool="$2" logname="$3" status="PASS"
     shift 3
     invoke_db_tool "$tool" "$logname" 1 "$@"
+    if (( DBTOOL_SKIPPED )); then
+        add_gate_result "$name" "SKIP" "tool not in the database repository (checked by the dump producer)"
+        return 0
+    fi
     if (( DBTOOL_RC != 0 )); then
         status="FAIL"
     fi
@@ -2729,11 +2738,35 @@ invoke_world_pipeline() {
     fi
 }
 
+resolve_world_dump_asset() {
+    # The converted world dump is a release asset: URL and SHA-256 from database.world.dump (url, sha256) or from the db
+    # repository's sql/world-converted.source (asset_url, asset_sha256); downloaded into <root>/downloads and verified.
+    local url="$CFG_DUMP_URL" sha="$CFG_DUMP_SHA" src="$CFG_DB_DIR/sql/world-converted.source" line
+    if [[ -f "$src" ]]; then
+        while IFS= read -r line; do
+            [[ -z "$url" && "$line" == asset_url=* ]] && url="${line#asset_url=}"
+            [[ -z "$sha" && "$line" =~ ^asset_sha256=([0-9A-Fa-f]{64})[[:space:]]*$ ]] && sha="${BASH_REMATCH[1]^^}"
+        done < "$src"
+    fi
+    [[ -n "$url" && -n "$sha" ]] || die "The converted world dump needs a URL and a SHA-256 (database.world.dump.url + sha256, or $src)."
+    local dir="$CFG_TESTLAB_ROOT/downloads" file
+    mkdir -p "$dir"
+    file="$dir/$(basename "${url%%\?*}")"
+    note "Downloading the converted world dump: $url"
+    curl -fL --retry 3 -o "$file" "$url" || die "Download failed: $url. Download it yourself and set database.world.dump.file."
+    CFG_DUMP_FILE="$file"
+    CFG_DUMP_SHA="$sha"
+    if [[ "$url" == *.sql.gz ]]; then
+        curl -fsL -o "$file.manifest.json" "${url%.sql.gz}.manifest.json" 2>/dev/null || rm -f "$file.manifest.json"
+    fi
+}
+
 invoke_world_dump() {
     # Stock world -> replaced by a published converted world dump (a mysqldump of the pipeline result).
     step_header "05a: World Content - converted world dump"
     local world="$DB_WORLD"
     ensure_run_dir
+    [[ -z "$CFG_DUMP_FILE" ]] && resolve_world_dump_asset
     if [[ -n "$CFG_DUMP_SHA" ]]; then
         local hash
         hash="$(file_sha256 "$CFG_DUMP_FILE")"

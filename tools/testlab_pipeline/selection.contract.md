@@ -180,10 +180,10 @@ module DLLs under `<source>/bin/modules/Release/`.
 
 | key | default | meaning |
 |---|---|---|
-| `source` | `pipeline` | `pipeline`, `dump` or `stock` |
+| `source` | `dump` | `dump` (the converted world dump, downloaded unless `dump.file` is set), `stock` (vmangos base + rows package) or `pipeline` (own-source mode) |
 | `module_sql` | `true` | apply `modules/<m>/data/sql/{world,character,characters,auth}/*.sql` of every selected module |
 | `pipeline.source_db` | `tw_world_src` | database on the same server holding the Tortoise world to convert; used as is when it exists |
-| `pipeline.source_dump` | empty | used only when `source_db` does not exist: a `.sql`/`.sql.gz` mysqldump of `tw_world_src`, imported into `<work_prefix>_src`. When this and `tortoise_sql_dir` are both empty, the db repository's published `dumps/tw_world_src/tw_world_src.sql.gz` is used if present. Checked: SHA-256 (`source_dump_sha256`, else `<file>.sha256`) and, when `tw_world_src.counts.tsv` sits next to the file, every table's row count |
+| `pipeline.source_dump` | empty | used only when `source_db` does not exist: a `.sql`/`.sql.gz` mysqldump of `tw_world_src`, imported into `<work_prefix>_src`. Checked: SHA-256 (`source_dump_sha256`, else `<file>.sha256`) and, when `tw_world_src.counts.tsv` sits next to the file, every table's row count |
 | `pipeline.source_dump_sha256` | empty | expected SHA-256 of `source_dump` (64 hex) |
 | `pipeline.tortoise_sql_dir` | empty | used only when `source_db` does not exist: an optional path to a local checkout of the Tortoise `sql/` files (the Tortoise development line); the installer builds `<work_prefix>_src` with the db repository's `tools/db/build_repo_world.py` (`base/tw_world_*.sql`, the client-DBC tables of `sql/tortoise_source/client_dbc_tables.sql`, `database_updates/world/*.sql`, `wip_updates/*.sql`); any file with an error stops the install. Setting both `tortoise_sql_dir` and `source_dump` is an error |
 | `pipeline.live_db` | empty | the private live world dump database (`tw_world_cur` in the lab). Empty: the `live_overlay` check runs against the staged copy `<work_prefix>_srclive` instead (proves every staged live-only row reached the result), and `generic_spell_ai` compares with the source |
@@ -193,8 +193,9 @@ module DLLs under `<source>/bin/modules/Release/`.
 | `pipeline.run_dir` | `<server_dir>/logs/world-<source>-<stamp>` | logs of every step and gate |
 | `pipeline.keep_work_dbs` | `false` | keep `_src` / `_srclive` / `_vm` after the run |
 | `pipeline.apply_overlay_98` | `true` | apply the database repository's `sql/overlay/98_gnomeregan_upstream.sql` (the upstream Gnomeregan rework) after `97_dangling_conditions.sql`; set `false` only to isolate the CHECKSUM TABLE diff against an older pair. Skipped with `overlay 98 skipped by config (apply_overlay_98 = false)`; the state is `overlay_98_applied` in `testlab.resolved.json` |
-| `dump.file` | empty | `.sql` or `.sql.gz` converted world dump (required for `dump`) |
-| `dump.sha256` | empty | verified when set; `<file>.manifest.json` is printed when present |
+| `dump.file` | empty | `.sql` or `.sql.gz` converted world dump; empty = download (`dump.url`, else `asset_url` of the database repository's `sql/world-converted.source`) |
+| `dump.url` | empty | URL of the dump asset (needs `dump.sha256`, else `asset_sha256` of `sql/world-converted.source`) |
+| `dump.sha256` | empty | verified when set (required for a download); `<file>.manifest.json` is printed when present |
 
 - `pipeline`: the regen chain of the database repository (`tools/db/regen_world_live.sh`)
   with the stock world as the base: `live_overlay stage` -> `convert_c0` -> clone of the

@@ -40,7 +40,19 @@ Every route starts from the stock vmangos base: the db repo's `setup_databases.p
 the four databases, then the core migrations are synced. `database.world.source` then picks
 how the world gets its content.
 
-### 2a. `pipeline` (default): convert a Tortoise source
+### 2. Routes at a glance
+
+- `dump` (default, the public route): `database.world.dump.url` + `sha256`, or the database repository's `sql/world-converted.source`
+  (`asset_url`, `asset_sha256`), name the converted world dump, a release asset. The installer downloads it into `<root>/downloads`,
+  verifies the SHA-256 (a download without a SHA-256 is refused) and imports it. `dump.file` replaces the download with a local file
+  (offline machines, tests). A `<asset>.manifest.json` next to it is printed. Gates whose tool the database repository does not carry
+  (the private conversion and audit tools: `carry_src`, `generic_spell_ai`, `flags_extra_remap`, `live_overlay`) report SKIP with the
+  reason; they ran at the producer of the dump.
+- `stock`: the vmangos base (downloaded and verified by the database repository's `setup_databases`) plus the rows package.
+- `pipeline`: the own-source mode, below. It needs your own Tortoise source (`source_db`, `source_dump` or `tortoise_sql_dir`) and the
+  private conversion tools in the database repository; the public database repository carries neither.
+
+### 2a. `pipeline` (own-source mode): convert a Tortoise source
 
 This is the db repo's `tools/db/regen_world_live.sh` chain. The stock world created above is
 the base, so no separate `mcmwork_vmbase` is needed.
@@ -78,15 +90,14 @@ password only in `MYSQL_PWD`. The db repo is not changed.
    `base/tw_world_*.sql`, then the 93 client-DBC tables the Tortoise repo has no base file for
    (`sql/tortoise_source/client_dbc_tables.sql`, schema only), then `database_updates/world/*.sql` and
    `wip_updates/*.sql`, in name order. Any file with an error stops the install (log `source-build.log`).
-3. `pipeline.source_dump`, or when both keys are empty the db repository's published
-   `dumps/tw_world_src/tw_world_src.sql.gz`: imported into `<w>_src`, then checked against the SHA-256
-   (`source_dump_sha256`, else `<file>.sha256`) and every table's row count (`tw_world_src.counts.tsv`).
+3. `pipeline.source_dump`: a dump of your own source database, imported into `<w>_src`, then checked against the SHA-256
+   (`source_dump_sha256`, else `<file>.sha256`) and, when `tw_world_src.counts.tsv` sits next to it, every table's row count.
 
 Setting both `tortoise_sql_dir` and `source_dump` is an error. A built or imported `<w>_src` is a work database
 (dropped at the end unless `keep_work_dbs`).
 
-So a fresh machine needs only the core checkout, the db repository and a MySQL/MariaDB server: the stock base
-comes from the db repository's `setup_databases.ps1`, the source from its `dumps/tw_world_src`.
+A fresh machine on the default route needs the core checkout, the db repository and a MySQL/MariaDB server: the stock base comes
+from the db repository's `setup_databases.ps1` (downloaded and verified), the world from the dump asset.
 
 **Built vs dumped source.** At Tortoise development line commit `4a5eafd08`, `build_repo_world.py` gives the same 300 tables
 and 1,416,955 rows as the lab's `tw_world_src`. 282 tables are byte-equal (`CHECKSUM TABLE`). 18 tables differ only
@@ -143,22 +154,21 @@ that is 37 files in 32 modules, about 305 KB. Then the bots SQL, when bots is on
 
 ### Recommendation
 
-**The default is `pipeline`; `dump` is the fast path.**
+**The default is `dump`; `pipeline` is the own-source mode.**
 
 - The pipeline traces every row to a Tortoise repo SHA (the source dump's README names it),
   a db repo SHA and a core SHA, and it is the only route that shows the conversion still
-  works. Its source comes from the db repo's dump or a Tortoise repo checkout; it takes tens
+  works. Its source comes from your own Tortoise database, dump or repo checkout; it takes tens
   of minutes.
 - The dump takes minutes and gives exactly the world that passed the checks. Use it for a
   fresh machine or a CI box, from a dump produced by the pipeline.
 
 **Legal and size.** Both routes put Tortoise world content on the machine; this repository does not contain it.
 
-- The source dump `tw_world_src.sql.gz` (about 36 MB gz / 146 MB plain) is not part of this repository. The
-  pipeline route reads it from a database repository you provide (`db_repo` in the config) or from a SQL folder
-  (`tortoise_sql_dir`).
-- A converted world dump (`dump` route, about 36 MB gz / 166 MB plain) is a build product of the pipeline and is
-  not committed either.
+- The Tortoise source world is not part of this repository or of the public database repository. The pipeline route
+  reads your own copy (`source_db`, `source_dump` or `tortoise_sql_dir`).
+- The converted world dump (`dump` route, about 36 MB gz / 166 MB plain) is a build product of the pipeline: a release
+  asset of the database repository, not committed.
 
 ## 3. Self-check gates
 

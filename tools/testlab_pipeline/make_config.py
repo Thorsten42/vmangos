@@ -75,8 +75,10 @@ def build(args):
         raise ConfigError("--root is required")
     if not args.client_dir and not args.data_source:
         raise ConfigError("give --client-dir (extraction) or --data-source (an extracted data set)")
-    if args.world_source == "dump" and not args.world_dump:
-        raise ConfigError("--world-source dump needs --world-dump FILE")
+    if args.world_dump and args.world_dump_url:
+        raise ConfigError("give --world-dump FILE or --world-dump-url, not both")
+    if args.world_dump_url and not args.world_dump_sha256:
+        raise ConfigError("--world-dump-url needs --world-dump-sha256")
     for flag, val in (("world", args.port_world), ("realm", args.port_realm), ("soap", args.port_soap)):
         if not 1 <= val <= 65535:
             raise ConfigError("port " + flag + " must be 1-65535")
@@ -111,6 +113,7 @@ def build(args):
     db["world"]["source"] = args.world_source
     if args.world_source == "dump":
         db["world"]["dump"]["file"] = norm(args.world_dump)
+        db["world"]["dump"]["url"] = args.world_dump_url or ""
         db["world"]["dump"]["sha256"] = args.world_dump_sha256 or ""
     elif args.world_source == "pipeline":
         if args.world_source_dump:
@@ -156,8 +159,9 @@ def parser():
     p.add_argument("--db-prefix", default="vmtest", help="prefix of the four databases the installer may drop")
     p.add_argument("--mysql", default="", help="mysql client path (default: PATH)")
     p.add_argument("--mysqldump", default="", help="mysqldump path (default: PATH)")
-    p.add_argument("--world-source", default="pipeline", help="pipeline|dump|stock")
-    p.add_argument("--world-dump", default="", help="converted world dump (.sql/.sql.gz) for --world-source dump")
+    p.add_argument("--world-source", default="dump", help="dump (default: the converted world dump, downloaded as a release asset unless --world-dump FILE is given)|stock (vmangos base + rows package)|pipeline (own-source mode)")
+    p.add_argument("--world-dump-url", default="", help="URL of the converted world dump (needs --world-dump-sha256); default: sql/world-converted.source of the database repository")
+    p.add_argument("--world-dump", default="", help="a local converted world dump (.sql/.sql.gz) instead of the download")
     p.add_argument("--world-dump-sha256", default="")
     p.add_argument("--world-source-dump", default="", help="source dump for the pipeline route when the source DB is absent")
     p.add_argument("--realm-name", default="vmtest")
