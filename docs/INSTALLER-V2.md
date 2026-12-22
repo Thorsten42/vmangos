@@ -29,7 +29,7 @@ self-check that decides PASS or FAIL before the server starts.
 - `mcm`, `rows`, `cpp` and `both` keep their v1 meaning; `modules.off` with them is an
   error.
 
-On today's tree (core main 3bceeea68) `all` discovers 150 modules, the same 150 DLLs as
+On today's tree (core main 0b30b445d) `all` discovers 150 modules, the same 150 DLLs as
 the reference build (`MODULES=dynamic`). Lab-only modules (`mod-lab`, `mod-probe`,
 `mod-trttemplate`) are modules like any other. Put them in `modules.off` for a
 player-facing install.
