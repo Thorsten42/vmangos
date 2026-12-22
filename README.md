@@ -5,9 +5,38 @@ This repository is a fork of [vmangos/core](https://github.com/vmangos/core) (Pr
 - **MCM**, a module system: optional C++ modules live under `modules/`, are built statically into `mangosd` or as dynamic libraries, and are checked against the core at load time (API version, ABI and toolchain fingerprint). The contract between core and modules is described in `MCM-ADAPTER.md`; how to write a module is in `modules/README.md`.
 - **Modules ported from Tortoise WoW**: dungeon, raid, zone and event scripts, spell scripts, battlegrounds and game rules. Every module can be switched off; with a module off the core keeps its vmangos behaviour or the database rows take over.
 - **A rows engine**, `modules/mod-tortoise-db-scripts`, which runs Tortoise-style script rows and conditions on the vmangos core.
-- Tools in `tools/`: client-data extraction orchestration, a test-world installer (`tools/testlab_pipeline`), and checks for module drift and script registration.
+- Tools in `tools/`: client-data extraction orchestration, a test-world installer (`tools/testlab_pipeline`), and checks for module drift.
 
 The core itself carries no Tortoise-specific content; that lives in the modules. Where the core was changed, the changes are hooks and registries that modules use, documented in `MCM-ADAPTER.md`.
+
+## Quick install (installer)
+
+The installer in `tools/testlab_pipeline/` builds the core and its modules, extracts the client data, creates the four databases from the database repository, loads the world content, applies the module SQL, boots the server and runs the self-check gates (boot gate: every dynamic module loaded, no unexplained error line). It ends with `RESULT: PASS` and a first account, or it stops and names the failing step.
+
+Prerequisites:
+- this repository and the [database repository](https://github.com/kalistoking/mcm-tortoise-vmangos-db) checked out as siblings (`<root>/core`, `<root>/db`), or give both paths to `make_config.py`;
+- the game client folder (the one that contains `Data/`) or an already extracted data set;
+- a running MariaDB/MySQL server and its `mysql` / `mysqldump` clients; the password goes in the environment variable `MCM_DB_PASSWORD`, never in a file;
+- Windows: Visual Studio 2022 or 2026 Build Tools (C++ workload), CMake, Python 3, PowerShell 5.1+, and [vcpkg](https://github.com/microsoft/vcpkg) (`vcpkg install ace boost openssl libmariadb zlib --triplet x64-windows`); Linux: GCC or Clang, CMake, Python 3, `pwsh`, and the development packages for ACE, Boost, OpenSSL, MariaDB client and zlib.
+
+Three commands (from the core root):
+
+```
+python tools/testlab_pipeline/make_config.py --os windows --root <install-root> --client-dir <client-dir> --vcpkg-dir <vcpkg-dir> --db-user <user> --out testlab.config.json
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/testlab_pipeline/Install-Testlab.ps1 -ConfigPath testlab.config.json -CheckOnly   # dry run, writes nothing
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/testlab_pipeline/Install-Testlab.ps1 -ConfigPath testlab.config.json            # the real run
+```
+
+On Linux use `--os linux` (no `--vcpkg-dir`) and `bash tools/testlab_pipeline/setup-testlab.sh --config testlab.config.json --check-only`, then without `--check-only`.
+
+Which world (`--selection`):
+- `all` (default): every module, the full Tortoise-style world. Pick this unless you have a reason not to.
+- `rows`: the core and the rows engine only; the smallest build that still runs the converted world.
+- `both`: the rows engine plus the C++ compatibility list of the scripts (Windows).
+
+Where the data comes from: the vmangos base database is downloaded by the database repository's `setup_databases` script as a checksummed archive (sha256 pinned in `sql/base.source`; set `MCM_BASE_ARCHIVE=<file>` for an offline machine). The default world content is the converted world dump, a release asset of the database repository named in its `sql/world-converted.source`; the installer downloads it and verifies its SHA-256, or you give a local file with `--world-dump`. The installer never creates the database server and asks before touching a database that already holds tables.
+
+More: [AGENTS.md](AGENTS.md) (every question the installer needs answered, step by step, for people and for AI agents), [REVIEW.md](REVIEW.md) (what to look at), [docs/INSTALLER-V2.md](docs/INSTALLER-V2.md) (routes, gates, design).
 
 ## Building
 
