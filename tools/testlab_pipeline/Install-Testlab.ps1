@@ -2566,7 +2566,9 @@ function Invoke-Build {
         [void]$buildArgs.Add($targetName)
     }
     $projectTotal = @(Get-ChildItem -LiteralPath $Context.BuildDir -Recurse -Filter "*.vcxproj" -File -ErrorAction SilentlyContinue).Count
-    $buildProbe = { param($hb) $hb.State["total"] = $projectTotal; Get-BuildProbeText -Hb $hb }.GetNewClosure()
+    # GetNewClosure() cuts the block off from the script functions: carry the function itself in (a name call failed: "not recognized")
+    $buildProbeFn = ${function:Get-BuildProbeText}
+    $buildProbe = { param($hb) $hb.State["total"] = $projectTotal; & $buildProbeFn -Hb $hb }.GetNewClosure()
     $buildOnLine = { param($line, $state) Update-BuildProgress -Line $line -State $state }
     Invoke-CommandChecked -FilePath $Context.CmakeExe -ArgumentItems $buildArgs.ToArray() -Label "CMake build" -SuppressOutput -Probe $buildProbe -OnLine $buildOnLine | Out-Null
     Write-Ok "CMake build completed."
@@ -2759,7 +2761,8 @@ function Invoke-Extraction {
             "-ExtractorDir", $effectiveExtractorDir
         )
         $dataDirForProbe = $Context.DataDir
-        $extractProbe = { param($hb) Get-ExtractProbeText -Hb $hb -DataDir $dataDirForProbe -Totals $expected }.GetNewClosure()
+        $extractProbeFn = ${function:Get-ExtractProbeText}
+        $extractProbe = { param($hb) & $extractProbeFn -Hb $hb -DataDir $dataDirForProbe -Totals $expected }.GetNewClosure()
         $extractResult = Invoke-CommandChecked -FilePath $Context.PowershellExe -ArgumentItems $extractArgs -Label "extract_all.ps1" -SuppressOutput -Probe $extractProbe
         if (-not [string]::IsNullOrWhiteSpace($extractResult.StdOut)) {
             Write-Host $extractResult.StdOut.TrimEnd()
