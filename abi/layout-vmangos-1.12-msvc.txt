@@ -1246,6 +1246,19 @@ ItemPrototype size 541 loose
   at 532 SourceQuestRaces
   at 536 SourceQuestClasses
   at 540 Discovered
+LootItem size 24 strict
+  at 0 itemid
+  at 4 randomPropertyId
+  at 8 conditionId
+  at 16 ObjectGuid lootOwner
+LootStoreItem size 20 strict
+  at 0 itemid
+  at 4 chance
+  at 8 mincountOrRef
+  at 16 conditionId
+LootTemplate size 48 strict
+  at 0 ?$vector@ULootStoreItem@@V?$allocator@ULootStoreItem@@@std@@ Entries
+  at 24 ?$vector@VLootGroup@LootTemplate@@V?$allocator@VLootGroup@LootTemplate@@@std@@ Groups
 Map size 171584 loose
   at 0 (base class GridRefManager<class NGrid<16,class Player,struct TypeList<class Player,struct TypeList<class Creature,struct TypeList<class Corpse,struct TypeList<class Camera,class TypeNull> > > >,struct TypeList<class GameObject,struct TypeList<class Creature,struct TypeList<class DynamicObject,struct TypeList<class Corpse,class TypeNull> > > > > >)
   at 0 (base class RefManager<class GridRefManager<class NGrid<16,class Player,struct TypeList<class Player,struct TypeList<class Creature,struct TypeList<class Corpse,struct TypeList<class Camera,class TypeNull> > > >,struct TypeList<class GameObject,struct TypeList<class Creature,struct TypeList<class DynamicObject,struct TypeList<class Corpse,class TypeNull> > > > > >,class NGrid<16,class Player,struct TypeList<class Player,struct TypeList<class Creature,struct TypeList<class Corpse,struct TypeList<class Camera,class TypeNull> > > >,struct TypeList<class GameObject,struct TypeList<class Creature,struct TypeList<class DynamicObject,struct TypeList<class Corpse,class TypeNull> > > > > >)

@@ -120,6 +120,8 @@ More: [AGENTS.md](AGENTS.md) (every question the installer needs answered, step 
 
 ## Modules
 
+Modules are built together with the core: since API 1.80 the loader refuses a module built against older headers (the ABI hash covers the loot structs), so after pulling a core change rebuild every module and the TortoiseBots module against the same headers.
+
 All module sources are under `modules/`; a directory with a `src/` folder is discovered by CMake. Each module has its own README (what it contains and what happens when it is switched off). Where each module comes from is listed in `modules/ORIGINS.md`. Most modules have a `modules/<name>/conf/<name>.conf.dist` with an `Enable` switch.
 
 ## License

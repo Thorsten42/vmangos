@@ -35,6 +35,7 @@
 #include "AI/AbilityTimer.h"
 #include "Utilities/EventMap.h"
 #include "ObjectMgr.h"
+#include "LootMgr.h"
 #include "CreatureGroups.h"
 #include "Threat/ThreatManager.h"
 #include "Server/WorldPacket.h"
@@ -104,7 +105,8 @@ namespace mcm_abi_detail
     X(CreatureAI) X(ScriptedAI) X(GameObjectAI) X(SpellScript) X(AuraScript) X(Script) X(ScriptInfo) \
     X(ChatHandler) X(SpellEntry) X(CreatureInfo) \
     X(AreaTriggerEntry) X(MapEntry) X(FactionEntry) X(CreatureEventAI) X(CreatureEventAI_Event) X(CreatureEventAIHolder) \
-    X(EventMap) X(WorldPacket) X(CreatureGroup) X(HostileReference) X(MovementInfo) X(AbilityTimer) X(ScriptedEvent) X(PlayerCacheData)
+    X(EventMap) X(WorldPacket) X(CreatureGroup) X(HostileReference) X(MovementInfo) X(AbilityTimer) X(ScriptedEvent) X(PlayerCacheData) \
+    X(LootStoreItem) X(LootItem) X(LootTemplate)
 #define MCM_ABI_LOOSE_LIST(X) \
     X(Map) X(Creature) X(Player) X(GameObject) X(Spell) X(Aura) X(SpellAuraHolder) X(ScriptMgr)
 
@@ -142,6 +144,17 @@ constexpr std::uint64_t McmAbiStrict()
     // the reserved blocks of the base classes: where the block starts is part of the layout of everything derived
     mcm_abi_detail::Mix(h, McmReservedAccess::ReservedOffset<WorldObject>());
     mcm_abi_detail::Mix(h, McmReservedAccess::ReservedOffset<Unit>());
+    // loot structs: modules (TortoiseBots) walk LootStoreItem vectors, read LootItem fields inline and mirror LootTemplate (its
+    // private Entries and Groups) by a reinterpret_cast, so its sizeof is pinned too (LootGroup lives in the .cpp, not reachable). The bit-fields cannot be
+    // offsetof-ed, so the width of the id that once was a 16-bit bit-field and the offsets of the plain members are pinned too
+    // (LootItem kept its sizeof when conditionId grew, only the sizeof of the member shows it).
+    mcm_abi_detail::Mix(h, sizeof(decltype(LootStoreItem::conditionId)));
+    mcm_abi_detail::Mix(h, offsetof(LootStoreItem, conditionId));
+    mcm_abi_detail::Mix(h, offsetof(LootStoreItem, mincountOrRef));
+    mcm_abi_detail::Mix(h, sizeof(decltype(LootItem::conditionId)));
+    mcm_abi_detail::Mix(h, offsetof(LootItem, conditionId));
+    mcm_abi_detail::Mix(h, offsetof(LootItem, randomPropertyId));
+    mcm_abi_detail::Mix(h, offsetof(LootItem, lootOwner));
     mcm_abi_detail::Mix(h, McmHookEnumHash());
 #define MCM_ABI_MIX(T) mcm_abi_detail::MixStr(h, #T); mcm_abi_detail::Mix(h, sizeof(T));
     MCM_SCRIPT_FAMILY_LIST(MCM_ABI_MIX)

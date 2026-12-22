@@ -13,6 +13,7 @@ Needs this repository, the database repository (sibling checkout), a game client
 - Module architecture: `modules/`, the loader and the interface (`docs/`, the interface repository).
 - Hooks: where the core calls into modules (search `sModuleMgr` / hook headers).
 - Rows layer: `modules/mod-tortoise-db-scripts` and the database repository's `sql/rows_package`.
+- ABI: `src/game/Mcm/abi_layout.h` (the hash a module is checked with; API 1.80 added the loot structs) and `abi/`. Modules and TortoiseBots must be rebuilt against 1.80.
 - Gates: `docs/INSTALLER-V2.md` section 3 lists every check the installer runs.
 
 ## Deliberately not included
