@@ -9,6 +9,8 @@ This repository is a fork of [vmangos/core](https://github.com/vmangos/core) (Pr
 
 The core itself carries no Tortoise-specific content; that lives in the modules. Where the core was changed, the changes are hooks and registries that modules use, documented in `MCM-ADAPTER.md`.
 
+> **Client data must be regenerated.** The extracted client data (`dbc`, `maps`, `vmaps`, `mmaps`) has to be made with the extractors of this core (data version 7.0, as vmangos now requires). Data from older extractors or other vmangos versions does not work. Details: [Installing](#installing), step 1.
+
 ## Quick install (installer)
 
 The fastest way to a running test server is the installer script: `tools/testlab_pipeline/Install-Testlab.ps1` (Windows) or `tools/testlab_pipeline/setup-testlab.sh` (Linux). It builds the core and its modules, prepares the databases from the database repository, boots the server and runs the self-check gates. Steps, prerequisites and the choice of world (`all`, `rows`, `both`) are in [Installing](#installing), variant A; see also [AGENTS.md](AGENTS.md), [REVIEW.md](REVIEW.md) and [docs/INSTALLER-V2.md](docs/INSTALLER-V2.md).
@@ -81,7 +83,7 @@ The installer in `tools/testlab_pipeline/` builds the core and its modules, extr
 
 Prerequisites:
 - this repository and the [database repository](https://github.com/kalistoking/mcm-tortoise-vmangos-db) checked out as siblings (`<root>/core`, `<root>/db`), or give both paths to `make_config.py`;
-- the game client folder (the one that contains `Data/`) or an already extracted data set;
+- the game client folder (the one that contains `Data/`) or an already extracted data set made with this core's extractors (data version 7.0; older data does not work, see Manual steps, step 1);
 - a running MariaDB/MySQL server and its `mysql` / `mysqldump` clients; the password goes in the environment variable `MCM_DB_PASSWORD`, never in a file;
 - Windows: Visual Studio 2022 or 2026 Build Tools (C++ workload), CMake, Python 3, PowerShell 5.1+, and [vcpkg](https://github.com/microsoft/vcpkg) (`vcpkg install ace boost openssl libmariadb zlib --triplet x64-windows`); Linux: GCC or Clang, CMake, Python 3, `pwsh`, and the development packages for ACE, Boost, OpenSSL, MariaDB client and zlib.
 
@@ -106,7 +108,7 @@ More: [AGENTS.md](AGENTS.md) (every question the installer needs answered, step 
 
 ### Variant B: manual steps
 
-1. **Client data.** The extractors are in `contrib/` (`-DBUILD_EXTRACTORS=ON`): `MapExtractor`, `VMapExtractor`, `VMapAssembler`, `MoveMapGenerator`. `tools/extract_all.ps1` runs all stages on Windows:
+1. **Client data.** Regenerate it with this core's extractors; do not reuse data from older extractors or other vmangos versions. This core reads map files with the version tag `z1.4`, vmap files with the magic `VMAP_7.0` (raw extraction `VMAP006`) and mmap tiles built by generator version 6. Files made by older extractors or by another vmangos version carry other tags and are refused: the log shows `Map file '...' is non-compatible version (outdated?)` for maps and `MMAP:loadMap: ... was built with generator v<N>, expected v6` for mmaps, vmap files with another magic are silently not loaded, and the affected maps are not loaded, so terrain height, line of sight or pathfinding is missing there. The extractors are in `contrib/` (`-DBUILD_EXTRACTORS=ON`): `MapExtractor`, `VMapExtractor`, `VMapAssembler`, `MoveMapGenerator`. `tools/extract_all.ps1` runs all stages on Windows:
    ```powershell
    powershell -NoProfile -ExecutionPolicy Bypass -File tools\extract_all.ps1 `
      -ClientDir <client dir> -OutputDir <output dir> -ExtractorDir <repo root>\bin\Release

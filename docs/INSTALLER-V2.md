@@ -221,3 +221,7 @@ preflight and plan text as the PowerShell `-CheckOnly` for the pipeline (source 
 import, SQL build), dump and stock routes and for `modules.off`. Not proven: any real install on
 Linux (build, DB steps, gates, boot gate). Differences on purpose: no `-A x64` generator
 platform, `runtime_dll_dir` is ignored with a note (`vcpkg_dir` and `vcpkg_triplet`, the Windows dependency prefix, are ignored too), libraries are `lib<name>.so`.
+
+## Client data version
+
+The client data (`dbc`, `maps`, `vmaps`, `mmaps`) must be extracted with this core's extractors (data version 7.0; map tag `z1.4`, vmap `VMAP_7.0`, mmap generator 6). When the installer extracts, it builds and uses them. With `data_source` it only checks the file counts (158/2805/6940/2029), not the version: data from older extractors or other vmangos versions passes that check and then fails in the server log (non-compatible map version, mmap generator mismatch) with missing terrain and pathfinding.

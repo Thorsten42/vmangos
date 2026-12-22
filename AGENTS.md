@@ -25,7 +25,7 @@ database repository, which must be checked out too.
    with `src/` (`--bots-dir`).
 4. Install root folder (everything is created below it); the core and database repo checkouts.
 5. Game client folder (contains `Data/`) OR an already extracted data set (`--data-source`,
-   folders `dbc`, `maps`, `vmaps`, `mmaps`).
+   folders `dbc`, `maps`, `vmaps`, `mmaps`). An extracted data set MUST come from this core's extractors (data version 7.0: map tag `z1.4`, vmap `VMAP_7.0`, mmap generator 6); data from older extractors or other vmangos versions does not work. The installer checks only the file counts (158/2805/6940/2029), not the version, so an old set with the same counts passes the check and fails later in the server log.
 6. World content: `dump` (default; the converted world dump, downloaded from the database repository's release asset and
    verified by SHA-256, or a local file with `--world-dump`), `stock` (VMaNGOS base + the rows package), `pipeline` (own-source
    mode: needs your own Tortoise source database or dump; the public repositories do not carry it).
