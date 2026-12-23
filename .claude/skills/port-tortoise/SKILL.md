@@ -207,6 +207,7 @@ VMaNGOS. Add to it when you find a new one.
 | Schools of procs | taken from the spell | `ProcSystemArguments` carries the school mask (since 2026-12-23) | ported calls pass the damage's own mask |
 | Text in database scripts | negative `script_texts` IDs | `broadcast_text` IDs only | copied to `broadcast_text` from 9000000 |
 | `creature_template.pet_spell_list_id` | | names a `pet_spell_data` row (CreatureSpellData.dbc), not `creature_spells` | |
+| Creature mana | from the template whatever the class | from `creature_classlevelstats` of the class, none for class 1; a creature without base mana casts for free | the converter gives Turtle's own creatures with class 1 and mana class 2 and computes the multipliers for it |
 | Script name `'0'` | means none | looked up as a script | becomes empty |
 | Class mask bits (`CF_*`) | new spells use free bits, mostly in the second word; priest 28, paladin 22 and 32 reused | 1.12's | Turtle's added to `SpellClassMask.h`, reused bits get Turtle's name next to VMaNGOS's |
 | Aura states | 6 hunter crit, 12 below 35%, 13 spell resisted, 14 target dodged, 15 pet crit, 16 shapeshifted (custom) | end at 11 | same numbers on the branch, all implemented |
