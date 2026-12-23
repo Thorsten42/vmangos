@@ -757,7 +757,7 @@ struct spell_priest_enlighten_link : public AuraScript
 // Tortoise spell_priest.cpp:724
 struct spell_priest_shadowguard : public AuraScript
 {
-    optional<SpellAuraProcResult> OnProc(Unit* owner, Unit* victim, uint32 /*damage*/, int32 /*originalAmount*/, Aura* aura, SpellEntry const* /*procSpell*/, uint32 /*procFlag*/, uint32 /*procEx*/, uint32 /*cooldown*/) override
+    optional<SpellAuraProcResult> OnProc(Unit* owner, Unit* victim, uint32 /*damage*/, int32 /*originalAmount*/, Aura* aura, SpellEntry const* /*procSpell*/, uint32 /*procFlag*/, uint32 /*procEx*/, uint32 cooldown) override
     {
         if (!victim)
             return SPELL_AURA_PROC_FAILED;
@@ -776,7 +776,17 @@ struct spell_priest_shadowguard : public AuraScript
         if (!spellId)
             return SPELL_AURA_PROC_FAILED;
 
+        // the proc's cooldown (spell_proc_event) is the script's to keep
+        SpellEntry const* triggerSpell = sSpellMgr.GetSpellEntry(spellId);
+        if (!triggerSpell)
+            return SPELL_AURA_PROC_FAILED;
+
+        if (cooldown && owner->GetCooldownMap().FindBySpellId(spellId) != owner->GetCooldownMap().end())
+            return SPELL_AURA_PROC_FAILED;
+
         owner->CastSpell(victim, spellId, true, nullptr, aura);
+        if (cooldown)
+            owner->AddCooldown(triggerSpell, nullptr, false, cooldown * IN_MILLISECONDS);
         return SPELL_AURA_PROC_OK;
     }
 };
