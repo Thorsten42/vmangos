@@ -9,8 +9,7 @@ This folder holds only the **mechanism** of the rows import package, the files t
 - `apply.py` and `MD5SUMS.txt` (md5 of the four files above).
 
 The **content** (conditions, generic scripts, hook-table rows, references, the raid creature rows, `EXPECTED.txt`, `tw_ids.txt`,
-`91_content_version.sql`) lives in the database repository, `sql/rows_package/` (its README describes it); the easter-egg rows are in its
-`sql/easter_egg/`. The module loads with none of it (`>> Loaded 0 ...`, nothing is refused); it warns when the content version
+`91_content_version.sql`) lives in the database repository, `sql/rows_package/` (its README describes it). The module loads with none of it (`>> Loaded 0 ...`, nothing is refused); it warns when the content version
 (`mcm_content_version`, kContentVersion in `src/McmTwTranslate.cpp`) is missing and logs an error when it differs.
 
 Apply on a pristine vmangos base (the six tables of `../module_tables.sql` first):

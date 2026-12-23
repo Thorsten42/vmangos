@@ -118,8 +118,8 @@ were taken from; they are published as they are in those sources.
 sql/ and modules/*/data/sql, modules/mod-tortoise-db-scripts/sql contain game
 content (creature, item and quest data) and the module's own tables. The vmangos SQL is upstream content.
 The Tortoise-derived rows (the rows import package: conditions, generic scripts, hook-table rows, references,
-raid creature rows and the easter-egg rows) are no longer part of this repository: they moved to the database
-repository (mcm-tortoise-vmangos-db, sql/rows_package and sql/easter_egg). What stays here is the
+raid creature rows) are no longer part of this repository: they moved to the database
+repository (mcm-tortoise-vmangos-db, sql/rows_package). What stays here is the
 mechanism (modules/mod-tortoise-db-scripts/sql/module_tables.sql, sql/import/00_schema, 47_drop_legacy_script_table,
 55_deal_damage_kill_datalong, 90_state, apply.py and the generators in tools/). The moved rows are
 Tortoise WoW content; the rights to publish them are those of the Tortoise WoW

@@ -50,10 +50,6 @@ namespace mod_hardcore
         return false;
     }
 
-    // Tortoise Player.h:1138
-    constexpr uint32 LOOT_LEDGER_REFUND_TOKENS = 40;
-    constexpr uint32 EASTER_EGG_ITEM = 92010;
-
     // The titles of Tortoise's title system that hardcore characters get (Player.h:811 and :846).
     enum HardcoreTitles : uint8
     {
@@ -177,26 +173,11 @@ namespace mod_hardcore
     }
 
     // ---- Shop refunds for a hardcore character: Tortoise Player.cpp:5942-5996 (death) and 5463-5530 (delete) ----
-    // Returns the tokens paid back. Every purchase of the character that is not refunded yet is: an easter egg
-    // (92010) costs its price when it was never opened, 40 tokens when it was opened but not given back at the egg
-    // refund vendor, nothing when it was; any other item its full price.
+    // Returns the tokens paid back: the full price of every purchase of the character that is not refunded yet.
     int64 RefundShopPurchases(uint32 accountId, uint32 guidLow, bool& committed)
     {
         committed = true;
         std::vector<std::shared_ptr<ShopLogEntry>> const entries = GetShopLogEntries(accountId);
-
-        uint32 eggCount = 0;
-        uint32 refundedEggs = 0;
-        std::unique_ptr<QueryResult> eggs(CharacterDatabase.PQuery("SELECT `refunded` FROM `character_egg_loot` WHERE `player_guid` = %u", guidLow));
-        if (eggs)
-        {
-            do
-            {
-                ++eggCount;
-                if (eggs->Fetch()[0].GetUInt32())
-                    ++refundedEggs;
-            } while (eggs->NextRow());
-        }
 
         int64 totalRefund = 0;
         LoginDatabase.BeginTransaction();
@@ -205,23 +186,7 @@ namespace mod_hardcore
             if (elem->charGuid != guidLow || elem->refunded)
                 continue;
 
-            if (elem->itemEntry == EASTER_EGG_ITEM)
-            {
-                if (refundedEggs && eggCount)
-                {
-                    --refundedEggs;
-                    --eggCount;
-                }
-                else if (eggCount)
-                {
-                    totalRefund += LOOT_LEDGER_REFUND_TOKENS;
-                    --eggCount;
-                }
-                else
-                    totalRefund += elem->itemPrice;
-            }
-            else
-                totalRefund += elem->itemPrice;
+            totalRefund += elem->itemPrice;
 
             LoginDatabase.PExecute("UPDATE `shop_logs` SET `refunded` = 1 WHERE `id` = %u", elem->id);
         }
@@ -394,8 +359,6 @@ void Addmod_hardcoreScripts()
         return;
     }
 
-    // the table the easter egg module writes; the death refund reads it, so it must exist
-    CharacterDatabase.DirectExecute("CREATE TABLE IF NOT EXISTS `character_egg_loot` (`id` int(10) unsigned NOT NULL, `player_guid` int(10) unsigned NOT NULL, `item_entry` int(10) unsigned NOT NULL, `item_guid` int(10) unsigned NOT NULL, `refunded` tinyint(3) unsigned NOT NULL DEFAULT 0, PRIMARY KEY (`id`), KEY `idx_player` (`player_guid`)) ENGINE=InnoDB DEFAULT CHARSET=utf8");
     CharacterDatabase.DirectExecute("CREATE TABLE IF NOT EXISTS `character_titles` (`guid` int(10) unsigned NOT NULL DEFAULT 0, `title` int(10) unsigned NOT NULL DEFAULT 0, `active` tinyint(4) NOT NULL DEFAULT 0, PRIMARY KEY (`guid`, `title`)) ENGINE=InnoDB DEFAULT CHARSET=utf8");
     new mod_hardcore::HardcorePlayer();
     new mod_hardcore::HardcoreWorld();

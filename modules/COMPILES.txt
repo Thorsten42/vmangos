@@ -12,7 +12,6 @@ mod-stratholme
 mod-event-mirage-raceway
 mod-lower-karazhan-halls
 mod-stormwind-vaults
-mod-easter-egg-loot
 mod-zulgurub
 mod-upper-karazhan-halls
 mod-zone-silithus

@@ -35,7 +35,6 @@ Origin classes:
 - `mod-dire-maul` — Tortoise WoW, copied.
 - `mod-dragonmaw-retreat` — Tortoise WoW, copied.
 - `mod-dynamic-visibility` — MCM: written for this core to provide a Tortoise WoW feature.
-- `mod-easter-egg-loot` — Tortoise WoW, copied.
 - `mod-emerald-sanctum` — Tortoise WoW, copied.
 - `mod-event-bloody-coins` — Tortoise WoW, copied.
 - `mod-event-dark-reaver` — Tortoise WoW, copied.
