@@ -7721,6 +7721,14 @@ void Player::CastItemCombatSpell(Unit* Target, WeaponAttackType attType, float c
         if (HasGCD(spellInfo))
             continue;
 
+        // TortoiseWoW: a chance-on-hit spell on cooldown does not proc (the triggered cast would skip the cooldown)
+        if (HasSpellCooldown(spellInfo->Id))
+        {
+            if (chanceMultiplier > 1.0f)
+                Spell::SendCastResult(this, spellInfo, SPELL_FAILED_NOT_READY);
+            continue;
+        }
+
         float chance = (float)spellInfo->procChance;
 
         if (spellData.SpellPPMRate)
