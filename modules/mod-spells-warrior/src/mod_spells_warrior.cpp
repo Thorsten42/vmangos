@@ -514,8 +514,12 @@ struct spell_warrior_defensive_tactics : public AuraScript
 // Tortoise src/scripts/spells/spell_warrior.cpp:473
 struct spell_warrior_intimidating_shout : public SpellScript
 {
-    bool OnCheckTarget(Spell const* spell, Unit* target, SpellEffectIndex /*eff*/) const override
+    bool OnCheckTarget(Spell const* spell, Unit* target, SpellEffectIndex eff) const override
     {
+        // the selected enemy cowers (effect 0, 20511); only the fear leaves it out
+        if (eff == EFFECT_INDEX_0)
+            return true;
+
         return target != spell->m_targets.getUnitTarget();
     }
 };
@@ -598,7 +602,7 @@ struct spell_warrior_retaliation : public AuraScript
 // Tortoise src/scripts/spells/spell_warrior.cpp:554
 struct spell_adrift_strikes : public AuraScript
 {
-    optional<SpellAuraProcResult> OnProc(Unit* owner, Unit* victim, uint32 damage, int32 /*originalAmount*/, Aura* aura, SpellEntry const* procSpell, uint32 /*procFlag*/, uint32 /*procEx*/, uint32 /*cooldown*/) override
+    optional<SpellAuraProcResult> OnProc(Unit* owner, Unit* victim, uint32 damage, int32 /*originalAmount*/, Aura* aura, SpellEntry const* procSpell, uint32 /*procFlag*/, uint32 /*procEx*/, uint32 cooldown) override
     {
         if (!victim || !victim->IsAlive())
             return SPELL_AURA_PROC_FAILED;
@@ -610,6 +614,10 @@ struct spell_adrift_strikes : public AuraScript
             return SPELL_AURA_PROC_FAILED;
 
         if (!damage)
+            return SPELL_AURA_PROC_FAILED;
+
+        // the proc's own cooldown, kept on the aura's spell: the triggered spells are Sweeping Strikes' too
+        if (cooldown && owner->GetCooldownMap().FindBySpellId(aura->GetId()) != owner->GetCooldownMap().end())
             return SPELL_AURA_PROC_FAILED;
 
         float radius = ATTACK_DISTANCE;
@@ -648,6 +656,8 @@ struct spell_adrift_strikes : public AuraScript
         else
             owner->CastSpell(target, triggerSpellId, true, nullptr, aura);
 
+        if (cooldown)
+            owner->AddCooldown(aura->GetSpellProto(), nullptr, false, cooldown * IN_MILLISECONDS);
         return SPELL_AURA_PROC_OK;
     }
 };
