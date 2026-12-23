@@ -77,7 +77,9 @@ private:
 class MySQLConnection : public SqlConnection
 {
     public:
-        MySQLConnection(Database& db) : SqlConnection(db), mMysql(nullptr) {}
+        // A script connection runs statements from SQL files: it has no query timeout (schema changes may take long)
+        // and is meant to be used through ExecuteScriptStatement.
+        MySQLConnection(Database& db, bool forScripts = false) : SqlConnection(db), mMysql(nullptr), m_forScripts(forScripts) {}
         ~MySQLConnection() override;
 
         bool OpenConnection(bool reconnect) override;
@@ -87,6 +89,12 @@ class MySQLConnection : public SqlConnection
         std::unique_ptr<QueryResult> Query(std::string const& sql) override;
         std::unique_ptr<QueryNamedResult> QueryNamed(std::string const& sql) override;
         bool Execute(std::string const& sql) override;
+
+        typedef std::vector<std::vector<std::string>> ScriptRows;
+
+        // Runs one statement and reads all its result sets (the rows are kept if asked for, NULL as "").
+        // Unlike Execute it never reconnects, retries or asserts; a failure is returned in 'error'.
+        bool ExecuteScriptStatement(std::string const& sql, std::string& error, ScriptRows* rows = nullptr);
 
         unsigned long escape_string(char* to, char const* from, unsigned long length) override;
 
@@ -102,6 +110,7 @@ class MySQLConnection : public SqlConnection
         bool _Query(std::string const& sql, MYSQL_RES** pResult, MYSQL_FIELD** pFields, uint64* pRowCount, uint32* pFieldCount);
 
         MYSQL* mMysql;
+        bool const m_forScripts;
 };
 
 class DatabaseMysql : public Database

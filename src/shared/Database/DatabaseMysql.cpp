@@ -125,12 +125,16 @@ bool MySQLConnection::OpenConnection(bool reconnect)
 
     // Bound the time a thread can be blocked waiting for a query response.
     // Prevents map-thread hangs when MySQL is overloaded or the network stalls.
-    unsigned int ioTimeout = m_db.GetQueryTimeoutSecs();
-    mysql_options(mysqlInit, MYSQL_OPT_READ_TIMEOUT, &ioTimeout);
-    mysql_options(mysqlInit, MYSQL_OPT_WRITE_TIMEOUT, &ioTimeout);
+    if (!m_forScripts)
+    {
+        unsigned int ioTimeout = m_db.GetQueryTimeoutSecs();
+        mysql_options(mysqlInit, MYSQL_OPT_READ_TIMEOUT, &ioTimeout);
+        mysql_options(mysqlInit, MYSQL_OPT_WRITE_TIMEOUT, &ioTimeout);
+    }
 
+    // CALL in a script returns more than one result.
     mMysql = mysql_real_connect(mysqlInit, m_host.c_str(), m_user.c_str(),
-        m_password.c_str(), m_database.c_str(), m_port, nullptr, 0);
+        m_password.c_str(), m_database.c_str(), m_port, nullptr, m_forScripts ? CLIENT_MULTI_RESULTS : 0);
 
     if (mMysql)
     {
@@ -337,6 +341,44 @@ bool MySQLConnection::Execute(std::string const& sql)
     }
 
     return true;
+}
+
+bool MySQLConnection::ExecuteScriptStatement(std::string const& sql, std::string& error, ScriptRows* rows)
+{
+    if (!mMysql)
+    {
+        error = "not connected";
+        return false;
+    }
+
+    int status = mysql_real_query(mMysql, sql.data(), static_cast<unsigned long>(sql.size())) ? 1 : 0;
+    while (status == 0)
+    {
+        if (MYSQL_RES* result = mysql_store_result(mMysql))
+        {
+            uint32 const columns = mysql_num_fields(result);
+            while (MYSQL_ROW row = mysql_fetch_row(result))
+            {
+                if (!rows)
+                    continue;
+
+                rows->emplace_back();
+                for (uint32 i = 0; i < columns; ++i)
+                    rows->back().emplace_back(row[i] ? row[i] : "");
+            }
+            mysql_free_result(result);
+        }
+        else if (mysql_field_count(mMysql))
+            break;                                  // a result set that could not be read
+
+        status = mysql_next_result(mMysql);         // -1: no more results, > 0: error
+    }
+
+    if (status < 0)
+        return true;
+
+    error = "[" + std::to_string(mysql_errno(mMysql)) + "] " + mysql_error(mMysql);
+    return false;
 }
 
 bool MySQLConnection::_TransactionCmd(std::string const& sql)

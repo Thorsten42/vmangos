@@ -184,7 +184,9 @@ Windows installer flow:
    DBs are non-empty via `information_schema.tables`, stops unless `-ForceDb` is given
    (naming the non-empty DBs and backup dir), optionally drops all four configured DBs, runs
    `<db_repo>/sql/setup_databases.ps1` (password via child `MYSQL_PASSWORD`, not the command
-   line), verifies `migrations`, then builds the world content: `repo` (nothing to add for
+   line), verifies `migrations`. Later updates of the database repo need no installer run: `mangosd.conf` gets
+   `Database.AutoUpdate.Path = <db_repo.dir>/sql/database_updates` and mangosd applies pending files when it starts.
+   Then it builds the world content: `repo` (nothing to add for
    selection `all`; the other rows selections get the two package files that clear the raid script names), `dump`
    (gunzip + import, optional SHA-256) or
    `stock` (with `mod-tortoise-db-scripts` selected: `module_tables.sql` + `apply.py --package-dir <db_repo.dir>/sql/rows_package`,

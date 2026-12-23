@@ -2985,6 +2985,7 @@ render_conf() {
         TESTLAB_DB_PASSWORD="$CFG_DB_PASSWORD" \
         TESTLAB_DB_PREFIX="$CFG_DB_PREFIX" \
         TESTLAB_DATA_DIR="$CFG_DATA_DIR" \
+        TESTLAB_UPDATES_DIR="$CFG_DB_DIR/sql/database_updates" \
         TESTLAB_LOGS_DIR="$CFG_SERVER_DIR/logs" \
         TESTLAB_WORLD_PORT="$CFG_PORT_WORLD" \
         TESTLAB_REALM_PORT="$CFG_PORT_REALM" \
@@ -3040,6 +3041,8 @@ def db_info(db):
 if mode == "world":
     lines = set_key(lines, "DataDir", "DataDir = " + q(data_dir))
     lines = set_key(lines, "LogsDir", "LogsDir = " + q(logs_dir))
+    # mangosd applies the database repo's pending updates when it starts.
+    lines = set_key(lines, "Database.AutoUpdate.Path", "Database.AutoUpdate.Path = " + q(os.environ["TESTLAB_UPDATES_DIR"]))
     lines = set_key(lines, "LoginDatabase.Info", "LoginDatabase.Info = " + db_info(prefix + "_logon"))
     lines = set_key(lines, "WorldDatabase.Info", "WorldDatabase.Info = " + db_info(prefix))
     lines = set_key(lines, "CharacterDatabase.Info", "CharacterDatabase.Info = " + db_info(prefix + "_characters"))

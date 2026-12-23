@@ -62,6 +62,20 @@ ConfVersion=2025040601
 #        otherwise require TLS and fail against a server that has none).
 #        Default: 0
 #
+#    Database.AutoUpdate.Enabled - 0 or 1
+#        1 makes mangosd apply pending SQL update files when it starts, before it loads the world.
+#        If a file fails, the server does not start, and it stays stopped until an operator clears the
+#        record of that file in `mcm_update_log` (the message says how). Back up the databases first.
+#        Default: 1
+#
+#    Database.AutoUpdate.Path
+#        Folder with the sub-folders "world" (world database), "character" (character database) and
+#        "auth" (login database). Files are named YYYYMMDDHHMMSS_<name>.sql and applied in that order;
+#        applied ones are recorded in the `migrations` table. A relative path is relative to the
+#        working directory.
+#        If the folder does not exist, the server does not start.
+#        Default: "" (the updater is off)
+#
 #    WorldServerPort
 #        Port on which the server will listen
 #
@@ -96,6 +110,8 @@ LogsDatabase.Connections = 1
 LogsDatabase.WorkerThreads = 1
 Database.AliveCheckInterval = 600
 Database.RequireTls = 0
+Database.AutoUpdate.Enabled = 1
+Database.AutoUpdate.Path = ""
 WorldServerPort = 8085
 BindIP = "0.0.0.0"
 

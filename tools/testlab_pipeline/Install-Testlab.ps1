@@ -3779,6 +3779,8 @@ function Invoke-ServerLayout {
     $mangosdLines = [System.IO.File]::ReadAllLines($mangosdTemplate)
     $mangosdLines = @(Set-ConfigLines -Lines $mangosdLines -Key "DataDir" -Value ('"' + $Context.DataDir + '"'))
     $mangosdLines = @(Set-ConfigLines -Lines $mangosdLines -Key "LogsDir" -Value ('"' + $serverLogs + '"'))
+    # mangosd applies the database repo's pending updates when it starts (Database.AutoUpdate.*).
+    $mangosdLines = @(Set-ConfigLines -Lines $mangosdLines -Key "Database.AutoUpdate.Path" -Value ('"' + (Join-Path $Context.DbRepoDir "sql\database_updates") + '"'))
     $mangosdLines = @(Set-ConfigLines -Lines $mangosdLines -Key "LoginDatabase.Info" -Value $loginInfo)
     $mangosdLines = @(Set-ConfigLines -Lines $mangosdLines -Key "WorldDatabase.Info" -Value $worldInfo)
     $mangosdLines = @(Set-ConfigLines -Lines $mangosdLines -Key "CharacterDatabase.Info" -Value $charInfo)

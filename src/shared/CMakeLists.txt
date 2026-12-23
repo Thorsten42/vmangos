@@ -60,6 +60,7 @@ set (shared_SRCS
     Crypto/Hash/SHA1.cpp
     Compression/ZLib.h
     Compression/ZLib.cpp
+    Database/AutoUpdater.h
     Database/Database.h
     Database/DatabaseCallback.h
     Database/DatabaseEnv.h
@@ -76,6 +77,7 @@ set (shared_SRCS
     Database/SqlPreparedStatement.h
     Database/SQLStorage.h
     Database/SQLStorageImpl.h
+    Database/SqlScript.h
     Multithreading/Messager.h
     nonstd/expected.hpp
     nonstd/nodiscard.hpp
@@ -96,6 +98,7 @@ set (shared_SRCS
     Auth/AuthCrypt.h
     Auth/AuthCrypt.cpp
     Config/Config.cpp
+    Database/AutoUpdater.cpp
     Database/Database.cpp
     Database/DatabaseMysql.cpp
     Database/DBCFileLoader.cpp
@@ -104,6 +107,7 @@ set (shared_SRCS
     Database/SqlDelayThread.cpp
     Database/SqlOperations.cpp
     Database/SqlPreparedStatement.cpp
+    Database/SqlScript.cpp
     Database/SQLStorage.cpp
     Multithreading/Messager.cpp
     IO/Context/IoContext.h

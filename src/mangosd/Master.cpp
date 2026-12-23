@@ -37,6 +37,7 @@
 #include "SystemConfig.h"
 #include "Config/Config.h"
 #include "Database/DatabaseEnv.h"
+#include "Database/AutoUpdater.h"
 #include "CliRunnable.h"
 #include "remote/RemoteAccess/RASocket.h"
 #include "remote/soap/MaNGOSsoap.h"
@@ -426,7 +427,7 @@ int Master::Run()
     return World::GetExitCode();
 }
 
-bool StartDB(const std::string& name, DatabaseType& database, char const** migrations)
+bool StartDB(const std::string& name, DatabaseType& database)
 {
     // Get database info from configuration file
     std::string dbstring = sConfig.GetStringDefault((name + "Database.Info").c_str(), "");
@@ -480,7 +481,7 @@ bool StartDB(const std::string& name, DatabaseType& database, char const** migra
         return false;
     }
 
-    return database.CheckRequiredMigrations(migrations);
+    return true;
 }
 // Initialize connection to the databases
 bool Master::_StartDB()
@@ -493,10 +494,19 @@ bool Master::_StartDB()
         return false;
     }
 
-    if (!StartDB("World", WorldDatabase, MIGRATIONS_WORLD) ||
-        !StartDB("Character", CharacterDatabase, MIGRATIONS_CHARACTERS) ||
-        !StartDB("Login", LoginDatabase, MIGRATIONS_LOGON) ||
-        !StartDB("Logs", LogsDatabase, MIGRATIONS_LOGS))
+    // Pending updates go in before the migration check: an update may be one the core requires.
+    if (!StartDB("World", WorldDatabase) ||
+        !StartDB("Character", CharacterDatabase) ||
+        !StartDB("Login", LoginDatabase) ||
+        !StartDB("Logs", LogsDatabase) ||
+        !AutoUpdater::ApplyPendingUpdates({
+            { "world", &WorldDatabase, sConfig.GetStringDefault("WorldDatabase.Info", "") },
+            { "character", &CharacterDatabase, sConfig.GetStringDefault("CharacterDatabase.Info", "") },
+            { "auth", &LoginDatabase, sConfig.GetStringDefault("LoginDatabase.Info", "") } }) ||
+        !WorldDatabase.CheckRequiredMigrations(MIGRATIONS_WORLD) ||
+        !CharacterDatabase.CheckRequiredMigrations(MIGRATIONS_CHARACTERS) ||
+        !LoginDatabase.CheckRequiredMigrations(MIGRATIONS_LOGON) ||
+        !LogsDatabase.CheckRequiredMigrations(MIGRATIONS_LOGS))
     {
         WorldDatabase.HaltDelayThread();
         CharacterDatabase.HaltDelayThread();

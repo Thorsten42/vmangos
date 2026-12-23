@@ -621,6 +621,12 @@ class SelectionAwareGates(unittest.TestCase):
                 expect = "RUN" if module in modules else "module %s not in the selection" % module
                 self.assertEqual(res.stdout.strip(), expect, (sel, gate, res.stderr))
 
+    def test_both_installers_set_the_update_path_for_mangosd(self):
+        for name in ("Install-Testlab.ps1", "setup-testlab.sh"):
+            text = read(name)
+            self.assertIn("Database.AutoUpdate.Path", text, name)
+            self.assertIn("database_updates", text, name)
+
 
 if __name__ == "__main__":
     unittest.main()
