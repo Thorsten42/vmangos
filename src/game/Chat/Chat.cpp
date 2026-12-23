@@ -1405,7 +1405,14 @@ ChatCommand * ChatHandler::getCommandTable()
                                 if (taken)
                                     sLog.Out(LOG_BASIC, LOG_LVL_ERROR, "Module command '.%s %s' is refused, the name is taken", command.Name, e->Name);
                                 else
-                                    out.push_back(*e);
+                                {
+                                    // before the core's row with the empty name (`.account`, `.gm`): that row takes
+                                    // whatever no row above it matched, so a subcommand behind it is never reached
+                                    auto pos = out.begin();
+                                    while (pos != out.end() && pos->Name[0] != '\0')
+                                        ++pos;
+                                    out.insert(pos, *e);
+                                }
                             }
                             out.push_back(ChatCommand(nullptr, 0, false, nullptr, "", nullptr));
                             core.ChildCommands = out.data();
