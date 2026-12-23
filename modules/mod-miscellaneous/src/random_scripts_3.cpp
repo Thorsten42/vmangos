@@ -1819,11 +1819,17 @@ bool GossipSelect_npc_lord_crukzogg(Player* pPlayer, Creature* pCreature, uint32
     if (uiAction == GOSSIP_ACTION_INFO_DEF + 1)
     {
         pCreature->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_NOT_SELECTABLE | UNIT_FLAG_SPAWNING);
-        DoAfterTime(pPlayer, 1 * IN_MILLISECONDS, [player = pPlayer, npc = pCreature]() {
+        DoAfterTime(pPlayer, 1 * IN_MILLISECONDS, [player = pPlayer, npcGuid = pCreature ? pCreature->GetObjectGuid() : ObjectGuid()]() {
+            Creature* npc = player->GetMap()->GetCreature(npcGuid);
+            if (!npc)
+                return;
             npc->MonsterSayToPlayer(66683, player);
             npc->HandleEmote(EMOTE_ONESHOT_LAUGH);
             });
-        DoAfterTime(pPlayer, 4 * IN_MILLISECONDS, [player = pPlayer, npc = pCreature]() {
+        DoAfterTime(pPlayer, 4 * IN_MILLISECONDS, [player = pPlayer, npcGuid = pCreature ? pCreature->GetObjectGuid() : ObjectGuid()]() {
+            Creature* npc = player->GetMap()->GetCreature(npcGuid);
+            if (!npc)
+                return;
             npc->MonsterSayToPlayer(67027, player);
             npc->HandleEmote(EMOTE_ONESHOT_TALK);
             if (CreatureInfo const* dummy_bunny = sObjectMgr.GetCreatureTemplate(60337))
@@ -1836,20 +1842,32 @@ bool GossipSelect_npc_lord_crukzogg(Player* pPlayer, Creature* pCreature, uint32
     if (uiAction == GOSSIP_ACTION_INFO_DEF + 2)
     {
         pCreature->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_NOT_SELECTABLE | UNIT_FLAG_SPAWNING);
-        DoAfterTime(pPlayer, 1 * IN_MILLISECONDS, [player = pPlayer, npc = pCreature]() {
+        DoAfterTime(pPlayer, 1 * IN_MILLISECONDS, [player = pPlayer, npcGuid = pCreature ? pCreature->GetObjectGuid() : ObjectGuid()]() {
+            Creature* npc = player->GetMap()->GetCreature(npcGuid);
+            if (!npc)
+                return;
             npc->SendPlaySpellVisualKit(SPELL_VISUAL_KIT_DRINK);
             player->DestroyItemCount(60345, 1, true);
             player->SaveInventoryAndGoldToDB();
             });
-        DoAfterTime(pPlayer, 4 * IN_MILLISECONDS, [player = pPlayer, npc = pCreature]() {
+        DoAfterTime(pPlayer, 4 * IN_MILLISECONDS, [player = pPlayer, npcGuid = pCreature ? pCreature->GetObjectGuid() : ObjectGuid()]() {
+            Creature* npc = player->GetMap()->GetCreature(npcGuid);
+            if (!npc)
+                return;
             npc->MonsterSayToPlayer(66385, player);
             npc->HandleEmote(EMOTE_ONESHOT_TALK);
             });
-        DoAfterTime(pPlayer, 12 * IN_MILLISECONDS, [player = pPlayer, npc = pCreature]() {
+        DoAfterTime(pPlayer, 12 * IN_MILLISECONDS, [player = pPlayer, npcGuid = pCreature ? pCreature->GetObjectGuid() : ObjectGuid()]() {
+            Creature* npc = player->GetMap()->GetCreature(npcGuid);
+            if (!npc)
+                return;
             npc->MonsterSayToPlayer(66475, player);
             npc->HandleEmote(EMOTE_ONESHOT_TALK);
             });
-        DoAfterTime(pPlayer, 14 * IN_MILLISECONDS, [player = pPlayer, npc = pCreature]() {
+        DoAfterTime(pPlayer, 14 * IN_MILLISECONDS, [player = pPlayer, npcGuid = pCreature ? pCreature->GetObjectGuid() : ObjectGuid()]() {
+            Creature* npc = player->GetMap()->GetCreature(npcGuid);
+            if (!npc)
+                return;
             if (CreatureInfo const* dummy_bunny = sObjectMgr.GetCreatureTemplate(60339))
                 player->KilledMonster(dummy_bunny, ObjectGuid());
             npc->RemoveFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_NOT_SELECTABLE);
@@ -8339,8 +8357,11 @@ bool GOSelect_go_beacon_of_power(Player* pPlayer, GameObject* pGo, uint32 sender
         {
             pGo->SummonCreature(10, pGo->GetPositionX(), pGo->GetPositionY(), pGo->GetPositionZ(), pPlayer->GetOrientation(), TEMPSUMMON_TIMED_COMBAT_OR_DEAD_DESPAWN, 9 * IN_MILLISECONDS); // invisible multi spawn controller
 
-            pGo->m_Events.AddLambdaEventAtOffset([pGo, pPlayer]()
+            pGo->m_Events.AddLambdaEventAtOffset([pGo, playerGuid = pPlayer ? pPlayer->GetObjectGuid() : ObjectGuid()]()
                 {
+                    Player* pPlayer = pGo->GetMap()->GetPlayer(playerGuid);
+                    if (!pPlayer)
+                        return;
                     pPlayer->GetSession()->SendNotification("The Beacon of Power begins to react with the Orb of Vorgendor. A foul energy can be felt.");
                 }, 3000);
 
