@@ -5,6 +5,7 @@
 #include "Pet.h"
 #include "ScriptObjects.h"
 #include "Chat.h"
+#include "Guild.h"
 #include "GuildMgr.h"
 #include <cmath>
 #include <memory>
@@ -536,6 +537,25 @@ public:
     {
         EnsureGuildHouseTable();
         sLog.outString(">> Loaded %u guild houses", LoadGuildHouses());
+    }
+};
+
+// A disbanded guild's house goes with it. Guild ids are counted up from the highest id in the `guild` table, so after a
+// restart a new guild can get the id of the guild disbanded last, and with a kept row its house too.
+class GuildHouseGuild : public GuildScript
+{
+public:
+    GuildHouseGuild() : GuildScript("mod-spells-special_guild_house_guild") {}
+
+    void OnDisband(Guild* guild) override
+    {
+        uint32 const guildId = guild->GetId();
+        {
+            std::lock_guard<std::mutex> guard(g_guildHouseLock);
+            if (!g_guildHouses.erase(guildId))
+                return;
+        }
+        CharacterDatabase.PExecute("DELETE FROM `guild_house` WHERE `guild_id` = %u", guildId);
     }
 };
 
@@ -1321,6 +1341,7 @@ void RegisterTurtleScripts()
     RegisterSpellScript("spell_item_guild_house_teleport", &GetSpellScript<spell_item_guild_house_teleport>);
     new GuildHouseWorld();
     new GuildHouseCommands();
+    new GuildHouseGuild();
     RegisterSpellScript("spell_item_city_protector_teleport", &GetSpellScript<spell_item_city_protector_teleport>);
     RegisterSpellScript("spell_item_ritual_table", &GetSpellScript<spell_item_ritual_table>);
     RegisterSpellScript("spell_item_teleport_to_gm_island", &GetSpellScript<spell_item_teleport_to_gm_island>);
