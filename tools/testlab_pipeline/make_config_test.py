@@ -88,9 +88,9 @@ class MakeConfigTest(unittest.TestCase):
         self.assertEqual(["mod-tortoise-db-scripts"], cfg["modules"]["off"])
 
     def test_refuses_rows_world_without_rows_module(self):
-        for extra in (["--selection", "mcm", "--world-source", "pipeline"], ["--selection", "cpp", "--world-source", "dump", "--world-dump", "w.sql"],
+        for extra in (["--selection", "mcm", "--world-source", "repo"], ["--selection", "cpp", "--world-source", "dump", "--world-dump", "w.sql"],
                       ["--modules-off", "mod-tortoise-db-scripts", "--world-source", "dump", "--world-dump", "w.sql"],
-                      ["--selection", "cpp", "--world-source", "pipeline"]):
+                      ["--selection", "cpp", "--world-source", "repo"]):
             r = self.run_tool("--os", "windows", *BASE, *extra)
             self.assertEqual(2, r.returncode, extra)
             self.assertIn("The rows package needs mod-tortoise-db-scripts", r.stderr, extra)
@@ -99,6 +99,11 @@ class MakeConfigTest(unittest.TestCase):
             r = self.run_tool("--os", "windows", *BASE, *extra)
             self.assertEqual(0, r.returncode, (extra, r.stderr))
             os.remove(self.out)
+
+    def test_refuses_the_removed_pipeline_source(self):
+        r = self.run_tool("--os", "windows", *BASE, "--world-source", "pipeline")
+        self.assertEqual(2, r.returncode, r.stderr)
+        self.assertFalse(os.path.exists(self.out))
 
     def test_rows(self):
         r = self.run_tool("--os", "windows", *BASE, "--selection", "rows", "--data-source", "D:/data")
@@ -144,7 +149,7 @@ class MakeConfigTest(unittest.TestCase):
         self.assertIsNotNone(m)
         self.assertEqual(sorted(re.findall(r'"([^"]+)"', m.group(1))), sorted(make_config.SELECTIONS))
         self.assertIn("Expected off, static, or dynamic", ps1)
-        self.assertIn("must be repo (default), stock, dump or pipeline", ps1)
+        self.assertIn("must be repo (default), stock or dump", ps1)
         self.assertIn("must be 'copy' or 'link'", ps1)
         self.assertIn("database.prefix must match ^[A-Za-z0-9_]+$", ps1)
 

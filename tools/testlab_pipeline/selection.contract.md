@@ -106,20 +106,15 @@ module DLLs under `<source>/bin/modules/Release/`.
     "host": "127.0.0.1", "port": 3306, "user": "root", "password": "",
     "prefix": "vmtest", "mysql": "C:/path/to/mysql.exe", "mysqldump": "C:/path/to/mysqldump.exe",
     "world": {
-      "source": "pipeline",
+      "source": "repo",
       "module_sql": true,
-      "pipeline": {
-        "source_db": "tw_world_src", "source_dump": "", "source_dump_sha256": "",
-        "tortoise_sql_dir": "", "live_db": "",
-        "table_list": "", "work_prefix": "", "run_dir": "", "keep_work_dbs": false, "apply_overlay_98": true
-      },
       "dump": { "file": "", "sha256": "" }
     }
   },
   "gates": {
     "enabled": true,
     "boot_gate": true, "carry_src": true, "bg_safe_locs": true, "areatrigger_scripts_bound": true, "conf_lab_keys": true,
-    "generic_spell_ai": true, "live_overlay": true,
+    "generic_spell_ai": true,
     "boot_max_errors": 0, "boot_max_warnings": 0, "boot_wait": 300, "carry_source_db": ""
   },
   "backup": { "enabled": true, "dir": "C:/testlab/backups" },
@@ -145,7 +140,7 @@ module DLLs under `<source>/bin/modules/Release/`.
   only checkout/merge (`git checkout`, `git merge --ff-only`); never force, never reset.
 - Verify the core has `CMakeLists.txt`, `modules/mod-tortoise-db-scripts`, and
   `tools/extract_all.ps1`. Verify the database repo has `sql/setup_databases.ps1` and,
-  for the pipeline route or the gates, the `tools/db` scripts they run.
+  for the dump route or the gates, the `tools/db` scripts they run.
 - `git` is required only when repository operations are configured.
 
 ### Database rules
@@ -180,38 +175,19 @@ module DLLs under `<source>/bin/modules/Release/`.
 
 | key | default | meaning |
 |---|---|---|
-| `source` | `repo` | `repo` (the complete converted world of the database repository), `stock` (a database repository with the vmangos world base: base + rows package), `dump` (a converted world dump of your own, needs `dump.file`) or `pipeline` (own-source mode) |
+| `source` | `repo` | `repo` (the complete converted world of the database repository), `stock` (a database repository with the vmangos world base: base + rows package) or `dump` (a converted world dump of your own, needs `dump.file`). The former `pipeline` value is refused with a message |
 | `module_sql` | `true` | apply `modules/<m>/data/sql/{world,character,characters,auth}/*.sql` of every selected module |
-| `pipeline.source_db` | `tw_world_src` | database on the same server holding the Tortoise world to convert; used as is when it exists |
-| `pipeline.source_dump` | empty | used only when `source_db` does not exist: a `.sql`/`.sql.gz` mysqldump of `tw_world_src`, imported into `<work_prefix>_src`. Checked: SHA-256 (`source_dump_sha256`, else `<file>.sha256`) and, when `tw_world_src.counts.tsv` sits next to the file, every table's row count |
-| `pipeline.source_dump_sha256` | empty | expected SHA-256 of `source_dump` (64 hex) |
-| `pipeline.tortoise_sql_dir` | empty | used only when `source_db` does not exist: an optional path to a local checkout of the Tortoise `sql/` files (the Tortoise development line); the installer builds `<work_prefix>_src` with the db repository's `tools/db/build_repo_world.py` (`base/tw_world_*.sql`, the client-DBC tables of `sql/tortoise_source/client_dbc_tables.sql`, `database_updates/world/*.sql`, `wip_updates/*.sql`); any file with an error stops the install. Setting both `tortoise_sql_dir` and `source_dump` is an error |
-| `pipeline.live_db` | empty | the private live world dump database (`tw_world_cur` in the lab). Empty: the `live_overlay` check runs against the staged copy `<work_prefix>_srclive` instead (proves every staged live-only row reached the result), and `generic_spell_ai` compares with the source |
-| `pipeline.table_list` | empty | `convert_run.py --table-list` TSV (optional) |
-| `pipeline.work_prefix` | `mcmwork_<prefix>` | work databases `<work_prefix>_src` (only when built or imported), `_srclive`, `_vm`, `_conv`; must start with one of the safe prefixes (`pipeline.safe_db_prefixes`) and match `^[A-Za-z0-9_]+$` (a `convert_run.py` rule) |
-| `pipeline.safe_db_prefixes` | `["mcmwork_"]` | array of prefixes (each ending in `_`) that mark a database as disposable; `<database.prefix>_` is always added; passed to `convert_run.py` as `MCM_SAFE_DB_PREFIXES` (comma list) |
-| `pipeline.run_dir` | `<server_dir>/logs/world-<source>-<stamp>` | logs of every step and gate |
-| `pipeline.keep_work_dbs` | `false` | keep `_src` / `_srclive` / `_vm` after the run |
-| `pipeline.apply_overlay_98` | `true` | apply the database repository's `sql/overlay/98_gnomeregan_upstream.sql` (the upstream Gnomeregan rework) after `97_dangling_conditions.sql`; set `false` only to isolate the CHECKSUM TABLE diff against an older pair. Skipped with `overlay 98 skipped by config (apply_overlay_98 = false)`; the state is `overlay_98_applied` in `testlab.resolved.json` |
+| `run_dir` | `<server_dir>/logs/world-<source>-<stamp>` | logs of every step and gate |
 | `dump.file` | empty | `.sql` or `.sql.gz` converted world dump of your own (required when `source` is `dump`; no dump is published) |
 | `dump.sha256` | empty | verified when set; `<file>.manifest.json` is printed when present |
 
-- `pipeline`: the regen chain of the database repository (`tools/db/regen_world_live.sh`)
-  with the stock world as the base: `live_overlay stage` -> `convert_c0` -> clone of the
-  stock world + `widen_to_source` -> rows package `00`-`30` -> `convert_run` (C1,C3,C2,C4,
-  C5,C7,C6) -> package overlays `40,45,46,47 (table, rows),48,55,90,91` + `sql/overlay/90_repo_newer_values.sql`
-  -> the other package files (`49`-`54` with `53` after `49`-`52`, `56`, `57`-`59`, `60`, `61`, `62`; the content files come from the database repository's `sql/rows_package`, the mechanism files from the module) -> `sql/overlay/98_gnomeregan_upstream.sql` (after 97 in the PowerShell installer, `pipeline.apply_overlay_98`) -> `carry_src apply` (last write) -> conversion
-  gates -> the converted tables are moved into `<prefix>` (`RENAME TABLE`). Existing work
-  databases are refused without `-ForceDb`. Every database tool runs through
-  `dbtool_shim.py`, which points its mysql/mysqldump calls at the configured server (the
-  tools default to the lab server) and passes the password only in `MYSQL_PWD`.
 - `dump`: `<prefix>` is dropped and re-created (`utf8mb4_general_ci`) and the dump is
   imported (gunzipped first when `.gz`); it must contain a `migrations` table.
 - `stock`: the plain vmangos world. When `mod-tortoise-db-scripts` is selected the rows
   package is imported (`module_tables.sql`, then `apply.py` with `TW_DB_PASSWORD`), and the
   installer requires `PACKAGE PASS` and the counts in the package's own `EXPECTED.txt` (in the database repository's `sql/rows_package`, passed to `apply.py` with `--package-dir`)
   (`conditions`, `generic_scripts`, `mcm_condition_map`).
-- A `pipeline` or `dump` world is the Tortoise world in rows format: it uses condition types
+- A `repo` or `dump` world is the Tortoise world in rows format: it uses condition types
   of 1000 and above, target ids 128 and above and script commands that only
   `mod-tortoise-db-scripts` registers, and the rows package is applied with it. The
   installer therefore refuses the run in preflight (and in `-CheckOnly` / `--check-only`)
@@ -221,14 +197,14 @@ module DLLs under `<source>/bin/modules/Release/`.
   rows or both without modules.off for it, or world source stock for a world without the
   rows package.`
 
-  | selection | `modules.off` | `pipeline` / `dump` | `stock` |
+  | selection | `modules.off` | `repo` / `dump` | `stock` |
   |---|---|---|---|
   | `all` | without the rows module | supported | accepted, rows package imported |
   | `all` | with `mod-tortoise-db-scripts` | refused | accepted, rows package not imported |
   | `rows`, `both` | (not allowed) | supported | accepted, rows package imported |
   | `cpp`, `mcm` | (not allowed) | refused | accepted, rows package not imported |
 
-  The supported worlds are selection `all`, `rows` and `both` with the rows module (`both` proven on Windows by a real install: 35/35 modules, boot gate 0 unexplained errors and warnings); `cpp` and `mcm` stay rejected with the pipeline. A world on stock
+  The supported worlds are selection `all`, `rows` and `both` with the rows module (`both` proven on Windows by a real install: 35/35 modules, boot gate 0 unexplained errors and warnings); `cpp` and `mcm` stay rejected with a converted world. A world on stock
   data with C++ modules (data source stock) is unsupported: the raid modules depend on the
   Tortoise data.
   No C++ module has a build or link dependency on `mod-tortoise-db-scripts`. Three use rows
@@ -248,12 +224,11 @@ gates and the summary says the install is unchecked.
 
 | gate | runs | when |
 |---|---|---|
-| `generic_spell_ai` | `generic_spell_ai.py check --db <world> [--source-db]` | pipeline (on the converted db), dump |
-| `carry_src` | `carry_src.py check` and `origin` | pipeline; dump only with `gates.carry_source_db` |
-| `live_overlay` | `live_overlay.py check --cur <live_db>`, without `live_db` `--cur <work_prefix>_srclive` | pipeline |
+| `generic_spell_ai` | `generic_spell_ai.py check --db <world> [--source-db]` | dump |
+| `carry_src` | `carry_src.py check` and `origin` | dump with `gates.carry_source_db` |
 | `bots_rows_excluded` | no `creature_template`/`creature` rows 95000-95067 | bots off (always) |
-| `bg_safe_locs` | `bg_safe_locs.py check --dbc <data_dir>/dbc/WorldSafeLocs.dbc` | pipeline, dump (after the module SQL) |
-| `areatrigger_scripts_bound` | `areatrigger_scripts_bound.py --source-roots <source>/src/scripts <source>/modules`; FAIL when a registered area-trigger script name with a `scripted_areatrigger` row is not in `areatrigger_template.script_name` | pipeline, dump (after the module SQL) |
+| `bg_safe_locs` | `bg_safe_locs.py check --dbc <data_dir>/dbc/WorldSafeLocs.dbc` | after the module SQL |
+| `areatrigger_scripts_bound` | `areatrigger_scripts_bound.py --source-roots <source>/src/scripts <source>/modules`; FAIL when a registered area-trigger script name with a `scripted_areatrigger` row is not in `areatrigger_template.script_name` | after the module SQL |
 | `conf_lab_keys` | `conf_lab_keys.py <etc/mangosd.conf>` (beside the installer, reads only the conf; also usable on any lab conf); FAIL names each key with expected and actual; prints a `GATE_JSON` line | after the server layout |
 | `boot_gate` | `boot_gate.py` with the generated `etc/mangosd.conf`, the staged `mangosd.exe`, the world port | after the server layout; PASS needs `World initialized.` and a `Loaded dynamic module` line per selected module; `boot_max_errors` (default 0, a negative value is refused; the gate FAILs when the unexplained ERROR count is above it, and the detail also prints `unexplained warnings N`, a plain number that does not fail the gate yet) |
 
@@ -264,7 +239,7 @@ A gate that reads tables a content module creates runs only when that module is 
 `mcm` = none; `cpp`/`both` as built). Otherwise it is `SKIP` with the detail
 `module <folder> not in the selection`, never a FAIL for tables nobody created. Both installers carry the same
 table (`Get-GateModuleNeeds` / `gate_module_needs`); a gate not listed reads the base world or the source
-tree and always runs (the conversion gates `carry_src`, `generic_spell_ai`, `live_overlay` and `health_exact`,
+tree and always runs (`carry_src`, `generic_spell_ai`, `health_exact`,
 `areatrigger_scripts_bound`, `conf_lab_keys`, `runtime_imports_resolve`, `boot_gate`, `bots_rows_excluded`).
 
 | gate | needs module | SKIP condition |
@@ -338,7 +313,7 @@ checkout exists. If `runtime_dll_dir` is configured it is validated immediately.
    existing target DBs first; refuse any non-empty target DB without `-ForceDb`; drop
    all four configured DBs with `-ForceDb`), run `setup_databases.ps1` without a
    command-line password (child `MYSQL_PASSWORD`), verify `migrations`, build the world
-   content (`pipeline` / `dump` / `stock`, above), sync core migrations, apply the module
+   content (`repo` / `dump` / `stock`, above), sync core migrations, apply the module
    SQL, then the bots SQL when bots is on.
 6. **Server layout/templates:** create
    `<server_dir>/{bin,etc,etc/modules,logs,bin/modules}`; copy `mangosd.exe`,

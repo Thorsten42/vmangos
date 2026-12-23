@@ -17,7 +17,7 @@ Needs this repository, the database repository (sibling checkout), a game client
 - Gates: `docs/INSTALLER-V2.md` section 3 lists every check the installer runs.
 
 ## Deliberately not included
-The source-game data, the tools that converted it, and any built or converted world: a clean install is made from the vmangos base plus the rows package (`--world-source stock`, the default); the base data is the vmangos one. Internal planning and test-card material stay private.
+The source-game data and the tools that converted it: the converted world comes as plain SQL in the database repository (`--world-source repo`, the default). Internal planning and test-card material stay private.
 
 ## Feedback
 Open a GitHub issue: what you ran, the exact command, and the relevant lines of `install_console.log`.

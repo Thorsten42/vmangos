@@ -19,19 +19,6 @@
     "world": {
       "source": "repo",
       "module_sql": true,
-      "pipeline": {
-        "source_db": "tw_world_src",
-        "source_dump": "",
-        "source_dump_sha256": "",
-        "tortoise_sql_dir": "",
-        "live_db": "",
-        "table_list": "",
-        "work_prefix": "",
-        "safe_db_prefixes": ["mcmwork_"],
-        "run_dir": "",
-        "keep_work_dbs": false,
-        "apply_overlay_98": true
-      },
       "dump": { "file": "", "sha256": "" }
     }
   },
@@ -39,7 +26,7 @@
     "enabled": true,
     "boot_gate": true, "carry_src": true, "bg_safe_locs": true,
     "areatrigger_scripts_bound": true, "conf_lab_keys": true, "health_exact": true,
-    "generic_spell_ai": true, "live_overlay": true, "flags_extra_remap": true, "ai_name_blank": true,
+    "generic_spell_ai": true, "flags_extra_remap": true, "ai_name_blank": true,
     "boot_max_errors": 0, "boot_max_warnings": 0, "boot_wait": 300,
     "carry_source_db": ""
   },

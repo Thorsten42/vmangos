@@ -22,7 +22,7 @@ EXAMPLE = os.path.join(HERE, "testlab.config.example.json")
 
 SELECTIONS = ("all", "rows", "cpp", "mcm", "both")  # the installer's allowed list
 BOTS = ("off", "static", "dynamic")
-WORLD_SOURCES = ("repo", "pipeline", "dump", "stock")
+WORLD_SOURCES = ("repo", "dump", "stock")
 DATA_MODES = ("copy", "link")
 PREFIX_RE = re.compile(r"^[A-Za-z0-9_]+$")
 MODULE_RE = re.compile(r"^[A-Za-z0-9_.-]+$")
@@ -66,7 +66,7 @@ def build(args):
             raise ConfigError("modules-off entry is not a module folder name: " + m)
     if off and args.selection != "all":
         raise ConfigError("--modules-off is used only with --selection all")
-    if args.world_source in ("repo", "pipeline", "dump") and (
+    if args.world_source in ("repo", "dump") and (
             args.selection in ("cpp", "mcm") or (args.selection == "all" and "mod-tortoise-db-scripts" in off)):
         raise ConfigError("The rows package needs mod-tortoise-db-scripts (it registers the condition types, target types and script commands the package uses). Use selection all, rows or both without modules.off for it, or world source stock (a database repository without the converted world).")
     if args.bots != "off" and not args.bots_dir:
@@ -114,9 +114,6 @@ def build(args):
     if args.world_source == "dump":
         db["world"]["dump"]["file"] = norm(args.world_dump)
         db["world"]["dump"]["sha256"] = args.world_dump_sha256 or ""
-    elif args.world_source == "pipeline":
-        if args.world_source_dump:
-            db["world"]["pipeline"]["source_dump"] = norm(args.world_source_dump)
     cfg["backup"]["dir"] = join(root, "backups")
     cfg["ports"] = {"world": args.port_world, "realm": args.port_realm, "soap": args.port_soap}
     cfg["realm_name"] = args.realm_name
@@ -161,7 +158,6 @@ def parser():
     p.add_argument("--world-source", default="repo", help="repo (default: the complete converted world of the database repository)|stock (a database repository without it: vmangos base + rows package)|dump (a converted world dump of your own, needs --world-dump FILE)|pipeline (own-source mode)")
     p.add_argument("--world-dump", default="", help="a converted world dump of your own (.sql/.sql.gz) for --world-source dump")
     p.add_argument("--world-dump-sha256", default="")
-    p.add_argument("--world-source-dump", default="", help="source dump for the pipeline route when the source DB is absent")
     p.add_argument("--realm-name", default="vmtest")
     p.add_argument("--port-world", type=int, default=8085)
     p.add_argument("--port-realm", type=int, default=3724)

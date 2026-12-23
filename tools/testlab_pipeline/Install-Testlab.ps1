@@ -1797,18 +1797,6 @@ function Show-InstallPlan {
         [void]$lines.Add("databases: the database repository's base (setup_databases.ps1) + core migrations")
         switch -CaseSensitive ($Context.WorldSource) {
             "repo" { [void]$lines.Add("world: the complete converted world of the database repository (sql/base/world)") }
-            "pipeline" {
-                $work = Get-PipelineWorkDbs -Context $Context
-                if ($Context.PipeSourceMode -ceq "build") {
-                    [void]$lines.Add("world: build Tortoise source " + $Context.PipeSourceDb + " from " + $Context.PipeSqlDir + " (build_repo_world.py)")
-                } elseif ($Context.PipeSourceMode -ceq "dump") {
-                    [void]$lines.Add("world: import Tortoise source " + $Context.PipeSourceDb + " from " + $Context.PipeSourceDump)
-                } else {
-                    [void]$lines.Add("world: Tortoise source database " + $Context.PipeSourceDb + " (exists)")
-                }
-                [void]$lines.Add(("world: conversion pipeline {0} -> work dbs {1}, {2}, {3} -> {4}" -f $Context.PipeSourceDb, $work.SrcLive, $work.Vm, $work.Target, $Context.DbNames[0]))
-                if ($Context.PipeLiveDb -eq "") { [void]$lines.Add("world: no live_db; live_overlay check against the staged copy " + $work.SrcLive) } else { [void]$lines.Add("world: live db " + $Context.PipeLiveDb) }
-            }
             "dump" {
                 if ($Context.DumpFile -ne "") { [void]$lines.Add("world: import converted dump " + $Context.DumpFile) }
                 else { [void]$lines.Add("world: dump route without database.world.dump.file (refused: no dump is published)") }
@@ -1828,7 +1816,6 @@ function Show-InstallPlan {
         if ($Context.GateFer) { [void]$gateNames.Add("flags_extra_remap") }
         if ($Context.GateAnb) { [void]$gateNames.Add("ai_name_blank") }
         [void]$gateNames.Add("dead_rows")
-        if ($Context.GateLive) { [void]$gateNames.Add("live_overlay") }
         [void]$gateNames.Add("bots_rows_excluded")
         [void]$gateNames.Add("numbering_state")
         if ($Context.GateBg) { [void]$gateNames.Add("bg_safe_locs") }
@@ -2025,52 +2012,14 @@ function Invoke-Preflight {
     # database.world: where the world content comes from (docs/INSTALLER-V2.md).
     $worldCfg = Get-JsonValue $dbCfg "world" $null
     $worldSource = [string](Get-JsonValue $worldCfg "source" "repo")
-    if (@("repo", "pipeline", "dump", "stock") -cnotcontains $worldSource) {
-        throw ("database.world.source must be repo (default), stock, dump or pipeline (got '{0}')." -f $worldSource)
+    if ($worldSource -ceq "pipeline") {
+        throw "database.world.source 'pipeline' is no longer supported (the conversion route was removed): use repo (the default), dump or stock."
+    }
+    if (@("repo", "dump", "stock") -cnotcontains $worldSource) {
+        throw ("database.world.source must be repo (default), stock or dump (got '{0}')." -f $worldSource)
     }
     $moduleSql = ConvertTo-ConfigBool -Value (Get-JsonValue $worldCfg "module_sql" $null) -Default $true -Name "database.world.module_sql"
-    $pipelineCfg = Get-JsonValue $worldCfg "pipeline" $null
-    $pipeSourceDb = [string](Get-JsonValue $pipelineCfg "source_db" "tw_world_src")
-    $pipeLiveDb = [string](Get-JsonValue $pipelineCfg "live_db" "")
-    $pipeSqlDirRaw = [string](Get-JsonValue $pipelineCfg "tortoise_sql_dir" "")
-    $pipeSourceDumpRaw = [string](Get-JsonValue $pipelineCfg "source_dump" "")
-    $pipeSourceDumpSha = ([string](Get-JsonValue $pipelineCfg "source_dump_sha256" "")).Trim().ToUpperInvariant()
-    $pipeTableListRaw = [string](Get-JsonValue $pipelineCfg "table_list" "")
-    $pipeWorkPrefix = [string](Get-JsonValue $pipelineCfg "work_prefix" "")
-    $pipeRunDirRaw = [string](Get-JsonValue $pipelineCfg "run_dir" "")
-    $pipeKeepWork = ConvertTo-ConfigBool -Value (Get-JsonValue $pipelineCfg "keep_work_dbs" $null) -Default $false -Name "database.world.pipeline.keep_work_dbs"
-    $pipeOverlay98 = ConvertTo-ConfigBool -Value (Get-JsonValue $pipelineCfg "apply_overlay_98" $null) -Default $true -Name "database.world.pipeline.apply_overlay_98"
-    if ([string]::IsNullOrWhiteSpace($pipeWorkPrefix)) {
-        $pipeWorkPrefix = "mcmwork_" + $dbPrefix
-    }
-    # safe prefixes of disposable work databases: safe_db_prefixes (default mcmwork_) plus "<database.prefix>_"
-    $pipeSafePrefixes = New-Object System.Collections.Generic.List[string]
-    $safeRaw = Get-JsonValue $pipelineCfg "safe_db_prefixes" $null
-    if ($null -eq $safeRaw) { $safeRaw = @("mcmwork_") }
-    foreach ($sp in @($safeRaw)) {
-        $spText = [string]$sp
-        if ($spText -notmatch '^[A-Za-z0-9_]+_$') {
-            throw ("database.world.pipeline.safe_db_prefixes entries must match ^[A-Za-z0-9_]+_$ (got '{0}')." -f $spText)
-        }
-        if (-not $pipeSafePrefixes.Contains($spText)) { [void]$pipeSafePrefixes.Add($spText) }
-    }
-    if (-not $pipeSafePrefixes.Contains($dbPrefix + "_")) { [void]$pipeSafePrefixes.Add($dbPrefix + "_") }
-    $pipeSafeOk = $false
-    foreach ($sp in $pipeSafePrefixes) {
-        if ($pipeWorkPrefix.StartsWith($sp, [System.StringComparison]::Ordinal) -and $pipeWorkPrefix.Length -gt $sp.Length -and $pipeWorkPrefix -match '^[A-Za-z0-9_]+$') { $pipeSafeOk = $true }
-    }
-    if (-not $pipeSafeOk) {
-        throw ("database.world.pipeline.work_prefix must start with one of the safe prefixes ({0}) and match ^[A-Za-z0-9_]+$ (convert_run.py accepts only such target names); got '{1}'." -f ($pipeSafePrefixes -join ", "), $pipeWorkPrefix)
-    }
-    foreach ($dbNameCheck in @($pipeSourceDb, $pipeLiveDb)) {
-        if ($dbNameCheck -ne "" -and $dbNameCheck -notmatch '^[A-Za-z0-9_]+$') {
-            throw ("database.world.pipeline database names must match ^[A-Za-z0-9_]+$ (got '{0}')." -f $dbNameCheck)
-        }
-        # the target databases are dropped and rebuilt: a source read from one of them would be destroyed first
-        if ($dbNameCheck -ne "" -and $dbNames -contains $dbNameCheck) {
-            throw ("database.world.pipeline source_db/live_db '{0}' is one of the target databases ({1}); pick another database.prefix or source." -f $dbNameCheck, ($dbNames -join ", "))
-        }
-    }
+    $runDirRaw = [string](Get-JsonValue $worldCfg "run_dir" "")
     $dumpCfg = Get-JsonValue $worldCfg "dump" $null
     $dumpFileRaw = [string](Get-JsonValue $dumpCfg "file" "")
     $dumpSha = ([string](Get-JsonValue $dumpCfg "sha256" "")).Trim().ToUpperInvariant()
@@ -2084,7 +2033,6 @@ function Invoke-Preflight {
     $gateHealth = ConvertTo-ConfigBool -Value (Get-JsonValue $gatesCfg "health_exact" $null) -Default $true -Name "gates.health_exact"
     $gateConf = ConvertTo-ConfigBool -Value (Get-JsonValue $gatesCfg "conf_lab_keys" $null) -Default $true -Name "gates.conf_lab_keys"
     $gateGsai = ConvertTo-ConfigBool -Value (Get-JsonValue $gatesCfg "generic_spell_ai" $null) -Default $true -Name "gates.generic_spell_ai"
-    $gateLive = ConvertTo-ConfigBool -Value (Get-JsonValue $gatesCfg "live_overlay" $null) -Default $true -Name "gates.live_overlay"
     $gateBootMaxErrors = 0
     $gateBootMaxRaw = Get-JsonValue $gatesCfg "boot_max_errors" $null
     if ($null -ne $gateBootMaxRaw) { $gateBootMaxErrors = [int]$gateBootMaxRaw }
@@ -2221,19 +2169,7 @@ function Invoke-Preflight {
         ModulesDeferred       = $false
         WorldSource           = $worldSource
         ModuleSql             = $moduleSql
-        PipeSourceDb          = $pipeSourceDb
-        PipeLiveDb            = $pipeLiveDb
-        PipeSqlDir            = (Resolve-ConfigPath -Path $pipeSqlDirRaw -Root $root)
-        PipeTableList         = (Resolve-ConfigPath -Path $pipeTableListRaw -Root $root)
-        PipeWorkPrefix        = $pipeWorkPrefix
-        PipeSafePrefixes      = ($pipeSafePrefixes -join ",")
-        PipeRunDir            = (Resolve-ConfigPath -Path $pipeRunDirRaw -Root $root)
-        PipeKeepWork          = $pipeKeepWork
-        PipeOverlay98         = $pipeOverlay98
-        PipeBuildSource       = $false
-        PipeSourceMode        = "db"
-        PipeSourceDump        = (Resolve-ConfigPath -Path $pipeSourceDumpRaw -Root $root)
-        PipeSourceDumpSha     = $pipeSourceDumpSha
+        RunDir                = (Resolve-ConfigPath -Path $runDirRaw -Root $root)
         DumpFile              = (Resolve-ConfigPath -Path $dumpFileRaw -Root $root)
         DumpSha256            = $dumpSha
         GatesEnabled          = ($gatesEnabled -and -not [bool]$NoGates)
@@ -2244,7 +2180,6 @@ function Invoke-Preflight {
         GateConf              = $gateConf
         GateHealth            = $gateHealth
         GateGsai              = $gateGsai
-        GateLive              = $gateLive
         GateBootMaxErrors     = $gateBootMaxErrors
         GateBootMaxWarnings   = $gateBootMaxWarnings
         GateBootWait          = $gateBootWait
@@ -2783,7 +2718,7 @@ function Invoke-Extraction {
 }
 
 # ---------------------------------------------------------------------------------------------
-# World content (installer v2, docs/INSTALLER-V2.md): pipeline / dump / stock, module SQL, gates.
+# World content (installer v2, docs/INSTALLER-V2.md): repo / dump / stock, module SQL, gates.
 # ---------------------------------------------------------------------------------------------
 
 function Test-DatabaseExists {
@@ -2793,25 +2728,15 @@ function Test-DatabaseExists {
     return ($result.StdOut.Trim() -eq "1")
 }
 
-function Get-PipelineWorkDbs {
-    param($Context)
-    $names = [ordered]@{
-        SrcLive = ($Context.PipeWorkPrefix + "_srclive")
-        Vm      = ($Context.PipeWorkPrefix + "_vm")
-        Target  = ($Context.PipeWorkPrefix + "_conv")
-    }
-    return $names
-}
-
 function Get-PipelineRunDir {
     param($Context)
-    if ([string]::IsNullOrWhiteSpace($Context.PipeRunDir)) {
-        $Context.PipeRunDir = Join-Path $Context.ServerDir ("logs\world-" + $Context.WorldSource + "-" + (Get-Date -Format "yyyyMMdd-HHmmss"))
+    if ([string]::IsNullOrWhiteSpace($Context.RunDir)) {
+        $Context.RunDir = Join-Path $Context.ServerDir ("logs\world-" + $Context.WorldSource + "-" + (Get-Date -Format "yyyyMMdd-HHmmss"))
     }
-    if (-not (Test-Path -LiteralPath $Context.PipeRunDir -PathType Container)) {
-        New-Item -ItemType Directory -Force -Path $Context.PipeRunDir | Out-Null
+    if (-not (Test-Path -LiteralPath $Context.RunDir -PathType Container)) {
+        New-Item -ItemType Directory -Force -Path $Context.RunDir | Out-Null
     }
-    return $Context.PipeRunDir
+    return $Context.RunDir
 }
 
 function Test-WorldPreflight {
@@ -2820,9 +2745,9 @@ function Test-WorldPreflight {
     if ($Context.NoDb) {
         return
     }
-    # A pipeline or dump world is in rows format: only mod-tortoise-db-scripts registers its condition types, target types and script commands.
+    # A converted world is in rows format: only mod-tortoise-db-scripts registers its condition types, target types and script commands.
     $rowsModuleOff = (@("cpp", "mcm") -ccontains $Context.Selection) -or ($Context.Selection -ceq "all" -and (@($Context.OffModules) -ccontains "mod-tortoise-db-scripts"))
-    if (@("repo", "pipeline", "dump") -ccontains $Context.WorldSource -and $rowsModuleOff) {
+    if (@("repo", "dump") -ccontains $Context.WorldSource -and $rowsModuleOff) {
         throw "The rows package needs mod-tortoise-db-scripts (it registers the condition types, target types and script commands the package uses). Use selection all, rows or both without modules.off for it, or world source stock (a database repository without the converted world)."
     }
     $repoWorld = Join-Path $Context.DbRepoDir "sql\base\world"
@@ -2834,54 +2759,6 @@ function Test-WorldPreflight {
         "repo" {
             if ($hasRepo -and -not (Test-Path -LiteralPath $repoWorld -PathType Container)) {
                 throw ("database.world.source is repo: the database repository has no sql/base/world folder: {0}" -f $Context.DbRepoDir)
-            }
-        }
-        "pipeline" {
-            # Source order: an existing source_db; else tortoise_sql_dir (build it); else source_dump, or the db
-            # repository's dumps/tw_world_src dump when you have one (import it). Built or imported sources are work DBs.
-            $hasSource = Test-DatabaseExists -Context $Context -Database $Context.PipeSourceDb
-            if (-not $hasSource) {
-                $hasSqlDir = -not [string]::IsNullOrWhiteSpace($Context.PipeSqlDir)
-                $hasDump = -not [string]::IsNullOrWhiteSpace($Context.PipeSourceDump)
-                if ($hasSqlDir -and $hasDump) {
-                    throw "database.world.pipeline: set tortoise_sql_dir or source_dump, not both (the source database does not exist, so one of them builds it)."
-                }
-                if ($hasSqlDir) {
-                    $baseGlob = @(Get-ChildItem -LiteralPath (Join-Path $Context.PipeSqlDir "base") -Filter "tw_world_*.sql" -File -ErrorAction SilentlyContinue)
-                    if ($baseGlob.Count -eq 0) {
-                        throw ("database.world.pipeline.tortoise_sql_dir has no base/tw_world_*.sql files: {0}" -f $Context.PipeSqlDir)
-                    }
-                    if (-not (Test-Path -LiteralPath (Join-Path $Context.PipeSqlDir "database_updates\world") -PathType Container)) {
-                        throw ("database.world.pipeline.tortoise_sql_dir has no database_updates\world folder: {0}" -f $Context.PipeSqlDir)
-                    }
-                    $Context.PipeSourceMode = "build"
-                } elseif ($hasDump) {
-                    if (-not (Test-Path -LiteralPath $Context.PipeSourceDump -PathType Leaf) -and (Test-Path -LiteralPath $Context.DbRepoDir -PathType Container)) {
-                        throw ("database.world.pipeline.source_dump not found: {0}" -f $Context.PipeSourceDump)
-                    }
-                    if ($Context.PipeSourceDump -notmatch '\.sql(\.gz)?$') {
-                        throw ("database.world.pipeline.source_dump must be a .sql or .sql.gz file: {0}" -f $Context.PipeSourceDump)
-                    }
-                    if ($Context.PipeSourceDumpSha -ne "" -and $Context.PipeSourceDumpSha -notmatch '^[0-9A-F]{64}$') {
-                        throw "database.world.pipeline.source_dump_sha256 must be 64 hex characters (or empty)."
-                    }
-                    $Context.PipeSourceMode = "dump"
-                } else {
-                    throw ("Pipeline world source: source database '{0}' does not exist on {1}:{2}, and there is no source to make it: set database.world.pipeline.source_dump (a dump of your own Tortoise source database), tortoise_sql_dir (the Tortoise repository's sql/ folder) or an existing source_db. The pipeline route is the own-source mode; the public default is database.world.source=dump." -f $Context.PipeSourceDb, $Context.DbHost, $Context.DbPort)
-                }
-                $Context.PipeBuildSource = $true
-                $Context.PipeSourceDb = $Context.PipeWorkPrefix + "_src"
-            }
-            if ($Context.PipeLiveDb -ne "" -and -not (Test-DatabaseExists -Context $Context -Database $Context.PipeLiveDb)) {
-                throw ("database.world.pipeline.live_db '{0}' does not exist on the database server (leave it empty to skip the live checks)." -f $Context.PipeLiveDb)
-            }
-            if ($Context.PipeTableList -ne "" -and -not (Test-Path -LiteralPath $Context.PipeTableList -PathType Leaf)) {
-                throw ("database.world.pipeline.table_list not found: {0}" -f $Context.PipeTableList)
-            }
-            foreach ($dbName in @($Context.DbNames)) {
-                if ($dbName -like ($Context.PipeWorkPrefix + "_*")) {
-                    throw ("database.world.pipeline.work_prefix '{0}' overlaps the target database '{1}'; pick another work_prefix." -f $Context.PipeWorkPrefix, $dbName)
-                }
             }
         }
         "dump" {
@@ -2910,20 +2787,14 @@ function Test-WorldPreflight {
 }
 
 function Test-DbToolsPresent {
-    # The pipeline steps and the gates run the database repository's tools/db scripts.
+    # The dump route and the gates run the database repository's tools/db scripts.
     param($Context)
     if ($Context.NoDb) {
         return
     }
     $needed = New-Object System.Collections.ArrayList
-    if ($Context.WorldSource -ceq "pipeline") {
-        foreach ($name in @("live_overlay.py", "convert_c0.py", "widen_to_source.py", "convert_run.py", "carry_src.py", "generic_spell_ai.py", "flags_extra_remap.py", "ai_name_blank.py", "dead_rows.py", "health_multiplier.py")) {
-            [void]$needed.Add($name)
-        }
-    }
     if ($Context.GatesEnabled) {
         $gateTools = @("bg_safe_locs.py", "areatrigger_scripts_bound.py", "boot_gate.py", "ai_name_blank.py", "dead_rows.py")
-        if ($Context.WorldSource -ceq "pipeline") { $gateTools += @("carry_src.py", "generic_spell_ai.py", "flags_extra_remap.py") }
         foreach ($name in $gateTools) {
             if (-not $needed.Contains($name)) { [void]$needed.Add($name) }
         }
@@ -2932,18 +2803,6 @@ function Test-DbToolsPresent {
     foreach ($name in $needed) {
         if (-not (Test-Path -LiteralPath (Join-Path $Context.DbToolsDir $name) -PathType Leaf)) {
             [void]$missing.Add($name)
-        }
-    }
-    if ($Context.WorldSource -ceq "pipeline") {
-        $repoNewer = Join-Path $Context.DbRepoDir "sql\overlay\90_repo_newer_values.sql"
-        if (-not (Test-Path -LiteralPath $repoNewer -PathType Leaf)) { [void]$missing.Add($repoNewer) }
-        if ($Context.PipeSourceMode -ceq "build") {
-            foreach ($path in @((Join-Path $Context.DbToolsDir "build_repo_world.py"), (Join-Path $Context.DbRepoDir "sql\tortoise_source\client_dbc_tables.sql"))) {
-                if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { [void]$missing.Add($path) }
-            }
-        }
-        if ($Context.PipeSourceMode -ceq "dump" -and -not (Test-Path -LiteralPath $Context.PipeSourceDump -PathType Leaf)) {
-            [void]$missing.Add($Context.PipeSourceDump)
         }
     }
     if (-not (Test-Path -LiteralPath (Join-Path $script:ScriptDir "dbtool_shim.py") -PathType Leaf)) {
@@ -2969,7 +2828,6 @@ function Get-DbToolEnvironment {
         MCM_DB_PORT       = [string]$Context.DbPort
         MCM_DB_USER       = $Context.DbUser
         MCM_DB_PASSWORD   = [string]$Context.DbPassword
-        MCM_SAFE_DB_PREFIXES = [string]$Context.PipeSafePrefixes
         PYTHONIOENCODING  = "utf-8"
     }
     return $envMap
@@ -2987,7 +2845,7 @@ function Invoke-DbTool {
     )
     $runDir = Get-PipelineRunDir -Context $Context
     $toolPath = Join-Path $Context.DbToolsDir $Tool
-    if (-not (Test-Path -LiteralPath $toolPath -PathType Leaf) -and $Context.WorldSource -cne "pipeline") {
+    if (-not (Test-Path -LiteralPath $toolPath -PathType Leaf)) {
         # a tool the public database repository does not carry (private conversion/audit tool): its check belongs to the dump producer
         Write-Skip ("{0} is not in the database repository (private tool); skipped." -f $Tool)
         return [pscustomobject]@{ ExitCode = 0; Output = ("SKIPPED: " + $Tool + " is not in the database repository"); Skipped = $true }
@@ -3053,54 +2911,6 @@ function Invoke-GateTool {
     Add-GateResult -Context $Context -Name $Name -Status $status -Detail (Get-LastLine -Text $res.Output) -Log (Join-Path $runDir $LogName)
 }
 
-function Copy-DatabaseInto {
-    # Clone every table of $From into the existing database $Into (mysqldump to a file, then import).
-    param($Context, [string]$From, [string]$Into)
-    $runDir = Get-PipelineRunDir -Context $Context
-    $dumpFile = Join-Path $runDir ("clone-" + $From + ".sql")
-    $dumpArgs = @(
-        "-h", $Context.DbHost, "-P", [string]$Context.DbPort, "-u", $Context.DbUser,
-        "--single-transaction", "--routines", "--triggers", "--events", "--skip-add-locks", "--skip-comments", "--compact", "--hex-blob",
-        ("--result-file=" + $dumpFile), $From
-    )
-    Invoke-External -FilePath $Context.MysqldumpExe -ArgumentItems $dumpArgs -Environment (Get-MySqlEnvironment -Context $Context) | Out-Null
-    Invoke-MySql -Context $Context -Database $Into -InputFile $dumpFile -ExtraArgs @("--max-allowed-packet=512M", "--default-character-set=utf8") | Out-Null
-    Remove-Item -LiteralPath $dumpFile -Force -ErrorAction SilentlyContinue
-}
-
-function Move-DatabaseTables {
-    # Replace the world database $Into by the tables of $From (RENAME TABLE across schemas, same server).
-    param($Context, [string]$From, [string]$Into)
-    $fromEsc = ConvertTo-SqlString $From
-    $extra = Invoke-MySql -Context $Context -Sql ("SELECT (SELECT COUNT(*) FROM information_schema.VIEWS WHERE TABLE_SCHEMA='" + $fromEsc + "') + (SELECT COUNT(*) FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA='" + $fromEsc + "');")
-    if ([int]($extra.StdOut.Trim()) -ne 0) {
-        throw ("Database '{0}' has views or triggers; RENAME TABLE cannot move it. Not moved." -f $From)
-    }
-    $list = Invoke-MySql -Context $Context -Sql ("SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA='" + $fromEsc + "' AND TABLE_TYPE='BASE TABLE' ORDER BY TABLE_NAME;")
-    $tables = @($list.StdOut -split "`r?`n" | ForEach-Object { $_.Trim() } | Where-Object { $_ -ne "" })
-    if ($tables.Count -eq 0) {
-        throw ("Database '{0}' has no tables to move." -f $From)
-    }
-    Invoke-MySql -Context $Context -Sql ("DROP DATABASE IF EXISTS ``" + $Into + "``; CREATE DATABASE ``" + $Into + "`` DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;") | Out-Null
-    $batch = New-Object System.Collections.ArrayList
-    foreach ($table in $tables) {
-        [void]$batch.Add("``" + $From + "``.``" + $table + "`` TO ``" + $Into + "``.``" + $table + "``")
-        if ($batch.Count -ge 50) {
-            Invoke-MySql -Context $Context -Sql ("RENAME TABLE " + (@($batch) -join ", ") + ";") | Out-Null
-            $batch.Clear()
-        }
-    }
-    if ($batch.Count -gt 0) {
-        Invoke-MySql -Context $Context -Sql ("RENAME TABLE " + (@($batch) -join ", ") + ";") | Out-Null
-    }
-    $left = Get-TableCount -Context $Context -Database $From
-    if ($left -ne 0) {
-        throw ("Moving tables {0} -> {1} left {2} table(s) behind." -f $From, $Into, $left)
-    }
-    Invoke-MySql -Context $Context -Sql ("DROP DATABASE ``" + $From + "``;") | Out-Null
-    Write-Sub ("World database '{0}' now holds the {1} converted tables." -f $Into, $tables.Count)
-}
-
 function Get-RowsPackageDirs {
     # The rows package is in two folders: the module's own mechanism files (mod-tortoise-db-scripts/sql/import) and the
     # content of the database repository (sql/rows_package). The database repository folder is required.
@@ -3138,223 +2948,8 @@ function Get-RowsPackageFilePath {
     throw ("Rows package file not found: {0}" -f $Name)
 }
 
-function Build-PipelineSourceDb {
-    # The Tortoise source world from the Tortoise repository's sql/ folder: the db repository's build_repo_world.py
-    # (base, the client-DBC tables the repository has no base for, dated world updates, wip updates). Any file with
-    # an error fails the install.
-    param($Context)
-    $db = $Context.PipeSourceDb
-    $runDir = Get-PipelineRunDir -Context $Context
-    Write-Sub ("Building the Tortoise source database '{0}' from {1}..." -f $db, $Context.PipeSqlDir)
-    $res = Invoke-DbTool -Context $Context -Tool "build_repo_world.py" -ToolArgs @("--sql-dir", $Context.PipeSqlDir, "--dst", $db, "--log", (Join-Path $runDir "source-build-errors.log")) -LogName "source-build.log"
-    Write-Host ("  " + (Get-LastLine -Text $res.Output))
-}
-
-function Import-PipelineSourceDump {
-    # The Tortoise source world from a mysqldump of your own tw_world_src.
-    # Checked: SHA-256 (source_dump_sha256, else the <file>.sha256 next to it) and, when <dir>/tw_world_src.counts.tsv
-    # is present, the row count of every table.
-    param($Context)
-    $db = $Context.PipeSourceDb
-    $file = $Context.PipeSourceDump
-    $runDir = Get-PipelineRunDir -Context $Context
-    Write-Sub ("Importing the Tortoise source database '{0}' from {1}..." -f $db, $file)
-    $want = $Context.PipeSourceDumpSha
-    $shaFile = $file + ".sha256"
-    if ($want -eq "" -and (Test-Path -LiteralPath $shaFile -PathType Leaf)) {
-        $want = (([System.IO.File]::ReadAllText($shaFile).Trim() -split '\s+')[0]).ToUpperInvariant()
-    }
-    if ($want -ne "") {
-        $hash = (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToUpperInvariant()
-        if ($hash -ne $want) {
-            throw ("Source dump SHA-256 mismatch: file {0}, expected {1}." -f $hash, $want)
-        }
-        Write-Host "  source dump SHA-256 verified."
-    } else {
-        Write-Host "  no SHA-256 for the source dump; not verified." -ForegroundColor Yellow
-    }
-    $sqlFile = $file
-    $tempFile = ""
-    if ($file -match '\.gz$') {
-        $tempFile = Join-Path $runDir "source-dump.sql"
-        Expand-GzipFile -Source $file -Destination $tempFile
-        $sqlFile = $tempFile
-    }
-    Invoke-MySql -Context $Context -Sql ("CREATE DATABASE ``" + $db + "`` DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;") | Out-Null
-    Invoke-MySql -Context $Context -Database $db -InputFile $sqlFile -ExtraArgs @("--max-allowed-packet=512M") | Out-Null
-    if ($tempFile -ne "") { Remove-Item -LiteralPath $tempFile -Force -ErrorAction SilentlyContinue }
-    $countsFile = Join-Path (Split-Path -Parent $file) "tw_world_src.counts.tsv"
-    if (Test-Path -LiteralPath $countsFile -PathType Leaf) {
-        $expected = [ordered]@{}
-        foreach ($line in [System.IO.File]::ReadAllLines($countsFile)) {
-            $parts = $line.Split("`t")
-            if ($parts.Count -eq 2 -and $parts[1] -match '^[0-9]+$') { $expected[$parts[0]] = [long]$parts[1] }
-        }
-        $selects = New-Object System.Collections.ArrayList
-        foreach ($table in $expected.Keys) {
-            [void]$selects.Add("SELECT '" + (ConvertTo-SqlString $table) + "', COUNT(*) FROM ``" + $db + "``.``" + $table + "``")
-        }
-        $got = @{}
-        $countSql = Join-Path $runDir "source-dump-counts.sql"
-        Write-Utf8Text -Path $countSql -Text ((@($selects) -join "`nUNION ALL ") + ";`n")
-        $res = Invoke-MySql -Context $Context -InputFile $countSql -ExtraArgs @("-B", "-N")
-        foreach ($line in ($res.StdOut -split "`r?`n")) {
-            $parts = $line.Trim().Split("`t")
-            if ($parts.Count -eq 2) { $got[$parts[0]] = [long]$parts[1] }
-        }
-        $bad = @($expected.Keys | Where-Object { $got[$_] -ne $expected[$_] })
-        $tables = Get-TableCount -Context $Context -Database $db
-        if ($bad.Count -gt 0 -or $tables -ne $expected.Count) {
-            throw ("Source dump import differs from {0}: {1} tables (expected {2}); row counts differ in: {3}" -f $countsFile, $tables, $expected.Count, ($bad -join ", "))
-        }
-        Write-Host ("  {0} tables, every row count equal to {1}." -f $tables, (Split-Path -Leaf $countsFile))
-    }
-}
-
-function Invoke-WorldPipeline {
-    # Stock vmangos world (setup_databases.ps1) -> conversion of the Tortoise source -> world database.
-    # Same chain as tools/db/regen_world_live.sh of the database repository, on the configured server.
-    param($Context)
-    Write-PipelineHeader -StepName "05a: World Content - conversion pipeline"
-    $world = $Context.DbNames[0]
-    $work = Get-PipelineWorkDbs -Context $Context
-    $runDir = Get-PipelineRunDir -Context $Context
-
-    $workList = @($work.SrcLive, $work.Vm, $work.Target)
-    if ($Context.PipeBuildSource) { $workList = @($Context.PipeSourceDb) + $workList }
-    foreach ($db in $workList) {
-        if (Test-DatabaseExists -Context $Context -Database $db) {
-            if (-not $Context.ForceDb) {
-                throw ("Pipeline work database '{0}' already exists (left by an earlier run). Re-run with -ForceDb to drop it, or set database.world.pipeline.work_prefix." -f $db)
-            }
-            Invoke-MySql -Context $Context -Sql ("DROP DATABASE ``" + $db + "``;") | Out-Null
-            Write-Ok ("Dropped leftover pipeline work database {0} (-ForceDb)." -f $db)
-        }
-    }
-    if ($Context.PipeSourceMode -ceq "build") {
-        Build-PipelineSourceDb -Context $Context
-    } elseif ($Context.PipeSourceMode -ceq "dump") {
-        Import-PipelineSourceDump -Context $Context
-    }
-
-    Write-Sub "1/8 live-only rows staged into the source copy"
-    Invoke-DbTool -Context $Context -Tool "live_overlay.py" -ToolArgs @("stage", "--src", $Context.PipeSourceDb, "--dst", $work.SrcLive) -LogName "live-stage.log" | Out-Null
-    Write-Sub "2/8 C0 schema layer"
-    Invoke-DbTool -Context $Context -Tool "convert_c0.py" -ToolArgs @("--src", $work.SrcLive, "--base", $world, "--dst", $work.Vm, "--out", (Join-Path $runDir "c0")) -LogName "c0.log" | Out-Null
-    Write-Sub "3/8 clone of the stock world, widened to the source shape"
-    Invoke-MySql -Context $Context -Sql ("CREATE DATABASE ``" + $work.Target + "`` DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;") | Out-Null
-    Copy-DatabaseInto -Context $Context -From $world -Into $work.Target
-    Invoke-DbTool -Context $Context -Tool "widen_to_source.py" -ToolArgs @("--src", $work.Vm, "--dst", $work.Target) -LogName "widen.log" | Out-Null
-
-    $packageFiles = @(Get-RowsPackageFiles -Context $Context)
-    $preNames = @("00_schema.sql", "10_conditions.sql", "20_generic_scripts.sql", "30_hook_tables.sql")
-    $overlayNames = @("40_references.sql", "45_condition_content.sql", "46_script_tables.sql", "47_drop_legacy_script_table.sql", "47_legacy_shadow_rows.sql", "48_vmangos_parity_flags.sql", "55_deal_damage_kill_datalong.sql", "90_state.sql", "91_content_version.sql")
-    Write-Sub "4/8 rows package schema layers (00-30)"
-    foreach ($name in $preNames) {
-        Invoke-MySql -Context $Context -Database $work.Target -InputFile (Get-RowsPackageFilePath -Files $packageFiles -Name $name) | Out-Null
-    }
-    Write-Sub "5/8 converters C1,C3,C2,C4,C5,C7,C6"
-    $convertArgs = New-Object System.Collections.ArrayList
-    foreach ($a in @("--base-db", $world, "--source-db", $work.Vm, "--target-db", $work.Target, "--reuse", "--groups", "C1,C3,C2,C4,C5,C7,C6", "--out", (Join-Path $runDir "convert"))) {
-        [void]$convertArgs.Add($a)
-    }
-    if ($Context.PipeTableList -ne "") {
-        [void]$convertArgs.Add("--table-list"); [void]$convertArgs.Add($Context.PipeTableList)
-    }
-    Invoke-DbTool -Context $Context -Tool "convert_run.py" -ToolArgs $convertArgs.ToArray() -LogName "convert.log" | Out-Null
-    Write-Sub "6/8 package overlays, repo-newer values, package follow-ups"
-    foreach ($name in $overlayNames) {
-        Invoke-MySql -Context $Context -Database $work.Target -InputFile (Get-RowsPackageFilePath -Files $packageFiles -Name $name) | Out-Null
-    }
-    Invoke-MySql -Context $Context -Database $work.Target -InputFile (Join-Path $Context.DbRepoDir "sql\overlay\90_repo_newer_values.sql") | Out-Null
-    foreach ($file in $packageFiles) {
-        if (($preNames -ccontains $file.Name) -or ($overlayNames -ccontains $file.Name)) { continue }
-        # 53 and 54 clear the script names that 49-52 set on raid creatures, so that the rows run on a world without the raid modules.
-        # With selection all the raid modules are built and own those names: they stay set.
-        if (($Context.Selection -ceq "all") -and (@("53_raid_script_name_shadow.sql", "54_raid_script_name_shadow_module_scripts.sql") -ccontains $file.Name)) {
-            Write-Host ("  package follow-up {0} skipped (selection all keeps the module script names)" -f $file.Name)
-            continue
-        }
-        Invoke-MySql -Context $Context -Database $work.Target -InputFile $file.FullName | Out-Null
-        Write-Host ("  package follow-up {0}" -f $file.Name)
-    }
-    # conditions that rows of the converted world name and the world lacks (they reached the world another way than the package); idempotent
-    Invoke-MySql -Context $Context -Database $work.Target -InputFile (Join-Path $Context.DbRepoDir "sql\overlay\97_dangling_conditions.sql") | Out-Null
-    # the upstream Gnomeregan rework layer, right after 97 and before health_multiplier, as regen_world_live.sh does (the core carries no Gnomeregan C++);
-    # idempotent (marker row in mcm_layers); database.world.pipeline.apply_overlay_98 = false skips it
-    if ($Context.PipeOverlay98) {
-        Invoke-MySql -Context $Context -Database $work.Target -InputFile (Join-Path $Context.DbRepoDir "sql\overlay\98_gnomeregan_upstream.sql") | Out-Null
-    } else {
-        Write-Host "  overlay 98 skipped by config (apply_overlay_98 = false)"
-    }
-    # creature_template.health_multiplier: DOUBLE column + the float32 whose core product is exactly Tortoise's maximum health
-    # (a FLOAT column dumps with 6 digits). After the last creature_template writer, before carry_src; the reference is the staged source.
-    Invoke-DbTool -Context $Context -Tool "health_multiplier.py" -ToolArgs @("apply", "--db", $work.Target, "--ref-db", $work.SrcLive) -LogName "health-multiplier.log" | Out-Null
-    # rows whose parent does not exist and references to missing menus, traps and conditions: the core skips them with an ERROR line at every boot;
-    # they go to mcm_dead_<table> (lossless, idempotent) before the last write
-    Invoke-DbTool -Context $Context -Tool "dead_rows.py" -ToolArgs @("apply", "--db", $work.Target) -LogName "dead-rows-apply.log" | Out-Null
-    Write-Sub "7/8 carry_src apply (last write of the conversion) and the conversion gates"
-    Invoke-DbTool -Context $Context -Tool "carry_src.py" -ToolArgs @("apply", "--source-db", $work.Vm, "--db", $work.Target) -LogName "carry-apply.log" | Out-Null
-    # creature_template.flags_extra in this core's numbering: the converter already remaps what it imports, so this changes nothing on a fresh conversion
-    Invoke-DbTool -Context $Context -Tool "flags_extra_remap.py" -ToolArgs @("apply", "--db", $work.Target, "--src", $work.Vm) -LogName "flags-extra-apply.log" | Out-Null
-    # creature_template.ai_name: entries the reference leaves without an AI name; a last-write fix, so it runs after every step that sets ai_name
-    Invoke-DbTool -Context $Context -Tool "ai_name_blank.py" -ToolArgs @("apply", "--db", $work.Target) -LogName "ai-name-blank-apply.log" | Out-Null
-    if ($Context.GatesEnabled) {
-        $gsaiSource = $Context.PipeLiveDb
-        if ($gsaiSource -eq "") { $gsaiSource = $Context.PipeSourceDb }
-        if ($Context.GateGsai) {
-            Invoke-GateTool -Context $Context -Name "generic_spell_ai" -Tool "generic_spell_ai.py" -ToolArgs @("check", "--db", $work.Target, "--source-db", $gsaiSource) -LogName "gate-generic-spell-ai.log"
-        }
-        if ($Context.GateCarry) {
-            Invoke-GateTool -Context $Context -Name "carry_src check" -Tool "carry_src.py" -ToolArgs @("check", "--source-db", $work.Vm, "--db", $work.Target) -LogName "gate-carry-check.log"
-            Invoke-GateTool -Context $Context -Name "carry_src origin" -Tool "carry_src.py" -ToolArgs @("origin", "--source-db", $work.SrcLive, "--db", $work.Target) -LogName "gate-carry-origin.log"
-        }
-        if ($Context.GateFer) {
-            Invoke-GateTool -Context $Context -Name "flags_extra_remap" -Tool "flags_extra_remap.py" -ToolArgs @("check", "--db", $work.Target, "--src", $work.Vm) -LogName "gate-flags-extra-remap.log"
-        }
-        if ($Context.GateAnb) {
-            Invoke-GateTool -Context $Context -Name "ai_name_blank" -Tool "ai_name_blank.py" -ToolArgs @("check", "--db", $work.Target, "--src", $work.Vm) -LogName "gate-ai-name-blank.log"
-        }
-        Invoke-GateTool -Context $Context -Name "dead_rows" -Tool "dead_rows.py" -ToolArgs @("check", "--db", $work.Target) -LogName "gate-dead-rows.log"
-        if ($Context.GateLive) {
-            if ($Context.PipeLiveDb -ne "") {
-                Invoke-GateTool -Context $Context -Name "live_overlay" -Tool "live_overlay.py" -ToolArgs @("check", "--db", $work.Target, "--cur", $Context.PipeLiveDb, "--src", $Context.PipeSourceDb) -LogName "gate-live-overlay.log"
-            } else {
-                # Without the private live world: the staged copy (source + sql/live_overlay/live_only_rows.sql) stands in
-                # for it, so the check proves that every row the overlay staged reached the converted world.
-                Invoke-GateTool -Context $Context -Name "live_overlay" -Tool "live_overlay.py" -ToolArgs @("check", "--db", $work.Target, "--cur", $work.SrcLive, "--src", $Context.PipeSourceDb) -LogName "gate-live-overlay.log"
-            }
-        }
-    }
-    Write-Ok "8/8 converted world moved into the world database"
-    Move-DatabaseTables -Context $Context -From $work.Target -Into $world
-    if (-not $Context.PipeKeepWork) {
-        $dropList = @($work.SrcLive, $work.Vm)
-        if ($Context.PipeBuildSource) { $dropList = @($Context.PipeSourceDb) + $dropList }
-        foreach ($db in $dropList) {
-            Invoke-MySql -Context $Context -Sql ("DROP DATABASE IF EXISTS ``" + $db + "``;") | Out-Null
-        }
-        Write-Ok ("Dropped pipeline work databases: {0} (keep_work_dbs=false)." -f ($dropList -join ", "))
-    }
-    if (-not (Test-TableExists -Context $Context -Database $world -Table "migrations")) {
-        throw ("Converted world '{0}' has no migrations table." -f $world)
-    }
-}
-
-function Expand-GzipFile {
-    param([string]$Source, [string]$Destination)
-    $inStream = [System.IO.File]::OpenRead($Source)
-    try {
-        $gz = New-Object System.IO.Compression.GZipStream($inStream, [System.IO.Compression.CompressionMode]::Decompress)
-        try {
-            $outStream = [System.IO.File]::Create($Destination)
-            try { $gz.CopyTo($outStream) } finally { $outStream.Dispose() }
-        } finally { $gz.Dispose() }
-    } finally { $inStream.Dispose() }
-}
-
 function Invoke-WorldDump {
-    # Stock world -> replaced by a converted world dump of your own (a mysqldump of the pipeline result).
+    # Stock world -> replaced by a converted world dump of your own (a mysqldump of a converted world).
     param($Context)
     Write-PipelineHeader -StepName "05a: World Content - converted world dump"
     $world = $Context.DbNames[0]
@@ -3423,9 +3018,6 @@ function Invoke-WorldDump {
             } else {
                 Add-GateResult -Context $Context -Name "carry_src check" -Status "SKIP" -Detail "dump route without gates.carry_source_db (the dump producer ran it; see the dump manifest)"
             }
-        }
-        if ($Context.GateLive) {
-            Add-GateResult -Context $Context -Name "live_overlay" -Status "SKIP" -Detail "dump route (checked by the dump producer)"
         }
     }
 }
@@ -3567,8 +3159,8 @@ function Invoke-ModuleSql {
 }
 
 function Invoke-ServerGates {
-    # Self-check after the server layout exists: bots rows, battleground safe locs, boot gate. The conversion
-    # gates (carry_src, generic_spell_ai, live_overlay) already ran in the world step.
+    # Self-check after the server layout exists: bots rows, battleground safe locs, boot gate. The gates of a
+    # world dump (carry_src, generic_spell_ai) already ran in the world step.
     param($Context)
     if ($Context.NoDb) {
         Write-StepSkipped -StepName "13b: Self-Check Gates" -Reason "-NoDb"
@@ -3860,7 +3452,6 @@ function Invoke-DatabasePrep {
 
     switch -CaseSensitive ($Context.WorldSource) {
         "repo" { Invoke-WorldRepo -Context $Context }
-        "pipeline" { Invoke-WorldPipeline -Context $Context }
         "dump" { Invoke-WorldDump -Context $Context }
         "stock" { Invoke-WorldStock -Context $Context }
     }
@@ -4272,7 +3863,6 @@ function Invoke-ServerLayout {
         world_source     = $Context.WorldSource
         module_sql       = $Context.ModuleSql
         gates_enabled    = $Context.GatesEnabled
-        overlay_98_applied = ($Context.PipeOverlay98 -and ($Context.WorldSource -eq "pipeline"))
         extract          = [ordered]@{
             enabled       = $Context.ExtractEnabled
             threads       = $Context.ExtractThreads

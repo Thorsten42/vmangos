@@ -13,10 +13,9 @@ This folder contains the testlab installer deliverables:
 - `README.md` — this file.
 
 **Installer v2** (design and the DB-route decision: `docs/INSTALLER-V2.md`): every module is
-on by default (`selection: all` + `modules.off`), the world is converted from a Tortoise
-source (`pipeline`, the own-source mode), loaded from a converted dump of your own (`dump`) or, by default,
-built from the vmangos base plus the rows package (`stock`); the selected modules' SQL is applied, and self-check gates (`boot_gate`,
-`carry_src`, `bg_safe_locs`, ...) decide PASS/FAIL before the server starts. Bots stay
+on by default (`selection: all` + `modules.off`), the world is the converted world of the database repository (`repo`, the default), a converted
+dump of your own (`dump`) or the vmangos base plus the rows package (`stock`); the selected modules' SQL is applied, and self-check gates (`boot_gate`,
+`health_exact`, `bg_safe_locs`, ...) decide PASS/FAIL before the server starts. Bots stay
 off by default. The Linux twin (`setup-testlab.sh`) implements the same v2 contract and has been run to PASS with selection `all`.
 
 The installer is self-contained inside the core checkout. It reads one JSON config, derives
@@ -90,7 +89,7 @@ The console output follows the original `Instalation_pipeline.ps1`: an 80-charac
 | 03b | Promoting sql/wip_updates (skipped: not used) | | 13b | Self-Check Gates |
 | 04 | Environment Cleanup (guard, backup, drop) | | 13c | First Account |
 | 05 | Database Generation & Imports | | 14 | Runtime Application Directory Factory |
-| 05a | World Content (pipeline / dump / stock) | | 15 | SERVER LAUNCHER SCRIPTS |
+| 05a | World Content (repo / dump / stock) | | 15 | SERVER LAUNCHER SCRIPTS |
 | 05b | Importing module SQL data | | 16 | Starting realmd and mangosd |
 | 06 | Database User Configuration (skipped: existing user) | | 08 | Compilation and Build |
 | 07 | Honor Maintenance Tables (skipped: nothing to inject) | | 08a | Client Data Extraction |
@@ -185,10 +184,9 @@ Windows installer flow:
    DBs are non-empty via `information_schema.tables`, stops unless `-ForceDb` is given
    (naming the non-empty DBs and backup dir), optionally drops all four configured DBs, runs
    `<db_repo>/sql/setup_databases.ps1` (password via child `MYSQL_PASSWORD`, not the command
-   line), verifies `migrations`, then builds the world content: `pipeline` (the Tortoise
-   source from `source_db`, your own `source_dump` or a Tortoise repo
-   checkout, then the database repo's conversion chain on work databases `mcmwork_<prefix>_*`, result moved into
-   `<prefix>`, conversion gates on the way), `dump` (gunzip + import, optional SHA-256) or
+   line), verifies `migrations`, then builds the world content: `repo` (nothing to add for
+   selection `all`; the other rows selections get the two package files that clear the raid script names), `dump`
+   (gunzip + import, optional SHA-256) or
    `stock` (with `mod-tortoise-db-scripts` selected: `module_tables.sql` + `apply.py --package-dir <db_repo.dir>/sql/rows_package`,
    password via child `TW_DB_PASSWORD`, requiring `PACKAGE PASS` and the counts of the
    package's `EXPECTED.txt`). Then the core migration sync and the `data/sql` of every
@@ -202,7 +200,7 @@ Windows installer flow:
    SOAP values and `VanillaLayoutMaxBuild = 7272`, and writes `etc/testlab.resolved.json`
    without secrets. Module DLLs of modules no longer selected are removed from `bin/modules/`.
    Then the **self-check gates** (`bots_rows_excluded`, `bg_safe_locs`, `areatrigger_scripts_bound`, `conf_lab_keys`, `boot_gate`; the
-   conversion gates ran in step 5): a PASS/FAIL/SKIP table, also in `etc/testlab.gates.json`;
+   gates of a world dump ran in step 5): a PASS/FAIL/SKIP table, also in `etc/testlab.gates.json`;
    any FAIL stops the install here.
 7. **Logon rows** — `REPLACE`s `realmlist` id 1 and ensures the 1.18.1/7272 Win x86
    `allowed_clients` row (`integrity_hash=95EDB27C7823B363CBDDAB56A392E7CB73FCCA20`).
@@ -233,8 +231,8 @@ Windows installer flow:
 - Four databases: `<prefix>`, `<prefix>_characters`, `<prefix>_logon`, `<prefix>_logs`.
 - The first account; the character database schema is created empty. The installer does not
   create a character — a player creates his own character in the client.
-- The world content of the chosen route and the selected modules' SQL; pipeline logs and
-  gate logs under `<server_dir>/logs/world-<source>-<stamp>/` (or `pipeline.run_dir`).
+- The world content of the chosen route and the selected modules' SQL; world step logs and
+  gate logs under `<server_dir>/logs/world-<source>-<stamp>/` (or `database.world.run_dir`).
 - `<server_dir>/bin/` (executables, runtime DLLs), `<server_dir>/bin/modules/` (dynamic
   module DLLs), `<server_dir>/etc/modules/<name>.conf` (from selected modules'
   `conf/*.conf.dist` when present), `<server_dir>/logs/`,

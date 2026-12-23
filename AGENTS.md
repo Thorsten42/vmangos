@@ -17,8 +17,8 @@ database repository, which must be checked out too.
 1. OS: Windows or Linux.
 2. Variant: `all` (every module, the default), `rows` (core + the rows module only) or `both` (only `all` plays the dungeon and raid content of the converted world, see README)
    (rows module + the C++ compatibility list; proven on Windows). These are the supported
-   worlds (`cpp` and `mcm` stay rejected with the pipeline); all include `mod-tortoise-db-scripts`. A Tortoise world
-   (`pipeline`/`dump`) cannot run without it, so never put it in `--modules-off`: the
+   worlds (`cpp` and `mcm` stay rejected with a converted world); all include `mod-tortoise-db-scripts`. A Tortoise world
+   (`repo`/`dump`) cannot run without it, so never put it in `--modules-off`: the
    installer refuses that in preflight. A world on stock data with C++ modules (data source
    stock) is unsupported: the raid modules depend on the Tortoise data.
 3. Bots: `off` (default), `static` or `dynamic`; for the last two the path of a bots checkout
@@ -27,8 +27,7 @@ database repository, which must be checked out too.
 5. Game client folder (contains `Data/`) OR an already extracted data set (`--data-source`,
    folders `dbc`, `maps`, `vmaps`, `mmaps`). An extracted data set MUST come from this core's extractors (data version 7.0: map tag `z1.4`, vmap `VMAP_7.0`, mmap generator 6); data from older extractors or other vmangos versions does not work. The installer checks the file counts (158/2805/6940/2029) and the version (`tools/testlab_pipeline/data_version_check.py` reads the headers of a sample of files per kind) and stops with `FAIL client data version: <file> ... Regenerate the client data ... with this core's extractors` on old data.
 6. World content: `repo` (default; the complete converted world of the database repository, plain SQL), `dump` (a converted world dump of your
-   own, `--world-dump FILE`), `pipeline` (own-source mode: needs your own Tortoise source and conversion tools; the public repositories do not
-   carry them).
+   own, `--world-dump FILE`).
 7. Windows: the vcpkg folder (`--vcpkg-dir`; else the `VCPKG_ROOT` variable is used).
 8. Database: the full paths of `mysql` and `mysqldump` if they are not on PATH (`--mysql`, `--mysqldump`), host, port, user, database prefix. The password is not written to any file: the
    human exports it as `MCM_DB_PASSWORD` in the shell that runs the installer. Never ask for
@@ -57,7 +56,7 @@ database repository, which must be checked out too.
    `--data-source`, `--data-source-mode copy|link`, `--source-dir <core-checkout>` and `--db-repo-dir <db-checkout>` (required when a checkout is not
    at `<install-root>/core` / `<install-root>/db`; the preflight error is `source.dir does not exist
    and source.repo_url is empty`), `--db-host`, `--db-port`, `--mysql`, `--mysqldump`,
-   `--world-source repo|dump|pipeline`, `--world-dump` (+ `--world-dump-sha256`), `--db-prefix`, `--no-start`, `--force`.
+   `--world-source repo|dump|stock`, `--world-dump` (+ `--world-dump-sha256`), `--db-prefix`, `--no-start`, `--force`.
    It refuses to overwrite an existing file without `--force` and never writes a password.
    On Linux the same flags apply (`--os linux`, no `--vcpkg-dir`).
 3. Password: both installers use `database.password` from the file if it is non-empty, else the
@@ -70,7 +69,7 @@ database repository, which must be checked out too.
    Linux: `bash tools/testlab_pipeline/setup-testlab.sh --config testlab.config.json --check-only`
    Success ends with `CheckOnly: validation passed; no files were written.` Fix every error first.
 5. Real run, same command without `-CheckOnly` / `--check-only`. It takes a long time (build,
-   extraction, world conversion). It keeps a transcript in `<install-root>/install_console.log`.
+   extraction, world import). It keeps a transcript in `<install-root>/install_console.log`.
    If the target databases already hold tables it stops; only with the human's explicit
    approval repeat with `-ForceDb` / `--force-db` (existing databases are dumped first).
    Other switches: `-NoExtract -NoBuild -NoDb -NoStart -NoGates` (Linux: `--no-extract` etc.).
@@ -95,8 +94,7 @@ database repository, which must be checked out too.
 - One install at a time on a machine. Never start a second one, never edit the core checkout
   while the installer runs.
 - The installer drops and rebuilds only the four databases `<prefix>`, `<prefix>_characters`,
-  `<prefix>_logon` and `<prefix>_logs` (plus disposable work databases of the world
-  conversion). Use a prefix
+  `<prefix>_logon` and `<prefix>_logs`. Use a prefix
   that belongs to this install; never point it at a database someone else uses.
 - Passwords only through `MCM_DB_PASSWORD` (or the config file if the human prefers); never
   print, log or commit them.
@@ -121,8 +119,8 @@ database repository, which must be checked out too.
 | `vcpkg_dir has no installed packages for triplet 'x64-windows'` | `vcpkg_dir` must be the vcpkg root that contains `installed/x64-windows`. |
 | `Database connectivity check failed (SELECT 1)` | Server not running, wrong host/port/user, or the password is not set: export `MCM_DB_PASSWORD`. |
 | `Target database(s) already contain tables ... without -ForceDb` | Expected guard. Get the human's approval, then `-ForceDb`. |
-| `Pipeline world source: source database ... does not exist` | Use the default `--world-source repo`. |
-| `The rows package needs mod-tortoise-db-scripts ...` | A `pipeline`/`dump` world was asked for with the rows module off (`modules.off`, or selection `cpp`/`mcm`). Use selection `all` or `rows` without turning the module off. |
+| `database.world.source 'pipeline' is no longer supported` | An old config. Set `database.world.source` to `repo` (the default). |
+| `The rows package needs mod-tortoise-db-scripts ...` | A `repo`/`dump` world was asked for with the rows module off (`modules.off`, or selection `cpp`/`mcm`). Use selection `all` or `rows` without turning the module off. |
 | `gates.boot_max_errors must be 0 or more` | A negative value (report only) is refused for an install; remove it (default 0). |
 | gate `boot_gate` FAIL with `(unexplained N, ...)`, N above 0 | The core logged ERROR lines the allow-list does not explain. Read `gate-boot.md` in the run folder and root-cause each class; never raise `boot_max_errors`. |
 | `modules.off names module(s) that do not exist under modules/` / `modules.off is used only by selection 'all'` | Module folder names are case-sensitive; use selection `all`. |

@@ -91,7 +91,7 @@ class InstallerLook(unittest.TestCase):
             text = read(name)
             self.assertIn("53_raid_script_name_shadow.sql", text, name)
             self.assertIn("54_raid_script_name_shadow_module_scripts.sql", text, name)
-            self.assertIn("selection all keeps the module script names", text, name)
+            self.assertIn("nothing to add for selection all", text, name)
 
     def test_unbuilt_script_names_step_in_both_installers(self):
         # names only an unbuilt module registers are cleared before the module SQL, in both installers
@@ -414,17 +414,11 @@ class DataFolderTest(unittest.TestCase):
 class DeadRowsStage(unittest.TestCase):
     """The Linux installer runs the dead-row stage the Windows one does, and the boot gate counts only unexplained lines."""
 
-    def test_both_installers_apply_and_check_dead_rows_on_a_converted_world_and_on_a_dump(self):
+    def test_both_installers_apply_and_check_dead_rows_on_a_dump(self):
         ps1, sh = read("Install-Testlab.ps1"), read("setup-testlab.sh")
-        self.assertEqual(ps1.count('"dead_rows.py" -ToolArgs @("apply"'), 2)
-        self.assertEqual(sh.count("invoke_db_tool dead_rows.py dead-rows-apply.log 0 apply"), 2)
-        self.assertEqual(sh.count("invoke_gate_tool \"dead_rows\" dead_rows.py gate-dead-rows.log check"), 2)
-        self.assertIn("dead_rows.py", sh.split("needed+=(live_overlay.py")[1].split(")")[0])
-
-    def test_dead_rows_apply_comes_before_carry_src_apply_like_on_windows(self):
-        sh = read("setup-testlab.sh")
-        self.assertLess(sh.index("dead_rows.py dead-rows-apply.log 0 apply --db \"$WORK_TARGET\""),
-                        sh.index("carry_src.py carry-apply.log 0 apply"))
+        self.assertEqual(ps1.count('"dead_rows.py" -ToolArgs @("apply"'), 1)
+        self.assertEqual(sh.count("invoke_db_tool dead_rows.py dead-rows-apply.log 0 apply"), 1)
+        self.assertEqual(sh.count("invoke_gate_tool \"dead_rows\" dead_rows.py gate-dead-rows.log check"), 1)
 
     def test_boot_gate_default_counts_unexplained_lines_not_unlimited(self):
         ps1, sh = read("Install-Testlab.ps1"), read("setup-testlab.sh")
@@ -435,45 +429,11 @@ class DeadRowsStage(unittest.TestCase):
         self.assertIn("$gateBootMaxWarnings = 0", ps1)
         self.assertIn('"boot_max_warnings": 0', read("testlab.config.example.json"))
 
-    def test_safe_db_prefixes_are_configurable_in_both_installers(self):
-        ps1, sh = read("Install-Testlab.ps1"), read("setup-testlab.sh")
-        self.assertIn('"safe_db_prefixes"', ps1)
-        self.assertIn('"safe_db_prefixes"', sh)
-        self.assertIn("MCM_SAFE_DB_PREFIXES", ps1)
-        self.assertIn("MCM_SAFE_DB_PREFIXES", sh)
-        self.assertIn('"safe_db_prefixes": ["mcmwork_"]', read("testlab.config.example.json"))
-        for text in (ps1, sh):
-            self.assertNotIn("(mcmwork_|", text)
-
-    def test_overlay_98_is_applied_after_97_before_health_multiplier_and_is_switchable(self):
-        ps1, sh = read("Install-Testlab.ps1"), read("setup-testlab.sh")
-        self.assertIn("97_dangling_conditions.sql", ps1)
-        for text, apply_call in ((ps1, '-Tool "health_multiplier.py" -ToolArgs @("apply"'), (sh, "invoke_db_tool health_multiplier.py health-multiplier.log")):
-            at98 = text.index("98_gnomeregan_upstream.sql")
-            self.assertGreater(at98, text.index("90_repo_newer_values.sql"))
-            self.assertLess(at98, text.index(apply_call))
-            self.assertIn("overlay 98 skipped by config (apply_overlay_98 = false)", text)
-            self.assertIn("apply_overlay_98", text)
-        self.assertGreater(ps1.index("98_gnomeregan_upstream.sql"), ps1.index("97_dangling_conditions.sql"))
-        self.assertIn('boolean(pipeline, "apply_overlay_98", True)', sh)
-        self.assertIn('-Default $true -Name "database.world.pipeline.apply_overlay_98"', ps1)
-        self.assertIn("overlay_98_applied", ps1)
-        self.assertIn("overlay_98_applied", sh)
-        self.assertIn('"apply_overlay_98": true', read("testlab.config.example.json"))
-
-    def test_files_that_read_rows_of_49_to_52_are_not_in_the_overlay_lists(self):
-        # 53 clears script_name where ai_name is EventAI (set by 49-52) and 56 repoints condition ids the rows of 49-52 name:
-        # in the overlay list they run before 49-52 and match nothing, so they must be in the name-ordered follow-up loop
-        ps1, sh = read("Install-Testlab.ps1"), read("setup-testlab.sh")
-        ps_list = re.search(r'\$overlayNames = @\(([^)]*)\)', ps1).group(1)
-        sh_list = re.search(r'overlay_names=\(([^)]*)\)', sh).group(1)
-        for label, text in (("ps1", ps_list), ("sh", sh_list)):
-            names = re.findall(r'\d\d_[a-z0-9_]+\.sql', text)
-            self.assertTrue(names, label)
-            for late in ("53_raid_script_name_shadow.sql", "56_creature_ai_missing_conditions.sql"):
-                self.assertNotIn(late, names, label + ": " + late + " would run before 49-52")
-            # nothing in the overlay list may sit in the 49-60 range at all: those run after the content files (60 repoints the conditions that 57-59 rows name)
-            self.assertEqual([n for n in names if 49 <= int(n[:2]) <= 54 or n[:2] in ("56", "57", "58", "59", "60")], [], label)
+    def test_a_leftover_pipeline_source_is_refused_in_both(self):
+        for name in ("Install-Testlab.ps1", "setup-testlab.sh"):
+            text = read(name)
+            self.assertIn("database.world.source 'pipeline' is no longer supported", text, name)
+            self.assertNotIn("overlay", text.replace("compatibility overlay", "").replace("core's own overlay", ""), name)
 
 
 VCPKG_DEFAULT = os.path.join(os.environ.get("VCPKG_ROOT", "vcpkg"), "installed", "x64-windows", "bin")

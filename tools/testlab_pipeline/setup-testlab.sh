@@ -3,7 +3,7 @@
 # setup-testlab.sh - Linux twin of Install-Testlab.ps1 for the MCM testlab.
 #
 # STATUS: run to PASS on a Linux lab host (Ubuntu): selections mcm and rows (v1 contract), and selection all
-# with the pipeline/dump world routes, module SQL and the self-check gates (150 modules, 13 gates, boot gate
+# with the repo/dump/stock world routes, module SQL and the self-check gates (150 modules, 13 gates, boot gate
 # without unexplained errors).
 # Windows (Install-Testlab.ps1) remains the primary path. It implements the same selection
 # contract and config schema as tools/testlab_pipeline/selection.contract.md:
@@ -662,27 +662,8 @@ if off_raw is not None:
             off_list.append(name)
 
 world = sub(database, "world")
-pipeline = sub(world, "pipeline")
 dump = sub(world, "dump")
 gates = obj("gates")
-db_name_default = text(database, "prefix", "").strip()
-work_prefix = text(pipeline, "work_prefix", "").strip()
-if work_prefix == "":
-    work_prefix = "mcmwork_" + db_name_default
-safe_raw = pipeline.get("safe_db_prefixes") if isinstance(pipeline, dict) else None
-if safe_raw is None:
-    safe_raw = ["mcmwork_"]
-if not isinstance(safe_raw, list):
-    sys.stderr.write("ERROR: database.world.pipeline.safe_db_prefixes must be an array of strings\n")
-    sys.exit(1)
-safe_prefixes = []
-for item in safe_raw + [db_name_default + "_"]:
-    item = str(item).strip()
-    if not re.match(r"^[A-Za-z0-9_]+_$", item):
-        sys.stderr.write("ERROR: database.world.pipeline.safe_db_prefixes entries must match ^[A-Za-z0-9_]+_$ (got '%s')\n" % item)
-        sys.exit(1)
-    if item not in safe_prefixes:
-        safe_prefixes.append(item)
 bots = text(cfg, "bots", "off").strip() or "off"
 extract_enabled = boolean(extract, "enabled", True)
 if data_source:
@@ -710,17 +691,7 @@ values = {
     "CFG_MODULES_OFF": "\n".join(off_list),
     "CFG_WORLD_SOURCE": text(world, "source", "repo").strip(),
     "CFG_MODULE_SQL": 1 if boolean(world, "module_sql", True) else 0,
-    "CFG_PIPE_SOURCE_DB": text(pipeline, "source_db", "tw_world_src").strip(),
-    "CFG_PIPE_LIVE_DB": text(pipeline, "live_db", "").strip(),
-    "CFG_PIPE_SQL_DIR": resolve(text(pipeline, "tortoise_sql_dir", "")),
-    "CFG_PIPE_SOURCE_DUMP": resolve(text(pipeline, "source_dump", "")),
-    "CFG_PIPE_SOURCE_DUMP_SHA": text(pipeline, "source_dump_sha256", "").strip().upper(),
-    "CFG_PIPE_TABLE_LIST": resolve(text(pipeline, "table_list", "")),
-    "CFG_PIPE_WORK_PREFIX": work_prefix,
-    "CFG_SAFE_DB_PREFIXES": ",".join(safe_prefixes),
-    "CFG_PIPE_RUN_DIR": resolve(text(pipeline, "run_dir", "")),
-    "CFG_PIPE_KEEP_WORK": 1 if boolean(pipeline, "keep_work_dbs", False) else 0,
-    "CFG_PIPE_OVERLAY_98": 1 if boolean(pipeline, "apply_overlay_98", True) else 0,
+    "CFG_RUN_DIR": resolve(text(world, "run_dir", "")),
     "CFG_DUMP_FILE": resolve(text(dump, "file", "")),
     "CFG_DUMP_SHA": text(dump, "sha256", "").strip().upper(),
     "CFG_GATES_ENABLED": 1 if boolean(gates, "enabled", True) else 0,
@@ -733,7 +704,6 @@ values = {
     "CFG_GATE_GSAI": 1 if boolean(gates, "generic_spell_ai", True) else 0,
     "CFG_GATE_FER": 1 if boolean(gates, "flags_extra_remap", True) else 0,
     "CFG_GATE_ANB": 1 if boolean(gates, "ai_name_blank", True) else 0,
-    "CFG_GATE_LIVE": 1 if boolean(gates, "live_overlay", True) else 0,
     "CFG_GATE_BOOT_MAX_ERRORS": integer(gates, "boot_max_errors", 0),
     "CFG_GATE_BOOT_MAX_WARNINGS": integer(gates, "boot_max_warnings", 0),
     "CFG_GATE_BOOT_WAIT": integer(gates, "boot_wait", 300),
@@ -933,10 +903,6 @@ MODULES_DEFERRED=0
 ROWS_SELECTED=0
 DB_NAMES=()
 GATES_ON=0
-PIPE_SOURCE_MODE="db"
-PIPE_SOURCE_DB=""
-PIPE_SOURCE_DUMP=""
-PIPE_BUILD_SOURCE=0
 RUN_DIR=""
 GATE_NAMES=()
 GATE_STATUSES=()
@@ -1068,34 +1034,15 @@ validate_config() {
 
     # database.world: where the world content comes from (docs/INSTALLER-V2.md)
     case "$CFG_WORLD_SOURCE" in
-        repo|pipeline|dump|stock)
+        repo|dump|stock)
+            ;;
+        pipeline)
+            die "database.world.source 'pipeline' is no longer supported (the conversion route was removed): use repo (the default), dump or stock."
             ;;
         *)
-            die "database.world.source must be repo (default), stock, dump or pipeline (got '$CFG_WORLD_SOURCE')."
+            die "database.world.source must be repo (default), stock or dump (got '$CFG_WORLD_SOURCE')."
             ;;
     esac
-    local safe_ok=0 safe_p
-    IFS=',' read -r -a safe_list <<< "$CFG_SAFE_DB_PREFIXES"
-    for safe_p in "${safe_list[@]}"; do
-        if [[ -n "$safe_p" && "$CFG_PIPE_WORK_PREFIX" == "$safe_p"* && ${#CFG_PIPE_WORK_PREFIX} -gt ${#safe_p} && "$CFG_PIPE_WORK_PREFIX" =~ ^[A-Za-z0-9_]+$ ]]; then
-            safe_ok=1
-        fi
-    done
-    if [[ $safe_ok -ne 1 ]]; then
-        die "database.world.pipeline.work_prefix must start with one of the safe prefixes ($CFG_SAFE_DB_PREFIXES) and match ^[A-Za-z0-9_]+\$ (convert_run.py accepts only such target names); got '$CFG_PIPE_WORK_PREFIX'."
-    fi
-    local name_check target
-    for name_check in "$CFG_PIPE_SOURCE_DB" "$CFG_PIPE_LIVE_DB"; do
-        if [[ -n "$name_check" && ! "$name_check" =~ ^[A-Za-z0-9_]+$ ]]; then
-            die "database.world.pipeline database names must match ^[A-Za-z0-9_]+\$ (got '$name_check')."
-        fi
-        # the target databases are dropped and rebuilt: a source read from one of them would be destroyed first
-        for target in "${DB_NAMES[@]}"; do
-            if [[ -n "$name_check" && "$name_check" == "$target" ]]; then
-                die "database.world.pipeline source_db/live_db '$name_check' is one of the target databases ($(join_by ', ' "${DB_NAMES[@]}")); pick another database.prefix or source."
-            fi
-        done
-    done
     if [[ "$CFG_GATE_BOOT_MAX_ERRORS" =~ ^-[0-9]+$ ]]; then
         die "gates.boot_max_errors must be 0 or more (got $CFG_GATE_BOOT_MAX_ERRORS); report-only (-1) is for boot_gate.py run by hand, an install must not pass a boot with unexplained errors."
     fi
@@ -1299,13 +1246,6 @@ effective_extractor_dir() {
     fi
 }
 
-pipeline_work_dbs() {
-    # sets WORK_SRCLIVE / WORK_VM / WORK_TARGET
-    WORK_SRCLIVE="${CFG_PIPE_WORK_PREFIX}_srclive"
-    WORK_VM="${CFG_PIPE_WORK_PREFIX}_vm"
-    WORK_TARGET="${CFG_PIPE_WORK_PREFIX}_conv"
-}
-
 print_preflight_summary() {
     printf '\n'
     printf 'Config:           %s\n' "$CFG_CONFIG_ABS"
@@ -1385,22 +1325,6 @@ print_install_plan() {
         lines+=("databases: the database repository's base (setup_databases.ps1) + core migrations")
         case "$CFG_WORLD_SOURCE" in
             repo) lines+=("world: the complete converted world of the database repository (sql/base/world)") ;;
-            pipeline)
-                pipeline_work_dbs
-                if [[ "$PIPE_SOURCE_MODE" == "build" ]]; then
-                    lines+=("world: build Tortoise source $PIPE_SOURCE_DB from $CFG_PIPE_SQL_DIR (build_repo_world.py)")
-                elif [[ "$PIPE_SOURCE_MODE" == "dump" ]]; then
-                    lines+=("world: import Tortoise source $PIPE_SOURCE_DB from $PIPE_SOURCE_DUMP")
-                else
-                    lines+=("world: Tortoise source database $PIPE_SOURCE_DB (exists)")
-                fi
-                lines+=("world: conversion pipeline $PIPE_SOURCE_DB -> work dbs $WORK_SRCLIVE, $WORK_VM, $WORK_TARGET -> ${DB_NAMES[0]}")
-                if [[ -z "$CFG_PIPE_LIVE_DB" ]]; then
-                    lines+=("world: no live_db; live_overlay check against the staged copy $WORK_SRCLIVE")
-                else
-                    lines+=("world: live db $CFG_PIPE_LIVE_DB")
-                fi
-                ;;
             dump)
                 if [[ -n "$CFG_DUMP_FILE" ]]; then lines+=("world: import converted dump $CFG_DUMP_FILE"); else lines+=("world: dump route without database.world.dump.file (refused: no dump is published)"); fi
                 ;;
@@ -1427,7 +1351,6 @@ print_install_plan() {
         [[ "$CFG_GATE_FER" == "1" ]] && gate_names+=("flags_extra_remap")
         [[ "$CFG_GATE_ANB" == "1" ]] && gate_names+=("ai_name_blank")
         gate_names+=("dead_rows")
-        [[ "$CFG_GATE_LIVE" == "1" ]] && gate_names+=("live_overlay")
         gate_names+=("bots_rows_excluded")
         [[ "$CFG_GATE_BG" == "1" ]] && gate_names+=("bg_safe_locs")
         [[ "$CFG_GATE_AT" == "1" ]] && gate_names+=("areatrigger_scripts_bound")
@@ -1641,14 +1564,14 @@ test_world_preflight() {
     if [[ "$NO_DB" == "1" ]]; then
         return 0
     fi
-    # A pipeline or dump world is in rows format: only mod-tortoise-db-scripts registers its condition types, target types and script commands.
+    # A converted world is in rows format: only mod-tortoise-db-scripts registers its condition types, target types and script commands.
     if [[ "$CFG_WORLD_SOURCE" == "stock" && -d "$CFG_DB_DIR/sql/base/world" ]]; then
         die "database.world.source is stock: this database repository carries the complete converted world (sql/base/world), not the vmangos world base. Use repo (the default)."
     fi
     if [[ "$CFG_WORLD_SOURCE" == "repo" && -d "$CFG_DB_DIR" && ! -d "$CFG_DB_DIR/sql/base/world" ]]; then
         die "database.world.source is repo: the database repository has no sql/base/world folder: $CFG_DB_DIR"
     fi
-    if [[ "$CFG_WORLD_SOURCE" == "repo" || "$CFG_WORLD_SOURCE" == "pipeline" || "$CFG_WORLD_SOURCE" == "dump" ]]; then
+    if [[ "$CFG_WORLD_SOURCE" == "repo" || "$CFG_WORLD_SOURCE" == "dump" ]]; then
         local rows_module_off=0
         if [[ "$CFG_SELECTION" == "cpp" || "$CFG_SELECTION" == "mcm" ]]; then
             rows_module_off=1
@@ -1659,61 +1582,7 @@ test_world_preflight() {
             die "The rows package needs mod-tortoise-db-scripts (it registers the condition types, target types and script commands the package uses). Use selection all, rows or both without modules.off for it, or world source stock (a database repository without the converted world)."
         fi
     fi
-    PIPE_SOURCE_MODE="db"
-    PIPE_SOURCE_DB="$CFG_PIPE_SOURCE_DB"
-    PIPE_SOURCE_DUMP="$CFG_PIPE_SOURCE_DUMP"
-    PIPE_BUILD_SOURCE=0
     case "$CFG_WORLD_SOURCE" in
-        pipeline)
-            # Source order: an existing source_db; else tortoise_sql_dir (build it); else source_dump, or the db
-            # repository's dumps/tw_world_src dump when you have one (import it). Built or imported sources are work DBs.
-            if ! db_exists "$PIPE_SOURCE_DB"; then
-                local has_sql_dir=0 has_dump=0
-                [[ -n "$CFG_PIPE_SQL_DIR" ]] && has_sql_dir=1
-                [[ -n "$PIPE_SOURCE_DUMP" ]] && has_dump=1
-                if (( has_sql_dir && has_dump )); then
-                    die "database.world.pipeline: set tortoise_sql_dir or source_dump, not both (the source database does not exist, so one of them builds it)."
-                fi
-                if (( has_sql_dir )); then
-                    local base_count
-                    base_count="$(find "$CFG_PIPE_SQL_DIR/base" -maxdepth 1 -type f -name 'tw_world_*.sql' 2>/dev/null | wc -l | tr -d '[:space:]')"
-                    if [[ "${base_count:-0}" == "0" ]]; then
-                        die "database.world.pipeline.tortoise_sql_dir has no base/tw_world_*.sql files: $CFG_PIPE_SQL_DIR"
-                    fi
-                    if [[ ! -d "$CFG_PIPE_SQL_DIR/database_updates/world" ]]; then
-                        die "database.world.pipeline.tortoise_sql_dir has no database_updates/world folder: $CFG_PIPE_SQL_DIR"
-                    fi
-                    PIPE_SOURCE_MODE="build"
-                elif (( has_dump )); then
-                    if [[ ! -f "$PIPE_SOURCE_DUMP" && -d "$CFG_DB_DIR" ]]; then
-                        die "database.world.pipeline.source_dump not found: $PIPE_SOURCE_DUMP"
-                    fi
-                    if [[ ! "$PIPE_SOURCE_DUMP" =~ \.sql(\.gz)?$ ]]; then
-                        die "database.world.pipeline.source_dump must be a .sql or .sql.gz file: $PIPE_SOURCE_DUMP"
-                    fi
-                    if [[ -n "$CFG_PIPE_SOURCE_DUMP_SHA" && ! "$CFG_PIPE_SOURCE_DUMP_SHA" =~ ^[0-9A-F]{64}$ ]]; then
-                        die "database.world.pipeline.source_dump_sha256 must be 64 hex characters (or empty)."
-                    fi
-                    PIPE_SOURCE_MODE="dump"
-                else
-                    die "Pipeline world source: source database '$PIPE_SOURCE_DB' does not exist on $CFG_DB_HOST:$CFG_DB_PORT, and there is no source to make it: set database.world.pipeline.source_dump (a dump of your own Tortoise source database), tortoise_sql_dir (the Tortoise repository's sql/ folder) or an existing source_db. The pipeline route is the own-source mode; the public default is database.world.source=dump."
-                fi
-                PIPE_BUILD_SOURCE=1
-                PIPE_SOURCE_DB="${CFG_PIPE_WORK_PREFIX}_src"
-            fi
-            if [[ -n "$CFG_PIPE_LIVE_DB" ]] && ! db_exists "$CFG_PIPE_LIVE_DB"; then
-                die "database.world.pipeline.live_db '$CFG_PIPE_LIVE_DB' does not exist on the database server (leave it empty to skip the live checks)."
-            fi
-            if [[ -n "$CFG_PIPE_TABLE_LIST" && ! -f "$CFG_PIPE_TABLE_LIST" ]]; then
-                die "database.world.pipeline.table_list not found: $CFG_PIPE_TABLE_LIST"
-            fi
-            local db_name
-            for db_name in "${DB_NAMES[@]}"; do
-                if [[ "$db_name" == "${CFG_PIPE_WORK_PREFIX}_"* ]]; then
-                    die "database.world.pipeline.work_prefix '$CFG_PIPE_WORK_PREFIX' overlaps the target database '$db_name'; pick another work_prefix."
-                fi
-            done
-            ;;
         dump)
             if [[ -z "$CFG_DUMP_FILE" ]]; then
                 die "database.world.source is dump: set database.world.dump.file (a converted world dump of your own; none is published). The default route is repo."
@@ -1741,18 +1610,14 @@ test_world_preflight() {
 }
 
 test_db_tools_present() {
-    # The pipeline steps and the gates run the database repository's tools/db scripts.
+    # The dump route and the gates run the database repository's tools/db scripts.
     if [[ "$NO_DB" == "1" ]]; then
         return 0
     fi
     local tools_dir="$CFG_DB_DIR/tools/db"
     local needed=() missing=() name path
-    if [[ "$CFG_WORLD_SOURCE" == "pipeline" ]]; then
-        needed+=(live_overlay.py convert_c0.py widen_to_source.py convert_run.py carry_src.py generic_spell_ai.py flags_extra_remap.py ai_name_blank.py health_multiplier.py dead_rows.py)
-    fi
     if [[ "$GATES_ON" == "1" ]]; then
         local gate_tools=(bg_safe_locs.py areatrigger_scripts_bound.py boot_gate.py ai_name_blank.py dead_rows.py)
-        if [[ "$CFG_WORLD_SOURCE" == "pipeline" ]]; then gate_tools+=(carry_src.py generic_spell_ai.py flags_extra_remap.py); fi
         for name in "${gate_tools[@]}"; do
             if (( ${#needed[@]} == 0 )) || ! in_list "$name" "${needed[@]}"; then
                 needed+=("$name")
@@ -1765,18 +1630,6 @@ test_db_tools_present() {
                 missing+=("$name")
             fi
         done
-    fi
-    if [[ "$CFG_WORLD_SOURCE" == "pipeline" ]]; then
-        path="$CFG_DB_DIR/sql/overlay/90_repo_newer_values.sql"
-        [[ -f "$path" ]] || missing+=("$path")
-        if [[ "$PIPE_SOURCE_MODE" == "build" ]]; then
-            for path in "$tools_dir/build_repo_world.py" "$CFG_DB_DIR/sql/tortoise_source/client_dbc_tables.sql"; do
-                [[ -f "$path" ]] || missing+=("$path")
-            done
-        fi
-        if [[ "$PIPE_SOURCE_MODE" == "dump" && ! -f "$PIPE_SOURCE_DUMP" ]]; then
-            missing+=("$PIPE_SOURCE_DUMP")
-        fi
     fi
     if [[ ! -f "$SCRIPT_DIR/dbtool_shim.py" ]]; then
         missing+=("$SCRIPT_DIR/dbtool_shim.py")
@@ -2309,11 +2162,11 @@ sync_core_migrations() {
     done
 }
 
-# --- World content (installer v2, docs/INSTALLER-V2.md): pipeline / dump / stock, module SQL, gates ---
+# --- World content (installer v2, docs/INSTALLER-V2.md): repo / dump / stock, module SQL, gates ---
 
 ensure_run_dir() {
     if [[ -z "$RUN_DIR" ]]; then
-        RUN_DIR="$CFG_PIPE_RUN_DIR"
+        RUN_DIR="$CFG_RUN_DIR"
         if [[ -z "$RUN_DIR" ]]; then
             RUN_DIR="$CFG_SERVER_DIR/logs/world-${CFG_WORLD_SOURCE}-$(date +%Y%m%d-%H%M%S)"
         fi
@@ -2334,7 +2187,7 @@ invoke_db_tool() {
     local tool="$1" logname="$2" allow="$3"
     shift 3
     ensure_run_dir
-    if [[ ! -f "$CFG_DB_DIR/tools/db/$tool" && "$CFG_WORLD_SOURCE" != "pipeline" ]]; then
+    if [[ ! -f "$CFG_DB_DIR/tools/db/$tool" ]]; then
         # a tool the public database repository does not carry (private conversion/audit tool): its check belongs to the dump producer
         note "  $tool is not in the database repository (private tool); skipped."
         DBTOOL_RC=0
@@ -2354,7 +2207,7 @@ invoke_db_tool() {
         DBSHIM_PASSWORD="$CFG_DB_PASSWORD" \
         MCM_MYSQL="$MYSQL_BIN" MCM_MYSQLDUMP="$MYSQLDUMP_BIN" \
         MCM_DB_HOST="$CFG_DB_HOST" MCM_DB_PORT="$CFG_DB_PORT" MCM_DB_USER="$CFG_DB_USER" \
-        MCM_DB_PASSWORD="$CFG_DB_PASSWORD" MCM_SAFE_DB_PREFIXES="$CFG_SAFE_DB_PREFIXES" \
+        MCM_DB_PASSWORD="$CFG_DB_PASSWORD" \
         PYTHONIOENCODING=utf-8 \
         "$PYTHON_BIN" "$SCRIPT_DIR/dbtool_shim.py" "$CFG_DB_DIR/tools/db/$tool" "$@" || rc=$?
     raw="$(cat "$tmp")"
@@ -2451,74 +2304,6 @@ invoke_gate_tool() {
     add_gate_result "$name" "$status" "$(last_line "$DBTOOL_OUT")" "$RUN_DIR/$logname"
 }
 
-copy_database_into() {
-    # Clone every table of FROM into the existing database INTO (mysqldump to a file, then import).
-    local from="$1" into="$2"
-    ensure_run_dir
-    local dump_file="$RUN_DIR/clone-$from.sql"
-    if ! MYSQL_PWD="$CFG_DB_PASSWORD" "$MYSQLDUMP_BIN" --protocol=TCP \
-        -h "$CFG_DB_HOST" -P "$CFG_DB_PORT" -u "$CFG_DB_USER" \
-        --single-transaction --routines --triggers --events --skip-add-locks --skip-comments --compact --hex-blob \
-        --result-file="$dump_file" "$from"; then
-        die "mysqldump of $from failed"
-    fi
-    mysql_file "$into" "$dump_file" --max-allowed-packet=512M --default-character-set=utf8
-    rm -f "$dump_file"
-}
-
-move_database_tables() {
-    # Replace the world database INTO by the tables of FROM (RENAME TABLE across schemas, same server).
-    local from="$1" into="$2"
-    local extra
-    extra="$(mysql_value "" "SELECT (SELECT COUNT(*) FROM information_schema.VIEWS WHERE TABLE_SCHEMA='$from') + (SELECT COUNT(*) FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA='$from');")"
-    if [[ "$extra" != "0" ]]; then
-        die "Database '$from' has views or triggers; RENAME TABLE cannot move it. Not moved."
-    fi
-    local tables=()
-    mapfile -t tables < <(mysql_value "" "SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA='$from' AND TABLE_TYPE='BASE TABLE' ORDER BY TABLE_NAME;")
-    if (( ${#tables[@]} == 0 )) || [[ -z "${tables[0]}" ]]; then
-        die "Database '$from' has no tables to move."
-    fi
-    mysql_exec "" "DROP DATABASE IF EXISTS \`$into\`; CREATE DATABASE \`$into\` DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;"
-    local batch="" count=0 table
-    for table in "${tables[@]}"; do
-        if [[ -n "$batch" ]]; then
-            batch="$batch, "
-        fi
-        batch="$batch\`$from\`.\`$table\` TO \`$into\`.\`$table\`"
-        count=$((count + 1))
-        if (( count >= 50 )); then
-            mysql_exec "" "RENAME TABLE $batch;"
-            batch=""
-            count=0
-        fi
-    done
-    if [[ -n "$batch" ]]; then
-        mysql_exec "" "RENAME TABLE $batch;"
-    fi
-    local left
-    left="$(table_count "$from")"
-    if [[ "$left" != "0" ]]; then
-        die "Moving tables $from -> $into left $left table(s) behind."
-    fi
-    mysql_exec "" "DROP DATABASE \`$from\`;"
-    note "World database '$into' now holds the ${#tables[@]} converted tables."
-}
-
-rows_package_files() {
-    # The import package files, in apply.py order (NN_*.sql by name across both folders): the module's mechanism files
-    # (mod-tortoise-db-scripts/sql/import) and the content of the database repository (sql/rows_package).
-    local module_dir="$CFG_SOURCE_DIR/modules/mod-tortoise-db-scripts/sql/import"
-    local content_dir="$CFG_DB_DIR/sql/rows_package"
-    if [[ ! -d "$module_dir" ]]; then
-        die "Rows import mechanism files not found: $module_dir"
-    fi
-    if [[ ! -d "$content_dir" ]]; then
-        die "Rows package content not found: $content_dir (set db_repo.dir to a checkout that has sql/rows_package)"
-    fi
-    find "$module_dir" "$content_dir" -maxdepth 1 -type f -name '[0-9][0-9]_*.sql' -printf '%f\n' | LC_ALL=C sort
-}
-
 rows_package_path() {
     # The path of one package file: the module's folder first, then the database repository's.
     local name="$1"
@@ -2531,233 +2316,8 @@ rows_package_path() {
     fi
 }
 
-build_pipeline_source_db() {
-    # The Tortoise source world from the Tortoise repository's sql/ folder: the db repository's build_repo_world.py
-    # (base, the client-DBC tables the repository has no base for, dated world updates, wip updates). Any file with
-    # an error fails the install.
-    ensure_run_dir
-    note "Building the Tortoise source database '$PIPE_SOURCE_DB' from $CFG_PIPE_SQL_DIR..."
-    invoke_db_tool build_repo_world.py source-build.log 0 \
-        --sql-dir "$CFG_PIPE_SQL_DIR" --dst "$PIPE_SOURCE_DB" --log "$RUN_DIR/source-build-errors.log"
-    note "  $(last_line "$DBTOOL_OUT")"
-}
-
-import_pipeline_source_dump() {
-    # The Tortoise source world from a mysqldump of your own tw_world_src.
-    # Checked: SHA-256 (source_dump_sha256, else the <file>.sha256 next to it) and, when <dir>/tw_world_src.counts.tsv
-    # is present, the row count of every table.
-    local db="$PIPE_SOURCE_DB" file="$PIPE_SOURCE_DUMP"
-    ensure_run_dir
-    note "Importing the Tortoise source database '$db' from $file..."
-    local want="$CFG_PIPE_SOURCE_DUMP_SHA"
-    if [[ -z "$want" && -f "$file.sha256" ]]; then
-        want="$(head -n 1 "$file.sha256" | tr -d '\r' | awk '{print toupper($1)}')"
-    fi
-    if [[ -n "$want" ]]; then
-        local hash
-        hash="$(file_sha256 "$file")"
-        if [[ "$hash" != "$want" ]]; then
-            die "Source dump SHA-256 mismatch: file $hash, expected $want."
-        fi
-        note "  source dump SHA-256 verified."
-    else
-        note "  no SHA-256 for the source dump; not verified."
-    fi
-    local sql_file="$file" temp_file=""
-    if [[ "$file" == *.gz ]]; then
-        temp_file="$RUN_DIR/source-dump.sql"
-        gunzip_to "$file" "$temp_file"
-        sql_file="$temp_file"
-    fi
-    mysql_exec "" "CREATE DATABASE \`$db\` DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;"
-    mysql_file "$db" "$sql_file" --max-allowed-packet=512M
-    if [[ -n "$temp_file" ]]; then
-        rm -f "$temp_file"
-    fi
-    local counts_file
-    counts_file="$(dirname "$file")/tw_world_src.counts.tsv"
-    if [[ -f "$counts_file" ]]; then
-        local -A expected=()
-        local -A got=()
-        local order=() table count
-        while IFS=$'\t' read -r table count || [[ -n "$table" ]]; do
-            count="${count%$'\r'}"
-            if [[ "$table" =~ ^[A-Za-z0-9_]+$ && "$count" =~ ^[0-9]+$ ]]; then
-                expected[$table]="$count"
-                order+=("$table")
-            fi
-        done < "$counts_file"
-        local selects="" t
-        for t in ${order[@]+"${order[@]}"}; do
-            if [[ -n "$selects" ]]; then
-                selects="$selects"$'\n'"UNION ALL "
-            fi
-            selects="${selects}SELECT '$t', COUNT(*) FROM \`$db\`.\`$t\`"
-        done
-        local count_sql="$RUN_DIR/source-dump-counts.sql" out
-        printf '%s;\n' "$selects" > "$count_sql"
-        if ! out="$(mysql_run "" -B -N < "$count_sql" 2>&1)"; then
-            printf '%s\n' "$out" | redact_stream >&2
-            die "Source dump row count query failed"
-        fi
-        while IFS=$'\t' read -r table count || [[ -n "$table" ]]; do
-            count="${count%$'\r'}"
-            if [[ -n "$table" && "$count" =~ ^[0-9]+$ ]]; then
-                got[$table]="$count"
-            fi
-        done <<<"$out"
-        local bad=()
-        for t in ${order[@]+"${order[@]}"}; do
-            if [[ "${got[$t]:-}" != "${expected[$t]}" ]]; then
-                bad+=("$t")
-            fi
-        done
-        local tables
-        tables="$(table_count "$db")"
-        if (( ${#bad[@]} > 0 )) || [[ "$tables" != "${#order[@]}" ]]; then
-            die "Source dump import differs from $counts_file: $tables tables (expected ${#order[@]}); row counts differ in: $(join_by ', ' "${bad[@]}")"
-        fi
-        note "  $tables tables, every row count equal to $(basename "$counts_file")."
-    fi
-}
-
-invoke_world_pipeline() {
-    # Stock vmangos world (setup_databases.ps1) -> conversion of the Tortoise source -> world database.
-    # Same chain as tools/db/regen_world_live.sh of the database repository, on the configured server.
-    step_header "05a: World Content - conversion pipeline"
-    local world="$DB_WORLD"
-    pipeline_work_dbs
-    ensure_run_dir
-
-    local work_list=("$WORK_SRCLIVE" "$WORK_VM" "$WORK_TARGET") db
-    if [[ "$PIPE_BUILD_SOURCE" == "1" ]]; then
-        work_list=("$PIPE_SOURCE_DB" "${work_list[@]}")
-    fi
-    for db in "${work_list[@]}"; do
-        if db_exists "$db"; then
-            if [[ "$FORCE_DB" != "1" ]]; then
-                die "Pipeline work database '$db' already exists (left by an earlier run). Re-run with --force-db to drop it, or set database.world.pipeline.work_prefix."
-            fi
-            mysql_exec "" "DROP DATABASE \`$db\`;"
-            note "Dropped leftover pipeline work database $db (--force-db)."
-        fi
-    done
-    if [[ "$PIPE_SOURCE_MODE" == "build" ]]; then
-        build_pipeline_source_db
-    elif [[ "$PIPE_SOURCE_MODE" == "dump" ]]; then
-        import_pipeline_source_dump
-    fi
-
-    sub "1/8 live-only rows staged into the source copy"
-    invoke_db_tool live_overlay.py live-stage.log 0 stage --src "$PIPE_SOURCE_DB" --dst "$WORK_SRCLIVE"
-    sub "2/8 C0 schema layer"
-    invoke_db_tool convert_c0.py c0.log 0 --src "$WORK_SRCLIVE" --base "$world" --dst "$WORK_VM" --out "$RUN_DIR/c0"
-    sub "3/8 clone of the stock world, widened to the source shape"
-    mysql_exec "" "CREATE DATABASE \`$WORK_TARGET\` DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;"
-    copy_database_into "$world" "$WORK_TARGET"
-    invoke_db_tool widen_to_source.py widen.log 0 --src "$WORK_VM" --dst "$WORK_TARGET"
-
-    local package_files=() name
-    mapfile -t package_files < <(rows_package_files)
-    local pre_names=(00_schema.sql 10_conditions.sql 20_generic_scripts.sql 30_hook_tables.sql)
-    local overlay_names=(40_references.sql 45_condition_content.sql 46_script_tables.sql 47_drop_legacy_script_table.sql 47_legacy_shadow_rows.sql 48_vmangos_parity_flags.sql 55_deal_damage_kill_datalong.sql 90_state.sql 91_content_version.sql)
-    sub "4/8 rows package schema layers (00-30)"
-    for name in "${pre_names[@]}"; do
-        mysql_file "$WORK_TARGET" "$(rows_package_path "$name")"
-    done
-    sub "5/8 converters C1,C3,C2,C4,C5,C7,C6"
-    local convert_args=(--base-db "$world" --source-db "$WORK_VM" --target-db "$WORK_TARGET" --reuse --groups C1,C3,C2,C4,C5,C7,C6 --out "$RUN_DIR/convert")
-    if [[ -n "$CFG_PIPE_TABLE_LIST" ]]; then
-        convert_args+=(--table-list "$CFG_PIPE_TABLE_LIST")
-    fi
-    invoke_db_tool convert_run.py convert.log 0 "${convert_args[@]}"
-    sub "6/8 package overlays, repo-newer values, package follow-ups"
-    for name in "${overlay_names[@]}"; do
-        mysql_file "$WORK_TARGET" "$(rows_package_path "$name")"
-    done
-    mysql_file "$WORK_TARGET" "$CFG_DB_DIR/sql/overlay/90_repo_newer_values.sql"
-    for name in "${package_files[@]}"; do
-        if [[ -z "$name" ]] || in_list "$name" "${pre_names[@]}" || in_list "$name" "${overlay_names[@]}"; then
-            continue
-        fi
-        # 53 and 54 clear the script names that 49-52 set on raid creatures, so that the rows run on a world without the raid modules.
-        # With selection all the raid modules are built and own those names: they stay set.
-        if [[ "$CFG_SELECTION" == "all" && ( "$name" == "53_raid_script_name_shadow.sql" || "$name" == "54_raid_script_name_shadow_module_scripts.sql" ) ]]; then
-            note "  package follow-up $name skipped (selection all keeps the module script names)"
-            continue
-        fi
-        mysql_file "$WORK_TARGET" "$(rows_package_path "$name")"
-        note "  package follow-up $name"
-    done
-    # conditions that rows of the converted world name and the world lacks (they reached the world another way than the package); idempotent
-    mysql_file "$WORK_TARGET" "$CFG_DB_DIR/sql/overlay/97_dangling_conditions.sql"
-    # the upstream Gnomeregan rework layer, right after 97 and before health_multiplier, as regen_world_live.sh does
-    # (the core carries no Gnomeregan C++); idempotent (marker row in mcm_layers); database.world.pipeline.apply_overlay_98 = false skips it
-    if [[ "$CFG_PIPE_OVERLAY_98" == "1" ]]; then
-        mysql_file "$WORK_TARGET" "$CFG_DB_DIR/sql/overlay/98_gnomeregan_upstream.sql"
-    else
-        note "  overlay 98 skipped by config (apply_overlay_98 = false)"
-    fi
-    # creature_template.health_multiplier: DOUBLE column + the float32 whose core product is exactly Tortoise's maximum health
-    # (a FLOAT column dumps with 6 digits). After the last creature_template writer, before carry_src; the reference is the staged source.
-    invoke_db_tool health_multiplier.py health-multiplier.log 0 apply --db "$WORK_TARGET" --ref-db "$WORK_SRCLIVE"
-    # rows whose parent does not exist and references to missing menus, traps and conditions: the core skips them with an ERROR line at every boot;
-    # they go to mcm_dead_<table> (lossless, idempotent) before the last write
-    invoke_db_tool dead_rows.py dead-rows-apply.log 0 apply --db "$WORK_TARGET"
-    sub "7/8 carry_src apply (last write of the conversion) and the conversion gates"
-    invoke_db_tool carry_src.py carry-apply.log 0 apply --source-db "$WORK_VM" --db "$WORK_TARGET"
-    # creature_template.flags_extra in this core's numbering: the converter already remaps what it imports, so this changes nothing on a fresh conversion
-    invoke_db_tool flags_extra_remap.py flags-extra-apply.log 0 apply --db "$WORK_TARGET" --src "$WORK_VM"
-    # creature_template.ai_name: entries the reference leaves without an AI name; a last-write fix, so it runs after every step that sets ai_name
-    invoke_db_tool ai_name_blank.py ai-name-blank-apply.log 0 apply --db "$WORK_TARGET"
-    if [[ "$GATES_ON" == "1" ]]; then
-        local gsai_source="$CFG_PIPE_LIVE_DB"
-        if [[ -z "$gsai_source" ]]; then
-            gsai_source="$PIPE_SOURCE_DB"
-        fi
-        if [[ "$CFG_GATE_GSAI" == "1" ]]; then
-            invoke_gate_tool "generic_spell_ai" generic_spell_ai.py gate-generic-spell-ai.log check --db "$WORK_TARGET" --source-db "$gsai_source"
-        fi
-        if [[ "$CFG_GATE_CARRY" == "1" ]]; then
-            invoke_gate_tool "carry_src check" carry_src.py gate-carry-check.log check --source-db "$WORK_VM" --db "$WORK_TARGET"
-            invoke_gate_tool "carry_src origin" carry_src.py gate-carry-origin.log origin --source-db "$WORK_SRCLIVE" --db "$WORK_TARGET"
-        fi
-        if [[ "$CFG_GATE_FER" == "1" ]]; then
-            invoke_gate_tool "flags_extra_remap" flags_extra_remap.py gate-flags-extra-remap.log check --db "$WORK_TARGET" --src "$WORK_VM"
-        fi
-        if [[ "$CFG_GATE_ANB" == "1" ]]; then
-            invoke_gate_tool "ai_name_blank" ai_name_blank.py gate-ai-name-blank.log check --db "$WORK_TARGET" --src "$WORK_VM"
-        fi
-        invoke_gate_tool "dead_rows" dead_rows.py gate-dead-rows.log check --db "$WORK_TARGET"
-        if [[ "$CFG_GATE_LIVE" == "1" ]]; then
-            if [[ -n "$CFG_PIPE_LIVE_DB" ]]; then
-                invoke_gate_tool "live_overlay" live_overlay.py gate-live-overlay.log check --db "$WORK_TARGET" --cur "$CFG_PIPE_LIVE_DB" --src "$PIPE_SOURCE_DB"
-            else
-                # Without the private live world: the staged copy (source + sql/live_overlay/live_only_rows.sql) stands in
-                # for it, so the check proves that every row the overlay staged reached the converted world.
-                invoke_gate_tool "live_overlay" live_overlay.py gate-live-overlay.log check --db "$WORK_TARGET" --cur "$WORK_SRCLIVE" --src "$PIPE_SOURCE_DB"
-            fi
-        fi
-    fi
-    sub "8/8 converted world moved into the world database"
-    move_database_tables "$WORK_TARGET" "$world"
-    if [[ "$CFG_PIPE_KEEP_WORK" != "1" ]]; then
-        local drop_list=("$WORK_SRCLIVE" "$WORK_VM")
-        if [[ "$PIPE_BUILD_SOURCE" == "1" ]]; then
-            drop_list=("$PIPE_SOURCE_DB" "${drop_list[@]}")
-        fi
-        for db in "${drop_list[@]}"; do
-            mysql_exec "" "DROP DATABASE IF EXISTS \`$db\`;"
-        done
-        note "Dropped pipeline work databases: $(join_by ', ' "${drop_list[@]}") (keep_work_dbs=false)."
-    fi
-    if ! table_exists "$world" "migrations"; then
-        die "Converted world '$world' has no migrations table."
-    fi
-}
-
 invoke_world_dump() {
-    # Stock world -> replaced by a converted world dump of your own (a mysqldump of a pipeline result).
+    # Stock world -> replaced by a converted world dump of your own (a mysqldump of a converted world).
     step_header "05a: World Content - converted world dump"
     local world="$DB_WORLD"
     ensure_run_dir
@@ -2828,9 +2388,6 @@ invoke_world_dump() {
             else
                 add_gate_result "carry_src check" "SKIP" "dump route without gates.carry_source_db (the dump producer ran it; see the dump manifest)"
             fi
-        fi
-        if [[ "$CFG_GATE_LIVE" == "1" ]]; then
-            add_gate_result "live_overlay" "SKIP" "dump route (checked by the dump producer)"
         fi
     fi
 }
@@ -3029,7 +2586,7 @@ PYGATES
 
 invoke_server_gates() {
     # Self-check after the server layout exists: bots rows, battleground safe locs, boot gate. The conversion
-    # gates (carry_src, generic_spell_ai, live_overlay) already ran in the world step.
+    # gates (carry_src, generic_spell_ai) already ran in the world step.
     if [[ "$NO_DB" == "1" ]]; then
         step_skipped "13b: Self-Check Gates" "--no-db"
         return 0
@@ -3307,7 +2864,6 @@ prep_database() {
 
     case "$CFG_WORLD_SOURCE" in
         repo) invoke_world_repo ;;
-        pipeline) invoke_world_pipeline ;;
         dump) invoke_world_dump ;;
         stock) invoke_world_stock ;;
     esac
@@ -3571,8 +3127,7 @@ write_resolved_json() {
     if [[ "$CFG_EXTRACT_ENABLED" == "1" ]]; then extract_true="true"; fi
     if [[ "$CFG_BACKUP_ENABLED" == "1" ]]; then backup_true="true"; fi
     if [[ "$CFG_START" == "1" ]]; then start_true="true"; fi
-    local module_sql_true="false" gates_true="false" overlay98_true="false"
-    if [[ "$CFG_PIPE_OVERLAY_98" == "1" && "$CFG_WORLD_SOURCE" == "pipeline" ]]; then overlay98_true="true"; fi
+    local module_sql_true="false" gates_true="false"
     if [[ "$CFG_MODULE_SQL" == "1" ]]; then module_sql_true="true"; fi
     if [[ "$GATES_ON" == "1" ]]; then gates_true="true"; fi
     local json_out
@@ -3620,7 +3175,6 @@ write_resolved_json() {
         R_WORLD_SOURCE="$CFG_WORLD_SOURCE" \
         R_MODULE_SQL="$module_sql_true" \
         R_GATES_ENABLED="$gates_true" \
-        R_OVERLAY_98="$overlay98_true" \
         "$PYTHON_BIN" - "$out" <<'PYJSON'
 import json
 import os
@@ -3688,7 +3242,6 @@ resolved = {
     "world_source": os.environ.get("R_WORLD_SOURCE", ""),
     "module_sql": boolean("R_MODULE_SQL"),
     "gates_enabled": boolean("R_GATES_ENABLED"),
-    "overlay_98_applied": boolean("R_OVERLAY_98"),
     "start": boolean("R_START"),
     "runtime_dll_dir": os.environ.get("R_RUNTIME_DLL_DIR", ""),
 }
