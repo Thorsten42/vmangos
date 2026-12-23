@@ -751,6 +751,12 @@ void Object::BuildValuesUpdate(uint8 updatetype, ByteBuffer* data, UpdateMask* u
 
                     *data << uint32(appendValue);
                 }
+                // TortoiseWoW: other players see a player at a scale from 0.5 to 2, unless a GM is involved
+                else if (index == OBJECT_FIELD_SCALE_X && IsPlayer() && !ToPlayer()->IsGameMaster() && !target->IsGameMaster() &&
+                         (m_floatValues[index] > 2.0f || m_floatValues[index] < 0.5f))
+                {
+                    *data << (m_floatValues[index] > 2.0f ? 2.0f : 0.5f);
+                }
                 // FIXME: Some values at server stored in float format but must be sent to client in uint32 format
                 else if (index >= UNIT_FIELD_BASEATTACKTIME && index <= UNIT_FIELD_RANGEDATTACKTIME)
                 {
