@@ -70,13 +70,6 @@ static Coords WindsorEventMove[] =
 
 const Coords WindsorSummon = { -9148.40f, 371.32f, 91.0f, 0.70f };
 
-uint32 MasqueradeDialogSteps[] =
-{
-    8091, 8090, 8107, 8109, 8119, 8121, 8123, 8133, 8124, 8125, 8132, 8126, 8134, 8127, 8128, 8129, 8130, 8205, 8206,
-    8207, 8208, 8210, 8212, 8211, 8214, 8215, 8216, 8218, 8226, 8227, 8219, 8228, 8236, 8235, 8237, 8238, 8239, 8247,
-    8246, 8248, 8266, 8249, 8250, 8251
-};
-
 enum
 {
     REGINALD_WINDSOR_END_POINT  = 1,
@@ -98,7 +91,6 @@ enum
     NPC_ROWE = 17804,
 
     FACTION_BOLVAR_COMBAT = 11,
-    FACTION_BOLVAR_NORMAL = 12,
 
     GOSSIP_ROWE_COMPLETED = 9066,
     GOSSIP_ROWE_READY = 9065,

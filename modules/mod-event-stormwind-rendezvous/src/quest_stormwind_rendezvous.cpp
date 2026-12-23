@@ -1000,13 +1000,6 @@ CreatureAI* GetAI_npc_squire_rowe(Creature* pCreature)
     return new npc_squire_roweAI(pCreature);
 }
 
-static time_t globalWindsorLastSpawnTime = time_t(0);
-
-bool AreaTrigger_at_stormwind_gates(Player* pPlayer, AreaTriggerEntry const* /*pAt*/)
-{
-        return false;
-}
-
 /*
 * Mercutio
 */
@@ -1050,11 +1043,6 @@ void AddSC_quest_stormwind_rendezvous()
     pNewScript->pQuestAcceptNPC = &QuestAccept_npc_reginald_windsor;
     pNewScript->pGossipHello = &GossipHello_npc_reginald_windsor;
     pNewScript->pGossipSelect = &GossipSelect_npc_reginald_windsor;
-    pNewScript->RegisterSelf();
-
-    pNewScript = new Script;
-    pNewScript->Name = "at_stormwind_gates";
-    pNewScript->pAreaTrigger = &AreaTrigger_at_stormwind_gates;
     pNewScript->RegisterSelf();
 
     pNewScript = new Script;
