@@ -632,6 +632,18 @@ bool Database::CheckRequiredMigrations(char const** migrations)
         return false;
     }
 
+    // Ids applied from the database repository's update files are recorded in mcm_update_log: they are not extra.
+    if (!appliedMigrations.empty() && Query("SHOW TABLES LIKE 'mcm_update_log'"))
+    {
+        if ((result = Query("SELECT `id` FROM `mcm_update_log` WHERE `finished_at` IS NOT NULL")))
+        {
+            do
+            {
+                appliedMigrations.erase(result->Fetch()[0].GetString());
+            } while (result->NextRow());
+        }
+    }
+
     if (!appliedMigrations.empty())
     {
         sLog.Out(LOG_DBERROR, LOG_LVL_MINIMAL, "WARNING! Database `%s` has the following extra migrations:", dbName.c_str());
