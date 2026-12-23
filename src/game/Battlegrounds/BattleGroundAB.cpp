@@ -107,7 +107,9 @@ void BattleGroundAB::Update(uint32 diff)
                 m_reputationScoreTics[team] += BG_AB_TickPoints[points];
                 if (m_reputationScoreTics[team] >= m_reputationTics)
                 {
-                    (team == BG_TEAM_ALLIANCE) ? RewardReputationToTeam(509, 10, ALLIANCE) : RewardReputationToTeam(510, 10, HORDE);
+                    // TortoiseWoW: the call to arms weekend doubles the reputation of a tick as it doubles its honor
+                    uint32 const amount = BattleGroundMgr::IsBgWeekend(GetTypeID()) ? 20 : 10;
+                    (team == BG_TEAM_ALLIANCE) ? RewardReputationToTeam(509, amount, ALLIANCE) : RewardReputationToTeam(510, amount, HORDE);
                     m_reputationScoreTics[team] -= m_reputationTics;
                 }
                 if (m_honorScoreTics[team] >= m_honorTics)
