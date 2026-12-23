@@ -18,6 +18,8 @@ struct instance_dragonmaw_retreat : public ScriptedInstance
     }
 
     ObjectGuid m_searistraszGuid;
+    ObjectGuid m_reserveGateGuid;
+    bool m_bZuluhedDead;
     // The Enchanters seen dying since the instance was loaded; the count is what is saved.
     std::vector<ObjectGuid> m_vDeadDragonmawEnchanters;
     uint32 m_uiDragonmawEnchantersDead;
@@ -26,6 +28,8 @@ struct instance_dragonmaw_retreat : public ScriptedInstance
     void Initialize() override
     {
         m_searistraszGuid.Clear();
+        m_reserveGateGuid.Clear();
+        m_bZuluhedDead = false;
         m_vDeadDragonmawEnchanters.clear();
         m_uiDragonmawEnchantersDead = 0;
     }
@@ -34,10 +38,43 @@ struct instance_dragonmaw_retreat : public ScriptedInstance
     {
         if (pCreature->GetEntry() == NPC_SEARISTRASZ)
             m_searistraszGuid = pCreature->GetObjectGuid();
+
+        // A boss killed earlier in a saved instance loads dead: open the gate again.
+        if (pCreature->GetEntry() == NPC_ZULUHED_THE_WHACKED && !pCreature->IsAlive())
+        {
+            m_bZuluhedDead = true;
+            OpenReserveGate();
+        }
+    }
+
+    void OnObjectCreate(GameObject* pGo) override
+    {
+        if (pGo->GetEntry() == GO_DRAGONMAW_RESERVE_GATE)
+        {
+            m_reserveGateGuid = pGo->GetObjectGuid();
+
+            // The gate can load after the dead boss. The map does not know it yet: open it directly.
+            if (m_bZuluhedDead)
+                pGo->SetGoState(GO_STATE_ACTIVE);
+        }
+    }
+
+    // The Reserve Gate leads to the back exit and opens once Zuluhed the Whacked is dead.
+    void OpenReserveGate()
+    {
+        if (GameObject* pGate = instance->GetGameObject(m_reserveGateGuid))
+            if (pGate->GetGoState() != GO_STATE_ACTIVE)
+                pGate->SetGoState(GO_STATE_ACTIVE);
     }
 
     void OnCreatureDeath(Creature* pCreature) override
     {
+        if (pCreature->GetEntry() == NPC_ZULUHED_THE_WHACKED)
+        {
+            m_bZuluhedDead = true;
+            OpenReserveGate();
+        }
+
         if (pCreature->GetEntry() == NPC_DRAGONMAW_ENCHANTER)
         {
             MarkDragonmawEnchanterDead(pCreature->GetObjectGuid());
