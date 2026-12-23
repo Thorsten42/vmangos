@@ -122,6 +122,7 @@ the place in Tortoise.
 | Sending a mail writes three transactions (the item leaves the inventory, the mail, the sender's inventory and money): a failure in between loses the item or keeps money the mail already carries (found by Simon4242's review) | Mail: a sent mail is saved in one transaction | `HandleSendMailCallback` in `MailHandler.cpp` |
 | A finished trade saves each side in a transaction of its own: a database failure or crash between the two keeps half a trade (found by Simon4242's review). The fix joins them only where one database worker orders both characters' saves | Trade: both sides are saved in one transaction where that is safe | `HandleAcceptTradeOpcode`, the two `SaveInventoryAndGoldToDB` calls |
 | `CMSG_STANDSTATECHANGE` is handled in the map packet queue, `CMSG_CAST_SPELL` in the spell queue, which `Map::Update` works off first. A client that stands up and casts in the same frame (the ClassicAPI library's `autoStand`) has the cast checked while still sitting: "You must be standing to do that" | Stand-state changes are handled in the spell packet queue | `Opcodes.cpp`, `PACKET_PROCESS_MAP` for the opcode |
+| `LootStoreItem::conditionId` has 16 bits: a loot row with a condition above 65535 looks up the cut number and is skipped, so the item never drops | Loot conditions above 65535 are read whole | `LootMgr.h:115`, `LootMgr.cpp:119` |
 
 ## World data
 
