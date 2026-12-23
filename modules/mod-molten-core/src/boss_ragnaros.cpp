@@ -546,7 +546,7 @@ struct boss_ragnarosAI : ScriptedAI
                 {
                     auto canCastResult = DoCastSpellIfCan(target, SPELL_MAGMA_BLAST);
 
-                    if (!canCastResult)
+                    if (canCastResult == CAST_OK)
                         m_uiMagmaBlastTimer = 2500;
                     else
                         sLog.outError("[MoltenCore.Ragnaros] Magma Blast failed with reason <%u>.", canCastResult);
