@@ -142,12 +142,23 @@ struct spell_item_lesser_healing_wave_relic : public AuraScript
 // Tortoise spell_item.cpp:612
 struct spell_item_ten_storms_lightning_shield : public AuraScript
 {
-    optional<SpellAuraProcResult> OnProc(Unit* owner, Unit* victim, uint32 /*damage*/, int32 /*originalAmount*/, Aura* aura, SpellEntry const* /*procSpell*/, uint32 /*procFlag*/, uint32 /*procEx*/, uint32 /*cooldown*/) override
+    optional<SpellAuraProcResult> OnProc(Unit* owner, Unit* victim, uint32 /*damage*/, int32 /*originalAmount*/, Aura* aura, SpellEntry const* /*procSpell*/, uint32 /*procFlag*/, uint32 /*procEx*/, uint32 cooldown) override
     {
         if (!victim)
             return SPELL_AURA_PROC_FAILED;
 
-        owner->CastSpell(victim, aura->GetId() == 23551 ? 23552 : 27635, true, nullptr, aura);
+        // the proc's cooldown (spell_proc_event) is the script's to keep
+        uint32 const triggerSpellId = aura->GetId() == 23551 ? 23552 : 27635;
+        SpellEntry const* triggerSpell = sSpellMgr.GetSpellEntry(triggerSpellId);
+        if (!triggerSpell)
+            return SPELL_AURA_PROC_FAILED;
+
+        if (cooldown && owner->GetCooldownMap().FindBySpellId(triggerSpellId) != owner->GetCooldownMap().end())
+            return SPELL_AURA_PROC_FAILED;
+
+        owner->CastSpell(victim, triggerSpellId, true, nullptr, aura);
+        if (cooldown)
+            owner->AddCooldown(triggerSpell, nullptr, false, cooldown * IN_MILLISECONDS);
         return SPELL_AURA_PROC_OK;
     }
 };
