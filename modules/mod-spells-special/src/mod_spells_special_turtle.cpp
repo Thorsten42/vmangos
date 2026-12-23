@@ -850,6 +850,11 @@ struct spell_item_illusion : public SpellScript
         if (!player)
             return false;
 
+        // In a shapeshift form or under a transform the model belongs to that aura: the item neither resets it
+        // (TortoiseWoW showed the character's own model inside the form) nor replaces it.
+        if (player->IsShapeShifted() || player->HasAuraType(SPELL_AURA_TRANSFORM))
+            return false;
+
         if (player->GetDisplayId() != player->GetNativeDisplayId())
         {
             player->DeMorph();
