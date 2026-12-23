@@ -30,7 +30,7 @@ struct boss_nerubian_overseerAI : public ScriptedAI
     uint32 CorrosivePoison_Timer;
     uint32 ShadowShock_Timer;
 
-    Unit* webTarget;
+    ObjectGuid webTargetGuid;
 
     void SetDefaults()
     {
@@ -40,7 +40,7 @@ struct boss_nerubian_overseerAI : public ScriptedAI
         CorrosivePoison_Timer = 30000;
         ShadowShock_Timer = 15000;
 
-        webTarget = nullptr;
+        webTargetGuid.Clear();
     }
 
     void Aggro(Unit *who) override
@@ -79,7 +79,7 @@ struct boss_nerubian_overseerAI : public ScriptedAI
         m_creature->SaveRespawnTime();
     }
 
-    void WebExplosion()
+    void WebExplosion(Unit* webTarget)
     {
         webTarget->PMonsterEmote("|cffff8040%s explodes.|r", nullptr, true, webTarget->GetName());
         DoCast(webTarget, SPELL_POISON_CLOUD, true);
@@ -100,7 +100,7 @@ struct boss_nerubian_overseerAI : public ScriptedAI
             }
         }
 
-        webTarget = nullptr;
+        webTargetGuid.Clear();
     }
 
     void UpdateAI(const uint32 diff) override
@@ -111,7 +111,8 @@ struct boss_nerubian_overseerAI : public ScriptedAI
 
         if (WebSpray_Timer < diff)
         {
-            webTarget = m_creature->GetFarthestVictimInRange(0, 45, false);
+            Unit* webTarget = m_creature->GetFarthestVictimInRange(0, 45, false);
+            webTargetGuid = webTarget ? webTarget->GetObjectGuid() : ObjectGuid();
             if (webTarget && !webTarget->IsImmuneToDamage(SPELL_SCHOOL_MASK_NORMAL))
                 webTarget->AddAura(SPELL_WEB_SPRAY, 0, m_creature);
 
@@ -120,15 +121,17 @@ struct boss_nerubian_overseerAI : public ScriptedAI
         else
         {
             WebSpray_Timer -= diff;
-            if (webTarget)
+            if (!webTargetGuid.IsEmpty())
             {
                 if (WebExplode_Timer < diff)
                 {
                     WebExplode_Timer = 8000;
-                    if (!webTarget->IsAlive())
-                        webTarget = nullptr;
+                    // The player may have left the map or logged out since the web was sprayed.
+                    Unit* webTarget = m_creature->GetMap()->GetUnit(webTargetGuid);
+                    if (!webTarget || !webTarget->IsAlive())
+                        webTargetGuid.Clear();
                     else if (webTarget->HasAura(SPELL_WEB_SPRAY))
-                        WebExplosion();
+                        WebExplosion(webTarget);
                 }
                 else
                 {
