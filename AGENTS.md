@@ -15,7 +15,7 @@ database repository, which must be checked out too.
 ## Ask the human first (do not guess any of these)
 
 1. OS: Windows or Linux.
-2. Variant: `all` (every module, the default), `rows` (core + the rows module only) or `both`
+2. Variant: `all` (every module, the default), `rows` (core + the rows module only) or `both` (only `all` plays the dungeon and raid content of the converted world, see README)
    (rows module + the C++ compatibility list; proven on Windows). These are the supported
    worlds (`cpp` and `mcm` stay rejected with the pipeline); all include `mod-tortoise-db-scripts`. A Tortoise world
    (`pipeline`/`dump`) cannot run without it, so never put it in `--modules-off`: the
