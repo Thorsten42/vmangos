@@ -2,7 +2,8 @@
 // The experience rules of TortoiseWoW where they differ from the core's: the XP of a creature kill and who gets it
 // (MCM_HOOK_CREATURE_KILL_XP, MCM_HOOK_CREATURE_KILL_TAP), the quest XP table (MCM_HOOK_PLAYER_QUEST_XP), the exploration
 // XP limits (MCM_HOOK_PLAYER_EXPLORE_XP), the rested XP pool (MCM_HOOK_PLAYER_REST), the players inside a reset raid
-// (MCM_HOOK_INSTANCE_RESET_PLAYERS), the revive of a ghost when the homebind countdown ends (MCM_HOOK_PLAYER_HOMEBIND_EXPIRE), the cap of one XP gain and the .xp on/off switch of a character (OnGiveXP, imported
+// (MCM_HOOK_INSTANCE_RESET_PLAYERS), the revive of a ghost when the homebind countdown ends (MCM_HOOK_PLAYER_HOMEBIND_EXPIRE), the 20 seconds a
+// disconnected character stays in the world (MCM_HOOK_PLAYER_DISCONNECT_TIMER), the cap of one XP gain and the .xp on/off switch of a character (OnGiveXP, imported
 // once from characters.xp_gain when that column exists). The challenge factors stay with mod-challenge-modes: the kill formula here asks
 // them through MCM_HOOK_PLAYER_XP_RATE (McmPlayerXpRates), the same way the core does.
 #include "scriptPCH.h"
@@ -559,6 +560,17 @@ namespace mod_xp_rules
                     sLog.outString("[mod-xp-rules] homebind expire: %s death_state=%u revived=%u", player->GetName(), hook->death_state, revived ? 1u : 0u);
                     return true;
                 }
+                case MCM_HOOK_PLAYER_DISCONNECT_TIMER:
+                {
+                    if (args->size < sizeof(McmHookPlayerDisconnectTimer))
+                        return false;
+                    auto* hook = const_cast<McmHookPlayerDisconnectTimer*>(static_cast<McmHookPlayerDisconnectTimer const*>(args));
+                    // a character whose client lost the connection stays 20 seconds, not the core's two minutes; only
+                    // ever shortens, so mod-hardcore's 10 seconds hold whichever module is asked first
+                    if (hook->timer_ms > 20000)
+                        hook->timer_ms = 20000;
+                    return true;
+                }
                 case MCM_HOOK_PLAYER_REST:
                 {
                     if (args->size < sizeof(McmHookPlayerRest))
@@ -587,6 +599,7 @@ void Addmod_xp_rulesScripts()
     McmWantHook(MCM_HOOK_PLAYER_REST);
     McmWantHook(MCM_HOOK_INSTANCE_RESET_PLAYERS);
     McmWantHook(MCM_HOOK_PLAYER_HOMEBIND_EXPIRE);
+    McmWantHook(MCM_HOOK_PLAYER_DISCONNECT_TIMER);
     new mod_xp_rules::XpRulesWorld();
     new mod_xp_rules::XpRulesPlayer();
     new mod_xp_rules::XpRulesCommands();

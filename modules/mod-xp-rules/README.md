@@ -20,6 +20,8 @@ The experience rules of TortoiseWoW where they differ from the vmangos core. Wit
   is resurrected with 50 % health and mana (no sickness; a hardcore character is not) and its corpse turns to bones, then the
   core teleports it home. A living or not yet released player is only teleported. Every end of the countdown is logged:
   `[mod-xp-rules] homebind expire: <name> death_state=<n> revived=<0|1>` (death_state 3 = a released ghost).
+- Disconnect (`MCM_HOOK_PLAYER_DISCONNECT_TIMER`): a character whose client lost the connection stays in the world for
+  20 seconds instead of the core's two minutes. The rule only shortens the delay, so mod-hardcore's 10 seconds hold.
 - Test commands (administrators, also registered when `mod-xp-rules.Enable = 0`), on the named player, else the selected
   player, else yourself; the target must not be in GM mode (`.gm off`; a game master gets no countdown):
   - `.xprules ghost [name]`: kills the target if alive and releases its spirit where it stands (the core's release without
