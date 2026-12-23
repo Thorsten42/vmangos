@@ -553,9 +553,12 @@ struct spell_turtle_av_tied_up_aura : public AuraScript
 
             if (cook->IsFriendlyTo(target))
             {
-                cook->m_Events.AddLambdaEventAtOffset([cook, target]
+                // The target may be gone when the event runs: look it up by its guid.
+                ObjectGuid const targetGuid = target->GetObjectGuid();
+                cook->m_Events.AddLambdaEventAtOffset([cook, targetGuid]
                 {
-                    cook->SetFacingToObject(target);
+                    if (Unit* target = cook->GetMap()->GetUnit(targetGuid))
+                        cook->SetFacingToObject(target);
                     cook->MonsterSay("Why have you brought me one of our own? Imbecile!");
                 }, 1000);
 
@@ -577,10 +580,14 @@ struct spell_turtle_av_tied_up_aura : public AuraScript
 
                 caster->AreaExploredOrEventHappens(aura->GetId() == 46433 ? 40005 : 40006);
 
-                cook->m_Events.AddLambdaEventAtOffset([cook, target, text]
+                ObjectGuid const targetGuid = target->GetObjectGuid();
+                cook->m_Events.AddLambdaEventAtOffset([cook, targetGuid, text]
                 {
-                    cook->SetFacingToObject(target);
                     cook->MonsterSay(text);
+                    Unit* target = cook->GetMap()->GetUnit(targetGuid);
+                    if (!target)
+                        return;
+                    cook->SetFacingToObject(target);
                     target->RemoveFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_IMMUNE_TO_NPC);
                     cook->CastSpell(target, 13608, true);
                 }, 1000);
