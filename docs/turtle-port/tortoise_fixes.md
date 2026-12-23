@@ -123,6 +123,7 @@ the place in Tortoise.
 | A finished trade saves each side in a transaction of its own: a database failure or crash between the two keeps half a trade (found by Simon4242's review). The fix joins them only where one database worker orders both characters' saves | Trade: both sides are saved in one transaction where that is safe | `HandleAcceptTradeOpcode`, the two `SaveInventoryAndGoldToDB` calls |
 | `CMSG_STANDSTATECHANGE` is handled in the map packet queue, `CMSG_CAST_SPELL` in the spell queue, which `Map::Update` works off first. A client that stands up and casts in the same frame (the ClassicAPI library's `autoStand`) has the cast checked while still sitting: "You must be standing to do that" | Stand-state changes are handled in the spell packet queue | `Opcodes.cpp`, `PACKET_PROCESS_MAP` for the opcode |
 | `LootStoreItem::conditionId` has 16 bits: a loot row with a condition above 65535 looks up the cut number and is skipped, so the item never drops | Loot conditions above 65535 are read whole | `LootMgr.h:115`, `LootMgr.cpp:119` |
+| With group loot everyone may open a corpse while an item above the threshold is in it. When its roll ends, or a member who does not have the turn closes the corpse, the lootable flag is not sent again: the corpse keeps sparkling for members who have nothing left in it and opens an empty window | A corpse stops sparkling when nothing is left for the player | `Group::CountTheRoll`; `DoLootRelease` in `LootHandler.cpp`, `HIGHGUID_UNIT` |
 
 ## World data
 
