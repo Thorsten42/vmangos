@@ -124,11 +124,3 @@ mechanism (modules/mod-tortoise-db-scripts/sql/module_tables.sql, sql/import/00_
 55_deal_damage_kill_datalong, 90_state, apply.py and the generators in tools/). The moved rows are
 Tortoise WoW content; the rights to publish them are those of the Tortoise WoW
 project and are not stated in the tree; the database repository carries the same note.
-
-The converted world dump the installer downloads by default is not part of this
-tree: it is a release asset of the database repository. It is the vmangos world
-database with Tortoise WoW derived content converted to vmangos tables and
-renumbered (creatures, items, quests, spells, texts, scripts). It holds no
-accounts, characters or bot data. The vmangos part is upstream content; the
-rights to the Tortoise WoW part are those of the Tortoise WoW project, as above;
-game text belongs to its original rights holders.
