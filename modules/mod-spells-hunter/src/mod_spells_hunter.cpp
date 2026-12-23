@@ -687,30 +687,33 @@ struct spell_hunter_aimed_shot : public SpellScript
             if (!spell->m_casterUnit->IsValidAttackTarget(target) || !spell->m_casterUnit->IsWithinLOSInMap(target))
                 continue;
 
+            // The shot's path from the hunter to the target, in three
+            // dimensions: a unit on another floor is not in it.
             float const casterX = spell->m_casterUnit->GetPositionX();
             float const casterY = spell->m_casterUnit->GetPositionY();
-            float const targetX = primaryTarget->GetPositionX();
-            float const targetY = primaryTarget->GetPositionY();
+            float const casterZ = spell->m_casterUnit->GetPositionZ();
             float const unitX = target->GetPositionX();
             float const unitY = target->GetPositionY();
+            float const unitZ = target->GetPositionZ();
 
-            float const lineX = targetX - casterX;
-            float const lineY = targetY - casterY;
-            float const lineLengthSq = lineX * lineX + lineY * lineY;
+            float const lineX = primaryTarget->GetPositionX() - casterX;
+            float const lineY = primaryTarget->GetPositionY() - casterY;
+            float const lineZ = primaryTarget->GetPositionZ() - casterZ;
+            float const lineLengthSq = lineX * lineX + lineY * lineY + lineZ * lineZ;
             if (lineLengthSq <= 0.0f)
                 continue;
 
             float const unitLineX = unitX - casterX;
             float const unitLineY = unitY - casterY;
-            float const projection = (unitLineX * lineX + unitLineY * lineY) / lineLengthSq;
+            float const unitLineZ = unitZ - casterZ;
+            float const projection = (unitLineX * lineX + unitLineY * lineY + unitLineZ * lineZ) / lineLengthSq;
             if (projection <= 0.0f || projection >= 1.0f)
                 continue;
 
-            float const closestX = casterX + projection * lineX;
-            float const closestY = casterY + projection * lineY;
-            float const distanceX = unitX - closestX;
-            float const distanceY = unitY - closestY;
-            if (distanceX * distanceX + distanceY * distanceY > HUNTER_LOCK_AND_LOAD_LINE_WIDTH * HUNTER_LOCK_AND_LOAD_LINE_WIDTH)
+            float const distanceX = unitX - (casterX + projection * lineX);
+            float const distanceY = unitY - (casterY + projection * lineY);
+            float const distanceZ = unitZ - (casterZ + projection * lineZ);
+            if (distanceX * distanceX + distanceY * distanceY + distanceZ * distanceZ > HUNTER_LOCK_AND_LOAD_LINE_WIDTH * HUNTER_LOCK_AND_LOAD_LINE_WIDTH)
                 continue;
 
             m_lockAndLoadLineTargets.push_back(target->GetObjectGuid());
