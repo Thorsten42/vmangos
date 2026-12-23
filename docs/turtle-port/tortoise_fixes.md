@@ -148,6 +148,7 @@ the place in Tortoise.
 | Eight permanent Flares of Justice (181987) stand on one spot outside Stormwind's gate (`20260821154713_world.sql`, among the survival trainers' camps), so the signal of the quest Stormwind Rendezvous goes off for everyone who comes near; the quest's script summons its own | Stormwind's gate: the quest's signal flare is not a permanent object | |
 | Twelve creatures on the Moonwhisper Coast (Blackroot furbolgs, three Moonstrider Fledglings, a Nightpelt Cub, an Arcane Infused Gardener) spawn 1.3 to 3.6 yards inside the terrain and find no path in a fight | Twelve creatures on the Moonwhisper Coast no longer spawn inside the ground | found while testing the navmesh |
 | Warden Thelwater's summon script for the Stockade jailbreak (171902) and the rioters' walk scripts (504301-504303) hold every row twice, with a despawn type that keeps them until they die: 14 Defias rioters instead of 7, and they pile up every half hour | Stockade jailbreak: seven rioters who leave again | |
+| Enticing Negolash (619): the 20 objects of the feast on the Ruined Lifeboat are missing, and the quest's script respawns object 0 twenty times | Enticing Negolash: the feast lies on the lifeboat | |
 
 ## Extractors and map data
 
