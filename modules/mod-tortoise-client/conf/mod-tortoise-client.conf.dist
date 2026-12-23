@@ -1,0 +1,12 @@
+###################################################################################################
+# mod-tortoise-client module configuration
+###################################################################################################
+
+[ModuleConf]
+
+# mod-tortoise-client.Enable
+#     TortoiseWoW's chat commands the 1.18.1 client and its addons use (.queststatuses, .radio), the
+#     player command .account email, the game master command .guild leader, and the client's addon
+#     requests TW_TIME, TW_UI, TW_CHAT_MSG_WHISPER and TWT_UDTSv4.
+#     Default: 1
+mod-tortoise-client.Enable = 1

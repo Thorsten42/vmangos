@@ -60,3 +60,5 @@ mod-honor-rules
 mod-world-safe-locs
 # 2026-12-17: Sunnyglade Valley battleground (type 5, map 27) and npc_sv_*; core API minor 61
 mod-sunnyglade
+# 2026-12-23: TortoiseWoW's chat commands and addon requests of the 1.18.1 client (from the VMaNGOS port)
+mod-tortoise-client
