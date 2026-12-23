@@ -77,8 +77,16 @@ enum MageSpellVisuals
 };
 
 static uint32 const MAGE_FLASH_FREEZE_IMMUNE_MASK = (1 << (MECHANIC_ROOT - 1)) | (1 << (MECHANIC_FREEZE - 1));
-static std::map<ObjectGuid, std::map<ObjectGuid, uint32>> s_igniteContributions;
+// Ignite's share per mage, by victim. A spawn has the same guid in every copy
+// of its dungeon, and summons count per map, so the key names the map too.
+typedef std::tuple<uint32, uint32, ObjectGuid> IgniteVictimKey;
+static std::map<IgniteVictimKey, std::map<ObjectGuid, uint32>> s_igniteContributions;
 static std::mutex s_igniteContributionsMutex;
+
+static IgniteVictimKey GetIgniteVictimKey(Unit const* victim)
+{
+    return IgniteVictimKey(victim->GetMapId(), victim->GetInstanceId(), victim->GetObjectGuid());
+}
 
 // Tortoise spell_mage.cpp:68
 struct ResonanceCascadeProcData
@@ -174,7 +182,7 @@ struct spell_mage_cold_snap : public SpellScript
 // Tortoise spell_mage.cpp:148
 struct spell_mage_magic_absorption : public AuraScript
 {
-    optional<SpellAuraProcResult> OnProc(Unit* owner, Unit* /*victim*/, uint32 /*damage*/, int32 /*originalAmount*/, Aura* aura, SpellEntry const* /*procSpell*/, uint32 /*procFlag*/, uint32 /*procEx*/, uint32 /*cooldown*/) override
+    optional<SpellAuraProcResult> OnProc(Unit* owner, Unit* /*victim*/, uint32 /*damage*/, int32 /*originalAmount*/, Aura* aura, SpellEntry const* /*procSpell*/, uint32 /*procFlag*/, uint32 /*procEx*/, uint32 cooldown) override
     {
         if (!aura || aura->GetEffIndex() != EFFECT_INDEX_0)
             return SPELL_AURA_PROC_CANT_TRIGGER;
@@ -182,8 +190,18 @@ struct spell_mage_magic_absorption : public AuraScript
         if (owner->GetPowerType() != POWER_MANA)
             return SPELL_AURA_PROC_FAILED;
 
+        // the proc's cooldown (spell_proc_event) is the script's to keep
+        SpellEntry const* energize = sSpellMgr.GetSpellEntry(SPELL_MAGE_MAGIC_ABSORPTION_ENERGIZE);
+        if (!energize)
+            return SPELL_AURA_PROC_FAILED;
+
+        if (cooldown && owner->GetCooldownMap().FindBySpellId(SPELL_MAGE_MAGIC_ABSORPTION_ENERGIZE) != owner->GetCooldownMap().end())
+            return SPELL_AURA_PROC_FAILED;
+
         int32 mana = aura->GetModifier()->m_amount * owner->GetMaxPower(POWER_MANA) / 100;
         owner->CastCustomSpell(owner, SPELL_MAGE_MAGIC_ABSORPTION_ENERGIZE, &mana, nullptr, nullptr, true, nullptr, aura);
+        if (cooldown)
+            owner->AddCooldown(energize, nullptr, false, cooldown * IN_MILLISECONDS);
         return SPELL_AURA_PROC_OK;
     }
 };
@@ -232,7 +250,7 @@ struct spell_mage_ignite : public AuraScript
         if (basepoints <= 0)
             return SPELL_AURA_PROC_FAILED;
 
-        ObjectGuid const victimGuid = victim->GetObjectGuid();
+        IgniteVictimKey const victimKey = GetIgniteVictimKey(victim);
         ObjectGuid const ownerGuid = owner->GetObjectGuid();
 
         if (Aura* igniteAura = victim->GetAura(SPELL_MAGE_IGNITE, EFFECT_INDEX_0))
@@ -246,7 +264,7 @@ struct spell_mage_ignite : public AuraScript
                 tickDamage += basepoints;
                 {
                     std::lock_guard<std::mutex> guard(s_igniteContributionsMutex);
-                    auto& contributions = s_igniteContributions[victimGuid];
+                    auto& contributions = s_igniteContributions[victimKey];
                     if (contributions.empty())
                         contributions[igniteAura->GetCasterGuid()] = uint32(std::max(int32(igniteModifier->m_amount), 0));
                     contributions[ownerGuid] += uint32(basepoints);
@@ -264,8 +282,8 @@ struct spell_mage_ignite : public AuraScript
 
         {
             std::lock_guard<std::mutex> guard(s_igniteContributionsMutex);
-            s_igniteContributions[victimGuid].clear();
-            s_igniteContributions[victimGuid][ownerGuid] = uint32(basepoints);
+            s_igniteContributions[victimKey].clear();
+            s_igniteContributions[victimKey][ownerGuid] = uint32(basepoints);
         }
 
         owner->CastCustomSpell(victim, SPELL_MAGE_IGNITE, &basepoints, nullptr, nullptr, true, nullptr, aura);
@@ -288,7 +306,7 @@ struct spell_mage_ignite : public AuraScript
         std::map<ObjectGuid, uint32> contributions;
         {
             std::lock_guard<std::mutex> guard(s_igniteContributionsMutex);
-            auto contributionsItr = s_igniteContributions.find(target->GetObjectGuid());
+            auto contributionsItr = s_igniteContributions.find(GetIgniteVictimKey(target));
             if (contributionsItr != s_igniteContributions.end())
                 contributions = contributionsItr->second;
         }
@@ -339,7 +357,7 @@ struct spell_mage_ignite : public AuraScript
         if (aura->GetId() == SPELL_MAGE_IGNITE && aura->GetAuraDuration() == 0)
         {
             std::lock_guard<std::mutex> guard(s_igniteContributionsMutex);
-            s_igniteContributions.erase(aura->GetTarget()->GetObjectGuid());
+            s_igniteContributions.erase(GetIgniteVictimKey(aura->GetTarget()));
         }
     }
 };
@@ -409,7 +427,11 @@ struct spell_mage_resonance_cascade : public AuraScript
         if (!duplicatedDamage)
             return SPELL_AURA_PROC_FAILED;
 
+        // Shared by all map threads: guard it, and release the lock before casting
+        // (the cast can proc this script again).
         static std::map<ObjectGuid, ResonanceCascadeProcData> consecutiveProcsMap;
+        static std::mutex consecutiveProcsMutex;
+        std::unique_lock<std::mutex> guard(consecutiveProcsMutex);
         ResonanceCascadeProcData& procData = consecutiveProcsMap[owner->GetObjectGuid()];
 
         if (procSpell->IsFitToFamilyMask(uint64(1) << CF_MAGE_ARCANE_EXPLOSION))
@@ -435,6 +457,7 @@ struct spell_mage_resonance_cascade : public AuraScript
 
         procData.lastProc = sWorld.GetGameTime();
         ++procData.count;
+        guard.unlock();
         owner->CastCustomSpell(victim, procSpell, &duplicatedDamage, nullptr, nullptr, true);
         return SPELL_AURA_PROC_OK;
     }
@@ -691,49 +714,11 @@ struct spell_mage_evocation : public SpellScript
     }
 };
 
-static std::map<Aura*, SpellModifier*> s_arcaneRuptureExtraMods;
-static std::mutex s_arcaneRuptureMutex;
-
-// Tortoise spell_mage.cpp:652
+// 52502 - Arcane Rupture: 20% more damage (effect 0, on the missiles) and mana cost (effect 1, on the channel) for
+// Arcane Missiles. The spell's own class masks do that. TortoiseWoW's script moved both modifiers to the missiles
+// and added a damage modifier per effect, which made it 60% damage and no cost change.
 struct spell_mage_arcane_rupture_buff : public AuraScript
 {
-    // Tortoise keeps the extra modifier on the Aura (Aura::AddExtraSpellModifier) and removes it when the
-    // aura is unapplied; the core has no such member, so the module keeps the pointer itself.
-    void OnAfterApply(Aura* aura, bool apply) override
-    {
-        if (!apply)
-        {
-            std::lock_guard<std::mutex> guard(s_arcaneRuptureMutex);
-            auto itr = s_arcaneRuptureExtraMods.find(aura);
-            if (itr != s_arcaneRuptureExtraMods.end())
-            {
-                if (Player* player = aura->GetTarget()->ToPlayer())
-                    player->AddSpellMod(itr->second, false);
-                s_arcaneRuptureExtraMods.erase(itr);
-            }
-            return;
-        }
-
-        SpellModifier* spellMod = aura->GetSpellModifier();
-        if (!spellMod)
-            return;
-
-        spellMod->mask = uint64(1) << CF_MAGE_ARCANE_MISSILES;
-
-        SpellModifier* damageMod = new SpellModifier(
-            SPELLMOD_DAMAGE,
-            SpellModType(aura->GetModifier()->m_auraname),
-            aura->GetModifier()->m_amount,
-            aura->GetId(),
-            uint64(1) << CF_MAGE_ARCANE_MISSILES,
-            aura->GetHolder()->GetAuraCharges());
-
-        {
-            std::lock_guard<std::mutex> guard(s_arcaneRuptureMutex);
-            s_arcaneRuptureExtraMods[aura] = damageMod;
-        }
-        aura->GetTarget()->ToPlayer()->AddSpellMod(damageMod, true);
-    }
 };
 
 // Tortoise spell_mage.cpp:678
