@@ -210,7 +210,9 @@ int Master::Run()
 
     // set realmbuilds depend on mangosd expected builds, and set server online
     {
-        std::string builds = AcceptableClientBuildsListStr();
+        // Realm.ExtraBuilds: client builds realmd offers this realm to beyond the ones named by the protocol
+        // the world server speaks (Turtle's 7272). Without them this update flags the realm offline for them.
+        std::string builds = AcceptableClientBuildsListStr() + sConfig.GetStringDefault("Realm.ExtraBuilds", "7272");
         LoginDatabase.escape_string(builds);
 
         LoginDatabase.PExecute("UPDATE `realmlist` SET `realmflags` = `realmflags` & ~(%u), `population` = 0, `realmbuilds` = '%s'  WHERE `id` = '%u'", REALM_FLAG_OFFLINE, builds.c_str(), realmID);

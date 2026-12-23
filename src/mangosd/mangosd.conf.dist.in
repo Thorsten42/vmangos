@@ -74,6 +74,11 @@ ConfVersion=2025040601
 ###################################################################################################################
 
 RealmID = 1
+
+# Client builds, space separated, written to realmlist.realmbuilds at startup next to 5875, 6005 and 6141.
+# realmd shows the realm as offline to a client whose build is not listed. 7272 is the Turtle client.
+Realm.ExtraBuilds = "7272"
+
 DataDir = "."
 LogsDir = ""
 HonorDir = ""
