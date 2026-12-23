@@ -708,7 +708,7 @@ values = {
     "CFG_SERVER_DIR": server_dir,
     "CFG_SELECTION": selection,
     "CFG_MODULES_OFF": "\n".join(off_list),
-    "CFG_WORLD_SOURCE": text(world, "source", "stock").strip(),
+    "CFG_WORLD_SOURCE": text(world, "source", "dump").strip(),
     "CFG_MODULE_SQL": 1 if boolean(world, "module_sql", True) else 0,
     "CFG_PIPE_SOURCE_DB": text(pipeline, "source_db", "tw_world_src").strip(),
     "CFG_PIPE_LIVE_DB": text(pipeline, "live_db", "").strip(),
@@ -723,6 +723,7 @@ values = {
     "CFG_PIPE_OVERLAY_98": 1 if boolean(pipeline, "apply_overlay_98", True) else 0,
     "CFG_DUMP_FILE": resolve(text(dump, "file", "")),
     "CFG_DUMP_SHA": text(dump, "sha256", "").strip().upper(),
+    "CFG_DUMP_URL": text(dump, "url", "").strip(),
     "CFG_GATES_ENABLED": 1 if boolean(gates, "enabled", True) else 0,
     "CFG_GATE_BOOT": 1 if boolean(gates, "boot_gate", True) else 0,
     "CFG_GATE_CARRY": 1 if boolean(gates, "carry_src", True) else 0,
@@ -1071,7 +1072,7 @@ validate_config() {
         pipeline|dump|stock)
             ;;
         *)
-            die "database.world.source must be stock (default), dump or pipeline (got '$CFG_WORLD_SOURCE')."
+            die "database.world.source must be dump (default), stock or pipeline (got '$CFG_WORLD_SOURCE')."
             ;;
     esac
     local safe_ok=0 safe_p
@@ -1401,7 +1402,7 @@ print_install_plan() {
                 fi
                 ;;
             dump)
-                if [[ -n "$CFG_DUMP_FILE" ]]; then lines+=("world: import converted dump $CFG_DUMP_FILE"); else lines+=("world: dump route without database.world.dump.file (refused: no dump is published)"); fi
+                if [[ -n "$CFG_DUMP_FILE" ]]; then lines+=("world: import converted dump $CFG_DUMP_FILE"); else lines+=("world: download the converted world dump (dump.url or sql/world-converted.source of the db repository), verify its SHA-256, import it"); fi
                 ;;
             stock)
                 lines+=("world: stock vmangos world (rows package if mod-tortoise-db-scripts is on)")
@@ -1659,7 +1660,7 @@ test_world_preflight() {
     case "$CFG_WORLD_SOURCE" in
         pipeline)
             # Source order: an existing source_db; else tortoise_sql_dir (build it); else source_dump, or the db
-            # repository's dumps/tw_world_src dump when you have one (import it). Built or imported sources are work DBs.
+            # repository's published dumps/tw_world_src dump (import it). Built or imported sources are work DBs.
             if ! db_exists "$PIPE_SOURCE_DB"; then
                 local has_sql_dir=0 has_dump=0
                 [[ -n "$CFG_PIPE_SQL_DIR" ]] && has_sql_dir=1
@@ -1709,7 +1710,10 @@ test_world_preflight() {
             ;;
         dump)
             if [[ -z "$CFG_DUMP_FILE" ]]; then
-                die "database.world.source is dump: set database.world.dump.file (a converted world dump of your own; none is published). The default route is stock."
+                # No file: the asset is downloaded (dump.url + dump.sha256, else the db repository's sql/world-converted.source).
+                if [[ -z "$CFG_DUMP_URL" && ! -f "$CFG_DB_DIR/sql/world-converted.source" ]] && ! [[ ! -d "$CFG_DB_DIR" && -n "$CFG_DB_URL" ]]; then
+                    die "database.world.source is dump: set database.world.dump.file (a local converted world dump) or dump.url + dump.sha256, or provide $CFG_DB_DIR/sql/world-converted.source."
+                fi
             else
                 if [[ ! -f "$CFG_DUMP_FILE" ]]; then
                     die "World dump not found: $CFG_DUMP_FILE"
@@ -2536,7 +2540,7 @@ build_pipeline_source_db() {
 }
 
 import_pipeline_source_dump() {
-    # The Tortoise source world from a mysqldump of your own tw_world_src.
+    # The Tortoise source world from a published mysqldump of tw_world_src (the db repository's dumps/tw_world_src).
     # Checked: SHA-256 (source_dump_sha256, else the <file>.sha256 next to it) and, when <dir>/tw_world_src.counts.tsv
     # is present, the row count of every table.
     local db="$PIPE_SOURCE_DB" file="$PIPE_SOURCE_DUMP"
@@ -2749,12 +2753,35 @@ invoke_world_pipeline() {
     fi
 }
 
+resolve_world_dump_asset() {
+    # The converted world dump is a release asset: URL and SHA-256 from database.world.dump (url, sha256) or from the db
+    # repository's sql/world-converted.source (asset_url, asset_sha256); downloaded into <root>/downloads and verified.
+    local url="$CFG_DUMP_URL" sha="$CFG_DUMP_SHA" src="$CFG_DB_DIR/sql/world-converted.source" line
+    if [[ -f "$src" ]]; then
+        while IFS= read -r line; do
+            [[ -z "$url" && "$line" == asset_url=* ]] && url="${line#asset_url=}"
+            [[ -z "$sha" && "$line" =~ ^asset_sha256=([0-9A-Fa-f]{64})[[:space:]]*$ ]] && sha="${BASH_REMATCH[1]^^}"
+        done < "$src"
+    fi
+    [[ -n "$url" && -n "$sha" ]] || die "The converted world dump needs a URL and a SHA-256 (database.world.dump.url + sha256, or $src)."
+    local dir="$CFG_TESTLAB_ROOT/downloads" file
+    mkdir -p "$dir"
+    file="$dir/$(basename "${url%%\?*}")"
+    note "Downloading the converted world dump: $url"
+    curl -fL --retry 3 -o "$file" "$url" || die "Download failed: $url. Download it yourself and set database.world.dump.file."
+    CFG_DUMP_FILE="$file"
+    CFG_DUMP_SHA="$sha"
+    if [[ "$url" == *.sql.gz ]]; then
+        curl -fsL -o "$file.manifest.json" "${url%.sql.gz}.manifest.json" 2>/dev/null || rm -f "$file.manifest.json"
+    fi
+}
+
 invoke_world_dump() {
-    # Stock world -> replaced by a converted world dump of your own (a mysqldump of a pipeline result).
+    # Stock world -> replaced by a published converted world dump (a mysqldump of the pipeline result).
     step_header "05a: World Content - converted world dump"
     local world="$DB_WORLD"
     ensure_run_dir
-    [[ -n "$CFG_DUMP_FILE" ]] || die "database.world.source is dump: set database.world.dump.file (a converted world dump of your own; none is published). The default route is stock."
+    [[ -z "$CFG_DUMP_FILE" ]] && resolve_world_dump_asset
     if [[ -n "$CFG_DUMP_SHA" ]]; then
         local hash
         hash="$(file_sha256 "$CFG_DUMP_FILE")"

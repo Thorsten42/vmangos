@@ -48,7 +48,7 @@ listed in docs/INSTALLER-V2.md). The summary then says the install is unchecked.
 Installer v2 (docs/INSTALLER-V2.md): selection "all" (the default) builds every
 module under modules/ except the ones in modules.off; database.world.source
 chooses the world content (pipeline = convert a Tortoise source on the DB
-server, dump = load a converted world dump of your own, stock = plain vmangos).
+server, dump = load a published converted dump, stock = plain vmangos).
 -CheckOnly is the dry run: it prints the full plan (modules on/off, CMake
 flags, world steps, gates) and writes nothing.
 #>
@@ -1810,7 +1810,7 @@ function Show-InstallPlan {
             }
             "dump" {
                 if ($Context.DumpFile -ne "") { [void]$lines.Add("world: import converted dump " + $Context.DumpFile) }
-                else { [void]$lines.Add("world: dump route without database.world.dump.file (refused: no dump is published)") }
+                else { [void]$lines.Add("world: download the converted world dump (dump.url or sql/world-converted.source of the db repository), verify its SHA-256, import it") }
             }
             "stock" { [void]$lines.Add("world: stock vmangos world (rows package if mod-tortoise-db-scripts is on)") }
         }
@@ -2023,9 +2023,9 @@ function Invoke-Preflight {
 
     # database.world: where the world content comes from (docs/INSTALLER-V2.md).
     $worldCfg = Get-JsonValue $dbCfg "world" $null
-    $worldSource = [string](Get-JsonValue $worldCfg "source" "stock")
+    $worldSource = [string](Get-JsonValue $worldCfg "source" "dump")
     if (@("pipeline", "dump", "stock") -cnotcontains $worldSource) {
-        throw ("database.world.source must be stock (default), dump or pipeline (got '{0}')." -f $worldSource)
+        throw ("database.world.source must be dump (default), stock or pipeline (got '{0}')." -f $worldSource)
     }
     $moduleSql = ConvertTo-ConfigBool -Value (Get-JsonValue $worldCfg "module_sql" $null) -Default $true -Name "database.world.module_sql"
     $pipelineCfg = Get-JsonValue $worldCfg "pipeline" $null
@@ -2073,6 +2073,7 @@ function Invoke-Preflight {
     $dumpCfg = Get-JsonValue $worldCfg "dump" $null
     $dumpFileRaw = [string](Get-JsonValue $dumpCfg "file" "")
     $dumpSha = ([string](Get-JsonValue $dumpCfg "sha256" "")).Trim().ToUpperInvariant()
+    $dumpUrl = ([string](Get-JsonValue $dumpCfg "url" "")).Trim()
 
     $gatesCfg = Get-JsonValue $config "gates" $null
     $gatesEnabled = ConvertTo-ConfigBool -Value (Get-JsonValue $gatesCfg "enabled" $null) -Default $true -Name "gates.enabled"
@@ -2235,6 +2236,7 @@ function Invoke-Preflight {
         PipeSourceDumpSha     = $pipeSourceDumpSha
         DumpFile              = (Resolve-ConfigPath -Path $dumpFileRaw -Root $root)
         DumpSha256            = $dumpSha
+        DumpUrl               = $dumpUrl
         GatesEnabled          = ($gatesEnabled -and -not [bool]$NoGates)
         GateBoot              = $gateBoot
         GateCarry             = $gateCarry
@@ -2827,7 +2829,7 @@ function Test-WorldPreflight {
     switch -CaseSensitive ($Context.WorldSource) {
         "pipeline" {
             # Source order: an existing source_db; else tortoise_sql_dir (build it); else source_dump, or the db
-            # repository's dumps/tw_world_src dump when you have one (import it). Built or imported sources are work DBs.
+            # repository's published dumps/tw_world_src dump (import it). Built or imported sources are work DBs.
             $hasSource = Test-DatabaseExists -Context $Context -Database $Context.PipeSourceDb
             if (-not $hasSource) {
                 $hasSqlDir = -not [string]::IsNullOrWhiteSpace($Context.PipeSqlDir)
@@ -2875,7 +2877,12 @@ function Test-WorldPreflight {
         }
         "dump" {
             if ([string]::IsNullOrWhiteSpace($Context.DumpFile)) {
-                throw "database.world.source is dump: set database.world.dump.file (a converted world dump of your own; none is published). The default route is stock."
+                # No file: the asset is downloaded (dump.url + dump.sha256, else the db repository's sql/world-converted.source).
+                $assetSource = Join-Path $Context.DbRepoDir "sql\world-converted.source"
+                $repoNotYetCloned = (-not (Test-Path -LiteralPath $Context.DbRepoDir -PathType Container)) -and ($Context.DbRepoUrl -ne "")
+                if ($Context.DumpUrl -eq "" -and -not $repoNotYetCloned -and -not (Test-Path -LiteralPath $assetSource -PathType Leaf)) {
+                    throw ("database.world.source is dump: set database.world.dump.file (a local converted world dump) or dump.url + dump.sha256, or provide {0}." -f $assetSource)
+                }
             } else {
                 if (-not (Test-Path -LiteralPath $Context.DumpFile -PathType Leaf)) {
                     throw ("World dump not found: {0}" -f $Context.DumpFile)
@@ -3140,7 +3147,7 @@ function Build-PipelineSourceDb {
 }
 
 function Import-PipelineSourceDump {
-    # The Tortoise source world from a mysqldump of your own tw_world_src.
+    # The Tortoise source world from a published mysqldump of tw_world_src (the db repository's dumps/tw_world_src).
     # Checked: SHA-256 (source_dump_sha256, else the <file>.sha256 next to it) and, when <dir>/tw_world_src.counts.tsv
     # is present, the row count of every table.
     param($Context)
@@ -3342,13 +3349,47 @@ function Expand-GzipFile {
     } finally { $inStream.Dispose() }
 }
 
+function Resolve-WorldDumpAsset {
+    # The converted world dump is a release asset: URL and SHA-256 come from database.world.dump (url, sha256) or from the db
+    # repository's sql/world-converted.source (asset_url, asset_sha256). It is downloaded into <root>\downloads and verified.
+    param($Context)
+    $url = $Context.DumpUrl
+    $sha = $Context.DumpSha256
+    $srcFile = Join-Path $Context.DbRepoDir "sql\world-converted.source"
+    if (Test-Path -LiteralPath $srcFile -PathType Leaf) {
+        foreach ($line in [System.IO.File]::ReadAllLines($srcFile)) {
+            if ($line -match '^asset_url=(.+)$' -and $url -eq "") { $url = $Matches[1].Trim() }
+            if ($line -match '^asset_sha256=([0-9A-Fa-f]{64})\s*$' -and $sha -eq "") { $sha = $Matches[1].ToUpperInvariant() }
+        }
+    }
+    if ($url -eq "" -or $sha -eq "") {
+        throw ("The converted world dump needs a URL and a SHA-256 (database.world.dump.url + sha256, or {0})." -f $srcFile)
+    }
+    $dir = Join-Path $Context.TestlabRoot "downloads"
+    New-Item -ItemType Directory -Force -Path $dir | Out-Null
+    $file = Join-Path $dir ([System.IO.Path]::GetFileName(([uri]$url).AbsolutePath))
+    Write-Sub ("Downloading the converted world dump: {0}" -f $url)
+    try {
+        [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+        Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile $file
+    } catch {
+        throw ("Download failed: {0} ({1}). Download it yourself and set database.world.dump.file." -f $url, $_.Exception.Message)
+    }
+    $Context.DumpFile = $file
+    $Context.DumpSha256 = $sha
+    $manifestUrl = $url -replace '\.sql\.gz$', '.manifest.json'
+    if ($manifestUrl -ne $url) {
+        try { Invoke-WebRequest -UseBasicParsing -Uri $manifestUrl -OutFile ($file + ".manifest.json") } catch { Write-Sub "No dump manifest next to the asset." }
+    }
+}
+
 function Invoke-WorldDump {
-    # Stock world -> replaced by a converted world dump of your own (a mysqldump of the pipeline result).
+    # Stock world -> replaced by a published converted world dump (a mysqldump of the pipeline result).
     param($Context)
     Write-PipelineHeader -StepName "05a: World Content - converted world dump"
     $world = $Context.DbNames[0]
     $runDir = Get-PipelineRunDir -Context $Context
-    if ([string]::IsNullOrWhiteSpace($Context.DumpFile)) { throw "database.world.source is dump: set database.world.dump.file (a converted world dump of your own; none is published). The default route is stock." }
+    if ([string]::IsNullOrWhiteSpace($Context.DumpFile)) { Resolve-WorldDumpAsset -Context $Context }
     if ($Context.DumpSha256 -ne "") {
         $hash = (Get-FileHash -LiteralPath $Context.DumpFile -Algorithm SHA256).Hash.ToUpperInvariant()
         if ($hash -ne $Context.DumpSha256) {

@@ -17,7 +17,7 @@
     "host": "127.0.0.1", "port": 3306, "user": "root", "password": "",
     "prefix": "vmtest", "mysql": "C:/path/to/mysql.exe", "mysqldump": "C:/path/to/mysqldump.exe",
     "world": {
-      "source": "stock",
+      "source": "dump",
       "module_sql": true,
       "pipeline": {
         "source_db": "tw_world_src",
@@ -32,7 +32,7 @@
         "keep_work_dbs": false,
         "apply_overlay_98": true
       },
-      "dump": { "file": "", "sha256": "" }
+      "dump": { "file": "", "url": "", "sha256": "" }
     }
   },
   "gates": {
