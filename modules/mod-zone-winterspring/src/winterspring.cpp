@@ -387,7 +387,8 @@ bool GossipHello_npc_artorius(Player* pPlayer, Creature* pCreature)
 bool GossipSelect_npc_artorius(Player* pPlayer, Creature* pCreature, uint32 uiSender, uint32 uiAction )
 {
     pPlayer->CLOSE_GOSSIP_MENU();
-    ((npc_artoriusAI*)pCreature->AI())->BeginEvent(pPlayer->GetObjectGuid());    
+    if (npc_artoriusAI* pArtoriusAI = dynamic_cast<npc_artoriusAI*>(pCreature->AI()))
+        pArtoriusAI->BeginEvent(pPlayer->GetObjectGuid());
     return true;
 }
 

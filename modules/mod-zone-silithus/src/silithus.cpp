@@ -558,7 +558,8 @@ bool GossipHello_npc_solenor(Player* pPlayer, Creature* pCreature)
 bool GossipSelect_npc_solenor(Player* pPlayer, Creature* pCreature, uint32 uiSender, uint32 uiAction)
 {
     pPlayer->CLOSE_GOSSIP_MENU();
-    ((npc_solenorAI*)pCreature->AI())->BeginEvent(pPlayer->GetObjectGuid());
+    if (npc_solenorAI* pSolenorAI = dynamic_cast<npc_solenorAI*>(pCreature->AI()))
+        pSolenorAI->BeginEvent(pPlayer->GetObjectGuid());
     return true;
 }
 
