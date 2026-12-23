@@ -649,7 +649,7 @@ struct spell_item_teleport_to_gm_island : public SpellScript
     bool OnEffectExecute(Spell* spell, SpellEffectIndex /*effIdx*/) const override
     {
         Player* player = spell->m_caster->ToPlayer();
-        if (player)
+        if (player && player->GetSession()->GetSecurity() > SEC_PLAYER)
             player->TeleportTo(1, 16247.7F, 16305.58F, 20.89F, 3.47F);
 
         return false;
@@ -662,7 +662,7 @@ struct spell_item_toggle_gm_invisibility : public SpellScript
     bool OnEffectExecute(Spell* spell, SpellEffectIndex /*effIdx*/) const override
     {
         Player* player = spell->m_caster->ToPlayer();
-        if (!player)
+        if (!player || player->GetSession()->GetSecurity() <= SEC_PLAYER)
             return false;
 
         if (player->GetVisibility() != VISIBILITY_OFF)
@@ -736,7 +736,7 @@ struct spell_item_display_debug : public SpellScript
     bool OnEffectExecute(Spell* spell, SpellEffectIndex /*effIdx*/) const override
     {
         Player* player = spell->m_caster->ToPlayer();
-        if (!player)
+        if (!player || player->GetSession()->GetSecurity() <= SEC_PLAYER)
             return false;
 
         switch (spell->m_spellInfo->Id)
@@ -769,26 +769,22 @@ struct spell_item_gm_flight_mode : public SpellScript
     bool OnEffectExecute(Spell* spell, SpellEffectIndex /*effIdx*/) const override
     {
         Player* player = spell->m_caster->ToPlayer();
-        if (!player)
+        if (!player || player->GetSession()->GetSecurity() <= SEC_PLAYER)
             return false;
 
         player->CastSpell(player, 14867, true);
 
         if (player->GetDisplayId() == 6299 || player->GetDisplayId() == 4566)
         {
-            player->SetFlying(false);
+            player->SetCheatFly(false, false);
             player->SetObjectScale(player->GetNativeScale());
-            player->UpdateSpeed(MOVE_SWIM, false, 1.0f);
-            player->UpdateSpeed(MOVE_RUN, false, 1.0f);
-            player->UpdateSpeed(MOVE_WALK, false, 1.0f);
             player->DeMorph();
         }
         else
         {
-            player->SetFlying(true);
+            player->SetCheatFly(true, false);
             player->SetDisplayId(player->GetTeam() == ALLIANCE ? 6299 : 4566);
             player->SetObjectScale(0.7f);
-            player->UpdateSpeed(MOVE_SWIM, false, 6.0f);
             player->NearLandTo(player->GetPositionX(), player->GetPositionY(), player->GetPositionZ() + 4.0f, player->GetOrientation());
         }
 

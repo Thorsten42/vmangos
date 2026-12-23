@@ -55,7 +55,9 @@ public:
     {
         // Call for Help
         m_uiCallForHelp_Timer = 5000; //nsArdaeus::CALLFORHELP_REPEAT_TIMER;
-        m_lSummonedCallForHelpNPCs.clear();
+        // Evading resets before he reaches home: the guards go now, or the
+        // cleanup at home finds an empty list and they stay for the next try.
+        DespawnCallForHelpNPCs();
 
         // Achievement
         m_bAchievementKillFailed = false;

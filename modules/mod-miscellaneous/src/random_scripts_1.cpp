@@ -1540,8 +1540,8 @@ bool GossipSelect_npc_vip_invite(Player* pPlayer, Creature* pCreature, uint32 /*
     if (uiAction == GOSSIP_ACTION_INFO_DEF + 2)
     {
         pCreature->MonsterSay(66116);
-        CreatureInfo const* cInfo = sObjectMgr.GetCreatureTemplate(81001);
-        pPlayer->KilledMonster(cInfo, ObjectGuid());
+        if (CreatureInfo const* cInfo = sObjectMgr.GetCreatureTemplate(81001))
+            pPlayer->KilledMonster(cInfo, ObjectGuid());
     }
     if (uiAction == GOSSIP_ACTION_INFO_DEF + 3)
     {
@@ -1711,16 +1711,11 @@ bool GossipSelect_npc_lost_farm_sheep(Player* pPlayer, Creature* pCreature, uint
         if (!pPlayer)
             return false;
 
-        int chance_array[100];
+        // Tortoise indexed an uninitialised array here (chance_rand[chance_array]);
+        // a 20% chance is what was meant
+        int chance_rand = urand(0, 99);
 
-        for (int i = 0; i < 100; i++)
-        {
-            int chance_array = i;
-        }
-
-        int chance_rand = rand() % 100;
-
-        if (chance_rand[chance_array] >= 80)
+        if (chance_rand >= 80)
         {
             pCreature->MonsterSay(66120);
             pPlayer->AddItem(FLOCK_OF_WOOL, 1);
@@ -2352,7 +2347,7 @@ bool GossipSelect_npc_caledra(Player* pPlayer, Creature* pCreature, uint32 /*uiS
         pCreature->SummonCreature(7937, -8524.31F, 394.68F, 108.38F, 3.82F, TEMPSUMMON_TIMED_DESPAWN, 160 * IN_MILLISECONDS);
         pCreature->SummonCreature(80877, -8524.59F, 390.27F, 108.38F, 3.82F, TEMPSUMMON_TIMED_DESPAWN, 170 * IN_MILLISECONDS);
 
-        DoAfterTime(pPlayer, 1 * IN_MILLISECONDS, [player = pPlayer, npc = pCreature]() {
+        DoAfterTime(pPlayer, 1 * IN_MILLISECONDS, [player = pPlayer]() {
             if (Creature* bolvar = player->FindNearestCreature(1748, 30.0F))
             {
                 bolvar->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_NOT_SELECTABLE);
@@ -2360,14 +2355,14 @@ bool GossipSelect_npc_caledra(Player* pPlayer, Creature* pCreature, uint32 /*uiS
                 bolvar->GetMotionMaster()->MovePoint(0, -8547.55F, 376.93F, 108.38F);
             }
             });
-        DoAfterTime(pPlayer, 12 * IN_MILLISECONDS, [player = pPlayer, npc = pCreature]() {
+        DoAfterTime(pPlayer, 12 * IN_MILLISECONDS, [player = pPlayer]() {
             if (Creature* bolvar = player->FindNearestCreature(1748, 30.0F))
             {
                 bolvar->SetWalk(true);
                 bolvar->GetMotionMaster()->MovePoint(0, -8546.75F, 376.99F, 108.38F);
             }
             });
-        DoAfterTime(pPlayer, 1 * IN_MILLISECONDS, [player = pPlayer, npc = pCreature]() {
+        DoAfterTime(pPlayer, 1 * IN_MILLISECONDS, [player = pPlayer]() {
             if (Creature* jaina = player->FindNearestCreature(4968, 30.0F))
             {
                 jaina->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_NOT_SELECTABLE);
@@ -2375,14 +2370,14 @@ bool GossipSelect_npc_caledra(Player* pPlayer, Creature* pCreature, uint32 /*uiS
                 jaina->GetMotionMaster()->MovePoint(0, -8544.79F, 373.77F, 108.38F);
             }
             });
-        DoAfterTime(pPlayer, 12 * IN_MILLISECONDS, [player = pPlayer, npc = pCreature]() {
+        DoAfterTime(pPlayer, 12 * IN_MILLISECONDS, [player = pPlayer]() {
             if (Creature* jaina = player->FindNearestCreature(4968, 30.0F))
             {
                 jaina->SetWalk(true);
                 jaina->GetMotionMaster()->MovePoint(0, -8544.50F, 373.97F, 108.38F);
             }
             });
-        DoAfterTime(pPlayer, 1 * IN_MILLISECONDS, [player = pPlayer, npc = pCreature]() {
+        DoAfterTime(pPlayer, 1 * IN_MILLISECONDS, [player = pPlayer]() {
             if (Creature* tirande = player->FindNearestCreature(7999, 30.0F))
             {
                 tirande->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_NOT_SELECTABLE);
@@ -2390,14 +2385,14 @@ bool GossipSelect_npc_caledra(Player* pPlayer, Creature* pCreature, uint32 /*uiS
                 tirande->GetMotionMaster()->MovePoint(0, -8545.80F, 381.02F, 108.38F);
             }
             });
-        DoAfterTime(pPlayer, 12 * IN_MILLISECONDS, [player = pPlayer, npc = pCreature]() {
+        DoAfterTime(pPlayer, 12 * IN_MILLISECONDS, [player = pPlayer]() {
             if (Creature* tirande = player->FindNearestCreature(7999, 30.0F))
             {
                 tirande->SetWalk(true);
                 tirande->GetMotionMaster()->MovePoint(0, -8545.41F, 380.89F, 108.38F);
             }
             });
-        DoAfterTime(pPlayer, 1 * IN_MILLISECONDS, [player = pPlayer, npc = pCreature]() {
+        DoAfterTime(pPlayer, 1 * IN_MILLISECONDS, [player = pPlayer]() {
             if (Creature* magni = player->FindNearestCreature(2784, 30.0F))
             {
                 magni->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_NOT_SELECTABLE);
@@ -2405,14 +2400,14 @@ bool GossipSelect_npc_caledra(Player* pPlayer, Creature* pCreature, uint32 /*uiS
                 magni->GetMotionMaster()->MovePoint(0, -8540.34F, 374.64F, 108.38F);
             }
             });
-        DoAfterTime(pPlayer, 12 * IN_MILLISECONDS, [player = pPlayer, npc = pCreature]() {
+        DoAfterTime(pPlayer, 12 * IN_MILLISECONDS, [player = pPlayer]() {
             if (Creature* magni = player->FindNearestCreature(2784, 30.0F))
             {
                 magni->SetWalk(true);
                 magni->GetMotionMaster()->MovePoint(0, -8540.89F, 375.41F, 108.38F);
             }
             });
-        DoAfterTime(pPlayer, 1 * IN_MILLISECONDS, [player = pPlayer, npc = pCreature]() {
+        DoAfterTime(pPlayer, 1 * IN_MILLISECONDS, [player = pPlayer]() {
             if (Creature* mekkatorque = player->FindNearestCreature(7937, 30.0F))
             {
                 mekkatorque->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_NOT_SELECTABLE);
@@ -2420,7 +2415,7 @@ bool GossipSelect_npc_caledra(Player* pPlayer, Creature* pCreature, uint32 /*uiS
                 mekkatorque->GetMotionMaster()->MovePoint(0, -8540.60F, 381.78F, 108.38F);
             }
             });
-        DoAfterTime(pPlayer, 1 * IN_MILLISECONDS, [player = pPlayer, npc = pCreature]() {
+        DoAfterTime(pPlayer, 1 * IN_MILLISECONDS, [player = pPlayer]() {
             if (Creature* vereesa = player->FindNearestCreature(80877, 30.0F))
             {
                 vereesa->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_NOT_SELECTABLE);
@@ -2428,245 +2423,248 @@ bool GossipSelect_npc_caledra(Player* pPlayer, Creature* pCreature, uint32 /*uiS
                 vereesa->GetMotionMaster()->MovePoint(0, -8538.79F, 379.00F, 108.38F);
             }
             });
-        DoAfterTime(pPlayer, 12 * IN_MILLISECONDS, [player = pPlayer, npc = pCreature]() {
+        DoAfterTime(pPlayer, 12 * IN_MILLISECONDS, [player = pPlayer]() {
             if (Creature* vereesa = player->FindNearestCreature(80877, 30.0F))
             {
                 vereesa->SetWalk(true);
                 vereesa->GetMotionMaster()->MovePoint(0, -8539.31F, 379.04F, 108.38F);
             }
             });
-        DoAfterTime(pPlayer, 20 * IN_MILLISECONDS, [player = pPlayer, npc = pCreature]() {
+        DoAfterTime(pPlayer, 20 * IN_MILLISECONDS, [player = pPlayer]() {
             if (Creature* tirande = player->FindNearestCreature(7999, 30.0F))
             {
                 tirande->HandleEmote(EMOTE_ONESHOT_TALK);
                 tirande->MonsterSay(66121);
             }
             });
-        DoAfterTime(pPlayer, 25 * IN_MILLISECONDS, [player = pPlayer, npc = pCreature]() {
+        DoAfterTime(pPlayer, 25 * IN_MILLISECONDS, [player = pPlayer]() {
             if (Creature* vereesa = player->FindNearestCreature(80877, 30.0F))
             {
                 vereesa->HandleEmote(EMOTE_ONESHOT_TALK);
                 vereesa->MonsterSay(66122);
             }
             });
-        DoAfterTime(pPlayer, 30 * IN_MILLISECONDS, [player = pPlayer, npc = pCreature]() {
+        DoAfterTime(pPlayer, 30 * IN_MILLISECONDS, [player = pPlayer]() {
             if (Creature* vereesa = player->FindNearestCreature(80877, 30.0F))
             {
                 vereesa->HandleEmote(EMOTE_ONESHOT_TALK);
                 vereesa->MonsterSay(66123);
             }
             });
-        DoAfterTime(pPlayer, 35 * IN_MILLISECONDS, [player = pPlayer, npc = pCreature]() {
+        DoAfterTime(pPlayer, 35 * IN_MILLISECONDS, [player = pPlayer]() {
             if (Creature* vereesa = player->FindNearestCreature(80877, 30.0F))
             {
                 vereesa->HandleEmote(EMOTE_ONESHOT_TALK);
                 vereesa->MonsterSay(66124);
             }
             });
-        DoAfterTime(pPlayer, 40 * IN_MILLISECONDS, [player = pPlayer, npc = pCreature]() {
+        DoAfterTime(pPlayer, 40 * IN_MILLISECONDS, [player = pPlayer]() {
             if (Creature* vereesa = player->FindNearestCreature(80877, 30.0F))
             {
                 vereesa->HandleEmote(EMOTE_ONESHOT_TALK);
                 vereesa->MonsterSay(66125);
             }
             });
-        DoAfterTime(pPlayer, 45 * IN_MILLISECONDS, [player = pPlayer, npc = pCreature]() {
+        DoAfterTime(pPlayer, 45 * IN_MILLISECONDS, [player = pPlayer]() {
             if (Creature* vereesa = player->FindNearestCreature(80877, 30.0F))
             {
                 vereesa->HandleEmote(EMOTE_ONESHOT_TALK);
                 vereesa->MonsterSay(66126);
             }
             });
-        DoAfterTime(pPlayer, 50 * IN_MILLISECONDS, [player = pPlayer, npc = pCreature]() {
+        DoAfterTime(pPlayer, 50 * IN_MILLISECONDS, [player = pPlayer]() {
             if (Creature* tirande = player->FindNearestCreature(7999, 30.0F))
             {
                 tirande->HandleEmote(EMOTE_ONESHOT_TALK);
                 tirande->MonsterYell(66127);
             }
             });
-        DoAfterTime(pPlayer, 55 * IN_MILLISECONDS, [player = pPlayer, npc = pCreature]() {
+        DoAfterTime(pPlayer, 55 * IN_MILLISECONDS, [player = pPlayer]() {
             if (Creature* magni = player->FindNearestCreature(2784, 30.0F))
             {
                 magni->HandleEmote(EMOTE_ONESHOT_TALK);
                 magni->MonsterSay(66128);
             }
             });
-        DoAfterTime(pPlayer, 60 * IN_MILLISECONDS, [player = pPlayer, npc = pCreature]() {
+        DoAfterTime(pPlayer, 60 * IN_MILLISECONDS, [player = pPlayer]() {
             if (Creature* mekkatorque = player->FindNearestCreature(7937, 30.0F))
             {
                 mekkatorque->HandleEmote(EMOTE_ONESHOT_YES);
                 mekkatorque->MonsterSay(66128);
             }
             });
-        DoAfterTime(pPlayer, 65 * IN_MILLISECONDS, [player = pPlayer, npc = pCreature]() {
+        DoAfterTime(pPlayer, 65 * IN_MILLISECONDS, [player = pPlayer]() {
             if (Creature* tirande = player->FindNearestCreature(7999, 30.0F))
             {
                 tirande->HandleEmote(EMOTE_ONESHOT_TALK);
                 tirande->MonsterSay(66130);
             }
             });
-        DoAfterTime(pPlayer, 70 * IN_MILLISECONDS, [player = pPlayer, npc = pCreature]() {
+        DoAfterTime(pPlayer, 70 * IN_MILLISECONDS, [player = pPlayer]() {
             if (Creature* vereesa = player->FindNearestCreature(80877, 30.0F))
             {
                 vereesa->HandleEmote(EMOTE_ONESHOT_YES);
                 vereesa->MonsterSay(66131);
             }
             });
-        DoAfterTime(pPlayer, 75 * IN_MILLISECONDS, [player = pPlayer, npc = pCreature]() {
+        DoAfterTime(pPlayer, 75 * IN_MILLISECONDS, [player = pPlayer]() {
             if (Creature* vereesa = player->FindNearestCreature(80877, 30.0F))
             {
                 vereesa->HandleEmote(EMOTE_ONESHOT_TALK);
                 vereesa->MonsterSay(66132);
             }
             });
-        DoAfterTime(pPlayer, 80 * IN_MILLISECONDS, [player = pPlayer, npc = pCreature]() {
+        DoAfterTime(pPlayer, 80 * IN_MILLISECONDS, [player = pPlayer]() {
             if (Creature* tirande = player->FindNearestCreature(7999, 30.0F))
             {
                 tirande->HandleEmote(EMOTE_ONESHOT_TALK);
                 tirande->MonsterSay(66133);
             }
             });
-        DoAfterTime(pPlayer, 85 * IN_MILLISECONDS, [player = pPlayer, npc = pCreature]() {
+        DoAfterTime(pPlayer, 85 * IN_MILLISECONDS, [player = pPlayer]() {
             if (Creature* bolvar = player->FindNearestCreature(1748, 30.0F))
             {
                 bolvar->HandleEmote(EMOTE_ONESHOT_TALK);
                 bolvar->MonsterSay(66134);
             }
             });
-        DoAfterTime(pPlayer, 90 * IN_MILLISECONDS, [player = pPlayer, npc = pCreature]() {
+        DoAfterTime(pPlayer, 90 * IN_MILLISECONDS, [player = pPlayer]() {
             if (Creature* bolvar = player->FindNearestCreature(1748, 30.0F))
             {
                 bolvar->HandleEmote(EMOTE_ONESHOT_TALK);
                 bolvar->MonsterSay(66135);
             }
             });
-        DoAfterTime(pPlayer, 95 * IN_MILLISECONDS, [player = pPlayer, npc = pCreature]() {
+        DoAfterTime(pPlayer, 95 * IN_MILLISECONDS, [player = pPlayer]() {
             if (Creature* tirande = player->FindNearestCreature(7999, 30.0F))
             {
                 tirande->HandleEmote(EMOTE_ONESHOT_NO);
                 tirande->MonsterSay(66136);
             }
             });
-        DoAfterTime(pPlayer, 100 * IN_MILLISECONDS, [player = pPlayer, npc = pCreature]() {
+        DoAfterTime(pPlayer, 100 * IN_MILLISECONDS, [player = pPlayer]() {
             if (Creature* magni = player->FindNearestCreature(2784, 30.0F))
             {
                 magni->HandleEmote(EMOTE_ONESHOT_NO);
                 magni->MonsterSay(66137);
             }
             });
-        DoAfterTime(pPlayer, 105 * IN_MILLISECONDS, [player = pPlayer, npc = pCreature]() {
+        DoAfterTime(pPlayer, 105 * IN_MILLISECONDS, [player = pPlayer]() {
             if (Creature* mekkatorque = player->FindNearestCreature(2784, 30.0F))
             {
                 mekkatorque->HandleEmote(EMOTE_ONESHOT_YES);
                 mekkatorque->MonsterSay(66138);
             }
             });
-        DoAfterTime(pPlayer, 110 * IN_MILLISECONDS, [player = pPlayer, npc = pCreature]() {
+        DoAfterTime(pPlayer, 110 * IN_MILLISECONDS, [player = pPlayer]() {
             if (Creature* mekkatorque = player->FindNearestCreature(2784, 30.0F))
             {
                 mekkatorque->HandleEmote(EMOTE_ONESHOT_YES);
                 mekkatorque->MonsterSay(66139);
             }
             });
-        DoAfterTime(pPlayer, 115 * IN_MILLISECONDS, [player = pPlayer, npc = pCreature]() {
+        DoAfterTime(pPlayer, 115 * IN_MILLISECONDS, [player = pPlayer]() {
             if (Creature* jaina = player->FindNearestCreature(4968, 30.0F))
             {
                 jaina->HandleEmote(EMOTE_ONESHOT_TALK);
                 jaina->MonsterSay(66140);
             }
             });
-        DoAfterTime(pPlayer, 120 * IN_MILLISECONDS, [player = pPlayer, npc = pCreature]() {
+        DoAfterTime(pPlayer, 120 * IN_MILLISECONDS, [player = pPlayer]() {
             if (Creature* tirande = player->FindNearestCreature(7999, 30.0F))
             {
                 tirande->HandleEmote(EMOTE_ONESHOT_TALK);
                 tirande->MonsterSay(66141);
             }
             });
-        DoAfterTime(pPlayer, 125 * IN_MILLISECONDS, [player = pPlayer, npc = pCreature]() {
+        DoAfterTime(pPlayer, 125 * IN_MILLISECONDS, [player = pPlayer]() {
             if (Creature* tirande = player->FindNearestCreature(7999, 30.0F))
             {
                 tirande->HandleEmote(EMOTE_ONESHOT_TALK);
                 tirande->MonsterSay(66142);
             }
             });
-        DoAfterTime(pPlayer, 130 * IN_MILLISECONDS, [player = pPlayer, npc = pCreature]() {
+        DoAfterTime(pPlayer, 130 * IN_MILLISECONDS, [player = pPlayer]() {
             if (Creature* jaina = player->FindNearestCreature(4968, 30.0F))
             {
                 jaina->HandleEmote(EMOTE_ONESHOT_TALK);
                 jaina->MonsterSay(66143);
             }
             });
-        DoAfterTime(pPlayer, 135 * IN_MILLISECONDS, [player = pPlayer, npc = pCreature]() {
+        DoAfterTime(pPlayer, 135 * IN_MILLISECONDS, [player = pPlayer]() {
             if (Creature* vereesa = player->FindNearestCreature(80877, 30.0F))
             {
                 vereesa->HandleEmote(EMOTE_ONESHOT_YES);
                 vereesa->MonsterSay(66144);
             }
             });
-        DoAfterTime(pPlayer, 140 * IN_MILLISECONDS, [player = pPlayer, npc = pCreature]() {
+        DoAfterTime(pPlayer, 140 * IN_MILLISECONDS, [player = pPlayer]() {
             if (Creature* tirande = player->FindNearestCreature(7999, 30.0F))
             {
                 tirande->HandleEmote(EMOTE_ONESHOT_TALK);
                 tirande->MonsterSay(66145);
             }
             });
-        DoAfterTime(pPlayer, 145 * IN_MILLISECONDS, [player = pPlayer, npc = pCreature]() {
+        DoAfterTime(pPlayer, 145 * IN_MILLISECONDS, [player = pPlayer]() {
             if (Creature* bolvar = player->FindNearestCreature(1748, 30.0F))
             {
                 bolvar->HandleEmote(EMOTE_ONESHOT_YES);
                 bolvar->MonsterSay(66146);
             }
             });
-        DoAfterTime(pPlayer, 155 * IN_MILLISECONDS, [player = pPlayer, npc = pCreature]() {
+        DoAfterTime(pPlayer, 155 * IN_MILLISECONDS, [player = pPlayer]() {
             if (Creature* vereesa = player->FindNearestCreature(80877, 30.0F))
             {
                 vereesa->HandleEmote(EMOTE_ONESHOT_YES);
                 vereesa->MonsterSay(66147);
             }
             });
-        DoAfterTime(pPlayer, 150 * IN_MILLISECONDS, [player = pPlayer, npc = pCreature]() {
+        DoAfterTime(pPlayer, 150 * IN_MILLISECONDS, [player = pPlayer]() {
             if (Creature* bolvar = player->FindNearestCreature(1748, 30.0F))
             {
                 bolvar->SetWalk(true);
                 bolvar->GetMotionMaster()->MovePoint(0, -8502.77F, 409.88F, 108.38F);
             }
             });
-        DoAfterTime(pPlayer, 150 * IN_MILLISECONDS, [player = pPlayer, npc = pCreature]() {
+        DoAfterTime(pPlayer, 150 * IN_MILLISECONDS, [player = pPlayer]() {
             if (Creature* jaina = player->FindNearestCreature(4968, 30.0F))
             {
                 jaina->SetWalk(true);
                 jaina->GetMotionMaster()->MovePoint(0, -8502.77F, 409.88F, 108.38F);
             }
             });
-        DoAfterTime(pPlayer, 150 * IN_MILLISECONDS, [player = pPlayer, npc = pCreature]() {
+        DoAfterTime(pPlayer, 150 * IN_MILLISECONDS, [player = pPlayer]() {
             if (Creature* tirande = player->FindNearestCreature(7999, 30.0F))
             {
                 tirande->SetWalk(true);
                 tirande->GetMotionMaster()->MovePoint(0, -8502.77F, 409.88F, 108.38F);
             }
             });
-        DoAfterTime(pPlayer, 150 * IN_MILLISECONDS, [player = pPlayer, npc = pCreature]() {
+        DoAfterTime(pPlayer, 150 * IN_MILLISECONDS, [player = pPlayer]() {
             if (Creature* magni = player->FindNearestCreature(2784, 30.0F))
             {
                 magni->SetWalk(true);
                 magni->GetMotionMaster()->MovePoint(0, -8502.77F, 409.88F, 108.38F);
             }
             });
-        DoAfterTime(pPlayer, 150 * IN_MILLISECONDS, [player = pPlayer, npc = pCreature]() {
+        DoAfterTime(pPlayer, 150 * IN_MILLISECONDS, [player = pPlayer]() {
             if (Creature* mekkatorque = player->FindNearestCreature(7937, 30.0F))
             {
                 mekkatorque->SetWalk(true);
                 mekkatorque->GetMotionMaster()->MovePoint(0, -8502.77F, 409.88F, 108.38F);
             }
             });
-        DoAfterTime(pPlayer, 160 * IN_MILLISECONDS, [player = pPlayer, npc = pCreature]() {
+        DoAfterTime(pPlayer, 160 * IN_MILLISECONDS, [player = pPlayer]() {
             if (Creature* vereesa = player->FindNearestCreature(80877, 30.0F))
             {
                 vereesa->SetWalk(true);
                 vereesa->GetMotionMaster()->MovePoint(0, -8502.77F, 409.88F, 108.38F);
             }
             });
-        DoAfterTime(pPlayer, 161 * IN_MILLISECONDS, [player = pPlayer, npc = pCreature]() {
+        DoAfterTime(pPlayer, 161 * IN_MILLISECONDS, [player = pPlayer, npcGuid = pCreature ? pCreature->GetObjectGuid() : ObjectGuid()]() {
+            Creature* npc = player->GetMap()->GetCreature(npcGuid);
+            if (!npc)
+                return;
             if (CreatureInfo const* cInfo = sObjectMgr.GetCreatureTemplate(60322))
                 player->KilledMonster(cInfo, ObjectGuid());
             npc->RemoveFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_NOT_SELECTABLE);
@@ -2809,7 +2807,7 @@ bool QuestComplete_npc_garthok(Player* pPlayer, Creature* pQuestGiver, Quest con
         Creature* SpratNozzleton = pQuestGiver->SummonCreature(NPC_SPRAT_NOZZLETON, 293.27F, -4719.20F, 12.74F, 2.87F, TEMPSUMMON_TIMED_DESPAWN, 1 * MINUTE * IN_MILLISECONDS);
 
         DoAfterTime(NertBlastenton, 5 * IN_MILLISECONDS,
-            [playerGuid = pPlayer->GetObjectGuid(), me = NertBlastenton]()
+            [playerGuid = pPlayer ? pPlayer->GetObjectGuid() : ObjectGuid(), me = NertBlastenton]()
         {
             auto player = ObjectAccessor::FindPlayer(playerGuid);
 
@@ -2821,7 +2819,7 @@ bool QuestComplete_npc_garthok(Player* pPlayer, Creature* pQuestGiver, Quest con
         });
 
         DoAfterTime(GrizzleEnforcer, 13 * IN_MILLISECONDS,
-            [playerGuid = pPlayer->GetObjectGuid(), me = GrizzleEnforcer]()
+            [playerGuid = pPlayer ? pPlayer->GetObjectGuid() : ObjectGuid(), me = GrizzleEnforcer]()
         {
                 auto player = ObjectAccessor::FindPlayer(playerGuid);
 
@@ -2833,7 +2831,7 @@ bool QuestComplete_npc_garthok(Player* pPlayer, Creature* pQuestGiver, Quest con
         });
 
         DoAfterTime(NertBlastenton, 21 * IN_MILLISECONDS,
-            [playerGuid = pPlayer->GetObjectGuid(), me = NertBlastenton]()
+            [playerGuid = pPlayer ? pPlayer->GetObjectGuid() : ObjectGuid(), me = NertBlastenton]()
         {
             auto player = ObjectAccessor::FindPlayer(playerGuid);
             if (!player) return;
@@ -2843,7 +2841,7 @@ bool QuestComplete_npc_garthok(Player* pPlayer, Creature* pQuestGiver, Quest con
         });
 
         DoAfterTime(LeytiQuicktongue, 23 * IN_MILLISECONDS,
-            [playerGuid = pPlayer->GetObjectGuid(), me = LeytiQuicktongue]()
+            [playerGuid = pPlayer ? pPlayer->GetObjectGuid() : ObjectGuid(), me = LeytiQuicktongue]()
         {
             auto player = ObjectAccessor::FindPlayer(playerGuid);
             if (!player) return;
@@ -2853,7 +2851,7 @@ bool QuestComplete_npc_garthok(Player* pPlayer, Creature* pQuestGiver, Quest con
         });
 
         DoAfterTime(WizetteIcewhistle, 31 * IN_MILLISECONDS,
-            [playerGuid = pPlayer->GetObjectGuid(), me = WizetteIcewhistle]()
+            [playerGuid = pPlayer ? pPlayer->GetObjectGuid() : ObjectGuid(), me = WizetteIcewhistle]()
         {
             auto player = ObjectAccessor::FindPlayer(playerGuid);
             if (!player) return;
@@ -2863,7 +2861,7 @@ bool QuestComplete_npc_garthok(Player* pPlayer, Creature* pQuestGiver, Quest con
         });
 
         DoAfterTime(AmriDemondeal, 39 * IN_MILLISECONDS,
-            [playerGuid = pPlayer->GetObjectGuid(), me = AmriDemondeal]()
+            [playerGuid = pPlayer ? pPlayer->GetObjectGuid() : ObjectGuid(), me = AmriDemondeal]()
         {
             auto player = ObjectAccessor::FindPlayer(playerGuid);
             if (!player) return;
@@ -2873,7 +2871,7 @@ bool QuestComplete_npc_garthok(Player* pPlayer, Creature* pQuestGiver, Quest con
         });
 
         DoAfterTime(SpratNozzleton, 48 * IN_MILLISECONDS,
-            [playerGuid = pPlayer->GetObjectGuid(), me = SpratNozzleton]()
+            [playerGuid = pPlayer ? pPlayer->GetObjectGuid() : ObjectGuid(), me = SpratNozzleton]()
         {
             auto player = ObjectAccessor::FindPlayer(playerGuid);
             if (!player) return;
@@ -2883,7 +2881,7 @@ bool QuestComplete_npc_garthok(Player* pPlayer, Creature* pQuestGiver, Quest con
         });
 
         DoAfterTime(pQuestGiver, 53 * IN_MILLISECONDS,
-            [playerGuid = pPlayer->GetObjectGuid(), me = pQuestGiver]()
+            [playerGuid = pPlayer ? pPlayer->GetObjectGuid() : ObjectGuid(), me = pQuestGiver]()
         {
             auto player = ObjectAccessor::FindPlayer(playerGuid);
             if (!player) return;
@@ -2907,7 +2905,7 @@ bool QuestAccept_npc_nert_blastentom(Player* pPlayer, Creature* pQuestGiver, Que
     if (pQuest->GetQuestId() == QUEST_ME_NOT_ANY_KIND_OF_ORC)
     {
         DoAfterTime(pQuestGiver, 2 * IN_MILLISECONDS,
-            [playerGuid = pPlayer->GetObjectGuid(), me = pQuestGiver]()
+            [playerGuid = pPlayer ? pPlayer->GetObjectGuid() : ObjectGuid(), me = pQuestGiver]()
         {
             auto player = ObjectAccessor::FindPlayer(playerGuid);
             if (!player) return;
@@ -2917,7 +2915,7 @@ bool QuestAccept_npc_nert_blastentom(Player* pPlayer, Creature* pQuestGiver, Que
         });
 
         DoAfterTime(pQuestGiver, 8 * IN_MILLISECONDS,
-            [playerGuid = pPlayer->GetObjectGuid(), me = pQuestGiver]()
+            [playerGuid = pPlayer ? pPlayer->GetObjectGuid() : ObjectGuid(), me = pQuestGiver]()
         {
             auto player = ObjectAccessor::FindPlayer(playerGuid);
             if (!player) return;
@@ -2928,7 +2926,7 @@ bool QuestAccept_npc_nert_blastentom(Player* pPlayer, Creature* pQuestGiver, Que
 
 
         DoAfterTime(pQuestGiver, 14 * IN_MILLISECONDS,
-            [playerGuid = pPlayer->GetObjectGuid(), me = pQuestGiver]()
+            [playerGuid = pPlayer ? pPlayer->GetObjectGuid() : ObjectGuid(), me = pQuestGiver]()
         {
             auto player = ObjectAccessor::FindPlayer(playerGuid);
             if (!player) return;
@@ -2939,7 +2937,7 @@ bool QuestAccept_npc_nert_blastentom(Player* pPlayer, Creature* pQuestGiver, Que
 
 
         DoAfterTime(pQuestGiver, 18 * IN_MILLISECONDS,
-            [playerGuid = pPlayer->GetObjectGuid(), me = pQuestGiver]()
+            [playerGuid = pPlayer ? pPlayer->GetObjectGuid() : ObjectGuid(), me = pQuestGiver]()
         {
             auto player = ObjectAccessor::FindPlayer(playerGuid);
             if (!player) return;
@@ -2950,7 +2948,7 @@ bool QuestAccept_npc_nert_blastentom(Player* pPlayer, Creature* pQuestGiver, Que
         });
 
         DoAfterTime(pQuestGiver, 20 * IN_MILLISECONDS,
-            [playerGuid = pPlayer->GetObjectGuid(), me = pQuestGiver]()
+            [playerGuid = pPlayer ? pPlayer->GetObjectGuid() : ObjectGuid(), me = pQuestGiver]()
         {
             auto player = ObjectAccessor::FindPlayer(playerGuid);
             if (!player) return;
@@ -3071,7 +3069,7 @@ bool GossipSelect_npc_malvinah_sunblade(Player* pPlayer, Creature* pCreature, ui
     if (uiAction == GOSSIP_ACTION_INFO_DEF + 1)
     {
         DoAfterTime(pCreature, 1 * IN_MILLISECONDS,
-            [playerGuid = pPlayer->GetObjectGuid(), me = pCreature]()
+            [playerGuid = pPlayer ? pPlayer->GetObjectGuid() : ObjectGuid(), me = pCreature]()
         {
             auto player = ObjectAccessor::FindPlayer(playerGuid);
             if (!player) return;
@@ -3081,7 +3079,7 @@ bool GossipSelect_npc_malvinah_sunblade(Player* pPlayer, Creature* pCreature, ui
         });
 
         DoAfterTime(pCreature, 5 * IN_MILLISECONDS,
-            [playerGuid = pPlayer->GetObjectGuid(), me = pCreature]()
+            [playerGuid = pPlayer ? pPlayer->GetObjectGuid() : ObjectGuid(), me = pCreature]()
         {
             auto player = ObjectAccessor::FindPlayer(playerGuid);
             if (!player) return;
@@ -3090,7 +3088,7 @@ bool GossipSelect_npc_malvinah_sunblade(Player* pPlayer, Creature* pCreature, ui
         });
 
         DoAfterTime(pCreature, 10 * IN_MILLISECONDS,
-            [playerGuid = pPlayer->GetObjectGuid(), me = pCreature]()
+            [playerGuid = pPlayer ? pPlayer->GetObjectGuid() : ObjectGuid(), me = pCreature]()
         {
             auto player = ObjectAccessor::FindPlayer(playerGuid);
             if (!player) return;
@@ -3100,7 +3098,7 @@ bool GossipSelect_npc_malvinah_sunblade(Player* pPlayer, Creature* pCreature, ui
         });
 
         DoAfterTime(pCreature, 15 * IN_MILLISECONDS,
-            [playerGuid = pPlayer->GetObjectGuid(), me = pCreature]()
+            [playerGuid = pPlayer ? pPlayer->GetObjectGuid() : ObjectGuid(), me = pCreature]()
         {
             auto player = ObjectAccessor::FindPlayer(playerGuid);
             if (!player) return;
@@ -3110,7 +3108,7 @@ bool GossipSelect_npc_malvinah_sunblade(Player* pPlayer, Creature* pCreature, ui
         });
 
         DoAfterTime(pCreature, 20 * IN_MILLISECONDS,
-            [playerGuid = pPlayer->GetObjectGuid(), me = pCreature]()
+            [playerGuid = pPlayer ? pPlayer->GetObjectGuid() : ObjectGuid(), me = pCreature]()
         {
             auto player = ObjectAccessor::FindPlayer(playerGuid);
             if (!player) return;
@@ -3120,7 +3118,7 @@ bool GossipSelect_npc_malvinah_sunblade(Player* pPlayer, Creature* pCreature, ui
         });
 
         DoAfterTime(pCreature, 25 * IN_MILLISECONDS,
-            [playerGuid = pPlayer->GetObjectGuid(), me = pCreature]()
+            [playerGuid = pPlayer ? pPlayer->GetObjectGuid() : ObjectGuid(), me = pCreature]()
         {
             auto player = ObjectAccessor::FindPlayer(playerGuid);
             if (!player) return;
@@ -3136,7 +3134,7 @@ bool GossipSelect_npc_malvinah_sunblade(Player* pPlayer, Creature* pCreature, ui
     if (uiAction == GOSSIP_ACTION_INFO_DEF + 2)
     {
         DoAfterTime(pCreature, 2 * IN_MILLISECONDS,
-            [playerGuid = pPlayer->GetObjectGuid(), me = pCreature]()
+            [playerGuid = pPlayer ? pPlayer->GetObjectGuid() : ObjectGuid(), me = pCreature]()
         {
             auto player = ObjectAccessor::FindPlayer(playerGuid);
             if (!player) return;
@@ -3149,7 +3147,7 @@ bool GossipSelect_npc_malvinah_sunblade(Player* pPlayer, Creature* pCreature, ui
 
 
         DoAfterTime(pCreature, 8 * IN_MILLISECONDS,
-            [playerGuid = pPlayer->GetObjectGuid(), me = pCreature]()
+            [playerGuid = pPlayer ? pPlayer->GetObjectGuid() : ObjectGuid(), me = pCreature]()
         {
             auto player = ObjectAccessor::FindPlayer(playerGuid);
             if (!player) return;
@@ -3160,7 +3158,7 @@ bool GossipSelect_npc_malvinah_sunblade(Player* pPlayer, Creature* pCreature, ui
 
 
         DoAfterTime(pCreature, 14 * IN_MILLISECONDS,
-            [playerGuid = pPlayer->GetObjectGuid(), me = pCreature]()
+            [playerGuid = pPlayer ? pPlayer->GetObjectGuid() : ObjectGuid(), me = pCreature]()
         {
             auto player = ObjectAccessor::FindPlayer(playerGuid);
             if (!player) return;
@@ -3171,7 +3169,7 @@ bool GossipSelect_npc_malvinah_sunblade(Player* pPlayer, Creature* pCreature, ui
 
 
         DoAfterTime(pCreature, 19 * IN_MILLISECONDS,
-            [playerGuid = pPlayer->GetObjectGuid(), me = pCreature]()
+            [playerGuid = pPlayer ? pPlayer->GetObjectGuid() : ObjectGuid(), me = pCreature]()
         {
             auto player = ObjectAccessor::FindPlayer(playerGuid);
             if (!player) return;
@@ -3574,7 +3572,7 @@ bool GossipSelect_npc_rov(Player* pPlayer, Creature* pCreature, uint32 /*uiSende
         pCreature->SetWalk(true);
 
         DoAfterTime(pPlayer, 7 * IN_MILLISECONDS,
-            [CreatureGuid = pCreature->GetObjectGuid(), player = pPlayer, sturkGuid = sturk->GetObjectGuid()]()
+            [CreatureGuid = pCreature ? pCreature->GetObjectGuid() : ObjectGuid(), player = pPlayer, sturkGuid = sturk ? sturk->GetObjectGuid() : ObjectGuid()]()
         {
             Map* map = player->GetMap();
             if (!map)
@@ -3594,15 +3592,18 @@ bool GossipSelect_npc_rov(Player* pPlayer, Creature* pCreature, uint32 /*uiSende
         });
 
         DoAfterTime(pPlayer, 6 * IN_MILLISECONDS,
-            [ me = sturk]()
+            [eventOwner = pPlayer, meGuid = sturk ? sturk->GetObjectGuid() : ObjectGuid()]()
         {
+            Creature* me = eventOwner->GetMap()->GetCreature(meGuid);
+            if (!me)
+                return;
             me->MonsterSay(66173);
             me->GetMotionMaster()->MovePoint(1, 2026.39f, -4645.33f, 29.66f, 0, 5.0F);
             me->SetWalk(false);
         });
 
         DoAfterTime(pPlayer, 11 * IN_MILLISECONDS,
-            [CreatureGuid = pCreature->GetObjectGuid(), player = pPlayer, sturkGuid = sturk->GetObjectGuid()]()
+            [CreatureGuid = pCreature ? pCreature->GetObjectGuid() : ObjectGuid(), player = pPlayer, sturkGuid = sturk ? sturk->GetObjectGuid() : ObjectGuid()]()
         {
             Map* map = player->GetMap();
             if (!map)
@@ -3758,7 +3759,7 @@ bool QuestComplete_npc_voldana(Player* pPlayer, Creature* pQuestGiver, Quest con
     {
 
         DoAfterTime(pQuestGiver, 3 * IN_MILLISECONDS,
-            [playerGuid = pPlayer->GetObjectGuid(), me = pQuestGiver]()
+            [playerGuid = pPlayer ? pPlayer->GetObjectGuid() : ObjectGuid(), me = pQuestGiver]()
         {
             auto player = ObjectAccessor::FindPlayer(playerGuid);
             if (!player) return;
@@ -3768,7 +3769,7 @@ bool QuestComplete_npc_voldana(Player* pPlayer, Creature* pQuestGiver, Quest con
         });
 
         DoAfterTime(pQuestGiver, 9 * IN_MILLISECONDS,
-            [playerGuid = pPlayer->GetObjectGuid(), me = pQuestGiver]()
+            [playerGuid = pPlayer ? pPlayer->GetObjectGuid() : ObjectGuid(), me = pQuestGiver]()
         {
             auto player = ObjectAccessor::FindPlayer(playerGuid);
             if (!player) return;
@@ -3778,7 +3779,7 @@ bool QuestComplete_npc_voldana(Player* pPlayer, Creature* pQuestGiver, Quest con
         });
 
         DoAfterTime(pQuestGiver, 15 * IN_MILLISECONDS,
-            [playerGuid = pPlayer->GetObjectGuid(), me = pQuestGiver]()
+            [playerGuid = pPlayer ? pPlayer->GetObjectGuid() : ObjectGuid(), me = pQuestGiver]()
         {
             auto player = ObjectAccessor::FindPlayer(playerGuid);
             if (!player) return;
@@ -3788,7 +3789,7 @@ bool QuestComplete_npc_voldana(Player* pPlayer, Creature* pQuestGiver, Quest con
         });
 
         DoAfterTime(pQuestGiver, 23 * IN_MILLISECONDS,
-            [playerGuid = pPlayer->GetObjectGuid(), me = pQuestGiver]()
+            [playerGuid = pPlayer ? pPlayer->GetObjectGuid() : ObjectGuid(), me = pQuestGiver]()
         {
             auto player = ObjectAccessor::FindPlayer(playerGuid);
             if (!player) return;
@@ -3798,7 +3799,7 @@ bool QuestComplete_npc_voldana(Player* pPlayer, Creature* pQuestGiver, Quest con
         });
 
         DoAfterTime(pQuestGiver, 30 * IN_MILLISECONDS,
-            [playerGuid = pPlayer->GetObjectGuid(), me = pQuestGiver]()
+            [playerGuid = pPlayer ? pPlayer->GetObjectGuid() : ObjectGuid(), me = pQuestGiver]()
         {
             auto player = ObjectAccessor::FindPlayer(playerGuid);
             if (!player) return;
@@ -3830,7 +3831,7 @@ bool GOHello_go_kheyna_wormhole(Player* pPlayer, GameObject* pGo)
             Creature* chromie = pGo->SummonCreature(65019, pGo->GetPositionX() + 1.0F, pGo->GetPositionY() + 1.0F, pGo->GetPositionZ(), pGo->GetOrientation(), TEMPSUMMON_TIMED_DESPAWN, 60 * 1000);
 
             DoAfterTime(chromie, 2 * IN_MILLISECONDS,
-                [playerGuid = pPlayer->GetObjectGuid(), me = chromie]()
+                [playerGuid = pPlayer ? pPlayer->GetObjectGuid() : ObjectGuid(), me = chromie]()
             {
                 me->HandleEmote(EMOTE_ONESHOT_TALK);
                 me->MonsterSay(66174);
@@ -3875,7 +3876,7 @@ bool QuestRewarded_npc_norvok(Player* pPlayer, Creature* pQuestGiver, Quest cons
         if (Taupo && Taupo->IsAlive())
         {
             DoAfterTime(Taupo, 3 * IN_MILLISECONDS,
-                [playerGuid = pPlayer->GetObjectGuid(), me = Taupo]()
+                [playerGuid = pPlayer ? pPlayer->GetObjectGuid() : ObjectGuid(), me = Taupo]()
             {
 
                me->HandleEmote(EMOTE_ONESHOT_TALK);
@@ -4302,19 +4303,19 @@ bool QuestRewarded_npc_brother_crowley(Player* pPlayer, Creature* pQuestGiver, Q
 
     if (pQuest->GetQuestId() == 80708) // Scarlet Aid
     {
-        DoAfterTime(pQuestGiver, 2 * IN_MILLISECONDS, [playerGuid = pPlayer->GetObjectGuid(), me = pQuestGiver]() {
+        DoAfterTime(pQuestGiver, 2 * IN_MILLISECONDS, [playerGuid = pPlayer ? pPlayer->GetObjectGuid() : ObjectGuid(), me = pQuestGiver]() {
             auto player = ObjectAccessor::FindPlayer(playerGuid);
                 if (!player) return;
             me->MonsterSayToPlayer(66976, player);});
-        DoAfterTime(pQuestGiver, 10 * IN_MILLISECONDS, [playerGuid = pPlayer->GetObjectGuid(), me = pQuestGiver]() {
+        DoAfterTime(pQuestGiver, 10 * IN_MILLISECONDS, [playerGuid = pPlayer ? pPlayer->GetObjectGuid() : ObjectGuid(), me = pQuestGiver]() {
             auto player = ObjectAccessor::FindPlayer(playerGuid);
                 if (!player) return;
                 me->MonsterSayToPlayer(66977, player); });
-        DoAfterTime(pQuestGiver, 18 * IN_MILLISECONDS, [playerGuid = pPlayer->GetObjectGuid(), me = pQuestGiver]() {
+        DoAfterTime(pQuestGiver, 18 * IN_MILLISECONDS, [playerGuid = pPlayer ? pPlayer->GetObjectGuid() : ObjectGuid(), me = pQuestGiver]() {
             auto player = ObjectAccessor::FindPlayer(playerGuid);
                 if (!player) return;
                 me->MonsterSayToPlayer(66978, player); });
-        DoAfterTime(pQuestGiver, 28 * IN_MILLISECONDS, [playerGuid = pPlayer->GetObjectGuid(), me = pQuestGiver]() {
+        DoAfterTime(pQuestGiver, 28 * IN_MILLISECONDS, [playerGuid = pPlayer ? pPlayer->GetObjectGuid() : ObjectGuid(), me = pQuestGiver]() {
             auto player = ObjectAccessor::FindPlayer(playerGuid);
                 if (!player) return;
                 me->MonsterSayToPlayer(66979, player);
@@ -4350,18 +4351,18 @@ bool GossipSelect_npc_maverick(Player* pPlayer, Creature* maverick, uint32 /*uiS
         maverick->GetMotionMaster()->MovePoint(0, 2545.8F, -651.11F, 78.8F);
         maverick->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_NOT_SELECTABLE | UNIT_FLAG_SPAWNING | UNIT_FLAG_IMMUNE_TO_NPC);
 
-        DoAfterTime(maverick, 40 * IN_MILLISECONDS, [playerGuid = pPlayer->GetObjectGuid(), me = maverick]() {
+        DoAfterTime(maverick, 40 * IN_MILLISECONDS, [playerGuid = pPlayer ? pPlayer->GetObjectGuid() : ObjectGuid(), me = maverick]() {
             me->SummonCreature(50680, 2552.95F, -650.62F, 80.09F, 3.20F, TEMPSUMMON_TIMED_OR_CORPSE_DESPAWN, 60 * IN_MILLISECONDS);
             me->SummonGameObject(2005011, 2545.8F, -651.11F, 78.8F, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 100, true);
             });
-        DoAfterTime(maverick, 41 * IN_MILLISECONDS, [playerGuid = pPlayer->GetObjectGuid(), me = maverick]() {
+        DoAfterTime(maverick, 41 * IN_MILLISECONDS, [playerGuid = pPlayer ? pPlayer->GetObjectGuid() : ObjectGuid(), me = maverick]() {
             auto player = ObjectAccessor::FindPlayer(playerGuid);
             if (!player) return;
 
             me->MonsterSayToPlayer(66983, player);
             me->SummonCreature(50680, 2544.84F, -658.78F, 79.53F, 1.5F, TEMPSUMMON_TIMED_OR_CORPSE_DESPAWN, 60 * IN_MILLISECONDS);
             });
-        DoAfterTime(maverick, 44 * IN_MILLISECONDS, [playerGuid = pPlayer->GetObjectGuid(), me = maverick]() {
+        DoAfterTime(maverick, 44 * IN_MILLISECONDS, [playerGuid = pPlayer ? pPlayer->GetObjectGuid() : ObjectGuid(), me = maverick]() {
             auto player = ObjectAccessor::FindPlayer(playerGuid);
             if (!player) return;
 
@@ -4371,10 +4372,10 @@ bool GossipSelect_npc_maverick(Player* pPlayer, Creature* maverick, uint32 /*uiS
             me->SetStandState(UNIT_STAND_STATE_SLEEP);
             me->SummonCreature(50682, 2558.14F, -663.63F, 88.68F, 2.19F, TEMPSUMMON_TIMED_OR_CORPSE_DESPAWN, 120 * IN_MILLISECONDS);
             });
-        DoAfterTime(maverick, 53 * IN_MILLISECONDS, [playerGuid = pPlayer->GetObjectGuid(), me = maverick]() {
+        DoAfterTime(maverick, 53 * IN_MILLISECONDS, [playerGuid = pPlayer ? pPlayer->GetObjectGuid() : ObjectGuid(), me = maverick]() {
             me->SummonCreature(50681, 2544.84F, -658.78F, 79.53F, 1.5F, TEMPSUMMON_TIMED_OR_CORPSE_DESPAWN, 60 * IN_MILLISECONDS);
             });
-        DoAfterTime(maverick, 54 * IN_MILLISECONDS, [playerGuid = pPlayer->GetObjectGuid(), me = maverick]() {
+        DoAfterTime(maverick, 54 * IN_MILLISECONDS, [playerGuid = pPlayer ? pPlayer->GetObjectGuid() : ObjectGuid(), me = maverick]() {
             me->SummonCreature(50681, 2546.42F, -643.44F, 80.20F, 4.6F, TEMPSUMMON_TIMED_OR_CORPSE_DESPAWN, 60 * IN_MILLISECONDS);
             me->RemoveFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_NOT_SELECTABLE);
             me->RemoveFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_SPAWNING);
@@ -4593,19 +4594,19 @@ bool QuestAccept_npc_shalgrig(Player* pPlayer, Creature* pQuestGiver, Quest cons
 
         if (spanessa && brizclang)
         {
-            DoAfterTime(pQuestGiver, 1 * IN_MILLISECONDS, [playerGuid = pPlayer->GetObjectGuid(), me = pQuestGiver]() {
+            DoAfterTime(pQuestGiver, 1 * IN_MILLISECONDS, [playerGuid = pPlayer ? pPlayer->GetObjectGuid() : ObjectGuid(), me = pQuestGiver]() {
                 auto player = ObjectAccessor::FindPlayer(playerGuid);
                 if (!player) return;
                 me->HandleEmote(EMOTE_ONESHOT_TALK);
                 me->MonsterSayToPlayer(66988, player);
                 });
-            DoAfterTime(pQuestGiver, 3 * IN_MILLISECONDS, [playerGuid = pPlayer->GetObjectGuid(), me = pQuestGiver]() {
+            DoAfterTime(pQuestGiver, 3 * IN_MILLISECONDS, [playerGuid = pPlayer ? pPlayer->GetObjectGuid() : ObjectGuid(), me = pQuestGiver]() {
                 auto player = ObjectAccessor::FindPlayer(playerGuid);
                 if (!player) return;
                 me->HandleEmote(EMOTE_ONESHOT_CHEER);
                 me->MonsterSayToPlayer(66989, player);
                 });
-            DoAfterTime(pQuestGiver, 5 * IN_MILLISECONDS, [playerGuid = pPlayer->GetObjectGuid(), me = pQuestGiver]() {
+            DoAfterTime(pQuestGiver, 5 * IN_MILLISECONDS, [playerGuid = pPlayer ? pPlayer->GetObjectGuid() : ObjectGuid(), me = pQuestGiver]() {
                 auto player = ObjectAccessor::FindPlayer(playerGuid);
                 if (!player) return;
                 me->HandleEmote(EMOTE_ONESHOT_WAVE);
@@ -4640,7 +4641,7 @@ bool QuestAccept_npc_ansirem(Player* pPlayer, Creature* pQuestGiver, Quest const
             npc->HandleEmote(EMOTE_ONESHOT_YES);
             npc->CastSpell(npc, 1449, false);
             });
-        DoAfterTime(pQuestGiver, 20 * IN_MILLISECONDS, [playerGuid = pPlayer->GetObjectGuid(), npc = pQuestGiver]() {
+        DoAfterTime(pQuestGiver, 20 * IN_MILLISECONDS, [playerGuid = pPlayer ? pPlayer->GetObjectGuid() : ObjectGuid(), npc = pQuestGiver]() {
             auto player = ObjectAccessor::FindPlayer(playerGuid);
             if (!player) return;
             npc->MonsterSayToPlayer(66991, player);
@@ -4726,13 +4727,13 @@ bool QuestRewarded_npc_pazzle_brightwrench(Player* pPlayer, Creature* pQuestGive
 
     if (pQuest->GetQuestId() == 55043) // The Brightwater Logs
     {
-        DoAfterTime(pQuestGiver, 1 * IN_MILLISECONDS, [playerGuid = pPlayer->GetObjectGuid(), npc = pQuestGiver]() {
+        DoAfterTime(pQuestGiver, 1 * IN_MILLISECONDS, [playerGuid = pPlayer ? pPlayer->GetObjectGuid() : ObjectGuid(), npc = pQuestGiver]() {
             auto player = ObjectAccessor::FindPlayer(playerGuid);
             if (!player) return;
             npc->HandleEmote(EMOTE_ONESHOT_EAT_NOSHEATHE);
             npc->MonsterSayToPlayer(66994, player);
             });
-        DoAfterTime(pQuestGiver, 3 * IN_MILLISECONDS, [playerGuid = pPlayer->GetObjectGuid(), npc = pQuestGiver]() {
+        DoAfterTime(pQuestGiver, 3 * IN_MILLISECONDS, [playerGuid = pPlayer ? pPlayer->GetObjectGuid() : ObjectGuid(), npc = pQuestGiver]() {
             auto player = ObjectAccessor::FindPlayer(playerGuid);
             if (!player) return;
             npc->HandleEmote(EMOTE_ONESHOT_LAUGH);
@@ -4797,12 +4798,12 @@ bool QuestAccept_npc_barthos(Player* pPlayer, Creature* pQuestGiver, Quest const
         pQuestGiver->MonsterSayToPlayer(66997, pPlayer);
         pQuestGiver->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_NOT_SELECTABLE | UNIT_FLAG_SPAWNING | UNIT_FLAG_IMMUNE_TO_NPC);
 
-        DoAfterTime(pQuestGiver, 6 * IN_MILLISECONDS, [playerGuid = pPlayer->GetObjectGuid(), npc = pQuestGiver]() {
+        DoAfterTime(pQuestGiver, 6 * IN_MILLISECONDS, [playerGuid = pPlayer ? pPlayer->GetObjectGuid() : ObjectGuid(), npc = pQuestGiver]() {
             auto player = ObjectAccessor::FindPlayer(playerGuid);
             if (!player) return;
             npc->MonsterSayToPlayer(66998, player);
             });
-        DoAfterTime(pQuestGiver, 12 * IN_MILLISECONDS, [playerGuid = pPlayer->GetObjectGuid(), npc = pQuestGiver]() {
+        DoAfterTime(pQuestGiver, 12 * IN_MILLISECONDS, [playerGuid = pPlayer ? pPlayer->GetObjectGuid() : ObjectGuid(), npc = pQuestGiver]() {
             auto player = ObjectAccessor::FindPlayer(playerGuid);
             if (!player) return;
             npc->MonsterSayToPlayer(66999, player);
@@ -4843,39 +4844,66 @@ bool GossipSelect_npc_zuljin(Player* pPlayer, Creature* pCreature, uint32 uiSend
     {
         pCreature->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_NOT_SELECTABLE | UNIT_FLAG_SPAWNING | UNIT_FLAG_IMMUNE_TO_NPC);
         pCreature->MonsterSayToPlayer(67002, pPlayer);
-        DoAfterTime(pPlayer, 5 * IN_MILLISECONDS, [player = pPlayer, c = pCreature]() {
+        DoAfterTime(pPlayer, 5 * IN_MILLISECONDS, [player = pPlayer, cGuid = pCreature ? pCreature->GetObjectGuid() : ObjectGuid()]() {
+            Creature* c = player->GetMap()->GetCreature(cGuid);
+            if (!c)
+                return;
             c->MonsterSayToPlayer(67003, player);
             c->HandleEmote(EMOTE_ONESHOT_TALK);
             });
-        DoAfterTime(pPlayer, 10 * IN_MILLISECONDS, [player = pPlayer, c = pCreature]() {
+        DoAfterTime(pPlayer, 10 * IN_MILLISECONDS, [player = pPlayer, cGuid = pCreature ? pCreature->GetObjectGuid() : ObjectGuid()]() {
+            Creature* c = player->GetMap()->GetCreature(cGuid);
+            if (!c)
+                return;
             c->MonsterSayToPlayer(67004, player);
             c->HandleEmote(EMOTE_ONESHOT_NO);
             });
-        DoAfterTime(pPlayer, 15 * IN_MILLISECONDS, [player = pPlayer, c = pCreature]() {
+        DoAfterTime(pPlayer, 15 * IN_MILLISECONDS, [player = pPlayer, cGuid = pCreature ? pCreature->GetObjectGuid() : ObjectGuid()]() {
+            Creature* c = player->GetMap()->GetCreature(cGuid);
+            if (!c)
+                return;
             c->MonsterSayToPlayer(67005, player);
             c->HandleEmote(EMOTE_ONESHOT_TALK);
             });
-        DoAfterTime(pPlayer, 20 * IN_MILLISECONDS, [player = pPlayer, c = pCreature]() {
+        DoAfterTime(pPlayer, 20 * IN_MILLISECONDS, [player = pPlayer, cGuid = pCreature ? pCreature->GetObjectGuid() : ObjectGuid()]() {
+            Creature* c = player->GetMap()->GetCreature(cGuid);
+            if (!c)
+                return;
             c->MonsterSayToPlayer(67006, player);
             c->HandleEmote(EMOTE_ONESHOT_YES);
             });
-        DoAfterTime(pPlayer, 25 * IN_MILLISECONDS, [player = pPlayer, c = pCreature]() {
+        DoAfterTime(pPlayer, 25 * IN_MILLISECONDS, [player = pPlayer, cGuid = pCreature ? pCreature->GetObjectGuid() : ObjectGuid()]() {
+            Creature* c = player->GetMap()->GetCreature(cGuid);
+            if (!c)
+                return;
             c->MonsterSayToPlayer(67007, player);
             c->HandleEmote(EMOTE_ONESHOT_TALK);
             });
-        DoAfterTime(pPlayer, 30 * IN_MILLISECONDS, [player = pPlayer, c = pCreature]() {
+        DoAfterTime(pPlayer, 30 * IN_MILLISECONDS, [player = pPlayer, cGuid = pCreature ? pCreature->GetObjectGuid() : ObjectGuid()]() {
+            Creature* c = player->GetMap()->GetCreature(cGuid);
+            if (!c)
+                return;
             c->MonsterSayToPlayer(67008, player);
             c->HandleEmote(EMOTE_ONESHOT_YES);
             });
-        DoAfterTime(pPlayer, 35 * IN_MILLISECONDS, [player = pPlayer, c = pCreature]() {
+        DoAfterTime(pPlayer, 35 * IN_MILLISECONDS, [player = pPlayer, cGuid = pCreature ? pCreature->GetObjectGuid() : ObjectGuid()]() {
+            Creature* c = player->GetMap()->GetCreature(cGuid);
+            if (!c)
+                return;
             c->MonsterSayToPlayer(67009, player);
             c->HandleEmote(EMOTE_ONESHOT_EXCLAMATION);
             });
-        DoAfterTime(pPlayer, 40 * IN_MILLISECONDS, [player = pPlayer, c = pCreature]() {
+        DoAfterTime(pPlayer, 40 * IN_MILLISECONDS, [player = pPlayer, cGuid = pCreature ? pCreature->GetObjectGuid() : ObjectGuid()]() {
+            Creature* c = player->GetMap()->GetCreature(cGuid);
+            if (!c)
+                return;
             c->MonsterYell(67010);
             c->HandleEmote(EMOTE_ONESHOT_BATTLEROAR);
             });
-        DoAfterTime(pPlayer, 45 * IN_MILLISECONDS, [player = pPlayer, c = pCreature]() {
+        DoAfterTime(pPlayer, 45 * IN_MILLISECONDS, [player = pPlayer, cGuid = pCreature ? pCreature->GetObjectGuid() : ObjectGuid()]() {
+            Creature* c = player->GetMap()->GetCreature(cGuid);
+            if (!c)
+                return;
             c->MonsterYell(67011);
             c->HandleEmote(EMOTE_ONESHOT_EXCLAMATION);
             if (CreatureInfo const* cInfo = sObjectMgr.GetCreatureTemplate(91320))
@@ -4908,15 +4936,24 @@ bool GossipSelect_npc_harlus(Player* pPlayer, Creature* pCreature, uint32 uiSend
     if (uiAction == GOSSIP_ACTION_INFO_DEF + 1)
     {
         pCreature->SetCastingTarget(pPlayer);
-        DoAfterTime(pPlayer, 1 * IN_MILLISECONDS, [player = pPlayer, c = pCreature]() {
+        DoAfterTime(pPlayer, 1 * IN_MILLISECONDS, [player = pPlayer, cGuid = pCreature ? pCreature->GetObjectGuid() : ObjectGuid()]() {
+            Creature* c = player->GetMap()->GetCreature(cGuid);
+            if (!c)
+                return;
             c->MonsterSayToPlayer(67014, player);
             c->HandleEmote(EMOTE_ONESHOT_LAUGH);
             });
-        DoAfterTime(pPlayer, 5 * IN_MILLISECONDS, [player = pPlayer, c = pCreature]() {
+        DoAfterTime(pPlayer, 5 * IN_MILLISECONDS, [player = pPlayer, cGuid = pCreature ? pCreature->GetObjectGuid() : ObjectGuid()]() {
+            Creature* c = player->GetMap()->GetCreature(cGuid);
+            if (!c)
+                return;
             c->MonsterSayToPlayer(67015, player);
             c->HandleEmote(EMOTE_ONESHOT_NO);
             });
-        DoAfterTime(pPlayer, 9 * IN_MILLISECONDS, [player = pPlayer, c = pCreature]() {
+        DoAfterTime(pPlayer, 9 * IN_MILLISECONDS, [player = pPlayer, cGuid = pCreature ? pCreature->GetObjectGuid() : ObjectGuid()]() {
+            Creature* c = player->GetMap()->GetCreature(cGuid);
+            if (!c)
+                return;
             c->MonsterSayToPlayer(67016, player);
             c->SetFactionTemporary(14, TEMPFACTION_RESTORE_RESPAWN);
             c->HandleEmote(EMOTE_ONESHOT_ATTACK1H);
@@ -5011,7 +5048,10 @@ bool QuestRewarded_npc_magus_bromley(Player* pPlayer, Creature* pQuestGiver, Que
         pQuestGiver->MonsterSayToPlayer(67017, pPlayer);
         pQuestGiver->CastSpell(pQuestGiver, 23017, false); // Arcane Channeling
 
-        DoAfterTime(pPlayer, 6 * IN_MILLISECONDS, [player = pPlayer, c = pQuestGiver]() {
+        DoAfterTime(pPlayer, 6 * IN_MILLISECONDS, [player = pPlayer, cGuid = pQuestGiver ? pQuestGiver->GetObjectGuid() : ObjectGuid()]() {
+            Creature* c = player->GetMap()->GetCreature(cGuid);
+            if (!c)
+                return;
             c->MonsterSayToPlayer(67018, player);
             c->HandleEmote(EMOTE_ONESHOT_NO);
             c->CastSpell(c, 1449, false);
@@ -5032,7 +5072,10 @@ bool QuestRewarded_npc_lord_rog(Player* pPlayer, Creature* pQuestGiver, Quest co
         Creature* speaker_ganzih = pPlayer->FindNearestCreature(91411, 30.0F);
         if (speaker_ganzih)
         {
-            DoAfterTime(pPlayer, 1 * IN_MILLISECONDS, [player = pPlayer, npc = speaker_ganzih]() {
+            DoAfterTime(pPlayer, 1 * IN_MILLISECONDS, [player = pPlayer, npcGuid = speaker_ganzih ? speaker_ganzih->GetObjectGuid() : ObjectGuid()]() {
+                Creature* npc = player->GetMap()->GetCreature(npcGuid);
+                if (!npc)
+                    return;
                 npc->HandleEmote(EMOTE_ONESHOT_TALK);
                 npc->MonsterSayToPlayer(67019, player);
                 });
@@ -5055,13 +5098,22 @@ bool QuestAccept_npc_ganzih(Player* pPlayer, Creature* pQuestGiver, Quest const*
             lord_rog->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_NOT_SELECTABLE | UNIT_FLAG_SPAWNING | UNIT_FLAG_IMMUNE_TO_NPC);
             lord_rog->CastSpell(pQuestGiver, 13236, false);
 
-            DoAfterTime(pPlayer, 10 * IN_MILLISECONDS, [player = pPlayer, npc = lord_rog]() {
+            DoAfterTime(pPlayer, 10 * IN_MILLISECONDS, [player = pPlayer, npcGuid = lord_rog ? lord_rog->GetObjectGuid() : ObjectGuid()]() {
+                Creature* npc = player->GetMap()->GetCreature(npcGuid);
+                if (!npc)
+                    return;
                 npc->MonsterSayToPlayer(67020, player);
                 });
-            DoAfterTime(pPlayer, 12 * IN_MILLISECONDS, [player = pPlayer, npc = lord_rog]() {
+            DoAfterTime(pPlayer, 12 * IN_MILLISECONDS, [player = pPlayer, npcGuid = lord_rog ? lord_rog->GetObjectGuid() : ObjectGuid()]() {
+                Creature* npc = player->GetMap()->GetCreature(npcGuid);
+                if (!npc)
+                    return;
                 npc->CastSpell(npc, 5906, false);
                 });
-            DoAfterTime(pPlayer, 20 * IN_MILLISECONDS, [player = pPlayer, npc = lord_rog]() {
+            DoAfterTime(pPlayer, 20 * IN_MILLISECONDS, [player = pPlayer, npcGuid = lord_rog ? lord_rog->GetObjectGuid() : ObjectGuid()]() {
+                Creature* npc = player->GetMap()->GetCreature(npcGuid);
+                if (!npc)
+                    return;
                 npc->MonsterSayToPlayer(67021, player);
 
                 if (CreatureInfo const* cInfo = sObjectMgr.GetCreatureTemplate(60313))
@@ -5103,32 +5155,44 @@ bool QuestRewarded_npc_magtoor(Player* pPlayer, Creature* pQuestGiver, Quest con
         Creature* exile1 = pPlayer->FindNearestCreature(60421, 40.0F);
         if (exile1)
         {
-            DoAfterTime(pPlayer, 1 * IN_MILLISECONDS, [player = pPlayer, npc = exile1]() {
+            DoAfterTime(pPlayer, 1 * IN_MILLISECONDS, [player = pPlayer, npcGuid = exile1 ? exile1->GetObjectGuid() : ObjectGuid()]() {
+                Creature* npc = player->GetMap()->GetCreature(npcGuid);
+                if (!npc)
+                    return;
                 npc->HandleEmote(EMOTE_ONESHOT_TALK);
                 npc->MonsterSayToPlayer(67022, player);
                 });
 
         Creature* exile2 = pPlayer->FindNearestCreature(60422, 40.0F);
         if (exile2)
-            DoAfterTime(pPlayer, 3 * IN_MILLISECONDS, [player = pPlayer, npc = exile2]() {
+            DoAfterTime(pPlayer, 3 * IN_MILLISECONDS, [player = pPlayer, npcGuid = exile2 ? exile2->GetObjectGuid() : ObjectGuid()]() {
+                Creature* npc = player->GetMap()->GetCreature(npcGuid);
+                if (!npc)
+                    return;
                 npc->HandleEmote(EMOTE_ONESHOT_TALK);
                 npc->MonsterSayToPlayer(67023, player);
                 });
 
         Creature* exile3 = pPlayer->FindNearestCreature(60423, 40.0F);
         if (exile3)
-            DoAfterTime(pPlayer, 5 * IN_MILLISECONDS, [player = pPlayer, npc = exile3]() {
+            DoAfterTime(pPlayer, 5 * IN_MILLISECONDS, [player = pPlayer, npcGuid = exile3 ? exile3->GetObjectGuid() : ObjectGuid()]() {
+                Creature* npc = player->GetMap()->GetCreature(npcGuid);
+                if (!npc)
+                    return;
                 npc->HandleEmote(EMOTE_ONESHOT_TALK);
                 npc->MonsterSayToPlayer(67024, player);
                 });
 
         Creature* exile4 = pPlayer->FindNearestCreature(60424, 40.0F);
         if (exile4)
-            DoAfterTime(pPlayer, 7 * IN_MILLISECONDS, [player = pPlayer, npc = exile4]() {
+            DoAfterTime(pPlayer, 7 * IN_MILLISECONDS, [player = pPlayer, npcGuid = exile4 ? exile4->GetObjectGuid() : ObjectGuid()]() {
+                Creature* npc = player->GetMap()->GetCreature(npcGuid);
+                if (!npc)
+                    return;
                 npc->HandleEmote(EMOTE_ONESHOT_TALK);
                 npc->MonsterSayToPlayer(67025, player);
                 });
-            return true;
+        return true;
         }
     }
 
@@ -5277,22 +5341,39 @@ bool QuestAccept_npc_zuljin(Player* pPlayer, Creature* pQuestGiver, Quest const*
         GameObject* portal{ nullptr };
 
 
-        DoAfterTime(pPlayer, 5 * IN_MILLISECONDS, [player = pPlayer, npc = pQuestGiver]() {
+        DoAfterTime(pPlayer, 5 * IN_MILLISECONDS, [player = pPlayer, npcGuid = pQuestGiver ? pQuestGiver->GetObjectGuid() : ObjectGuid()]() {
+            Creature* npc = player->GetMap()->GetCreature(npcGuid);
+            if (!npc)
+                return;
             npc->GetMotionMaster()->MovePoint(0, zjmovement[0].x, zjmovement[0].y, zjmovement[0].z);
             });
-        DoAfterTime(pPlayer, 6 * IN_MILLISECONDS, [player = pPlayer, npc = pQuestGiver]() {
+        DoAfterTime(pPlayer, 6 * IN_MILLISECONDS, [player = pPlayer, npcGuid = pQuestGiver ? pQuestGiver->GetObjectGuid() : ObjectGuid()]() {
+            Creature* npc = player->GetMap()->GetCreature(npcGuid);
+            if (!npc)
+                return;
             npc->CastSpell(npc, 23017, false);
             });
-        DoAfterTime(pPlayer, 8 * IN_MILLISECONDS, [player = pPlayer, npc = pQuestGiver]() {
+        DoAfterTime(pPlayer, 8 * IN_MILLISECONDS, [player = pPlayer, npcGuid = pQuestGiver ? pQuestGiver->GetObjectGuid() : ObjectGuid()]() {
+            Creature* npc = player->GetMap()->GetCreature(npcGuid);
+            if (!npc)
+                return;
             GameObject* portal = npc->SummonGameObject(4000001, zjmovement[1].x, zjmovement[1].y, zjmovement[1].z, zjmovement[1].o, 0, 0, 0, 0, 10000);
 
-            DoAfterTime(player, 22 * IN_MILLISECONDS, [portal = portal]() {
+            DoAfterTime(player, 22 * IN_MILLISECONDS, [eventOwner = player, portalGuid = portal ? portal->GetObjectGuid() : ObjectGuid()]() {
+                GameObject* portal = eventOwner->GetMap()->GetGameObject(portalGuid);
+                if (!portal)
+                    return;
                 if (portal)
                     portal->Despawn();
                 });
             });
 
-        DoAfterTime(pPlayer, 10 * IN_MILLISECONDS, [player = pPlayer, npc = pQuestGiver, guard1 = guard1, guard2 = guard2]() {
+        DoAfterTime(pPlayer, 10 * IN_MILLISECONDS, [player = pPlayer, npcGuid = pQuestGiver ? pQuestGiver->GetObjectGuid() : ObjectGuid(), guard1Guid = guard1 ? guard1->GetObjectGuid() : ObjectGuid(), guard2Guid = guard2 ? guard2->GetObjectGuid() : ObjectGuid()]() {
+            Creature* npc = player->GetMap()->GetCreature(npcGuid);
+            Creature* guard1 = player->GetMap()->GetCreature(guard1Guid);
+            Creature* guard2 = player->GetMap()->GetCreature(guard2Guid);
+            if (!npc || !guard1 || !guard2)
+                return;
             npc->GetMotionMaster()->MovePoint(0, zjmovement[1].x, zjmovement[1].y, zjmovement[1].z);
             guard1->GetMotionMaster()->MovePoint(0, zjmovement[1].x, zjmovement[1].y, zjmovement[1].z);
             guard2->GetMotionMaster()->MovePoint(0, zjmovement[1].x, zjmovement[1].y, zjmovement[1].z);
@@ -5306,16 +5387,28 @@ bool QuestAccept_npc_zuljin(Player* pPlayer, Creature* pQuestGiver, Quest const*
         pQuestGiver->MonsterSay(66192);
         pQuestGiver->RemoveFlag(UNIT_NPC_FLAGS, UNIT_NPC_FLAG_GOSSIP);
 
-        DoAfterTime(pPlayer, 2 * IN_MILLISECONDS, [player = pPlayer, npc = pQuestGiver]() {
+        DoAfterTime(pPlayer, 2 * IN_MILLISECONDS, [player = pPlayer, npcGuid = pQuestGiver ? pQuestGiver->GetObjectGuid() : ObjectGuid()]() {
+            Creature* npc = player->GetMap()->GetCreature(npcGuid);
+            if (!npc)
+                return;
             npc->GetMotionMaster()->MovePoint(0, 3020.22f, 2397.66f, 188.25f, 3.58f);
             });
-        DoAfterTime(pPlayer, 4 * IN_MILLISECONDS, [player = pPlayer, npc = pQuestGiver]() {
+        DoAfterTime(pPlayer, 4 * IN_MILLISECONDS, [player = pPlayer, npcGuid = pQuestGiver ? pQuestGiver->GetObjectGuid() : ObjectGuid()]() {
+            Creature* npc = player->GetMap()->GetCreature(npcGuid);
+            if (!npc)
+                return;
             npc->CastSpell(npc, 23017, false);
             });
-        DoAfterTime(pPlayer, 6 * IN_MILLISECONDS, [player = pPlayer, npc = pQuestGiver]() {
+        DoAfterTime(pPlayer, 6 * IN_MILLISECONDS, [player = pPlayer, npcGuid = pQuestGiver ? pQuestGiver->GetObjectGuid() : ObjectGuid()]() {
+            Creature* npc = player->GetMap()->GetCreature(npcGuid);
+            if (!npc)
+                return;
             GameObject* portal = npc->SummonGameObject(4000001, 3017.30f, 2395.70f, 188.26f, 0, 0, 0, 0, 10000);
 
-            DoAfterTime(player, 30 * IN_MILLISECONDS, [portal = portal]() {
+            DoAfterTime(player, 30 * IN_MILLISECONDS, [eventOwner = player, portalGuid = portal ? portal->GetObjectGuid() : ObjectGuid()]() {
+                GameObject* portal = eventOwner->GetMap()->GetGameObject(portalGuid);
+                if (!portal)
+                    return;
                 if (portal)
                     portal->Despawn();
                 });

@@ -171,20 +171,24 @@ public:
         }
 
         Map::PlayerList const& PlayerList{ m_creature->GetMap()->GetPlayers() };
-        if (!PlayerList.isEmpty())
-        {
-            m_bIsSacrificePhase = true;
+        m_bIsSacrificePhase = true;
 
-            for (const auto& itr : PlayerList)
+        for (const auto& itr : PlayerList)
+        {
+            if (Player* pPlayer{ itr.getSource() })
             {
-                if (Player* pPlayer{ itr.getSource() })
+                if ((m_creature->GetDistance3dToCenter(pPlayer) < (nsMariella::ROOM_DIAGONAL / 2)) && pPlayer->IsAlive() && !pPlayer->IsGameMaster())
                 {
-                    if ((m_creature->GetDistance3dToCenter(pPlayer) < (nsMariella::ROOM_DIAGONAL / 2)) && pPlayer->IsAlive() && !pPlayer->IsGameMaster())
-                    {
-                        m_vPossibleVictim.push_back(pPlayer->GetObjectGuid());
-                    }
+                    m_vPossibleVictim.push_back(pPlayer->GetObjectGuid());
                 }
             }
+        }
+
+        // Nobody in the room can be sacrificed: the phase is over at once,
+        // or it would start again on every update without ever ending.
+        if (m_vPossibleVictim.empty())
+        {
+            EndScraficePhase();
         }
     }
 
@@ -199,7 +203,10 @@ public:
         {
             m_creature->HandleEmote(EMOTE_ONESHOT_EXCLAMATION);
             m_creature->MonsterYell(nsMariella::CombatNotification(nsMariella::CombatNotifications::SACRIFICE_ENDED), LANG_UNIVERSAL);
+        }
 
+        if (m_bIsSacrificePhase)
+        {
             m_bIsSacrificePhase = false; // We reached the end of sacrifice phase
             m_vPossibleVictim.clear();   // Erase list data
             ++m_uiSacrificePhase;        // Increase Sacrifice Phase counter for the next event
@@ -273,7 +280,7 @@ public:
                 }
             }
 
-            for (auto i{ 0 }; i <= nsMariella::NUMBEROFSUMMONERS; ++i)
+            for (auto i{ 0 }; i < nsMariella::NUMBEROFSUMMONERS; ++i)
             {
                 if (lPotentialSummoner.empty())
                     break;
@@ -488,18 +495,31 @@ public:
 
     void CheckIfPlayerDied()
     {
-        if (!m_vPossibleVictim.empty())
+        // The phase ends with the first death. It also ends when nobody it
+        // waits for is left in the instance, or she would heal until enrage.
+        bool bVictimLeft{ false };
+
+        for (const auto& guid : m_vPossibleVictim)
         {
-            for (const auto& guid : m_vPossibleVictim)
+            if (Player const* pPlayer{ ObjectAccessor::FindPlayer(guid) })
             {
-                if (Player const* pPlayer{ ObjectAccessor::FindPlayer(guid) })
+                if (pPlayer->IsDead())
                 {
-                    if (pPlayer->IsDead())
-                    {
-                        EndScraficePhase();
-                    }
+                    // Ending the phase clears the list this loop runs over.
+                    EndScraficePhase();
+                    return;
+                }
+
+                if (pPlayer->IsInWorld() && pPlayer->GetMapId() == m_creature->GetMapId() && pPlayer->GetInstanceId() == m_creature->GetInstanceId())
+                {
+                    bVictimLeft = true;
                 }
             }
+        }
+
+        if (!bVictimLeft)
+        {
+            EndScraficePhase();
         }
     }
 

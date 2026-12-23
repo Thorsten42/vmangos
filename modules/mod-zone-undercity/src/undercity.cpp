@@ -182,19 +182,31 @@ bool GossipSelect_npc_lady_sylvanas_windrunner(Player* pPlayer, Creature* pCreat
             pPlayer->DestroyItemCount(83020, 1, true);
             pPlayer->SaveInventoryAndGoldToDB();
         }
-        DoAfterTime(pPlayer, 3 * IN_MILLISECONDS, [player = pPlayer, c = pCreature]() {
-            c->MonsterSayToPlayer("The Forest Trolls were my greatest enemy in life and although I�ve long left that life behind I am still bitter.", player);
+        DoAfterTime(pPlayer, 3 * IN_MILLISECONDS, [player = pPlayer, guid = pCreature->GetObjectGuid()]() {
+            Creature* c = player->GetMap()->GetCreature(guid);
+            if (!c)
+                return;
+            c->MonsterSayToPlayer("The Forest Trolls were my greatest enemy in life and although I've long left that life behind I am still bitter.", player);
             c->HandleEmote(EMOTE_ONESHOT_TALK);
             });
-        DoAfterTime(pPlayer, 7 * IN_MILLISECONDS, [player = pPlayer, c = pCreature]() {
+        DoAfterTime(pPlayer, 7 * IN_MILLISECONDS, [player = pPlayer, guid = pCreature->GetObjectGuid()]() {
+            Creature* c = player->GetMap()->GetCreature(guid);
+            if (!c)
+                return;
             c->MonsterSayToPlayer("You do not understand how brutish, savage and stupid these mongrels are.", player);
             c->HandleEmote(EMOTE_ONESHOT_NO);
             });
-        DoAfterTime(pPlayer, 11 * IN_MILLISECONDS, [player = pPlayer, c = pCreature]() {
+        DoAfterTime(pPlayer, 11 * IN_MILLISECONDS, [player = pPlayer, guid = pCreature->GetObjectGuid()]() {
+            Creature* c = player->GetMap()->GetCreature(guid);
+            if (!c)
+                return;
             c->MonsterSayToPlayer("I will not stand for this, no Forest Troll filth shall step in my home.", player);
             c->HandleEmote(EMOTE_ONESHOT_NO);
             });
-        DoAfterTime(pPlayer, 14 * IN_MILLISECONDS, [player = pPlayer, c = pCreature]() {
+        DoAfterTime(pPlayer, 14 * IN_MILLISECONDS, [player = pPlayer, guid = pCreature->GetObjectGuid()]() {
+            Creature* c = player->GetMap()->GetCreature(guid);
+            if (!c)
+                return;
             c->MonsterSayToPlayer("Now leave.", player);
             c->HandleEmote(EMOTE_ONESHOT_TALK);
             player->AddItem(83024, 1);

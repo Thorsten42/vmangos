@@ -1642,8 +1642,8 @@ struct spell_shaman_mana_tide : public AuraScript
 class AncientRitesLungeDamageEvent : public BasicEvent
 {
 public:
-    AncientRitesLungeDamageEvent(Creature& wolf, ObjectGuid targetGuid, bool startMovement)
-        : m_wolf(wolf), m_targetGuid(targetGuid), m_startMovement(startMovement) {}
+    AncientRitesLungeDamageEvent(Creature& wolf, ObjectGuid targetGuid, bool startMovement, uint32 arrivalChecks = 20)
+        : m_wolf(wolf), m_targetGuid(targetGuid), m_startMovement(startMovement), m_arrivalChecks(arrivalChecks) {}
 
     bool Execute(uint64 /*time*/, uint32 /*diff*/) override
     {
@@ -1668,6 +1668,16 @@ public:
             return true;
         }
 
+        // The delay is the straight way at charge speed. On a detour the
+        // wolf bites when it arrives, and not at all if it never does.
+        if (!m_wolf.CanReachWithMeleeAutoAttack(target))
+        {
+            if (m_arrivalChecks)
+                m_wolf.m_Events.AddEvent(new AncientRitesLungeDamageEvent(m_wolf, m_targetGuid, false, m_arrivalChecks - 1),
+                    m_wolf.m_Events.CalculateTime(100));
+            return true;
+        }
+
         m_wolf.CastSpell(target, SPELL_SHAMAN_ANCIENT_RITES_LUNGE_DAMAGE, true);
         m_wolf.Attack(target, true);
         return true;
@@ -1677,6 +1687,7 @@ private:
     Creature& m_wolf;
     ObjectGuid m_targetGuid;
     bool m_startMovement;
+    uint32 m_arrivalChecks;
 };
 
 // Tortoise spell_shaman.cpp:1601

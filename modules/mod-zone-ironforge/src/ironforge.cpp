@@ -66,16 +66,21 @@ bool GossipSelect_npc_tinker_mekkatorque(Player* pPlayer, Creature* pCreature, u
 
         pCreature->HandleEmote(EMOTE_ONESHOT_TALK_NOSHEATHE);
 
-        DoAfterTime(pCreature, 3 * IN_MILLISECONDS, [player = pPlayer, creature = pCreature]()
+        // VMaNGOS port: the player is looked up again when the event runs.
+        ObjectGuid playerGuid = pPlayer->GetObjectGuid();
+        pCreature->m_Events.AddLambdaEventAtOffset([creature = pCreature, playerGuid]()
             {
-                creature->MonsterSayToPlayer("You can count on the gnomes to support the high elven ascension into the Alliance!", player);
+                Player* player = creature->GetMap()->GetPlayer(playerGuid);
+                if (player)
+                {
+                    creature->MonsterSayToPlayer("You can count on the gnomes to support the high elven ascension into the Alliance!", player);
+                    player->AddItem(83019, 1);
+                }
                 creature->HandleEmote(EMOTE_ONESHOT_YES);
-
-                player->AddItem(83019, 1);
 
                 creature->RemoveFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_NOT_SELECTABLE);
                 creature->RemoveFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_SPAWNING);
-            });
+            }, 3 * IN_MILLISECONDS);
     }
     else if (uiAction == GOSSIP_ACTION_INFO_DEF + 2)
     {

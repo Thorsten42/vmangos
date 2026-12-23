@@ -111,7 +111,9 @@ bool EffectDummyCreature_spell_dummy_npc(WorldObject* /*pCaster*/, uint32 uiSpel
                 if (pCreatureTarget->GetEntry() != NPC_MORBENT)
                     return true;
 
-                pCreatureTarget->UpdateEntry(NPC_WEAKENED_MORBENT);
+                // Turtle's world has no Weakened Morbent Fel (24782, as in Tortoise's)
+                if (sObjectMgr.GetCreatureTemplate(NPC_WEAKENED_MORBENT))
+                    pCreatureTarget->UpdateEntry(NPC_WEAKENED_MORBENT);
                 return true;
             }
             return true;

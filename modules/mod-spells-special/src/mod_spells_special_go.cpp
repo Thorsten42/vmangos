@@ -92,9 +92,10 @@ public:
             DoOrSimulateScriptTextForMap(9034, 14021, me->GetMap(), nullptr, user);
 
         me->DestroyForNearbyPlayers();
-        me->m_Events.AddLambdaEventAtOffset([this]()
+        GameObject* go = me;
+        me->m_Events.AddLambdaEventAtOffset([go]()
         {
-            me->DeleteLater();
+            go->DeleteLater();
         }, 1000);
 
         return false;

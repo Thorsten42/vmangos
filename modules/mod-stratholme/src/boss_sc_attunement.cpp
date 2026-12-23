@@ -73,7 +73,7 @@ public:
 
     void Aggro(Unit* /*pWho*/) override
     {
-        m_creature->MonsterYell("The Scarlet Crusade stands tall. Come minions of the Scourge and face the Light’s might!");
+        m_creature->MonsterYell("The Scarlet Crusade stands tall. Come minions of the Scourge and face the Light's might!");
     }
 
     void JustDied(Unit* /*pWho*/) override

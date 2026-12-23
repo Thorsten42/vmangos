@@ -122,9 +122,7 @@ static bool IsPlayerQueuedForRace(Player* pPlayer)
 
 struct go_race_checkpoint : public GameObjectAI
 {
-    explicit go_race_checkpoint(GameObject* pGo) : GameObjectAI(pGo)
-    {
-    }
+    explicit go_race_checkpoint(GameObject* pGo) : GameObjectAI(pGo) {}
 
     uint32 m_point = 0;
 
@@ -132,30 +130,27 @@ struct go_race_checkpoint : public GameObjectAI
     {
         if (g_startedRaces.empty())
         {
-            // printf("Remove point %u\n", m_point);
             me->AddObjectToRemoveList();
             return;
         }
 
         for (auto const& itr : g_startedRaces)
         {
-            uint32 const raceId = itr.second;
-
-            for (auto& itr2 : g_raceCheckpoints[raceId])
+            for (auto& itr2 : g_raceCheckpoints[itr.second])
             {
+                if (m_point >= itr2.second.size() || itr2.second[m_point])
+                    continue;
+
                 if (Player* pRacer = me->GetMap()->GetPlayer(itr2.first))
                 {
-                    if (pRacer->IsWithinDist(me, 15.0f) &&
-                        itr2.second[m_point] == false)
+                    if (pRacer->IsWithinDist(me, 15.0f))
                     {
-                        printf("%s reaches point %u\n", pRacer->GetName(), m_point);
                         me->DestroyForPlayer(pRacer);
                         itr2.second[m_point] = true;
                     }
                 }
             }
         }
-        
 
         GameObjectAI::UpdateAI(uiDiff);
     }
@@ -614,9 +609,7 @@ bool GossipSelect_npc_dolores(Player* pPlayer, Creature* pCreature, uint32 /*uiS
 
 struct go_speed_up : public GameObjectAI
 {
-    explicit go_speed_up(GameObject* pGo) : GameObjectAI(pGo)
-    {
-    }
+    explicit go_speed_up(GameObject* pGo) : GameObjectAI(pGo) {}
 
     void UpdateAI(uint32 const uiDiff) override
     {
@@ -628,9 +621,7 @@ struct go_speed_up : public GameObjectAI
 
         for (auto const& itr : g_startedRaces)
         {
-            uint32 const raceId = itr.second;
-
-            for (auto const& guid : g_raceGuids[raceId])
+            for (auto const& guid : g_raceGuids[itr.second])
             {
                 if (Player* pRacer = me->GetMap()->GetPlayer(guid))
                 {
@@ -740,10 +731,12 @@ struct npc_car_controller : public ScriptedAI
 
 struct npc_landing_siteAI : public ScriptedAI
 {
-    npc_landing_siteAI(Creature *c) : ScriptedAI(c)
+    explicit npc_landing_siteAI(Creature* pCreature) : ScriptedAI(pCreature)
     {
         Reset();
     }
+
+    std::map<ObjectGuid, time_t> m_greeted;
 
     void Reset() override
     {
@@ -752,18 +745,20 @@ struct npc_landing_siteAI : public ScriptedAI
 
     void MoveInLineOfSight(Unit* pWho) override
     {
-        if (pWho && pWho->IsPlayer()) 
-        {
-            if (Player* player = pWho->ToPlayer())
-            {
-                if (m_creature->IsWithinDistInMap(pWho, 200.0F) && pWho->GetMountID() == 18510 && !pWho->HasAura(130))
-                {
-                    me->MonsterSay("Ugh, another one… Welcome to tha Mirage Raceway, $N!", 0U, pWho);
-                    me->MonsterWhisper("Ya go ahead and talk to Jizzle Grikbot or Gregor Fizzwuzz ta git ya on track in all manner of meanings.", pWho);
-                    me->HandleEmoteCommand(EMOTE_ONESHOT_SALUTE);
-                }
-            }
-        }
+        if (!pWho || !pWho->IsPlayer() || pWho->GetMountID() != 18510 || pWho->HasAura(130) ||
+            !m_creature->IsWithinDistInMap(pWho, 200.0f))
+            return;
+
+        // Tortoise greeted on every movement update: once a minute per player is enough.
+        time_t const now = time(nullptr);
+        time_t& last = m_greeted[pWho->GetObjectGuid()];
+        if (now - last < MINUTE)
+            return;
+        last = now;
+
+        m_creature->MonsterSay("Ugh, another one... Welcome to tha Mirage Raceway, $N!", 0, pWho);
+        m_creature->MonsterWhisper("Ya go ahead and talk to Jizzle Grikbot or Gregor Fizzwuzz ta git ya on track in all manner of meanings.", pWho);
+        m_creature->HandleEmoteCommand(EMOTE_ONESHOT_SALUTE);
     }
 };
 
