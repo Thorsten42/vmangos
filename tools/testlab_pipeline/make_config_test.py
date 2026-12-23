@@ -144,7 +144,7 @@ class MakeConfigTest(unittest.TestCase):
         self.assertIsNotNone(m)
         self.assertEqual(sorted(re.findall(r'"([^"]+)"', m.group(1))), sorted(make_config.SELECTIONS))
         self.assertIn("Expected off, static, or dynamic", ps1)
-        self.assertIn("must be stock (default), dump or pipeline", ps1)
+        self.assertIn("must be repo (default), stock, dump or pipeline", ps1)
         self.assertIn("must be 'copy' or 'link'", ps1)
         self.assertIn("database.prefix must match ^[A-Za-z0-9_]+$", ps1)
 

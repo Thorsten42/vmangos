@@ -180,7 +180,7 @@ module DLLs under `<source>/bin/modules/Release/`.
 
 | key | default | meaning |
 |---|---|---|
-| `source` | `stock` | `stock` (vmangos base + rows package), `dump` (a converted world dump of your own, needs `dump.file`) or `pipeline` (own-source mode) |
+| `source` | `repo` | `repo` (the complete converted world of the database repository), `stock` (a database repository with the vmangos world base: base + rows package), `dump` (a converted world dump of your own, needs `dump.file`) or `pipeline` (own-source mode) |
 | `module_sql` | `true` | apply `modules/<m>/data/sql/{world,character,characters,auth}/*.sql` of every selected module |
 | `pipeline.source_db` | `tw_world_src` | database on the same server holding the Tortoise world to convert; used as is when it exists |
 | `pipeline.source_dump` | empty | used only when `source_db` does not exist: a `.sql`/`.sql.gz` mysqldump of `tw_world_src`, imported into `<work_prefix>_src`. Checked: SHA-256 (`source_dump_sha256`, else `<file>.sha256`) and, when `tw_world_src.counts.tsv` sits next to the file, every table's row count |

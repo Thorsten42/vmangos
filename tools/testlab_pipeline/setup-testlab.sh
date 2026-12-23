@@ -708,7 +708,7 @@ values = {
     "CFG_SERVER_DIR": server_dir,
     "CFG_SELECTION": selection,
     "CFG_MODULES_OFF": "\n".join(off_list),
-    "CFG_WORLD_SOURCE": text(world, "source", "stock").strip(),
+    "CFG_WORLD_SOURCE": text(world, "source", "repo").strip(),
     "CFG_MODULE_SQL": 1 if boolean(world, "module_sql", True) else 0,
     "CFG_PIPE_SOURCE_DB": text(pipeline, "source_db", "tw_world_src").strip(),
     "CFG_PIPE_LIVE_DB": text(pipeline, "live_db", "").strip(),
@@ -1068,10 +1068,10 @@ validate_config() {
 
     # database.world: where the world content comes from (docs/INSTALLER-V2.md)
     case "$CFG_WORLD_SOURCE" in
-        pipeline|dump|stock)
+        repo|pipeline|dump|stock)
             ;;
         *)
-            die "database.world.source must be stock (default), dump or pipeline (got '$CFG_WORLD_SOURCE')."
+            die "database.world.source must be repo (default), stock, dump or pipeline (got '$CFG_WORLD_SOURCE')."
             ;;
     esac
     local safe_ok=0 safe_p
@@ -1382,8 +1382,9 @@ print_install_plan() {
         if [[ "$CFG_BACKUP_ENABLED" == "1" ]]; then
             lines+=("databases: backup of those that exist of $(join_by ', ' "${DB_NAMES[@]}") into $CFG_BACKUP_DIR")
         fi
-        lines+=("databases: stock vmangos base (setup_databases.ps1) + core migrations")
+        lines+=("databases: the database repository's base (setup_databases.ps1) + core migrations")
         case "$CFG_WORLD_SOURCE" in
+            repo) lines+=("world: the complete converted world of the database repository (sql/base/world)") ;;
             pipeline)
                 pipeline_work_dbs
                 if [[ "$PIPE_SOURCE_MODE" == "build" ]]; then
@@ -1641,7 +1642,13 @@ test_world_preflight() {
         return 0
     fi
     # A pipeline or dump world is in rows format: only mod-tortoise-db-scripts registers its condition types, target types and script commands.
-    if [[ "$CFG_WORLD_SOURCE" == "pipeline" || "$CFG_WORLD_SOURCE" == "dump" ]]; then
+    if [[ "$CFG_WORLD_SOURCE" == "stock" && -d "$CFG_DB_DIR/sql/base/world" ]]; then
+        die "database.world.source is stock: this database repository carries the complete converted world (sql/base/world), not the vmangos world base. Use repo (the default)."
+    fi
+    if [[ "$CFG_WORLD_SOURCE" == "repo" && -d "$CFG_DB_DIR" && ! -d "$CFG_DB_DIR/sql/base/world" ]]; then
+        die "database.world.source is repo: the database repository has no sql/base/world folder: $CFG_DB_DIR"
+    fi
+    if [[ "$CFG_WORLD_SOURCE" == "repo" || "$CFG_WORLD_SOURCE" == "pipeline" || "$CFG_WORLD_SOURCE" == "dump" ]]; then
         local rows_module_off=0
         if [[ "$CFG_SELECTION" == "cpp" || "$CFG_SELECTION" == "mcm" ]]; then
             rows_module_off=1
@@ -1649,7 +1656,7 @@ test_world_preflight() {
             rows_module_off=1
         fi
         if (( rows_module_off == 1 )); then
-            die "The rows package needs mod-tortoise-db-scripts (it registers the condition types, target types and script commands the package uses). Use selection all, rows or both without modules.off for it, or world source stock for a world without the rows package."
+            die "The rows package needs mod-tortoise-db-scripts (it registers the condition types, target types and script commands the package uses). Use selection all, rows or both without modules.off for it, or world source stock (a database repository without the converted world)."
         fi
     fi
     PIPE_SOURCE_MODE="db"
@@ -1709,7 +1716,7 @@ test_world_preflight() {
             ;;
         dump)
             if [[ -z "$CFG_DUMP_FILE" ]]; then
-                die "database.world.source is dump: set database.world.dump.file (a converted world dump of your own; none is published). The default route is stock."
+                die "database.world.source is dump: set database.world.dump.file (a converted world dump of your own; none is published). The default route is repo."
             else
                 if [[ ! -f "$CFG_DUMP_FILE" ]]; then
                     die "World dump not found: $CFG_DUMP_FILE"
@@ -2754,7 +2761,7 @@ invoke_world_dump() {
     step_header "05a: World Content - converted world dump"
     local world="$DB_WORLD"
     ensure_run_dir
-    [[ -n "$CFG_DUMP_FILE" ]] || die "database.world.source is dump: set database.world.dump.file (a converted world dump of your own; none is published). The default route is stock."
+    [[ -n "$CFG_DUMP_FILE" ]] || die "database.world.source is dump: set database.world.dump.file (a converted world dump of your own; none is published). The default route is repo."
     if [[ -n "$CFG_DUMP_SHA" ]]; then
         local hash
         hash="$(file_sha256 "$CFG_DUMP_FILE")"
@@ -2826,6 +2833,21 @@ invoke_world_dump() {
             add_gate_result "live_overlay" "SKIP" "dump route (checked by the dump producer)"
         fi
     fi
+}
+
+invoke_world_repo() {
+    # setup_databases has loaded the complete converted world (converted with selection all). The other rows
+    # selections build no raid modules, so the two package files that clear the raid script names are applied.
+    step_header "05a: World Content - converted world of the database repository"
+    if [[ "$CFG_SELECTION" == "all" ]]; then
+        ok "The converted world is loaded; nothing to add for selection all."
+        return 0
+    fi
+    local name
+    for name in 53_raid_script_name_shadow.sql 54_raid_script_name_shadow_module_scripts.sql; do
+        mysql_file "$DB_WORLD" "$(rows_package_path "$name")"
+        note "applied $name"
+    done
 }
 
 invoke_world_stock() {
@@ -3284,6 +3306,7 @@ prep_database() {
     sync_core_migrations
 
     case "$CFG_WORLD_SOURCE" in
+        repo) invoke_world_repo ;;
         pipeline) invoke_world_pipeline ;;
         dump) invoke_world_dump ;;
         stock) invoke_world_stock ;;

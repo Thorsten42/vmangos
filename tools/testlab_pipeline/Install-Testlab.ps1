@@ -47,8 +47,8 @@ listed in docs/INSTALLER-V2.md). The summary then says the install is unchecked.
 
 Installer v2 (docs/INSTALLER-V2.md): selection "all" (the default) builds every
 module under modules/ except the ones in modules.off; database.world.source
-chooses the world content (pipeline = convert a Tortoise source on the DB
-server, dump = load a converted world dump of your own, stock = plain vmangos).
+chooses the world content (repo = the database repository's converted world, pipeline = convert a Tortoise source on the DB
+server, dump = load a converted world dump of your own, stock = vmangos base plus rows package).
 -CheckOnly is the dry run: it prints the full plan (modules on/off, CMake
 flags, world steps, gates) and writes nothing.
 #>
@@ -1794,8 +1794,9 @@ function Show-InstallPlan {
         [void]$lines.Add("databases: skipped (-NoDb)")
     } else {
         if ($Context.BackupEnabled) { [void]$lines.Add("databases: backup of those that exist of " + (@($Context.DbNames) -join ", ") + " into " + $Context.BackupDir) }
-        [void]$lines.Add("databases: stock vmangos base (setup_databases.ps1) + core migrations")
+        [void]$lines.Add("databases: the database repository's base (setup_databases.ps1) + core migrations")
         switch -CaseSensitive ($Context.WorldSource) {
+            "repo" { [void]$lines.Add("world: the complete converted world of the database repository (sql/base/world)") }
             "pipeline" {
                 $work = Get-PipelineWorkDbs -Context $Context
                 if ($Context.PipeSourceMode -ceq "build") {
@@ -2023,9 +2024,9 @@ function Invoke-Preflight {
 
     # database.world: where the world content comes from (docs/INSTALLER-V2.md).
     $worldCfg = Get-JsonValue $dbCfg "world" $null
-    $worldSource = [string](Get-JsonValue $worldCfg "source" "stock")
-    if (@("pipeline", "dump", "stock") -cnotcontains $worldSource) {
-        throw ("database.world.source must be stock (default), dump or pipeline (got '{0}')." -f $worldSource)
+    $worldSource = [string](Get-JsonValue $worldCfg "source" "repo")
+    if (@("repo", "pipeline", "dump", "stock") -cnotcontains $worldSource) {
+        throw ("database.world.source must be repo (default), stock, dump or pipeline (got '{0}')." -f $worldSource)
     }
     $moduleSql = ConvertTo-ConfigBool -Value (Get-JsonValue $worldCfg "module_sql" $null) -Default $true -Name "database.world.module_sql"
     $pipelineCfg = Get-JsonValue $worldCfg "pipeline" $null
@@ -2821,10 +2822,20 @@ function Test-WorldPreflight {
     }
     # A pipeline or dump world is in rows format: only mod-tortoise-db-scripts registers its condition types, target types and script commands.
     $rowsModuleOff = (@("cpp", "mcm") -ccontains $Context.Selection) -or ($Context.Selection -ceq "all" -and (@($Context.OffModules) -ccontains "mod-tortoise-db-scripts"))
-    if (@("pipeline", "dump") -ccontains $Context.WorldSource -and $rowsModuleOff) {
-        throw "The rows package needs mod-tortoise-db-scripts (it registers the condition types, target types and script commands the package uses). Use selection all, rows or both without modules.off for it, or world source stock for a world without the rows package."
+    if (@("repo", "pipeline", "dump") -ccontains $Context.WorldSource -and $rowsModuleOff) {
+        throw "The rows package needs mod-tortoise-db-scripts (it registers the condition types, target types and script commands the package uses). Use selection all, rows or both without modules.off for it, or world source stock (a database repository without the converted world)."
+    }
+    $repoWorld = Join-Path $Context.DbRepoDir "sql\base\world"
+    $hasRepo = Test-Path -LiteralPath $Context.DbRepoDir -PathType Container
+    if ($Context.WorldSource -ceq "stock" -and (Test-Path -LiteralPath $repoWorld -PathType Container)) {
+        throw "database.world.source is stock: this database repository carries the complete converted world (sql/base/world), not the vmangos world base. Use repo (the default)."
     }
     switch -CaseSensitive ($Context.WorldSource) {
+        "repo" {
+            if ($hasRepo -and -not (Test-Path -LiteralPath $repoWorld -PathType Container)) {
+                throw ("database.world.source is repo: the database repository has no sql/base/world folder: {0}" -f $Context.DbRepoDir)
+            }
+        }
         "pipeline" {
             # Source order: an existing source_db; else tortoise_sql_dir (build it); else source_dump, or the db
             # repository's dumps/tw_world_src dump when you have one (import it). Built or imported sources are work DBs.
@@ -2875,7 +2886,7 @@ function Test-WorldPreflight {
         }
         "dump" {
             if ([string]::IsNullOrWhiteSpace($Context.DumpFile)) {
-                throw "database.world.source is dump: set database.world.dump.file (a converted world dump of your own; none is published). The default route is stock."
+                throw "database.world.source is dump: set database.world.dump.file (a converted world dump of your own; none is published). The default route is repo."
             } else {
                 if (-not (Test-Path -LiteralPath $Context.DumpFile -PathType Leaf)) {
                     throw ("World dump not found: {0}" -f $Context.DumpFile)
@@ -3348,7 +3359,7 @@ function Invoke-WorldDump {
     Write-PipelineHeader -StepName "05a: World Content - converted world dump"
     $world = $Context.DbNames[0]
     $runDir = Get-PipelineRunDir -Context $Context
-    if ([string]::IsNullOrWhiteSpace($Context.DumpFile)) { throw "database.world.source is dump: set database.world.dump.file (a converted world dump of your own; none is published). The default route is stock." }
+    if ([string]::IsNullOrWhiteSpace($Context.DumpFile)) { throw "database.world.source is dump: set database.world.dump.file (a converted world dump of your own; none is published). The default route is repo." }
     if ($Context.DumpSha256 -ne "") {
         $hash = (Get-FileHash -LiteralPath $Context.DumpFile -Algorithm SHA256).Hash.ToUpperInvariant()
         if ($hash -ne $Context.DumpSha256) {
@@ -3416,6 +3427,22 @@ function Invoke-WorldDump {
         if ($Context.GateLive) {
             Add-GateResult -Context $Context -Name "live_overlay" -Status "SKIP" -Detail "dump route (checked by the dump producer)"
         }
+    }
+}
+
+function Invoke-WorldRepo {
+    # setup_databases.ps1 has loaded the complete converted world (converted with selection all). The other rows
+    # selections build no raid modules, so the two package files that clear the raid script names are applied.
+    param($Context)
+    Write-PipelineHeader -StepName "05a: World Content - converted world of the database repository"
+    if ($Context.Selection -ceq "all") {
+        Write-Ok "The converted world is loaded; nothing to add for selection all."
+        return
+    }
+    $packageFiles = @(Get-RowsPackageFiles -Context $Context)
+    foreach ($name in @("53_raid_script_name_shadow.sql", "54_raid_script_name_shadow_module_scripts.sql")) {
+        Invoke-MySql -Context $Context -Database $Context.DbNames[0] -InputFile (Get-RowsPackageFilePath -Files $packageFiles -Name $name) | Out-Null
+        Write-Host ("  applied {0}" -f $name)
     }
 }
 
@@ -3832,6 +3859,7 @@ function Invoke-DatabasePrep {
     Invoke-CoreMigrationSync -Context $Context
 
     switch -CaseSensitive ($Context.WorldSource) {
+        "repo" { Invoke-WorldRepo -Context $Context }
         "pipeline" { Invoke-WorldPipeline -Context $Context }
         "dump" { Invoke-WorldDump -Context $Context }
         "stock" { Invoke-WorldStock -Context $Context }

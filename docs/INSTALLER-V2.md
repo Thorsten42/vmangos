@@ -42,9 +42,10 @@ how the world gets its content.
 
 ### 2. Routes at a glance
 
-- `stock` (default, the public route): the vmangos base (downloaded and verified by the database repository's `setup_databases`)
-  plus the rows package. Nothing built is downloaded. Gates whose tool the database repository does not carry (the private conversion
-  and audit tools: `carry_src`, `generic_spell_ai`, `flags_extra_remap`, `live_overlay`) report SKIP with the reason.
+- `repo` (default, the public route): `setup_databases` of the database repository loads the complete converted world from its
+  `sql/base/world` folder (converted once with selection `all`; other rows selections get the two package files that clear the raid
+  script names). Only SQL is loaded. Gates whose tool the database repository does not carry report SKIP with the reason.
+- `stock` (a database repository that carries the vmangos world base instead): vmangos base plus the rows package.
 - `dump` (option, your own file): `database.world.dump.file` names a `.sql` or `.sql.gz` converted world dump you made yourself
   (`dump.sha256` is checked when set); no dump is published and there is no download route. The same SKIP rule applies.
 - `pipeline`: the own-source mode, below. It needs your own Tortoise source (`source_db`, `source_dump` or `tortoise_sql_dir`) and the
@@ -94,8 +95,8 @@ password only in `MYSQL_PWD`. The db repo is not changed.
 Setting both `tortoise_sql_dir` and `source_dump` is an error. A built or imported `<w>_src` is a work database
 (dropped at the end unless `keep_work_dbs`).
 
-A fresh machine on the default route needs the core checkout, the db repository and a MySQL/MariaDB server: the stock base comes
-from the db repository's `setup_databases.ps1` (downloaded and verified), the world from the rows package.
+A fresh machine on the default route needs the core checkout, the db repository and a MySQL/MariaDB server: everything the
+databases get comes from SQL files of the db repository.
 
 **Built vs dumped source.** At Tortoise development line commit `4a5eafd08`, `build_repo_world.py` gives the same 300 tables
 and 1,416,955 rows as the lab's `tw_world_src`. 282 tables are byte-equal (`CHECKSUM TABLE`). 18 tables differ only
@@ -176,7 +177,7 @@ that is 37 files in 32 modules, about 305 KB. Then the bots SQL, when bots is on
 
 ### Recommendation
 
-**The default is `stock`; `pipeline` is the own-source mode, `dump` loads your own dump.**
+**The default is `repo`; `pipeline` is the own-source mode, `dump` loads your own dump.**
 
 - The pipeline traces every row to a Tortoise repo SHA (the source dump's README names it),
   a db repo SHA and a core SHA, and it is the only route that shows the conversion still
@@ -185,11 +186,8 @@ that is 37 files in 32 modules, about 305 KB. Then the bots SQL, when bots is on
 - The dump takes minutes and gives exactly the world that passed the checks. Use it for a
   fresh machine or a CI box, from a dump you produced with the pipeline.
 
-**Legal and size.** Both routes put Tortoise world content on the machine; this repository does not contain it.
-
-- The Tortoise source world is not part of this repository or of the public database repository. The pipeline route
-  reads your own copy (`source_db`, `source_dump` or `tortoise_sql_dir`).
-- A converted world dump (`dump` route) is a build product of the pipeline; none is published and none is committed.
+**Legal and size.** The database repository carries the converted world, derived in part from Tortoise WoW data; see its `NOTICE`.
+The raw Tortoise source and the conversion tools are not part of it.
 
 ## 3. Self-check gates
 

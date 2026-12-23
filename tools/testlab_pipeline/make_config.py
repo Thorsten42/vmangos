@@ -22,7 +22,7 @@ EXAMPLE = os.path.join(HERE, "testlab.config.example.json")
 
 SELECTIONS = ("all", "rows", "cpp", "mcm", "both")  # the installer's allowed list
 BOTS = ("off", "static", "dynamic")
-WORLD_SOURCES = ("pipeline", "dump", "stock")
+WORLD_SOURCES = ("repo", "pipeline", "dump", "stock")
 DATA_MODES = ("copy", "link")
 PREFIX_RE = re.compile(r"^[A-Za-z0-9_]+$")
 MODULE_RE = re.compile(r"^[A-Za-z0-9_.-]+$")
@@ -66,9 +66,9 @@ def build(args):
             raise ConfigError("modules-off entry is not a module folder name: " + m)
     if off and args.selection != "all":
         raise ConfigError("--modules-off is used only with --selection all")
-    if args.world_source in ("pipeline", "dump") and (
+    if args.world_source in ("repo", "pipeline", "dump") and (
             args.selection in ("cpp", "mcm") or (args.selection == "all" and "mod-tortoise-db-scripts" in off)):
-        raise ConfigError("The rows package needs mod-tortoise-db-scripts (it registers the condition types, target types and script commands the package uses). Use selection all, rows or both without modules.off for it, or world source stock for a world without the rows package.")
+        raise ConfigError("The rows package needs mod-tortoise-db-scripts (it registers the condition types, target types and script commands the package uses). Use selection all, rows or both without modules.off for it, or world source stock (a database repository without the converted world).")
     if args.bots != "off" and not args.bots_dir:
         raise ConfigError("--bots " + args.bots + " needs --bots-dir (a TortoiseBots checkout containing src/)")
     if not args.root:
@@ -76,7 +76,7 @@ def build(args):
     if not args.client_dir and not args.data_source:
         raise ConfigError("give --client-dir (extraction) or --data-source (an extracted data set)")
     if args.world_source == "dump" and not args.world_dump:
-        raise ConfigError("--world-source dump needs --world-dump FILE (a converted world dump of your own; none is published); the default is stock")
+        raise ConfigError("--world-source dump needs --world-dump FILE (a converted world dump of your own; none is published); the default is repo")
     if args.world_dump and args.world_source != "dump":
         raise ConfigError("--world-dump is used only with --world-source dump")
     for flag, val in (("world", args.port_world), ("realm", args.port_realm), ("soap", args.port_soap)):
@@ -158,7 +158,7 @@ def parser():
     p.add_argument("--db-prefix", default="vmtest", help="prefix of the four databases the installer may drop")
     p.add_argument("--mysql", default="", help="mysql client path (default: PATH)")
     p.add_argument("--mysqldump", default="", help="mysqldump path (default: PATH)")
-    p.add_argument("--world-source", default="stock", help="stock (default: vmangos base + rows package + overlays)|dump (a converted world dump of your own, needs --world-dump FILE)|pipeline (own-source mode)")
+    p.add_argument("--world-source", default="repo", help="repo (default: the complete converted world of the database repository)|stock (a database repository without it: vmangos base + rows package)|dump (a converted world dump of your own, needs --world-dump FILE)|pipeline (own-source mode)")
     p.add_argument("--world-dump", default="", help="a converted world dump of your own (.sql/.sql.gz) for --world-source dump")
     p.add_argument("--world-dump-sha256", default="")
     p.add_argument("--world-source-dump", default="", help="source dump for the pipeline route when the source DB is absent")

@@ -128,8 +128,8 @@ class InstallerParity(unittest.TestCase):
 
 
 REFUSAL = ("The rows package needs mod-tortoise-db-scripts (it registers the condition types, target types and script commands "
-           "the package uses). Use selection all, rows or both without modules.off for it, or world source stock for a world "
-           "without the rows package.")
+           "the package uses). Use selection all, rows or both without modules.off for it, or world source stock (a database repository "
+           "without the converted world).")
 
 
 class BootGateAndRowsWorld(unittest.TestCase):
@@ -140,7 +140,7 @@ class BootGateAndRowsWorld(unittest.TestCase):
             text = read(name)
             self.assertIn(REFUSAL, text, name)
             self.assertIn("mod-tortoise-db-scripts", text[text.index(REFUSAL) - 900:text.index(REFUSAL)], name)
-        self.assertRegex(read("Install-Testlab.ps1"), r'@\("pipeline", "dump"\) -ccontains \$Context\.WorldSource')
+        self.assertRegex(read("Install-Testlab.ps1"), r'@\("repo", "pipeline", "dump"\) -ccontains \$Context\.WorldSource')
         self.assertRegex(read("setup-testlab.sh"), r'"\$CFG_WORLD_SOURCE" == "pipeline" \|\| "\$CFG_WORLD_SOURCE" == "dump"')
 
     def test_negative_boot_max_warnings_refused_in_both(self):
