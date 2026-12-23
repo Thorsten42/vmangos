@@ -1151,30 +1151,30 @@ struct refreshment_table_clicks : public GameObjectAI
         max_stacks = 40 * 4;                       // 40 players, 4 stacks per player
         stacks_handed_out = 0;
         table_life = 3 * MINUTE * IN_MILLISECONDS;
-        stand = nullptr;
     }
 
     int max_stacks;
     int stacks_handed_out;
     int table_life;
-    GameObject* stand;
+    ObjectGuid standGuid;
 
     void UpdateAI(uint32 const uiDiff) override
     {
 
-        if (!stand)
+        if (standGuid.IsEmpty())
         {
             // summon table under the food
             float x = me->GetPositionX();
             float y = me->GetPositionY();
             float z = me->GetPositionZ();
 
-            stand = me->SummonGameObject(2008758, x, y, z - 0.88f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0, true);
+            if (GameObject* stand = me->SummonGameObject(2008758, x, y, z - 0.88f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0, true))
+                standGuid = stand->GetObjectGuid();
         }
 
         if (table_life < uiDiff || stacks_handed_out >= max_stacks)
         {
-            if (stand)
+            if (GameObject* stand = me->GetMap()->GetGameObject(standGuid))
                 stand->Delete();
             me->Delete();
         }
@@ -5442,8 +5442,18 @@ struct npc_zuljinAI : public ScriptedAI
     uint32 gossipTimer;
     bool complete;
     bool havePlayer;
-    Player* playerOnQuest;
-    void Reset() 
+    ObjectGuid playerOnQuestGuid; // a guid: the player may log out mid-event
+
+    void DespawnGuards()
+    {
+        Creature* guard1 = m_creature->FindNearestCreature(65144, 20, true);
+        if (guard1)
+            guard1->DespawnOrUnsummon();
+        if (Creature* guard2 = m_creature->FindNearestCreature(65144, 20, true, guard1))
+            guard2->DespawnOrUnsummon();
+    }
+
+    void Reset() override
     {
         phase = 0;
         gossipTimer = 1000;
@@ -5452,33 +5462,29 @@ struct npc_zuljinAI : public ScriptedAI
 
         if (playerOnQuestGUID)
         {
-            playerOnQuest = sObjectAccessor.FindPlayer(playerOnQuestGUID);
+            playerOnQuestGuid = playerOnQuestGUID;
             playerOnQuestGUID.Clear();
         }
 
     }
-    void UpdateAI(const uint32 uiDiff)
+    void UpdateAI(const uint32 uiDiff) override
     {
+        Player* playerOnQuest = playerOnQuestGuid.IsEmpty() ? nullptr : m_creature->GetMap()->GetPlayer(playerOnQuestGuid);
+
         if (havePlayer) // reset if quest cancelled mid way
         {
             if (playerOnQuest)
             {
                 if (!playerOnQuest->IsInWorld() || !playerOnQuest->IsAlive())
                 {
-                    Creature* guard1 = m_creature->FindNearestCreature(65144, 20, true);
-                    guard1->DespawnOrUnsummon();
-                    Creature* guard2 = m_creature->FindNearestCreature(65144, 20, true, guard1);
-                    guard2->DespawnOrUnsummon();
+                    DespawnGuards();
 
                     m_creature->DespawnOrUnsummon();
                 }
             }
             else
             {
-                Creature* guard1 = m_creature->FindNearestCreature(65144, 20, true);
-                guard1->DespawnOrUnsummon();
-                Creature* guard2 = m_creature->FindNearestCreature(65144, 20, true, guard1);
-                guard2->DespawnOrUnsummon();
+                DespawnGuards();
 
                 m_creature->DespawnOrUnsummon();
             }
@@ -5515,6 +5521,7 @@ struct npc_zuljinAI : public ScriptedAI
                     if (pPlayer->GetQuestStatus(65008) == QUEST_STATUS_INCOMPLETE)
                     {
                         playerOnQuest = pPlayer;
+                        playerOnQuestGuid = pPlayer->GetObjectGuid();
                         havePlayer = true;
                         phase++;
                         break;
@@ -5538,7 +5545,11 @@ struct npc_zuljinAI : public ScriptedAI
 
                     if (playerOnQuest)
                     {
-                        DoAfterTime(playerOnQuest, 10 * IN_MILLISECONDS, [playerOnQuest = playerOnQuest, zuljin = m_creature, sylvanas = sylvanas]() {
+                        DoAfterTime(playerOnQuest, 10 * IN_MILLISECONDS, [playerOnQuest = playerOnQuest, zuljinGuid = m_creature ? m_creature->GetObjectGuid() : ObjectGuid(), sylvanasGuid = sylvanas ? sylvanas->GetObjectGuid() : ObjectGuid()]() {
+                            Creature* zuljin = playerOnQuest->GetMap()->GetCreature(zuljinGuid);
+                            Creature* sylvanas = playerOnQuest->GetMap()->GetCreature(sylvanasGuid);
+                            if (!zuljin || !sylvanas)
+                                return;
                             if (Creature* varimathras = zuljin->FindNearestCreature(2425, 25, true))
                             {
                                 varimathras->SetFacingToObject(sylvanas);
@@ -5547,7 +5558,10 @@ struct npc_zuljinAI : public ScriptedAI
                             }
                             });
 
-                        DoAfterTime(playerOnQuest, 20 * IN_MILLISECONDS, [playerOnQuest = playerOnQuest, sylvanas = sylvanas]() {
+                        DoAfterTime(playerOnQuest, 20 * IN_MILLISECONDS, [playerOnQuest = playerOnQuest, sylvanasGuid = sylvanas ? sylvanas->GetObjectGuid() : ObjectGuid()]() {
+                            Creature* sylvanas = playerOnQuest->GetMap()->GetCreature(sylvanasGuid);
+                            if (!sylvanas)
+                                return;
                             if (Creature* varimathras = sylvanas->FindNearestCreature(2425, 25, true))
                             {
                                 sylvanas->SetFacingToObject(varimathras);
@@ -5556,7 +5570,11 @@ struct npc_zuljinAI : public ScriptedAI
                             }
                             });
 
-                        DoAfterTime(playerOnQuest, 30 * IN_MILLISECONDS, [playerOnQuest = playerOnQuest, zuljin = m_creature, sylvanas = sylvanas]() {
+                        DoAfterTime(playerOnQuest, 30 * IN_MILLISECONDS, [playerOnQuest = playerOnQuest, zuljinGuid = m_creature ? m_creature->GetObjectGuid() : ObjectGuid(), sylvanasGuid = sylvanas ? sylvanas->GetObjectGuid() : ObjectGuid()]() {
+                            Creature* zuljin = playerOnQuest->GetMap()->GetCreature(zuljinGuid);
+                            Creature* sylvanas = playerOnQuest->GetMap()->GetCreature(sylvanasGuid);
+                            if (!zuljin || !sylvanas)
+                                return;
                             if (Creature* varimathras = zuljin->FindNearestCreature(2425, 25, true))
                             {
                                 varimathras->SetFacingToObject(sylvanas);
@@ -5565,7 +5583,11 @@ struct npc_zuljinAI : public ScriptedAI
                             }
                             });
 
-                        DoAfterTime(playerOnQuest, 40 * IN_MILLISECONDS, [playerOnQuest = playerOnQuest, zuljin = m_creature, sylvanas = sylvanas]() {
+                        DoAfterTime(playerOnQuest, 40 * IN_MILLISECONDS, [playerOnQuest = playerOnQuest, zuljinGuid = m_creature ? m_creature->GetObjectGuid() : ObjectGuid(), sylvanasGuid = sylvanas ? sylvanas->GetObjectGuid() : ObjectGuid()]() {
+                            Creature* zuljin = playerOnQuest->GetMap()->GetCreature(zuljinGuid);
+                            Creature* sylvanas = playerOnQuest->GetMap()->GetCreature(sylvanasGuid);
+                            if (!zuljin || !sylvanas)
+                                return;
                             if (Creature* varimathras = zuljin->FindNearestCreature(2425, 25, true))
                             {
                                 sylvanas->SetFacingToObject(zuljin);
@@ -5574,7 +5596,10 @@ struct npc_zuljinAI : public ScriptedAI
                             }
                             });
 
-                        DoAfterTime(playerOnQuest, 50 * IN_MILLISECONDS, [playerOnQuest = playerOnQuest, zuljin = m_creature, sylvanas = sylvanas]() {
+                        DoAfterTime(playerOnQuest, 50 * IN_MILLISECONDS, [playerOnQuest = playerOnQuest, zuljinGuid = m_creature ? m_creature->GetObjectGuid() : ObjectGuid()]() {
+                            Creature* zuljin = playerOnQuest->GetMap()->GetCreature(zuljinGuid);
+                            if (!zuljin)
+                                return;
                             if (Creature* varimathras = zuljin->FindNearestCreature(2425, 25, true))
                             {
                                 zuljin->HandleEmote(EMOTE_ONESHOT_TALK);
@@ -5582,7 +5607,11 @@ struct npc_zuljinAI : public ScriptedAI
                             }
                             });
 
-                        DoAfterTime(playerOnQuest, 60 * IN_MILLISECONDS, [playerOnQuest = playerOnQuest, zuljin = m_creature, sylvanas = sylvanas]() {
+                        DoAfterTime(playerOnQuest, 60 * IN_MILLISECONDS, [playerOnQuest = playerOnQuest, zuljinGuid = m_creature ? m_creature->GetObjectGuid() : ObjectGuid(), sylvanasGuid = sylvanas ? sylvanas->GetObjectGuid() : ObjectGuid()]() {
+                            Creature* zuljin = playerOnQuest->GetMap()->GetCreature(zuljinGuid);
+                            Creature* sylvanas = playerOnQuest->GetMap()->GetCreature(sylvanasGuid);
+                            if (!zuljin || !sylvanas)
+                                return;
                             if (Creature* varimathras = zuljin->FindNearestCreature(2425, 25, true))
                             {
                                 sylvanas->SetFacingToObject(zuljin);
@@ -5592,42 +5621,67 @@ struct npc_zuljinAI : public ScriptedAI
                             }
                             });
 
-                        DoAfterTime(playerOnQuest, 70 * IN_MILLISECONDS, [playerOnQuest = playerOnQuest, zuljin = m_creature, sylvanas = sylvanas]() {
+                        DoAfterTime(playerOnQuest, 70 * IN_MILLISECONDS, [playerOnQuest = playerOnQuest, zuljinGuid = m_creature ? m_creature->GetObjectGuid() : ObjectGuid()]() {
+                            Creature* zuljin = playerOnQuest->GetMap()->GetCreature(zuljinGuid);
+                            if (!zuljin)
+                                return;
                             zuljin->HandleEmote(EMOTE_ONESHOT_TALK);
                             zuljin->PMonsterSay(66201);
                             });
 
-                        DoAfterTime(playerOnQuest, 80 * IN_MILLISECONDS, [playerOnQuest = playerOnQuest, zuljin = m_creature, sylvanas = sylvanas]() {
+                        DoAfterTime(playerOnQuest, 80 * IN_MILLISECONDS, [playerOnQuest = playerOnQuest, sylvanasGuid = sylvanas ? sylvanas->GetObjectGuid() : ObjectGuid()]() {
+                            Creature* sylvanas = playerOnQuest->GetMap()->GetCreature(sylvanasGuid);
+                            if (!sylvanas)
+                                return;
                             sylvanas->HandleEmote(EMOTE_ONESHOT_TALK);
                             sylvanas->PMonsterSay(66202);
                             });
 
-                        DoAfterTime(playerOnQuest, 90 * IN_MILLISECONDS, [playerOnQuest = playerOnQuest, zuljin = m_creature, sylvanas = sylvanas]() {
+                        DoAfterTime(playerOnQuest, 90 * IN_MILLISECONDS, [playerOnQuest = playerOnQuest, zuljinGuid = m_creature ? m_creature->GetObjectGuid() : ObjectGuid()]() {
+                            Creature* zuljin = playerOnQuest->GetMap()->GetCreature(zuljinGuid);
+                            if (!zuljin)
+                                return;
                             zuljin->HandleEmote(EMOTE_ONESHOT_TALK);
                             zuljin->PMonsterSay(66203);
                             });
 
-                        DoAfterTime(playerOnQuest, 100 * IN_MILLISECONDS, [playerOnQuest = playerOnQuest, zuljin = m_creature, sylvanas = sylvanas]() {
+                        DoAfterTime(playerOnQuest, 100 * IN_MILLISECONDS, [playerOnQuest = playerOnQuest, sylvanasGuid = sylvanas ? sylvanas->GetObjectGuid() : ObjectGuid()]() {
+                            Creature* sylvanas = playerOnQuest->GetMap()->GetCreature(sylvanasGuid);
+                            if (!sylvanas)
+                                return;
                             sylvanas->HandleEmote(EMOTE_ONESHOT_TALK);
                             sylvanas->PMonsterSay(66204);
                             });
 
-                        DoAfterTime(playerOnQuest, 110 * IN_MILLISECONDS, [playerOnQuest = playerOnQuest, zuljin = m_creature, sylvanas = sylvanas]() {
+                        DoAfterTime(playerOnQuest, 110 * IN_MILLISECONDS, [playerOnQuest = playerOnQuest, zuljinGuid = m_creature ? m_creature->GetObjectGuid() : ObjectGuid()]() {
+                            Creature* zuljin = playerOnQuest->GetMap()->GetCreature(zuljinGuid);
+                            if (!zuljin)
+                                return;
                             zuljin->HandleEmote(EMOTE_ONESHOT_TALK);
                             zuljin->PMonsterSay(66205);
                             });
 
-                        DoAfterTime(playerOnQuest, 120 * IN_MILLISECONDS, [playerOnQuest = playerOnQuest, zuljin = m_creature, sylvanas = sylvanas]() {
+                        DoAfterTime(playerOnQuest, 120 * IN_MILLISECONDS, [playerOnQuest = playerOnQuest, zuljinGuid = m_creature ? m_creature->GetObjectGuid() : ObjectGuid()]() {
+                            Creature* zuljin = playerOnQuest->GetMap()->GetCreature(zuljinGuid);
+                            if (!zuljin)
+                                return;
                             zuljin->HandleEmote(EMOTE_ONESHOT_TALK);
                             zuljin->PMonsterSay(66206);
                             });
 
-                        DoAfterTime(playerOnQuest, 125 * IN_MILLISECONDS, [playerOnQuest = playerOnQuest, zuljin = m_creature, sylvanas = sylvanas]() {
+                        DoAfterTime(playerOnQuest, 125 * IN_MILLISECONDS, [playerOnQuest = playerOnQuest, sylvanasGuid = sylvanas ? sylvanas->GetObjectGuid() : ObjectGuid()]() {
+                            Creature* sylvanas = playerOnQuest->GetMap()->GetCreature(sylvanasGuid);
+                            if (!sylvanas)
+                                return;
                             sylvanas->HandleEmote(EMOTE_ONESHOT_TALK);
                             sylvanas->PMonsterSay(66207);
                             });
 
-                        DoAfterTime(playerOnQuest, 135 * IN_MILLISECONDS, [playerOnQuest = playerOnQuest, zuljin = m_creature, sylvanas = sylvanas]() {
+                        DoAfterTime(playerOnQuest, 135 * IN_MILLISECONDS, [playerOnQuest = playerOnQuest, zuljinGuid = m_creature ? m_creature->GetObjectGuid() : ObjectGuid(), sylvanasGuid = sylvanas ? sylvanas->GetObjectGuid() : ObjectGuid()]() {
+                            Creature* zuljin = playerOnQuest->GetMap()->GetCreature(zuljinGuid);
+                            Creature* sylvanas = playerOnQuest->GetMap()->GetCreature(sylvanasGuid);
+                            if (!zuljin || !sylvanas)
+                                return;
                             if (Creature* varimathras = zuljin->FindNearestCreature(2425, 25, true))
                             {
                                 sylvanas->HandleEmote(EMOTE_ONESHOT_TALK);
@@ -5635,7 +5689,11 @@ struct npc_zuljinAI : public ScriptedAI
                             }
                             });
 
-                        DoAfterTime(playerOnQuest, 145 * IN_MILLISECONDS, [playerOnQuest = playerOnQuest, zuljin = m_creature, sylvanas = sylvanas]() {
+                        DoAfterTime(playerOnQuest, 145 * IN_MILLISECONDS, [playerOnQuest = playerOnQuest, zuljinGuid = m_creature ? m_creature->GetObjectGuid() : ObjectGuid(), sylvanasGuid = sylvanas ? sylvanas->GetObjectGuid() : ObjectGuid()]() {
+                            Creature* zuljin = playerOnQuest->GetMap()->GetCreature(zuljinGuid);
+                            Creature* sylvanas = playerOnQuest->GetMap()->GetCreature(sylvanasGuid);
+                            if (!zuljin || !sylvanas)
+                                return;
                             if (Creature* varimathras = zuljin->FindNearestCreature(2425, 25, true))
                             {
                                 varimathras->SetFacingToObject(sylvanas);
@@ -5644,7 +5702,11 @@ struct npc_zuljinAI : public ScriptedAI
                             }
                             });
 
-                        DoAfterTime(playerOnQuest, 155 * IN_MILLISECONDS, [playerOnQuest = playerOnQuest, zuljin = m_creature, sylvanas = sylvanas]() {
+                        DoAfterTime(playerOnQuest, 155 * IN_MILLISECONDS, [playerOnQuest = playerOnQuest, zuljinGuid = m_creature ? m_creature->GetObjectGuid() : ObjectGuid(), sylvanasGuid = sylvanas ? sylvanas->GetObjectGuid() : ObjectGuid()]() {
+                            Creature* zuljin = playerOnQuest->GetMap()->GetCreature(zuljinGuid);
+                            Creature* sylvanas = playerOnQuest->GetMap()->GetCreature(sylvanasGuid);
+                            if (!zuljin || !sylvanas)
+                                return;
                             if (Creature* varimathras = zuljin->FindNearestCreature(2425, 25, true))
                             {
                                 sylvanas->SetFacingToObject(varimathras);
@@ -5653,7 +5715,11 @@ struct npc_zuljinAI : public ScriptedAI
                             }
                             });
 
-                        DoAfterTime(playerOnQuest, 165 * IN_MILLISECONDS, [playerOnQuest = playerOnQuest, zuljin = m_creature, sylvanas = sylvanas]() {
+                        DoAfterTime(playerOnQuest, 165 * IN_MILLISECONDS, [playerOnQuest = playerOnQuest, zuljinGuid = m_creature ? m_creature->GetObjectGuid() : ObjectGuid(), sylvanasGuid = sylvanas ? sylvanas->GetObjectGuid() : ObjectGuid()]() {
+                            Creature* zuljin = playerOnQuest->GetMap()->GetCreature(zuljinGuid);
+                            Creature* sylvanas = playerOnQuest->GetMap()->GetCreature(sylvanasGuid);
+                            if (!zuljin || !sylvanas)
+                                return;
                             if (Creature* varimathras = zuljin->FindNearestCreature(2425, 25, true))
                             {
                                 varimathras->SetFacingToObject(sylvanas);
@@ -5662,17 +5728,27 @@ struct npc_zuljinAI : public ScriptedAI
                             }
                             });
 
-                        DoAfterTime(playerOnQuest, 170 * IN_MILLISECONDS, [playerOnQuest = playerOnQuest, zuljin = m_creature, sylvanas = sylvanas]() {
+                        DoAfterTime(playerOnQuest, 170 * IN_MILLISECONDS, [playerOnQuest = playerOnQuest, zuljinGuid = m_creature ? m_creature->GetObjectGuid() : ObjectGuid(), sylvanasGuid = sylvanas ? sylvanas->GetObjectGuid() : ObjectGuid()]() {
+                            Creature* zuljin = playerOnQuest->GetMap()->GetCreature(zuljinGuid);
+                            Creature* sylvanas = playerOnQuest->GetMap()->GetCreature(sylvanasGuid);
+                            if (!zuljin || !sylvanas)
+                                return;
                             sylvanas->SetFacingToObject(zuljin);
                             sylvanas->HandleEmote(EMOTE_ONESHOT_TALK);
                             sylvanas->PMonsterSay(66212);
                             });
 
-                        DoAfterTime(playerOnQuest, 175 * IN_MILLISECONDS, [playerOnQuest = playerOnQuest, zuljin = m_creature, sylvanas = sylvanas]() {
+                        DoAfterTime(playerOnQuest, 175 * IN_MILLISECONDS, [playerOnQuest = playerOnQuest, zuljinGuid = m_creature ? m_creature->GetObjectGuid() : ObjectGuid()]() {
+                            Creature* zuljin = playerOnQuest->GetMap()->GetCreature(zuljinGuid);
+                            if (!zuljin)
+                                return;
                             zuljin->MonsterTextEmote(66213);
                             });
 
-                        DoAfterTime(playerOnQuest, 180 * IN_MILLISECONDS, [playerOnQuest = playerOnQuest, zuljin = m_creature, sylvanas = sylvanas]() {
+                        DoAfterTime(playerOnQuest, 180 * IN_MILLISECONDS, [playerOnQuest = playerOnQuest, zuljinGuid = m_creature ? m_creature->GetObjectGuid() : ObjectGuid()]() {
+                            Creature* zuljin = playerOnQuest->GetMap()->GetCreature(zuljinGuid);
+                            if (!zuljin)
+                                return;
                             if (playerOnQuest && playerOnQuest->FindNearestCreature(zuljin->GetEntry(), 20, true))
                             {
                                 zuljin->SetFacingToObject(playerOnQuest);
@@ -5682,7 +5758,10 @@ struct npc_zuljinAI : public ScriptedAI
                             }
                             });
 
-                        DoAfterTime(playerOnQuest, 195 * IN_MILLISECONDS, [playerOnQuest = playerOnQuest, zuljin = m_creature, phase = phase]() {
+                        DoAfterTime(playerOnQuest, 195 * IN_MILLISECONDS, [playerOnQuest = playerOnQuest, zuljinGuid = m_creature ? m_creature->GetObjectGuid() : ObjectGuid(), phase = phase]() {
+                            Creature* zuljin = playerOnQuest->GetMap()->GetCreature(zuljinGuid);
+                            if (!zuljin)
+                                return;
                             zuljin->SummonGameObject(4000001, zjmovement[7].x, zjmovement[7].y, zjmovement[7].z, zjmovement[7].o, 0, 0, 0, 0, 5 * MINUTE);
                             zuljin->SetFlag(UNIT_NPC_FLAGS, UNIT_NPC_FLAG_QUESTGIVER | UNIT_NPC_FLAG_GOSSIP);
                             zuljin->ForcedDespawn(120 * IN_MILLISECONDS);
