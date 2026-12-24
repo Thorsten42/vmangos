@@ -173,6 +173,7 @@ the place in Tortoise.
 | 2,697 creatures and 287 objects of the new zones, dungeons and raids were placed by hand and come back after 300 seconds. The original realm has 2 minutes for most creatures, 10 for elites, 15 minutes to 36 hours for veins, herbs and chests, seconds for quest objects and 7 days in raids | Respawn times of the original realm | pfQuest-turtle `0bc7bf4` |
 | Seven kinds of Spitelash naga in Azshara use none of their abilities (the script `mobs_spitelashes` only knows the polymorph quest) | Spitelash naga: VMaNGOS's abilities | VMaNGOS |
 | City guards and the guards of the starting areas do not know the survival trainers | City guards show the way to the survival trainers | patch notes |
+| 175 creatures of the original game fight and talk as in VMaNGOS's 2019 world: 59 of them do nothing at all, others miss abilities, lines or never run away, 20 use the old random spell script | Creatures of the original game: VMaNGOS's corrected fights | VMaNGOS |
 
 ## Extractors and map data
 
