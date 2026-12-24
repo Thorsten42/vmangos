@@ -782,9 +782,8 @@ is either VMaNGOS's own, or Turtle data that Tortoise reports the same way:
 | Line | Why it stays |
 | --- | --- |
 | `Loaded reputation_reward_rate, table is empty!` | VMaNGOS's own world gives it too |
-| `Script registering but script_name … is not assigned` (4: `spell_huhuran_wyvern_sting`, `npc_res_fixes`, `npc_korrak_the_bloodrager`, `mob_stone_keeper`) | VMaNGOS scripts that Turtle's data (or VMaNGOS's own 1.12 data) no longer assigns |
+| `Script registering but script_name … is not assigned` (3: `spell_huhuran_wyvern_sting`, `npc_res_fixes`, `npc_korrak_the_bloodrager`) | VMaNGOS scripts that Turtle's data (or VMaNGOS's own 1.12 data) no longer assigns |
 | Quests 41361, 41362 `RequiredSkill = 750` | Turtle's jewelcrafting skill, not in the server DBC; ported with jewelcrafting |
-| Quest 41633 `ZoneOrSort = 1075` | Turtle data, quest log heading only |
 | GO 181056 (Naxxramas transport) TaxiPath 436 | Path not in Turtle's DBC; Tortoise skips the transport too |
 | GO 210287 (Dimensional Portal) spell 0 | Turtle data |
 | Spell 25918 in `spell_threat` redundant | Comes from the spell chain; Tortoise logs it too |
