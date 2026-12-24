@@ -249,6 +249,29 @@ bool ChatHandler::HandleQuestStatusesCommand(char* /*args*/)
 // TortoiseWoW: the client's Everlook Broadcasting Co. radio (a minimap
 // button) tunes in with ".radio <station>"; the station is music of the
 // client that only this player hears.
+//
+// The radio also starts the quest An Unusual Interference. The data names no
+// quest giver, but the quest's text is what a listener hears: the program
+// breaks off, and only static is left.
+enum Radio
+{
+    MUSIC_RADIO_STATION_1      = 60401,
+    MUSIC_RADIO_STATION_2      = 60423,
+    MUSIC_RADIO_STATIC         = 60424,
+    QUEST_UNUSUAL_INTERFERENCE = 41652,
+};
+
+static bool CanHearInterference(Player const* pPlayer, Quest const* pQuest)
+{
+    // another player's shared quest is waiting for an answer
+    auto const& questShareInfo = pPlayer->GetQuestShareInfo();
+    if (questShareInfo && questShareInfo->PlayerGuid != pPlayer->GetObjectGuid())
+        return false;
+
+    return pQuest && pPlayer->IsAlive() && !pPlayer->IsInCombat() &&
+        pPlayer->CanTakeQuest(pQuest, false) && pPlayer->SatisfyQuestLog(false);
+}
+
 bool ChatHandler::HandleRadioCommand(char* args)
 {
     uint32 station;
@@ -259,13 +282,30 @@ bool ChatHandler::HandleRadioCommand(char* args)
     switch (station)
     {
         case 1:
-            pPlayer->PlayDirectMusic(60401, pPlayer);
-            return true;
+            pPlayer->PlayDirectMusic(MUSIC_RADIO_STATION_1, pPlayer);
+            break;
         case 2:
-            pPlayer->PlayDirectMusic(60423, pPlayer);
-            return true;
+            pPlayer->PlayDirectMusic(MUSIC_RADIO_STATION_2, pPlayer);
+            break;
+        default:
+            return false;
     }
-    return false;
+
+    if (CanHearInterference(pPlayer, sObjectMgr.GetQuestTemplate(QUEST_UNUSUAL_INTERFERENCE)))
+    {
+        pPlayer->m_Events.AddLambdaEventAtOffset([pPlayer]
+        {
+            Quest const* pQuest = sObjectMgr.GetQuestTemplate(QUEST_UNUSUAL_INTERFERENCE);
+            if (!pPlayer->IsInWorld() || !CanHearInterference(pPlayer, pQuest))
+                return;
+
+            pPlayer->PlayDirectMusic(MUSIC_RADIO_STATIC, pPlayer);
+            pPlayer->PlayerTalkClass->SendQuestGiverQuestDetails(pQuest, pPlayer->GetObjectGuid(), true);
+            pPlayer->SetQuestShareInfo(pPlayer->GetObjectGuid(), pQuest->GetQuestId());
+        }, 30 * IN_MILLISECONDS);
+    }
+
+    return true;
 }
 
 // TortoiseWoW's shop sells three tokens that a player command redeems, as
