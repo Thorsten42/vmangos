@@ -65,6 +65,7 @@ enum Nefarian : uint32
     NPC_CORRUPTED_HEALING_STREAM_TOTEM_V = 14664,
     NPC_CORRUPTED_WINDFURY_TOTEM_III     = 14666,
     NPC_CORRUPTED_FIRE_NOVA_TOTEM_V      = 14662,
+    NPC_CORRUPTED_TOTEM                  = 14667,
     NPC_FIELD_REPAIR_BOT_75B             = 50041, // Turtle
 };
 
@@ -135,9 +136,28 @@ struct boss_nefarianAI : ScriptedAI
         DoScriptText(SAY_SLAY, m_creature, pVictim);
     }
 
+    // Turtle: the corrupted totems vanish with the end of the fight, and no shaman puts up another one
+    void RemoveCorruptedTotems()
+    {
+        for (const auto& itr : m_creature->GetMap()->GetPlayers())
+            if (Player* pPlayer = itr.getSource())
+                pPlayer->RemoveAurasDueToSpell(SPELL_SHAMAN);
+
+        std::list<Creature*> totems;
+        GetCreatureListWithEntryInGrid(totems, m_creature, { NPC_CORRUPTED_FIRE_NOVA_TOTEM_V, NPC_CORRUPTED_STONESKIN_TOTEM_VI, NPC_CORRUPTED_HEALING_STREAM_TOTEM_V, NPC_CORRUPTED_WINDFURY_TOTEM_III, NPC_CORRUPTED_TOTEM }, 200.0f);
+        for (Creature* pTotem : totems)
+        {
+            if (pTotem->IsTotem())
+                static_cast<Totem*>(pTotem)->UnSummon();
+            else
+                pTotem->DespawnOrUnsummon();
+        }
+    }
+
     void JustDied(Unit* /*pKiller*/) override
     {
         DoScriptText(SAY_DEATH, m_creature);
+        RemoveCorruptedTotems();
 
         if (m_pInstance)
             m_pInstance->SetData(TYPE_NEFARIAN, DONE);
@@ -145,6 +165,8 @@ struct boss_nefarianAI : ScriptedAI
 
     void EnterEvadeMode() override
     {
+        RemoveCorruptedTotems();
+
         if (m_pInstance)
         {
             m_pInstance->SetData(TYPE_NEFARIAN, FAIL);
