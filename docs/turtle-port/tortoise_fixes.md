@@ -154,6 +154,7 @@ the place in Tortoise.
 | The Lunar Festival and Love is in the Air are switched off (`disabled` 1 in `game_event`), so Testaments Of True Love (41274) cannot be done | Game events: the Lunar Festival and Love is in the Air take place | VMaNGOS |
 | 52 creatures and 65 objects are missing at their places. Frosty (50661) stands nowhere, and his talk is the only way into the Winter Veil Vale (map 813). Grommash Hellscream, Rethevus, the Black Tooth Grin's officers, the pirate camp in Azshara, books, eggs, mushrooms and the spell focus of the Dreamsight Gem are missing too, so 13 quests cannot be done. Six creatures have no loot list | 52 creatures and 65 quest objects the 1.18.1 world lost come back | pfQuest-turtle `0bc7bf4` |
 | Nine quests have a goal that nothing counts: 41397, 41398, 41547, 41649, 41745, 41861, 41956, 41962, 41963. Nobody gives or takes Free Merchandise (41815) | Nine quests that nothing gave credit for can be completed | quest texts; how the scenes run is an estimate, see [review_wanted.md](review_wanted.md) |
+| An Unusual Interference (41652) has no quest giver. Its text is what a listener of the Everlook Broadcasting radio hears | The radio offers An Unusual Interference | quest text |
 
 ## Extractors and map data
 
