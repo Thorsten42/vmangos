@@ -159,6 +159,7 @@ the place in Tortoise.
 | The same for quests: The Icy Menace (50321) wants four players of the original realm as targets, To Survive in the Jungle, Core of the Elements, The Wrath of Malgan, a lost orphan's whistle cannot be replaced | Quests: corrections from the 1.18.1 patch notes | patch notes |
 | The same for people, creatures and objects: Baron Bloodbane, Bookie Herod, the Hillsbrad Tailor, Nemasra and Grammon stand nowhere, immunities, guards, sizes, copper veins in the Deadmines, Nadia Geringt sells horses to everyone, Benedict's Chest calls a marine at every opening | People, creatures and objects: corrections from the 1.18.1 patch notes | patch notes; VMaNGOS; pfQuest-turtle |
 | Seven kinds of Spitelash naga in Azshara use none of their abilities (the script `mobs_spitelashes` only knows the polymorph quest) | Spitelash naga: VMaNGOS's abilities | VMaNGOS |
+| City guards and the guards of the starting areas do not know the survival trainers | City guards show the way to the survival trainers | patch notes |
 
 ## Extractors and map data
 
