@@ -21,14 +21,17 @@ struct custom_exploration_trigger : public GameObjectAI
             {
                 if (player->IsAlive())
                 {                    
-                    array<tuple<uint32, uint32, uint32>, 6> quests_and_objectives =
+                    array<tuple<uint32, uint32, uint32>, 9> quests_and_objectives =
                     {{                        
                         { 80204, 80203, 3000201 }, // Gathering Intel    
                         { 70029, 70028, 3000101 }, // What We Know  
                         { 39001, 20120, 3000102 }, // Curiosity Leads Us Forward         
                         { 40295, 60343, 2010868 }, // Mystery of Lake Mennar
                         { 40420, 60374, 2010890 }, // Nethergarde Scouting
-                        { 40486, 60376, 2010903 }  // Investigating Hateforge
+                        { 40486, 60376, 2010903 }, // Investigating Hateforge
+                        { 41956, 60085, 7000036 }, // Not Alone: Winterfall
+                        { 41956, 60086, 7000037 }, // Not Alone: Timbermaw
+                        { 41956, 60087, 7000038 }  // Not Alone: Greenpaw
                     }};
                     for (auto const& quest : quests_and_objectives)
                     {
