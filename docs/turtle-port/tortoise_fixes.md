@@ -151,6 +151,7 @@ the place in Tortoise.
 | Warden Thelwater's summon script for the Stockade jailbreak (171902) and the rioters' walk scripts (504301-504303) hold every row twice, with a despawn type that keeps them until they die: 14 Defias rioters instead of 7, and they pile up every half hour | Stockade jailbreak: seven rioters who leave again | |
 | Enticing Negolash (619): the 20 objects of the feast on the Ruined Lifeboat are missing, and the quest's script respawns object 0 twenty times | Enticing Negolash: the feast lies on the lifeboat | |
 | 470 goods are missing at 164 vendors, 13 of them sell nothing at all (three vendors of the Winter Veil Vale, Innkeeper Shyria's Valentine goods, Simple and Star Wood, the food and reagents of the officers' quarters) | Vendors: 476 goods at 164 vendors are for sale again | VMaNGOS (302), pfQuest-turtle `0bc7bf4` (174) |
+| The Lunar Festival and Love is in the Air are switched off (`disabled` 1 in `game_event`), so Testaments Of True Love (41274) cannot be done | Game events: the Lunar Festival and Love is in the Air take place | VMaNGOS |
 
 ## Extractors and map data
 
