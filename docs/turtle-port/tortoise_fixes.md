@@ -156,6 +156,7 @@ the place in Tortoise.
 | Nine quests have a goal that nothing counts: 41397, 41398, 41547, 41649, 41745, 41861, 41956, 41962, 41963. Nobody gives or takes Free Merchandise (41815) | Nine quests that nothing gave credit for can be completed | quest texts; how the scenes run is an estimate, see [review_wanted.md](review_wanted.md) |
 | An Unusual Interference (41652) has no quest giver. Its text is what a listener of the Everlook Broadcasting radio hears | The radio offers An Unusual Interference | quest text |
 | More than 60 changes that the patch notes since August 2025 name are not in the world, because the first dump is older. Loot and goods: Black Lotus, Broodcommander Axelus, Talen (3846) drops trade goods, half of the catches in the Undercity and on three isles are empty, Meilosh lacks two goods | Loot, goods and items: corrections from the 1.18.1 patch notes | patch notes |
+| The same for quests: The Icy Menace (50321) wants four players of the original realm as targets, To Survive in the Jungle, Core of the Elements, The Wrath of Malgan, a lost orphan's whistle cannot be replaced | Quests: corrections from the 1.18.1 patch notes | patch notes |
 
 ## Extractors and map data
 
