@@ -243,6 +243,7 @@ My reading: npc_trainer has no row for entry 61234 (guess, not queried)
 | C21 | Aurius helps against Baron Rivendare (Stratholme) | `.instance unbind all`, `.go creature 53297`, hand in The Medallion of Faith (5122), then fight the Baron (guid 54241) in god mode for half a minute and kill him | Aurius arrives and fights, falls to his knees after the Baron's death, then offers Aurius' Reckoning (5125) |
 | C22 | Omen in Moonglade (Lunar Festival) runs on VMaNGOS's scene | `.event start 7`, `.go xyz 7555.4 -2867.7 460.3 1`, god mode, 21 times `.npc summon 15885`; afterwards `.event stop 7` | Minions of Omen after the third rocket, Omen after the twentieth |
 | C23 | Blackwing Lair's Suppression Devices slow whoever stands near them | `.go gobject 232793`, `.gm off`, god mode, stay ten seconds | The aura Suppression Aura (22247) every five seconds, movement and attack speed go down; a rogue can switch a device off |
+| C24 | 24 creatures of the 1.18.1 world cast the abilities TortoiseWoW gave them | `.go creature GUID`, `.respawn`, `.gm off`, god mode, fight each for 30 seconds: 2596478, 2596377, 2596362, 2564021, 2563818, 2564084, 2565743, 2565630, 2565192 | They cast now and then, not without end; the times between two casts are estimates |
 
 ## Checks that need two clients
 
