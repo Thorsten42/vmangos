@@ -197,6 +197,7 @@ My reading: npc_trainer has no row for entry 61234 (guess, not queried)
 | Q2 | Onu in Darkshore, "Onu is meditating" | With The Master's Glaive handed in and The Twilight Camp not done, open his gossip | He offers exactly one quest, the other "Onu is meditating" |
 | Q3 | Matrix Punchographs 3005-B and 3005-C in Gnomeregan | With Data Rescue incomplete and the fitting card, open each | Card text and option only while Data Rescue is incomplete; the right card, not yet the next one |
 | Q4 | Quest scripts taken from VMaNGOS: the scenes in "Quest scenes" below | `.quest add`, `.quest complete`, then accept or hand in at the NPC | The scene plays to its end, nobody stays without a quest flag, the quest can be handed in |
+| Q5 | Ten quests that nothing gave credit for: the table "Restored quest scenes" below | `.quest add` with a fitting character, `.gm off`, then do what the table says | The credit comes and the quest can be handed in |
 | F1 | Fishing levels for Tel'Abim and five more zones; Moonwhisper Coast fishes Azshara's sea fish | Fish there at skill below and above the zone's level (205 or 330) | Catches below the level get away; the fish match the list |
 | I1 | Illusion items and `.toggleillusions` | Use one, use it again, use it shapeshifted | A model, the model gone, nothing while shapeshifted; with `.toggleillusions` others show their own model |
 | I2 | Skin change tokens | Use one, relog | The new skin at once and after the relog; a message for a token without that gender |
@@ -245,7 +246,8 @@ An agent can prepare these, but a person has to play them.
 
 ## Quest scenes (check Q4)
 
-"Scene on" says when the replaced script runs.
+"Scene on" says when the replaced script runs. The scenes that were missing in
+TortoiseWoW's data have their own table below.
 
 | Level | Quest | Where | Side | Scene on | Look for |
 | --- | --- | --- | --- | --- | --- |
@@ -317,3 +319,22 @@ An agent can prepare these, but a person has to play them.
 | 60 | Barov Family Fortune (5341, 5343) | Scholomance | both | hand-in | |
 | 60 | The Heart of Hakkar (8183) | Zul'Gurub | both | hand-in | The Heart still lights the emitters |
 | 60 | The Madness Within (7461) | Dire Maul | both | hand-in | |
+
+## Restored quest scenes (check Q5)
+
+These scenes were written for this branch from the quest texts; see item 22 of
+[review_wanted.md](review_wanted.md). Report anything that contradicts what you
+remember from the original.
+
+| Level | Quest | Where | Side | Do | Look for |
+| --- | --- | --- | --- | --- | --- |
+| 31 | Free Merchandise (41815) | Stormbreaker Point, Balor | Horde | Talk to Grexx | He gives and takes the quest |
+| 50 | The Everlook Broadcast Hijacking (41649) | Winterspring, `.go xyz 6782 -4662 724 1` | both | Use the recording box | Its buttons; credit after the right one |
+| 55 | Not Alone (41956) | Winterspring, Felwood and Ashenvale: `.go xyz 6732 -5135 694 1`, `7031 -2106 588`, `2252 -1434 85` | both | Walk to the three furbolg settlements | One discovery each |
+| 58 | Legend of Eskhandar (41547) | Feralas, `.go xyz -3321 2398 43 1` | both | Use the tree | The Spirit of Eskhandar appears and speaks |
+| 60 | The Eternal Sleeper (41397) | The Hinterlands (Seradane), `.go xyz 1192 -4271 229 0` | druids | Burn the incense in the brazier | Vithekus wakes and speaks |
+| 60 | Under The Vibrant Moonlight (41398) | Twilight Grove, `.go xyz -10365 -421 65 0` | druids | Use the Dreamsight Gem on the stone ramp | Malorne appears, 10 seconds later the Nightmare Pursuer attacks him |
+| 60 | The Dreamer's Challenge (41861) | Moonglade, `.go creature 2598144` | druids | Challenge Rethevus | He attacks at once, gives up at 20% health and can be fought again |
+| 60 | The Power of the Goddess (41745) | Hyjal, `.go creature 2577167` | both | Bring the scythe to Arch Druid Dreamwind | She cleanses it |
+| 60 | Wisdom of Ten Thousand Years (41963) | Moonglade, `.go creature 42332` | both | Talk to Rabine Saturna | Her blessing for one hour |
+| 60 | Fangorn, Lord of Eternity (41962) | Moonglade, `.go creature 2596163` | both | Talk to Fangorn with the blessing and without it | He is understood only with it |

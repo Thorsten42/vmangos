@@ -225,6 +225,21 @@ what summons them?
 - **Here:** 6% each.
 - **Question:** what does the original realm's database page say?
 
+### 22. Nine quest scenes written from the quest texts
+
+- **Claim:** none; TortoiseWoW's data has these quests, creatures and spells,
+  but not the step that counts the goal. The branch fills it in from the quest
+  texts and similar 1.12 scenes ("Nine quests that nothing gave credit for can
+  be completed").
+- **Here:** The Eternal Sleeper (41397) calls Vithekus from the brazier. Under
+  The Vibrant Moonlight (41398) calls Malorne, and the Nightmare Pursuer
+  attacks him 10 seconds later. The Dreamer's Challenge (41861) ends when
+  Rethevus has 20% health left and fails after 10 minutes or 40 yards away.
+  Rabine's blessing for Fangorn (41963, 41962) lasts an hour.
+  The lines with text ids from 8100000 and 9100000 are the branch's own.
+- **Question:** how did these scenes run on the original realm, and what did
+  the characters say?
+
 ### 23. Which way the restored creatures and objects face
 
 - **Claim:** none; pfQuest-turtle lists places without a height or a direction.
