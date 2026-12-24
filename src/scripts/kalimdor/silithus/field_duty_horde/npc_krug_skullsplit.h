@@ -276,7 +276,7 @@ public:
 
         if (m_mortalStrikeTimer.IsReady() && m_gcdTimer.IsReady())
         {
-            if (DoCastSpellIfCan(m_creature, m_mortalStrikeTimer.SpellID()) == CAST_OK)
+            if (DoCastSpellIfCan(m_creature->GetVictim(), m_mortalStrikeTimer.SpellID()) == CAST_OK)
             {
                 m_gcdTimer.Reset();
                 m_mortalStrikeTimer.Reset();
