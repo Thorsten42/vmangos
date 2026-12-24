@@ -7394,7 +7394,7 @@ SpellCastResult Spell::CheckPower() const
 
     // Allow creatures to cast spells that require a power type they don't have.
     if (m_casterUnit->IsCreature() && !m_casterUnit->IsPet() &&
-       ((m_spellInfo->powerType == POWER_MANA && !m_casterUnit->GetCreateMana()) || // creature without mana (unit class warrior)
+       ((m_spellInfo->powerType == POWER_MANA && !m_casterUnit->GetMaxPower(POWER_MANA)) || // creature without mana (unit class warrior or mana multiplier 0)
        (m_spellInfo->powerType != POWER_MANA))) // power that normal creatures can't have
         return SPELL_CAST_OK;
 
