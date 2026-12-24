@@ -250,6 +250,16 @@ what summons them?
 - **Question:** does one of them look wrong to you (Frosty in the seven cities
   at Winter Veil, Grommash Hellscream, the pirate camp in Azshara)?
 
+### 25. Values the patch notes do not name
+
+- **Claim:** the notes say that something was changed, not to what.
+- **Here:** Schematic: Enchanted Thorium Shells drops from Cannon Master Willey
+  at 6%, the elite murlocs of the Vile Reef come back after 10 minutes instead
+  of 30, Sha'ni Proudtusk's spirit stays 5 minutes instead of one, and four
+  quests of Northwind (41637, 41680, 41681, 41691) have the level of the part
+  before them.
+- **Question:** do you know the original's values?
+
 ## Keeping this page
 
 An item leaves this page when it is decided: ported (then it is in
