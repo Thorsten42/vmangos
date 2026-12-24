@@ -230,6 +230,7 @@ My reading: npc_trainer has no row for entry 61234 (guess, not queried)
 | C10 | Quest chains merged from VMaNGOS (234 quests) and its quest corrections since 2019 (1,244 quests) | A sweep instead of play: for a list of quests, with a character of each race of the quest's faction at the quest's level and with its prerequisites completed (`.quest complete`), open the quest giver and read `GetGossipAvailableQuests()` | The quest is offered by the right NPC, once, not before its prerequisites; High Elves and Goblins get their faction's quests. Report the quests that differ, with the race |
 | C11 | Escorts and scenes with fights: Emi Shortfuse and Kernobee in Gnomeregan, the escorts and wave scenes in "Quest scenes" | Start the scene in god mode, kill what attacks with `.die`, follow to the end | The scene runs to its end and the quest completes. This does not replace P1 |
 | C12 | Spitelash naga in Azshara use VMaNGOS's abilities | `.go creature 35324`, fight several kinds in god mode; with Fragmented Magic (9364) polymorph them with a mage | They cast their abilities, flee and step back; a polymorphed naga brings Polymorph Clones that count for the quest |
+| C14 | The Sproutling of the Idol of the Forgotten Wilds heals | A druid with less than full health: `.cast 36726 triggered`, once alone, once in a group | About five heals of 80 to 110 plus healing power in 12 seconds for the most wounded; it attacks nothing |
 
 ## Checks that need two clients
 
