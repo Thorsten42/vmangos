@@ -187,7 +187,7 @@ VMaNGOS. Add to it when you find a new one.
 | What | Turtle / Tortoise | VMaNGOS | Handling |
 | --- | --- | --- | --- |
 | Script target types (`target_type`, summon `dataint3`, threat command `datalong`, `creature_spells.castTarget_N`) | values from 6 up | `HOSTILE_NEAREST`/`FARTHEST` inserted at 6 and 7 | Turtle value + 2 if > 5 |
-| Movement generator types (`SCRIPT_COMMAND_MOVEMENT` datalong) | `MAX_DB_MOTION_TYPE` = 3 | `CYCLIC_MOTION_TYPE` inserted at 3 | Turtle value + 1 if >= 3 |
+| Movement generator types (`SCRIPT_COMMAND_MOVEMENT` datalong, `event_param1` of AI event 29) | `MAX_DB_MOTION_TYPE` = 3 | `CYCLIC_MOTION_TYPE` inserted at 3 | Turtle value + 1 if >= 3 |
 | Script commands only Turtle has | 93 `TAKE_MONEY` | none | Turtle-only range from 120 up (`SCRIPT_COMMAND_TAKE_MONEY` = 120, past `SCRIPT_COMMAND_MAX`; `Map::CallScriptCommand` dispatches it) |
 | Condition types only Turtle has | 59 BG event active, 60 stand state, 61 lunatic | none | 120, 121, 122 (`Conditions.h`); `GetConditionTargets()` in `Conditions.cpp` answers for them, never index `ConditionTargets[]` directly |
 | Condition type 11 | Turtle's variable check | saved variable condition | `value1=30050`, Turtle's values move one place right |
