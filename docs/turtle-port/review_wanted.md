@@ -250,6 +250,16 @@ what summons them?
 - **Question:** does one of them look wrong to you (Frosty in the seven cities
   at Winter Veil, Grommash Hellscream, the pirate camp in Azshara)?
 
+### 24. How the Sproutling heals
+
+- **Claim:** the notes of 2025-08-15 and 2025-08-27: the Sproutling of the Idol
+  of the Forgotten Wilds attacks nobody, heals allies and scales with the
+  druid's healing power.
+- **Here:** it stays where it sprouted and casts Herbal Mend (36725, 80 to 110
+  plus the druid's healing power) on the most wounded of the druid and the
+  group, five times in its 12 seconds.
+- **Question:** did it heal players outside the group, and did it follow?
+
 ### 25. Values the patch notes do not name
 
 - **Claim:** the notes say that something was changed, not to what.

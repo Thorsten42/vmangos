@@ -74,6 +74,7 @@ How to read it:
 | The test boss `boss_custom_spell` leaks a spell entry per cast | Tortoise scripts: battleground and miscellaneous scripts Tortoise's world names (not ported) |
 | Stormwind Vaults: the instance script tests the entry constants (`if (NPC_BLACK_BRIDE) bride_killed = true;`), not the boss that died, so the first boss kill opens the vault door to Arc'tiras | TortoiseWoW: Stormwrought Ruins, Stormwind Vaults, Karazhan halls scripts |
 | The Hands of Protection, Freedom and Sacrifice keep the blessing family flag (`0x10000000`), so `GetSpellSpecific` files them as Blessings: a Hand replaces the same paladin's Blessing on the target and the other way round, which the 1.17 change to Hands ruled out (reported on Discord) | TortoiseWoW: Hands do not replace the paladin's Blessing |
+| Sprout Sproutling (36726, Idol of the Forgotten Wilds) summons a creature without a script: it fights what is near and never heals, although its Herbal Mend (36725) exists | The Sproutling of the Idol of the Forgotten Wilds heals |
 
 ## Found by Simon4242's review
 
