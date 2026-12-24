@@ -150,6 +150,7 @@ the place in Tortoise.
 | Twelve creatures on the Moonwhisper Coast (Blackroot furbolgs, three Moonstrider Fledglings, a Nightpelt Cub, an Arcane Infused Gardener) spawn 1.3 to 3.6 yards inside the terrain and find no path in a fight | Twelve creatures on the Moonwhisper Coast no longer spawn inside the ground | found while testing the navmesh |
 | Warden Thelwater's summon script for the Stockade jailbreak (171902) and the rioters' walk scripts (504301-504303) hold every row twice, with a despawn type that keeps them until they die: 14 Defias rioters instead of 7, and they pile up every half hour | Stockade jailbreak: seven rioters who leave again | |
 | Enticing Negolash (619): the 20 objects of the feast on the Ruined Lifeboat are missing, and the quest's script respawns object 0 twenty times | Enticing Negolash: the feast lies on the lifeboat | |
+| 470 goods are missing at 164 vendors, 13 of them sell nothing at all (three vendors of the Winter Veil Vale, Innkeeper Shyria's Valentine goods, Simple and Star Wood, the food and reagents of the officers' quarters) | Vendors: 476 goods at 164 vendors are for sale again | VMaNGOS (302), pfQuest-turtle `0bc7bf4` (174) |
 
 ## Extractors and map data
 
