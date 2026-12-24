@@ -259,28 +259,31 @@ An agent can prepare these, but a person has to play them.
 
 ## Quest scenes (check Q4)
 
-"Scene on" says when the replaced script runs. The scenes that were missing in
-TortoiseWoW's data have their own table below.
+"Scene on" says when the replaced script runs. "(seen)": the scene was played
+to its end on a test realm by a scripted client, so only its looks are open. The
+scenes that were missing in TortoiseWoW's data have their own table below.
 
 | Level | Quest | Where | Side | Scene on | Look for |
 | --- | --- | --- | --- | --- | --- |
 | 7 | Collecting Kelp (112), The Escape (114) | Elwynn Forest | Alliance | hand-in | |
 | 10 | The Glowing Fruit (930) | Teldrassil | Alliance | hand-in | |
 | 10 | The Shimmering Frond (931) | Teldrassil | Alliance | hand-in | Denalan's lines, the fronds sprout |
+| 10 | Ulag the Cleaver (1819) | Tirisfal Glades, warrior quest | Horde | the tomb's seal | Ulag comes out and attacks (seen) |
 | 11 | A New Plague (492) | Tirisfal Glades | Horde | hand-in | |
 | 11 | Tormus Deepforge (1680) | warrior quest | Alliance | accept | |
 | 11 | Wild Hearts (429) | Silverpine Forest | Horde | hand-in | |
 | 15 | Pyrewood Ambush (452) | Silverpine Forest | Horde | accept | Three waves; completes when the last councilman dies, also by Faerleia's blow; fails if she dies |
 | 17 | Cave Mushrooms (947) | Darkshore | Alliance | accept | |
 | 18 | Raptor Horns (865) | The Barrens | both | hand-in | |
-| 20 | Counterattack! (4021) | The Barrens | Horde | accept | |
-| 20 | The Shattered Salute (2460) | rogue quest | Horde | accept | |
+| 18 | Plundering the Plunderers (2381) | rogue quest | Horde | accept | Wrenix's hint, then his Gizmotronic Apparatus goes off (seen) |
+| 20 | Counterattack! (4021) | The Barrens | Horde | accept | Horde defenders against waves of kolkar, then Warlord Krom'zar and his banner (seen) |
+| 20 | The Shattered Salute (2460) | rogue quest | Horde | accept | Shenthul shows the salute and answers yours with "Well done!" (seen) |
 | 22 | The Defias Brotherhood (166) | The Deadmines | Alliance | hand-in | |
 | 22 | The Rethban Gauntlet (1699) | warrior quest | Alliance | hand-in | |
 | 22 | The Test of Righteousness (1806) | paladin quest | Alliance | accept | Jordan Stilwell forges |
 | 23 | Call of Water (96, 100) | shaman quest | Horde | accept | One Minor Manifestation of Water; the Water Spirits walk their path and vanish |
 | 23 | Call of Water (1103) | shaman quest | Horde | hand-in | |
-| 23 | Vorsha the Lasher (6641) | Ashenvale | Horde | accept | |
+| 23 | Vorsha the Lasher (6641) | Ashenvale | Horde | accept | Muglash walks to the brazier; put it out: two waves of naga, then Vorsha (seen) |
 | 24 | In Search of Thaelrid (1198) | Blackfathom Deeps | Alliance | hand-in | |
 | 24 | Klaven's Tower (2359) | rogue quest | Alliance | accept | |
 | 26 | Alien Egg (4821) | Thousand Needles | Horde | hand-in | Shows VMaNGOS's egg |
@@ -290,6 +293,7 @@ TortoiseWoW's data have their own table below.
 | 30 | The Binding (1795) | warlock quest | both | accept | |
 | 30 | Wait for Sirra to Finish (401) | Duskwood | Alliance | hand-in | Watcher Cutford spawns (seen); his 57-point walk with his lines not yet |
 | 31 | The Thandol Span (632) | Wetlands | Alliance | accept | |
+| 31 | The Attack! (434) | Stormwind | Alliance | accept | Tyrion's spybot walks into the castle as Tyriona; Lescovar and Marzon meet in the garden and fight |
 | 35 | Captain Vimes (1220), Suspicious Hoofprints (1284) | Dustwallow Marsh | Alliance | hand-in | |
 | 35 | Digging Through the Dirt (254) | Duskwood | Alliance | hand-in | |
 | 35 | Gizmo for Warug (1371) | Desolace | both | hand-in | |
@@ -297,11 +301,12 @@ TortoiseWoW's data have their own table below.
 | 37 | Headhunting (582) | Stranglethorn Vale | Horde | hand-in | Nimboya's heads |
 | 37 | Patrol Schedules (330) | Stranglethorn Vale | Alliance | hand-in | |
 | 37 | Pearl Diving (705) | Badlands | both | hand-in | |
+| 38 | Book of the Ancients (6027) | Desolace | both | the Serpent Statue | Lord Kragaru rises (seen) |
 | 39 | Indurium (1108) | Thousand Needles | both | hand-in | |
 | 40 | Down the Scarlet Path (1052) | Desolace | Alliance | hand-in | |
 | 40 | Mana Surges (1957) | mage quest | both | accept | Tabetha walks |
 | 40 | Prospect of Faith (723, 724) | Badlands | Alliance | accept, hand-in | |
-| 40 | Rituals of Power (1951) | mage quest | both | hand-in | |
+| 40 | Rituals of Power (1951) | mage quest | both | hand-in | Tabetha says where she keeps the book (seen) |
 | 40 | Solution to Doom (709) | Uldaman | both | hand-in | Theldurin kneels and stands up |
 | 42 | Nothing But The Truth (1391) | Duskwood | Horde | hand-in | |
 | 44 | Get the Gnomes Drunk (1120), Get the Goblins Drunk (1121), Zanzil's Mixture and a Fool's Stout (1119) | Thousand Needles | both | hand-in | |
@@ -311,7 +316,7 @@ TortoiseWoW's data have their own table below.
 | 47 | The Platinum Discs (2278) | Uldaman | both | accept and hand-in | |
 | 48 | Proof of Deed (3182) | Loch Modan | Alliance | hand-in | |
 | 48 | Rescue OOX-09/HL! (836), Rescue OOX-17/TN! (648) | The Hinterlands, Tanaris | both | accept | Escort |
-| 48 | Suntara Stones (3367) | Searing Gorge | Alliance | accept | |
+| 48 | Suntara Stones (3367) | Searing Gorge | Alliance | accept | Two ambushes on the way; near the gate a marksman shoots Dorius, his letter lies beside him (seen) |
 | 50 | Did You Lose This? (3321) | blacksmithing | both | accept | |
 | 50 | Seeing What Happens (2946, 2966) | Ironforge, Thunder Bluff | Alliance, Horde | hand-in | |
 | 50 | Shadoweaver (3379) | tailoring | both | hand-in | |
@@ -321,17 +326,21 @@ TortoiseWoW's data have their own table below.
 | 52 | Seeking Spiritual Aid (5158) | Felwood | both | hand-in | |
 | 53 | Bloodpetal Sprouts (4144) | Un'Goro Crater | Alliance | hand-in | |
 | 53-58 | The cauldrons: Felstone Field (5218), Dalson's Tears (5221), Writhing Haunt (5224), Gahrron's Withering (5227) | Western Plaguelands | both | hand-in | |
+| 53 | The Northern, Eastern and Western Pylon (4285, 4287, 4288) | Un'Goro Crater | both | "I want to examine this pylon" | A text of its own for each pylon, and the credit (seen) |
 | 55 | A Plague Upon Thee (6389, 6390) | Western Plaguelands | both | accept | |
-| 55 | Kroshius' Infernal Core (7603) | warlock quest | both | hand-in | |
+| 55 | Kroshius' Infernal Core (7603) | warlock quest | both | hand-in | Niby's infernal turns out to be a chicken (seen) |
 | 55 | Pamela's Doll (5149) | Eastern Plaguelands | both | hand-in | |
 | 55 | To Serve Kum'isha (2521) | Blasted Lands | both | hand-in | |
 | 57 | Fragments of the Past (5247) | Eastern Plaguelands | Alliance | hand-in | |
 | 57 | Heroes of Old (2701, 2702) | Blasted Lands | both | accept | |
+| 58 | Breaking the Ward (3508), Azsharite (3602) | Azshara | both | accept | Loramus staggers; then he whispers what to do (seen) |
 | 60 | Araj's Scarab (5803, 5804), Catalogue of the Wayward (5164) | Western Plaguelands | both | hand-in, accept | |
 | 60 | Avast Ye, Admiral! (4621) | Stranglethorn Vale | both | hand-in | |
 | 60 | Barov Family Fortune (5341, 5343) | Scholomance | both | hand-in | |
 | 60 | The Heart of Hakkar (8183) | Zul'Gurub | both | hand-in | The Heart still lights the emitters |
 | 60 | The Madness Within (7461) | Dire Maul | both | hand-in | |
+| 60 | The Medallion of Faith (5122) | Stratholme | both | hand-in | Aurius joins the fight against Baron Rivendare, falls, and then offers Aurius' Reckoning (5125) |
+| 60 | The Brokering of Peace (8484), Assaulting Hateforge (40489) | Ironforge | Alliance | hand-in | King Magni's yell |
 
 ## Restored quest scenes (check Q5)
 
