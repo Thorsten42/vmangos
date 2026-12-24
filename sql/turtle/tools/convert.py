@@ -495,7 +495,9 @@ note('  script target types >5 shifted by 2 (10 script tables, summon attack tar
 # Movement generator types: VMaNGOS inserted CYCLIC_MOTION_TYPE at 3 (SCRIPT_COMMAND_MOVEMENT datalong).
 for t in SCRIPT_TABLES:
     sql(f"UPDATE `{t}` SET datalong=datalong+1 WHERE command=20 AND datalong>=3;")
-note('  movement types >=3 in SCRIPT_COMMAND_MOVEMENT shifted by 1')
+# The AI event for reaching a point or waypoint (type 29) names the same types.
+sql("UPDATE `creature_ai_events` SET event_param1=event_param1+1 WHERE event_type=29 AND event_param1>=3;")
+note('  movement types >=3 in SCRIPT_COMMAND_MOVEMENT and in AI event 29 shifted by 1')
 # Turtle-only enum values move to a reserved range from 120 up, where VMaNGOS
 # has nothing; phase 3 implements them under these numbers.
 TURTLE_COMMANDS = {93: 120}                       # SCRIPT_COMMAND_TAKE_MONEY
