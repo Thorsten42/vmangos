@@ -405,9 +405,79 @@ bool GossipSelect_arena_master(Player* pPlayer, Creature* /*pCreature*/, uint32 
     return true;
 }
 
+/*
+ * Sproutling of the Idol of the Forgotten Wilds: it stays where it sprouted and heals its druid
+ * and the druid's group, always the most wounded one, with the druid's healing power.
+ */
+enum
+{
+    SPELL_HERBAL_MEND       = 36725,
+};
+
+struct npc_sproutlingAI : public ScriptedAI
+{
+    explicit npc_sproutlingAI(Creature* pCreature) : ScriptedAI(pCreature)
+    {
+        m_fHealRange = 0.0f;
+        if (SpellEntry const* pSpell = sSpellMgr.GetSpellEntry(SPELL_HERBAL_MEND))
+            m_fHealRange = Spells::GetSpellMaxRange(sSpellRangeStore.LookupEntry(pSpell->rangeIndex));
+    }
+
+    float m_fHealRange;
+
+    void Reset() override {}
+    void AttackStart(Unit* /*pWho*/) override {}
+    void AttackedBy(Unit* /*pAttacker*/) override {}
+    void MoveInLineOfSight(Unit* /*pWho*/) override {}
+
+    bool IsWorse(Unit const* pUnit, Unit const* pWorst) const
+    {
+        return pUnit->IsAlive() && pUnit->GetHealth() < pUnit->GetMaxHealth() &&
+            (!pWorst || pUnit->GetHealthPercent() < pWorst->GetHealthPercent()) &&
+            m_creature->IsWithinDistInMap(pUnit, m_fHealRange) && m_creature->IsWithinLOSInMap(pUnit);
+    }
+
+    void UpdateAI(uint32 const /*uiDiff*/) override
+    {
+        if (m_creature->IsNonMeleeSpellCasted(false))
+            return;
+
+        Unit* pOwner = m_creature->GetOwner();
+        if (!pOwner)
+            return;
+
+        Unit* pTarget = IsWorse(pOwner, nullptr) ? pOwner : nullptr;
+        if (Player* pPlayer = pOwner->ToPlayer())
+        {
+            if (Group* pGroup = pPlayer->GetGroup())
+            {
+                for (GroupReference* itr = pGroup->GetFirstMember(); itr != nullptr; itr = itr->next())
+                {
+                    Player* pMember = itr->getSource();
+                    if (pMember && IsWorse(pMember, pTarget))
+                        pTarget = pMember;
+                }
+            }
+        }
+
+        if (pTarget)
+            m_creature->CastSpell(pTarget, SPELL_HERBAL_MEND, false, nullptr, nullptr, pOwner->GetObjectGuid());
+    }
+};
+
+CreatureAI* GetAI_npc_sproutling(Creature* pCreature)
+{
+    return new npc_sproutlingAI(pCreature);
+}
+
 void AddSC_turtle_npcs()
 {
     Script* newscript;
+
+    newscript = new Script;
+    newscript->Name = "npc_sproutling";
+    newscript->GetAI = &GetAI_npc_sproutling;
+    newscript->RegisterSelf();
 
     newscript = new Script;
     newscript->Name = "arena_master";
