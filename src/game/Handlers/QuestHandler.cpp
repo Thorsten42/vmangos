@@ -108,10 +108,15 @@ void WorldSession::HandleQuestgiverAcceptQuestOpcode(WorldPackets::Quest::Questg
 {
     Object* pObject = _player->GetObjectByTypeMask(packet.guid, TYPEMASK_CREATURE_GAMEOBJECT_PLAYER_OR_ITEM);
 
+    // TortoiseWoW: a quest without a quest giver (the radio's) is offered in the
+    // player's own name
+    auto const& ownOffer = _player->GetQuestShareInfo();
+    bool const isOwnOffer = pObject == _player && ownOffer && ownOffer->PlayerGuid == packet.guid && ownOffer->QuestId == packet.quest;
+
     // no or incorrect quest giver
     if (!pObject
             || (pObject->GetTypeId() != TYPEID_PLAYER && !pObject->HasQuest(packet.quest))
-            || (pObject->GetTypeId() == TYPEID_PLAYER && !((Player*)pObject)->CanShareQuest(packet.quest))
+            || (pObject->GetTypeId() == TYPEID_PLAYER && !isOwnOffer && !((Player*)pObject)->CanShareQuest(packet.quest))
        )
     {
         _player->PlayerTalkClass->CloseGossip();
@@ -157,7 +162,8 @@ void WorldSession::HandleQuestgiverAcceptQuestOpcode(WorldPackets::Quest::Questg
                     return;
                 }
 
-                sharer->SendPushToPartyResponse(_player, QUEST_PARTY_MSG_ACCEPT_QUEST);
+                if (!isOwnOffer)
+                    sharer->SendPushToPartyResponse(_player, QUEST_PARTY_MSG_ACCEPT_QUEST);
                 _player->ClearQuestShareInfo();
             }
             else
@@ -474,7 +480,8 @@ void WorldSession::HandleQuestPushResult(WorldPackets::Quest::QuestPushResult co
     if (!questShareInfo)
         return;
 
-    if (Player* pPlayer = ObjectAccessor::FindPlayer(questShareInfo->PlayerGuid))
+    Player* pPlayer = ObjectAccessor::FindPlayer(questShareInfo->PlayerGuid);
+    if (pPlayer && pPlayer != _player)                          // not for the player's own offer (the radio)
     {
         auto response = std::make_unique<WorldPackets::Quest::QuestPushResultResponse>();
         response->senderGuid = _player->GetObjectGuid();

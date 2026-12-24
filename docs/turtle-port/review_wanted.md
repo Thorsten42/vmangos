@@ -235,7 +235,8 @@ what summons them?
   The Vibrant Moonlight (41398) calls Malorne, and the Nightmare Pursuer
   attacks him 10 seconds later. The Dreamer's Challenge (41861) ends when
   Rethevus has 20% health left and fails after 10 minutes or 40 yards away.
-  Rabine's blessing for Fangorn (41963, 41962) lasts an hour.
+  Rabine's blessing for Fangorn (41963, 41962) lasts an hour. An Unusual
+  Interference (41652) is offered 30 seconds after the radio was switched on.
   The lines with text ids from 8100000 and 9100000 are the branch's own.
 - **Question:** how did these scenes run on the original realm, and what did
   the characters say?
