@@ -234,6 +234,7 @@ My reading: npc_trainer has no row for entry 61234 (guess, not queried)
 | C13 | Ighal'for does not die during his ritual | `.go creature 2590846` (map 818), god mode, `.cast 24111 triggered` and `.cast 51239 triggered` on him, `.damage 9200`, wait 50 seconds. `.damage` alone skips the script and kills him | His health stops above 0, three waves of imps, then Mergothid appears and can be attacked. After a reset Mergothid is gone |
 | C14 | The Sproutling of the Idol of the Forgotten Wilds heals | A druid with less than full health: `.cast 36726 triggered`, once alone, once in a group | About five heals of 80 to 110 plus healing power in 12 seconds for the most wounded; it attacks nothing |
 | C15 | Script fixes nobody has seen in a fight yet: Krug Skullsplit's Mortal Strike, Nefarian's corrupted totems, Snowball without his frost rage, Thaurissan's runes | Let Krug fight a silithid; a shaman under Nefarian's class call, then `.die` him; hit Snowball with 30 frost spells; `.die` Thaurissan while a rune ticks | Mortal Strike hits the enemy; the totems vanish; no rage; the rune fades |
+| C16 | High Inquisitor Whitemane resurrects Mograine | `.go xyz 1146 1398 33 189`, god mode, `.gm off`, bring Mograine (3976, guid 40029) to 1 health, then Whitemane (3977, guid 39946) below half | "Arise, my champion!", Mograine stands up with full health, and both can be killed |
 
 ## Checks that need two clients
 
