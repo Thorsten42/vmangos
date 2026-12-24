@@ -74,7 +74,15 @@ How to read it:
 | The test boss `boss_custom_spell` leaks a spell entry per cast | Tortoise scripts: battleground and miscellaneous scripts Tortoise's world names (not ported) |
 | Stormwind Vaults: the instance script tests the entry constants (`if (NPC_BLACK_BRIDE) bride_killed = true;`), not the boss that died, so the first boss kill opens the vault door to Arc'tiras | TortoiseWoW: Stormwrought Ruins, Stormwind Vaults, Karazhan halls scripts |
 | The Hands of Protection, Freedom and Sacrifice keep the blessing family flag (`0x10000000`), so `GetSpellSpecific` files them as Blessings: a Hand replaces the same paladin's Blessing on the target and the other way round, which the 1.17 change to Hands ruled out (reported on Discord) | TortoiseWoW: Hands do not replace the paladin's Blessing |
+| Dark Iron Gunpowder Kegs (2020173) look only at the Alliance quest Darker than Iron (41677). Horde players cannot light one for Vile Dwarven Pigs (41682), whose 15 credits come from nowhere else | Tortoise scripts: Balor explosives, Northwind keg and the first caravan |
 | Sprout Sproutling (36726, Idol of the Forgotten Wilds) summons a creature without a script: it fights what is near and never heals, although its Herbal Mend (36725) exists | The Sproutling of the Idol of the Forgotten Wilds heals |
+| Damage over time goes on during Ighal'for's ritual, 48 seconds in which nobody can attack him: he dies before Mergothid is free, and the fight is over | TortoiseWoW: Stormwrought Ruins, Stormwind Vaults, Karazhan halls scripts |
+| Arc'tiras adds Frost Nova to his spell list at 35% health and never takes it out: after a wipe he casts it from the start, and once more often with every try | TortoiseWoW: Stormwrought Ruins, Stormwind Vaults, Karazhan halls scripts |
+| The Rune of Detonation and the Rune of Combustion go on ticking after Sorcerer-Thane Thaurissan's death | Tortoise scripts: Molten Core |
+| 20 quest scenes run on the player's event queue. A player who leaves in the middle takes the timers along, and the scene's characters (Magus Ariden Dusktower is one) stay unselectable until the restart | Tortoise scripts: random_scripts_1; Tortoise scripts: random_scripts_3 |
+| Varimathras comes to talk in To Catch a Rat (80722) and attacks the players around him | Tortoise scripts: random_scripts_1 (Tortoise's quests, events and NPCs) |
+| Snowball gets enraged by 30 frost spells, which the patch notes took out | Tortoise scripts: world bosses and events from Tortoise's events/ |
+| A control panel of A Deal Worth Taking (41762) that was used already opens an empty window | Merge Tortoise's changes to the zone scripts |
 
 ## Found by Simon4242's review
 
@@ -125,6 +133,9 @@ the place in Tortoise.
 | `CMSG_STANDSTATECHANGE` is handled in the map packet queue, `CMSG_CAST_SPELL` in the spell queue, which `Map::Update` works off first. A client that stands up and casts in the same frame (the ClassicAPI library's `autoStand`) has the cast checked while still sitting: "You must be standing to do that" | Stand-state changes are handled in the spell packet queue | `Opcodes.cpp`, `PACKET_PROCESS_MAP` for the opcode |
 | `LootStoreItem::conditionId` has 16 bits: a loot row with a condition above 65535 looks up the cut number and is skipped, so the item never drops | Loot conditions above 65535 are read whole | `LootMgr.h:115`, `LootMgr.cpp:119` |
 | With group loot everyone may open a corpse while an item above the threshold is in it. When its roll ends, or a member who does not have the turn closes the corpse, the lootable flag is not sent again: the corpse keeps sparkling for members who have nothing left in it and opens an empty window | A corpse stops sparkling when nothing is left for the player | `Group::CountTheRoll`; `DoLootRelease` in `LootHandler.cpp`, `HIGHGUID_UNIT` |
+| Triage (6622, 6624) gives its credit to the whole group | Triage, Krug Skullsplit and Nefarian's corrupted totems | `npc_doctorAI::EndEvent` in `random_scripts_0.cpp` |
+| Krug Skullsplit casts Mortal Strike on himself | Triage, Krug Skullsplit and Nefarian's corrupted totems | `npc_krug_skullsplit.h:279` |
+| Nefarian's corrupted totems stay after the fight, and shamans under his class call put up more | Triage, Krug Skullsplit and Nefarian's corrupted totems | `boss_nefarian.cpp`, `JustDied` and `EnterEvadeMode` |
 
 ## World data
 
