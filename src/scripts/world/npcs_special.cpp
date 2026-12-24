@@ -405,9 +405,9 @@ void npc_doctorAI::EndEvent(bool success)
         if (success)
         {
             if (pPlayer->GetQuestStatus(QUEST_TRIAGE_A) == QUEST_STATUS_INCOMPLETE)
-                pPlayer->GroupEventHappens(QUEST_TRIAGE_A, m_creature);
+                pPlayer->AreaExploredOrEventHappens(QUEST_TRIAGE_A);
             else if (pPlayer->GetQuestStatus(QUEST_TRIAGE_H) == QUEST_STATUS_INCOMPLETE)
-                pPlayer->GroupEventHappens(QUEST_TRIAGE_H, m_creature);
+                pPlayer->AreaExploredOrEventHappens(QUEST_TRIAGE_H);
         }
         else
         {
