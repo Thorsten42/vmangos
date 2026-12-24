@@ -622,6 +622,35 @@ has a navmesh polygon.
   zone loads and the logs are unchanged. Map 45 (Scarlet Citadel) has no
   terrain or Map.dbc row in the 1.18.1 client.
 
+## Filling gaps in TortoiseWoW's content
+
+TortoiseWoW's data lacks content the original 1.18.1 realm had. Content this
+branch restores follows these rules:
+
+- **Evidence, best first:** the original realm's own data (pfQuest-turtle at
+  commit `0bc7bf4` of 2025-08-27: places, drops, vendors, quest givers and,
+  as the fourth value of a place, the respawn time in seconds), the official
+  patch notes, the texts in the dump, the client's DBCs and maps. Then
+  players' addons and wikis. Last a decision from the game's own rules. Say
+  in the commit which one it was; decisions also go to `review_wanted.md`.
+- TortoiseWoW's first database is older than the patch notes from August
+  2025 on. Check each note in the data before you count it as done.
+- For 1.12 creatures VMaNGOS's newer data wins over the old copy of it in
+  Turtle's world, unless Turtle changed the row on purpose (three-way check
+  against the 2019 world).
+- The branch's own rows: `creature.guid` 2598105 to 2598945,
+  `gameobject.guid` 5039002 to 5039999, `gameobject_template` from 7000030,
+  `broadcast_text` 9100001 to 9100999, `conditions` from 1700001,
+  `points_of_interest` from 2005. Take the next free number after looking
+  into the newest migrations.
+- A new place in `creature` needs `wander_distance` 0 unless the creature
+  wanders (the default is 5), `mana_percent` 100 for casters, and a height
+  measured on the server (`.go xy`, then `.gps`).
+- A quest can be broken without an error line: `SpecialFlags` 2 with nothing
+  that gives the credit, a `StartScript` or `CompleteScript` without rows, a
+  target that stands nowhere. Each restored quest gets a row in
+  `ingame_checks.md`.
+
 ## Module system and hooks (phase 6)
 
 - `src/game/ScriptObjects.h` (Tortoise's, without Eluna) and the
