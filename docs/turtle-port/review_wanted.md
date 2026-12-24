@@ -225,6 +225,15 @@ what summons them?
 - **Here:** 6% each.
 - **Question:** what does the original realm's database page say?
 
+### 23. Which way the restored creatures and objects face
+
+- **Claim:** none; pfQuest-turtle lists places without a height or a direction.
+- **Here:** 52 creatures and 65 objects stand at its places. Their direction is
+  an estimate, and so is the gold of two creatures without a loot list (62063,
+  62619).
+- **Question:** does one of them look wrong to you (Frosty in the seven cities
+  at Winter Veil, Grommash Hellscream, the pirate camp in Azshara)?
+
 ## Keeping this page
 
 An item leaves this page when it is decided: ported (then it is in

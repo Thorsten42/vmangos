@@ -152,6 +152,7 @@ the place in Tortoise.
 | Enticing Negolash (619): the 20 objects of the feast on the Ruined Lifeboat are missing, and the quest's script respawns object 0 twenty times | Enticing Negolash: the feast lies on the lifeboat | |
 | 470 goods are missing at 164 vendors, 13 of them sell nothing at all (three vendors of the Winter Veil Vale, Innkeeper Shyria's Valentine goods, Simple and Star Wood, the food and reagents of the officers' quarters) | Vendors: 476 goods at 164 vendors are for sale again | VMaNGOS (302), pfQuest-turtle `0bc7bf4` (174) |
 | The Lunar Festival and Love is in the Air are switched off (`disabled` 1 in `game_event`), so Testaments Of True Love (41274) cannot be done | Game events: the Lunar Festival and Love is in the Air take place | VMaNGOS |
+| 52 creatures and 65 objects are missing at their places. Frosty (50661) stands nowhere, and his talk is the only way into the Winter Veil Vale (map 813). Grommash Hellscream, Rethevus, the Black Tooth Grin's officers, the pirate camp in Azshara, books, eggs, mushrooms and the spell focus of the Dreamsight Gem are missing too, so 13 quests cannot be done. Six creatures have no loot list | 52 creatures and 65 quest objects the 1.18.1 world lost come back | pfQuest-turtle `0bc7bf4` |
 
 ## Extractors and map data
 
