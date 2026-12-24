@@ -158,6 +158,7 @@ the place in Tortoise.
 | More than 60 changes that the patch notes since August 2025 name are not in the world, because the first dump is older. Loot and goods: Black Lotus, Broodcommander Axelus, Talen (3846) drops trade goods, half of the catches in the Undercity and on three isles are empty, Meilosh lacks two goods | Loot, goods and items: corrections from the 1.18.1 patch notes | patch notes |
 | The same for quests: The Icy Menace (50321) wants four players of the original realm as targets, To Survive in the Jungle, Core of the Elements, The Wrath of Malgan, a lost orphan's whistle cannot be replaced | Quests: corrections from the 1.18.1 patch notes | patch notes |
 | The same for people, creatures and objects: Baron Bloodbane, Bookie Herod, the Hillsbrad Tailor, Nemasra and Grammon stand nowhere, immunities, guards, sizes, copper veins in the Deadmines, Nadia Geringt sells horses to everyone, Benedict's Chest calls a marine at every opening | People, creatures and objects: corrections from the 1.18.1 patch notes | patch notes; VMaNGOS; pfQuest-turtle |
+| Seven kinds of Spitelash naga in Azshara use none of their abilities (the script `mobs_spitelashes` only knows the polymorph quest) | Spitelash naga: VMaNGOS's abilities | VMaNGOS |
 
 ## Extractors and map data
 
