@@ -227,6 +227,7 @@ My reading: npc_trainer has no row for entry 61234 (guess, not queried)
 | C9 | Quest loot module (when `mod-twow-quest-party-loot` is built in) | Hire a bot, give both a "collect N" quest (`.quest add`), kill the quest's creatures, loot | Each member who needs the item gets a copy of their own; after misses the next chance is higher (`.lootluck`) |
 | C10 | Quest chains merged from VMaNGOS (234 quests) and its quest corrections since 2019 (1,244 quests) | A sweep instead of play: for a list of quests, with a character of each race of the quest's faction at the quest's level and with its prerequisites completed (`.quest complete`), open the quest giver and read `GetGossipAvailableQuests()` | The quest is offered by the right NPC, once, not before its prerequisites; High Elves and Goblins get their faction's quests. Report the quests that differ, with the race |
 | C11 | Escorts and scenes with fights: Emi Shortfuse and Kernobee in Gnomeregan, the escorts and wave scenes in "Quest scenes" | Start the scene in god mode, kill what attacks with `.die`, follow to the end | The scene runs to its end and the quest completes. This does not replace P1 |
+| C12 | Spitelash naga in Azshara use VMaNGOS's abilities | `.go creature 35324`, fight several kinds in god mode; with Fragmented Magic (9364) polymorph them with a mage | They cast their abilities, flee and step back; a polymorphed naga brings Polymorph Clones that count for the quest |
 
 ## Checks that need two clients
 
