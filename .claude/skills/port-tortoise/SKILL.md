@@ -581,9 +581,34 @@ has a navmesh polygon.
   the logs stay clean after applying it. Otherwise the C++ comes back
   (`git show COMMIT -- FILE | git apply -R --3way`). When Turtle's copy
   of the old script is VMaNGOS's code unchanged and a rule works, the
-  rule wins. A VMaNGOS rework whose migration clashes gets its C++ part
-  reverted (Deadmines `a28c51476`, BFD `77e24ddcd`, WC `6a1409d03`):
-  expect conflicts when upstream touches those files again.
+  rule wins.
+- A VMaNGOS rework of a whole dungeon whose migration clashes with
+  TortoiseWoW's numbers: merge the result, not the migration (done for
+  the Deadmines, Wailing Caverns, the Stockade and Blackfathom Deeps).
+  Compare VMaNGOS's newest world with ours for that map, move our rows
+  that hold its numbers elsewhere, take its spawns with everything that
+  points to them, put TortoiseWoW's additions and respawn times back,
+  and take the C++ as it is. What goes wrong:
+  - VMaNGOS gives numbers of spawns it dropped to new ones elsewhere in
+    the world. Take pool, path, addon and link rows only for spawns
+    VMaNGOS has on that map.
+  - A combined condition (type below 0) needs a higher number than its
+    parts, or the core skips it: renumber it together with them.
+  - "Differs from the 2019 world" does not mean TortoiseWoW changed it.
+    It may be a state of VMaNGOS in between: such a gossip script still
+    started the C++ escort that is gone. Read every row kept for that
+    reason.
+  - A spawn can hold several kinds (`id2` to `id5`), and
+    `creature_groups_entry_limit` says how many of each. The guid, and
+    the first line of `.npc info`, always name the first kind; the
+    `Entry:` line names the real one.
+  - Take `mana_percent` from VMaNGOS, casters share spawns with others.
+  - TortoiseWoW gave numbers of original `broadcast_text` rows to lines of
+    its own people. Compare every text the scripts and menus of the dungeon
+    name with VMaNGOS's; its line gets a new number (from 9200001).
+  - Test escorts and waves with `.gm off` (god mode stays on). Map events
+    look for a nearby player and skip a GM, and creatures without an enemy
+    turn back; `.die` does nothing to one that is walking home.
 - Never delete a row of `migrations`, even for a reverted rework: the
   core refuses to start when any migration id is missing, and the dump
   records them all. To try a migration on the test DB, run only its body
