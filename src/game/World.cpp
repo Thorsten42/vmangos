@@ -1388,7 +1388,8 @@ char const* World::GetPatchName() const
         case 9:
             return "Patch 1.11: Shadow of the Necropolis";
         case 10:
-            return "Patch 1.12: Drums of War";
+            // The world is the 1.18.1 one; its newest content runs under the last content patch.
+            return "Patch 1.18.1: Nightmares of Ursol";
     }
 
     return "Invalid Patch!";
