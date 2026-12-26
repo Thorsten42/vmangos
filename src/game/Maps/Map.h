@@ -40,6 +40,7 @@
 #include "CreatureLinkingMgr.h"
 #include "CreatureGroups.h"
 
+#include <atomic>
 #include <bitset>
 #include <list>
 #include <set>
@@ -533,6 +534,16 @@ class Map : public GridRefManager<NGridType>
             std::lock_guard<nonstd::shared_mutex> lock(m_objectsStore_lock);
             m_objectsStore.erase<T>(guid, (T*)nullptr);
         }
+        template <typename T, typename F> void ForEachObject(F const& function)
+        {
+            std::vector<T*> objects;                        // the function runs without the lock
+            {
+                std::shared_lock<nonstd::shared_mutex> lock(m_objectsStore_lock);
+                m_objectsStore.forEach<T>([&objects](T* object) { objects.push_back(object); });
+            }
+            for (T* object : objects)
+                function(object);
+        }
         template <typename T> T* GetObject(ObjectGuid const& guid)
         {
             std::shared_lock<nonstd::shared_mutex> lock(m_objectsStore_lock);
@@ -1008,6 +1019,8 @@ class DungeonMap : public Map
         void SendResetWarnings(uint32 timeLeft) const;
         void SetResetSchedule(bool on);
         uint32 GetMaxPlayers() const;
+        // TortoiseWoW: the players the raid is scaled to (RaidScaling.*), or its maximum
+        uint32 GetRaidScalingPlayers() const;
 
         // can't be nullptr for loaded map
         DungeonPersistentState* GetPersistanceState() const;
@@ -1019,6 +1032,7 @@ class DungeonMap : public Map
     private:
         bool m_resetAfterUnload;
         bool m_unloadWhenEmpty;
+        std::atomic<bool> m_raidScalingChanged;
 };
 
 class BattleGroundMap : public Map

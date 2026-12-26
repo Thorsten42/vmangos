@@ -2099,7 +2099,7 @@ WorldPersistentState* WorldMap::GetPersistanceState() const
 
 DungeonMap::DungeonMap(uint32 id, time_t expiry, uint32 InstanceId)
     : Map(id, expiry, InstanceId),
-      m_resetAfterUnload(false), m_unloadWhenEmpty(false)
+      m_resetAfterUnload(false), m_unloadWhenEmpty(false), m_raidScalingChanged(false)
 {
     MANGOS_ASSERT(m_mapEntry->IsDungeon());
 
@@ -2200,6 +2200,7 @@ bool DungeonMap::Add(Player* player)
 
     // this will acquire the same mutex so it cannot be in the previous block
     Map::Add(player);
+    m_raidScalingChanged = true;
 
     if (IsRaid())                                           // TortoiseWoW: the raid loot trade window
         ChatHandler(player).SendSysMessage("There is a grace period of 10 minutes allowing you to trade raid loot to others in case its wrongly assigned.");
@@ -2315,6 +2316,10 @@ void DungeonMap::BindPlayerOrGroupOnEnter(Player* player)
 
 void DungeonMap::Update(uint32 t_diff)
 {
+    // An empty raid keeps its strength until somebody comes in.
+    if (IsRaid() && HavePlayers() && m_raidScalingChanged.exchange(false))
+        ForEachObject<Creature>([](Creature* creature) { creature->UpdateRaidScaling(); });
+
     Map::Update(t_diff);
 }
 
@@ -2327,6 +2332,7 @@ void DungeonMap::Remove(Player* player, bool remove)
         m_unloadTimer = m_unloadWhenEmpty ? MIN_UNLOAD_DELAY : std::max(sWorld.getConfig(CONFIG_UINT32_INSTANCE_UNLOAD_DELAY), (uint32)MIN_UNLOAD_DELAY);
 
     Map::Remove(player, remove);
+    m_raidScalingChanged = true;
 
     // for normal instances schedule the reset after all players have left
     SetResetSchedule(true);
@@ -2435,6 +2441,16 @@ void DungeonMap::SetResetSchedule(bool on)
 uint32 DungeonMap::GetMaxPlayers() const
 {
     return m_mapEntry->maxPlayers;
+}
+
+uint32 DungeonMap::GetRaidScalingPlayers() const
+{
+    uint32 const maxPlayers = GetMaxPlayers();
+    if (!IsRaid() || maxPlayers < 20 || !sWorld.getConfig(CONFIG_BOOL_RAID_SCALING))
+        return maxPlayers;
+
+    uint32 const minPlayers = sWorld.getConfig(maxPlayers < 40 ? CONFIG_UINT32_RAID_SCALING_MIN_PLAYERS_20 : CONFIG_UINT32_RAID_SCALING_MIN_PLAYERS_40);
+    return std::min(std::max(GetPlayersCountExceptGMs(), minPlayers), maxPlayers);
 }
 
 DungeonPersistentState* DungeonMap::GetPersistanceState() const
