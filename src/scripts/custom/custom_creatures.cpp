@@ -1120,6 +1120,13 @@ struct npc_training_dummyAI : ScriptedAI
             AddAttackerToList(pWho);
     }
 
+    // Swings that miss or are dodged do no damage but keep the attacker in the fight.
+    void AttackedBy(Unit* pWho) override
+    {
+        if (pWho)
+            AddAttackerToList(pWho);
+    }
+
     void SpellHit(SpellCaster* pWho, SpellEntry const* /*pSpell*/) override
     {
         if (Unit* pAttacker = ToUnit(pWho))
@@ -1143,7 +1150,9 @@ struct npc_training_dummyAI : ScriptedAI
                     }
                     if (itr->second + 10 < std::time(nullptr))
                     {
-                        m_creature->_removeAttacker(pAttacker);
+                        // Ends the attack on both sides: the attacker must not keep pointing at this creature.
+                        if (pAttacker->GetVictim() == m_creature)
+                            pAttacker->AttackStop();
                         m_creature->GetThreatManager().modifyThreatPercent(pAttacker, -101.0f);
                         itr = attackers.erase(itr);
                         continue;
