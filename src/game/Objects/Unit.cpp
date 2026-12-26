@@ -10025,12 +10025,9 @@ void Unit::UpdateModelData()
 
         if (modelEntry)
         {
-            if (modelEntry->collisionHeight > 0.f && modelEntry->modelScale > 0.f)
-                m_modelCollisionHeight = modelEntry->collisionHeight / modelEntry->modelScale;
-            else
-                m_modelCollisionHeight = 2.f;
-
-            m_modelCollisionHeight *= (GetObjectScale() / nativeScale);
+            // The height of the model itself. The client multiplies it with OBJECT_FIELD_SCALE_X, which
+            // already contains the model's and the display's scale (see GetCollisionHeight).
+            m_modelCollisionHeight = modelEntry->collisionHeight > 0.f ? modelEntry->collisionHeight : 2.f;
         }
     }
     else
@@ -10039,6 +10036,24 @@ void Unit::UpdateModelData()
         SetFloatValue(UNIT_FIELD_COMBATREACH, 1.5f);
         SetFloatValue(UNIT_FIELD_BOUNDINGRADIUS, 1.5f);
     }
+}
+
+float Unit::GetMinSwimDepth() const
+{
+    // The client takes the height of the native display, so a unit in another form keeps its own
+    // line, and never scales it below that display's scale.
+    float height = 2.f;
+    float scale = GetObjectScale();
+    if (CreatureDisplayInfoEntry const* displayEntry = sCreatureDisplayInfoStore.LookupEntry(GetNativeDisplayId()))
+    {
+        scale = std::max(scale, displayEntry->scale);
+
+        CreatureModelDataEntry const* modelEntry = sCreatureModelDataStore.LookupEntry(displayEntry->ModelId);
+        if (modelEntry && modelEntry->collisionHeight > 0.f)
+            height = modelEntry->collisionHeight;
+    }
+
+    return height * scale * 0.75f;
 }
 
 void Unit::InitPlayerDisplayIds()
