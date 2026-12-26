@@ -549,8 +549,8 @@ class Unit : public SpellCaster
         void ResetTransformScale();
         float GetNativeScale() const;
         void SetNativeScale(float scale);
-        float GetCollisionHeight() const { return m_modelCollisionHeight * m_nativeScaleOverride; }
-        float GetMinSwimDepth() const { return GetCollisionHeight() * 0.75f; } // client switches to swim animation at this depth
+        float GetCollisionHeight() const { return m_modelCollisionHeight * GetObjectScale(); }
+        float GetMinSwimDepth() const; // client switches to swim animation at this depth
         static float GetScaleForDisplayId(uint32 displayId);
         void UpdateModelData(); // at any changes to scale and/or displayId
         void InitPlayerDisplayIds();
