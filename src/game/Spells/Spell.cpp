@@ -4914,11 +4914,13 @@ void Spell::SendChannelUpdate(uint32 time, bool interrupted)
         }
 
         // Free channeled holders now so they can be safely removed, no handling for
-        // external removal. Nothing else should be modifying this list during this iteration
-        SpellAuraHolderList::iterator iter = m_channeledHolders.begin();
-        while (iter != m_channeledHolders.end())
+        // external removal. Removing one can end this very channel again (a creature that
+        // is let go stuns the caster in the same instant), which empties this list too:
+        // each holder leaves the list before it is removed.
+        while (!m_channeledHolders.empty())
         {
-            SpellAuraHolder* holder = *iter;
+            SpellAuraHolder* holder = m_channeledHolders.front();
+            m_channeledHolders.pop_front();
             holder->SetInUse(false);
             // Remove any left over auras on all targets at channel end if they
             // have not already been marked as deleted. Cleans up non-expired
@@ -4928,8 +4930,6 @@ void Spell::SendChannelUpdate(uint32 time, bool interrupted)
                 if (Unit* unit = holder->GetTarget())
                     unit->RemoveSpellAuraHolder(holder, AURA_REMOVE_BY_CHANNEL);
             }
-
-            iter = m_channeledHolders.erase(iter);
         }
 
         m_channeledUpdateIterator = m_channeledHolders.end();
