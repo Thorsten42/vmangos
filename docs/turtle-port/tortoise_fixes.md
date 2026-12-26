@@ -138,6 +138,7 @@ the place in Tortoise.
 | Triage (6622, 6624) gives its credit to the whole group | Triage, Krug Skullsplit and Nefarian's corrupted totems | `npc_doctorAI::EndEvent` in `random_scripts_0.cpp` |
 | Krug Skullsplit casts Mortal Strike on himself | Triage, Krug Skullsplit and Nefarian's corrupted totems | `npc_krug_skullsplit.h:279` |
 | Nefarian's corrupted totems stay after the fight, and shamans under his class call put up more | Triage, Krug Skullsplit and Nefarian's corrupted totems | `boss_nefarian.cpp`, `JustDied` and `EnterEvadeMode` |
+| A second row of one player in `corpse` ends every start of the server: `ObjectAccessor::AddCorpse` asserts that the player has none yet. Nothing in the table forbids a second row, and one stays behind when the server refused to load a corpse (type or position) and the player died again | Corpse: a second row of one player no longer stops the server | `ObjectMgr::LoadCorpses`, `Corpse::SaveToDB` |
 
 ## World data
 
