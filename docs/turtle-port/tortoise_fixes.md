@@ -139,6 +139,7 @@ the place in Tortoise.
 | Krug Skullsplit casts Mortal Strike on himself | Triage, Krug Skullsplit and Nefarian's corrupted totems | `npc_krug_skullsplit.h:279` |
 | Nefarian's corrupted totems stay after the fight, and shamans under his class call put up more | Triage, Krug Skullsplit and Nefarian's corrupted totems | `boss_nefarian.cpp`, `JustDied` and `EnterEvadeMode` |
 | A second row of one player in `corpse` ends every start of the server: `ObjectAccessor::AddCorpse` asserts that the player has none yet. Nothing in the table forbids a second row, and one stays behind when the server refused to load a corpse (type or position) and the player died again | Corpse: a second row of one player no longer stops the server | `ObjectMgr::LoadCorpses`, `Corpse::SaveToDB` |
+| The training dummy drops an attacker who stopped hitting it, and Jaina one she teleported away, with `_removeAttacker`: the creature forgets the attacker, the attacker keeps attacking the creature. When the creature is gone, the server reads freed memory (the attack stop message names a guid made of garbage) | Training dummy and Jaina end an attack on both sides | `npc_training_dummyAI` in `random_scripts_0.cpp`, `npc_lady_jaina_proudmooreAI` in `dustwallow_marsh.cpp` |
 
 ## World data
 
