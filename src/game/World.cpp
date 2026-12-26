@@ -737,6 +737,10 @@ void World::LoadConfigSettings(bool reload)
     setConfig(CONFIG_UINT32_INSTANCE_UNLOAD_DELAY,    "Instance.UnloadDelay", 30 * MINUTE * IN_MILLISECONDS);
     setConfig(CONFIG_UINT32_INSTANCE_PER_HOUR_LIMIT, "Instance.PerHourLimit", MAX_INSTANCE_PER_ACCOUNT_PER_HOUR);
 
+    setConfig(CONFIG_BOOL_RAID_SCALING, "RaidScaling.Enable", true);
+    setConfigMinMax(CONFIG_UINT32_RAID_SCALING_MIN_PLAYERS_20, "RaidScaling.MinPlayers20", 8, 1, 20);
+    setConfigMinMax(CONFIG_UINT32_RAID_SCALING_MIN_PLAYERS_40, "RaidScaling.MinPlayers40", 16, 1, 40);
+
     setConfig(CONFIG_UINT32_MAX_PRIMARY_TRADE_SKILL, "MaxPrimaryTradeSkill", 2);
     setConfigMinMax(CONFIG_UINT32_MIN_PETITION_SIGNS, "MinPetitionSigns", 9, 0, 9);
 

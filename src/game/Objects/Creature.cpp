@@ -297,6 +297,8 @@ void Creature::AddToWorld()
 
     Unit::AddToWorld();
 
+    UpdateRaidScaling();                                    // again: the owner is known now
+
     if (!m_AI)
         AIM_Initialize();
     if (!bWasInWorld && m_zoneScript)
@@ -891,6 +893,8 @@ void Creature::Update(uint32 update_diff, uint32 diff)
                 else
                     SetDeathState(JUST_ALIVED);
 
+                UpdateRaidScaling();
+
                 // Call AI respawn virtual function
                 if (AI())
                 {
@@ -1386,6 +1390,9 @@ bool Creature::Create(uint32 guidlow, CreatureCreatePos& cPos, CreatureInfo cons
         cPos.GetMap()->GetCreatureLinkingHolder()->AddMasterToHolder(this);
     }
 
+    if (!IsPet())                                           // a pet's owner comes later
+        UpdateRaidScaling();
+
     LoadCreatureAddon();
     SetWalk(!HasExtraFlag(CREATURE_FLAG_EXTRA_ALWAYS_RUN), true);
     return true;
@@ -1686,7 +1693,7 @@ void Creature::GenerateLootForBody(Player* looter, Group const* pGroupTap)
         }
     }
 
-    loot.GenerateMoneyLoot(GetCreatureInfo()->gold_min,GetCreatureInfo()->gold_max);
+    loot.GenerateMoneyLoot(uint32(roundf(GetCreatureInfo()->gold_min * m_raidHealthScale)), uint32(roundf(GetCreatureInfo()->gold_max * m_raidHealthScale)));
 }
 
 void Creature::GeneratePlayerDependentLoot(Player* looter, Group const* pGroupTap)
@@ -1857,10 +1864,10 @@ void Creature::InitStatsForLevel(float percentHealth, float percentMana)
     uint32 const baseHealth = std::max(1u, uint32(roundf(healthMod * pCLS->base_health)));
 
     SetCreateHealth(baseHealth);
-    SetMaxHealth(health);
+    SetMaxHealth(GetRaidScaledHealth(health));
 
     if (percentHealth == 100.0f)
-        SetHealth(health);
+        SetHealth(GetMaxHealth());
     else
         SetHealthPercent(percentHealth);
 
@@ -1869,10 +1876,10 @@ void Creature::InitStatsForLevel(float percentHealth, float percentMana)
     uint32 const baseMana = uint32(pCLS->base_mana);
 
     SetCreateMana(baseMana);
-    SetMaxPower(POWER_MANA, mana);
+    SetMaxPower(POWER_MANA, uint32(roundf(mana * m_raidDamageScale)));
 
     if (percentMana == 100.0f)
-        SetPower(POWER_MANA, mana);
+        SetPower(POWER_MANA, GetMaxPower(POWER_MANA));
     else
         SetPowerPercent(POWER_MANA, percentMana);
 
@@ -1904,6 +1911,54 @@ void Creature::InitStatsForLevel(float percentHealth, float percentMana)
     SetCreateStat(STAT_STAMINA, pCLS->stamina);
     SetCreateStat(STAT_INTELLECT, pCLS->intellect);
     SetCreateStat(STAT_SPIRIT, pCLS->spirit);
+}
+
+void Creature::UpdateRaidScaling(bool fightStarts /*= false*/)
+{
+    // A charmed boss stays as strong as it is.
+    if (!FindMap() || !GetMap()->IsRaid() || GetCharmerGuid().IsPlayer())
+        return;
+
+    float healthScale = 1.0f;
+    float damageScale = 1.0f;
+    if (!IsTotem() && !GetOwnerGuid().IsPlayer() && !GetCreatorGuid().IsPlayer())
+    {
+        DungeonMap const* map = static_cast<DungeonMap const*>(GetMap());
+        uint32 const maxPlayers = map->GetMaxPlayers();
+        uint32 const players = map->GetRaidScalingPlayers();
+        if (players < maxPlayers)
+        {
+            healthScale = float(players) / maxPlayers;
+            damageScale = healthScale + (maxPlayers - players) / 100.0f;
+        }
+    }
+
+    if (healthScale == m_raidHealthScale && damageScale == m_raidDamageScale)
+        return;
+
+    // The dead keep the scale they were killed at (for their gold), and nobody makes a fight
+    // easier by leaving it.
+    if (IsInWorld() && (!IsAlive() || (!fightStarts && IsInCombat() && healthScale < m_raidHealthScale)))
+        return;
+
+    m_raidHealthScale = healthScale;
+    m_raidDamageScale = damageScale;
+
+    uint32 const health = GetHealth();
+    uint32 const maxHealth = GetMaxHealth();
+    uint32 const mana = GetPower(POWER_MANA);
+    uint32 const maxMana = GetMaxPower(POWER_MANA);
+
+    UpdateMaxHealth();
+    UpdateMaxPower(POWER_MANA);
+    UpdateDamagePhysical(BASE_ATTACK);
+    UpdateDamagePhysical(OFF_ATTACK);
+    UpdateDamagePhysical(RANGED_ATTACK);
+
+    if (health && maxHealth)
+        SetHealth(std::max(1u, uint32(uint64(health) * GetMaxHealth() / maxHealth)));
+    if (maxMana)
+        SetPower(POWER_MANA, uint32(uint64(mana) * GetMaxPower(POWER_MANA) / maxMana));
 }
 
 float Creature::_GetHealthMod(int32 rank)
@@ -3751,12 +3806,17 @@ void Creature::OnLeaveCombat()
 
     if (m_zoneScript)
         m_zoneScript->OnCreatureEvade(this);
+
+    UpdateRaidScaling();
 }
 
 void Creature::OnEnterCombat(Unit* pWho, bool notInCombat)
 {
     if (!pWho)
         return;
+
+    if (notInCombat)
+        UpdateRaidScaling(true);
 
     if (m_AI && !HasUnitState(UNIT_STATE_CONFUSED | UNIT_STATE_FLEEING))
         m_AI->AttackedBy(pWho);

@@ -111,6 +111,11 @@ class Creature : public Unit
         // TortoiseWoW script API: the melee damage InitStatsForLevel gives at the current
         // level (Tortoise's scripts read it from the template's dmg_min/dmg_max).
         float GetTemplateMeleeDamage(WeaponDamageRange damageRange) const;
+        // TortoiseWoW: raids for 20 and 40 players follow the number of players inside
+        // (RaidScaling.*). Scripts that set a fixed health pass it through GetRaidScaledHealth.
+        void UpdateRaidScaling(bool fightStarts = false);
+        uint32 GetRaidScaledHealth(uint32 health) const { return std::max(1u, uint32(roundf(health * m_raidHealthScale))); }
+        float GetRaidHealthScale() const { return m_raidHealthScale; }
         void LoadEquipment(uint32 equipmentId, bool force = false);
         void LoadDefaultEquipment(GameEventCreatureData const* eventData = nullptr);
 
@@ -696,6 +701,8 @@ class Creature : public Unit
     private:
         GridReference<Creature> m_gridRef;
         CreatureInfo const* m_creatureInfo;
+        float m_raidHealthScale = 1.0f;
+        float m_raidDamageScale = 1.0f;                     // melee, ranged and mana
         CreatureData const* m_creatureData;
         CreatureDataAddon const* m_creatureDataAddon;
 };

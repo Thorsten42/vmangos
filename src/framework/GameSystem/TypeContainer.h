@@ -76,6 +76,12 @@ class TypeUnorderedMapContainer
             return TypeUnorderedMapContainer::find(i_elements, hdl, (SPECIFIC_TYPE*)nullptr);
         }
 
+        template<class SPECIFIC_TYPE, class FUNCTION>
+        void forEach(FUNCTION const& function)
+        {
+            TypeUnorderedMapContainer::forEach(i_elements, function, (SPECIFIC_TYPE*)nullptr);
+        }
+
     private:
 
         ContainerUnorderedMap<OBJECT_TYPES, KEY_TYPE> i_elements;
@@ -145,6 +151,31 @@ class TypeUnorderedMapContainer
         {
             SPECIFIC_TYPE* ret = TypeUnorderedMapContainer::find(elements._elements, hdl, (SPECIFIC_TYPE*)nullptr);
             return ret ? ret : TypeUnorderedMapContainer::find(elements._TailElements, hdl, (SPECIFIC_TYPE*)nullptr);
+        }
+
+        // Iteration helpers
+        template<class SPECIFIC_TYPE, class FUNCTION>
+        static void forEach(ContainerUnorderedMap<SPECIFIC_TYPE, KEY_TYPE>& elements, FUNCTION const& function, SPECIFIC_TYPE* /*obj*/)
+        {
+            for (auto const& itr : elements._element)
+                function(itr.second);
+        }
+
+        template<class SPECIFIC_TYPE, class FUNCTION>
+        static void forEach(ContainerUnorderedMap<TypeNull, KEY_TYPE>& /*elements*/, FUNCTION const& /*function*/, SPECIFIC_TYPE* /*obj*/)
+        {
+        }
+
+        template<class SPECIFIC_TYPE, class T, class FUNCTION>
+        static void forEach(ContainerUnorderedMap<T, KEY_TYPE>& /*elements*/, FUNCTION const& /*function*/, SPECIFIC_TYPE* /*obj*/)
+        {
+        }
+
+        template<class SPECIFIC_TYPE, class H, class T, class FUNCTION>
+        static void forEach(ContainerUnorderedMap< TypeList<H, T>, KEY_TYPE >& elements, FUNCTION const& function, SPECIFIC_TYPE* /*obj*/)
+        {
+            TypeUnorderedMapContainer::forEach(elements._elements, function, (SPECIFIC_TYPE*)nullptr);
+            TypeUnorderedMapContainer::forEach(elements._TailElements, function, (SPECIFIC_TYPE*)nullptr);
         }
 
         // Erase helpers
