@@ -179,6 +179,7 @@ the place in Tortoise.
 | Seven kinds of Spitelash naga in Azshara use none of their abilities (the script `mobs_spitelashes` only knows the polymorph quest) | Spitelash naga: VMaNGOS's abilities | VMaNGOS |
 | City guards and the guards of the starting areas do not know the survival trainers | City guards show the way to the survival trainers | patch notes |
 | 175 creatures of the original game fight and talk as in VMaNGOS's 2019 world: 59 of them do nothing at all, others miss abilities, lines or never run away, 20 use the old random spell script | Creatures of the original game: VMaNGOS's corrected fights | VMaNGOS |
+| Cho'Rush the Observer (14324) rolls priest, shaman or mage, and his script loads the weapon that goes with it (12070 to 12072), but no such rows exist: he always holds the mage's staff. VMaNGOS has the same fault | Cho'Rush the Observer holds the staff of the class he rolled | found by Kalistoking (MCM core, `mod-dire-maul`); the staffs from CMaNGOS |
 
 ## Extractors and map data
 
