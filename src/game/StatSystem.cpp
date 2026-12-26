@@ -846,6 +846,7 @@ void Creature::UpdateMaxHealth()
     value *= GetModifierValue(unitMod, BASE_PCT);
     value += GetModifierValue(unitMod, TOTAL_VALUE) + stamina * 10.0f;
     value *= GetModifierValue(unitMod, TOTAL_PCT);
+    value *= m_raidHealthScale;
 
     SetMaxHealth(std::max(1, int(value)));
 }
@@ -861,6 +862,9 @@ void Creature::UpdateMaxPower(Powers power)
     value *= GetModifierValue(unitMod, BASE_PCT);
     value += GetModifierValue(unitMod, TOTAL_VALUE) + intellect * 15.0f;
     value *= GetModifierValue(unitMod, TOTAL_PCT);
+
+    if (power == POWER_MANA)
+        value *= m_raidDamageScale;
 
     if (value < 0.0f)
         value = 0.0f;
@@ -971,8 +975,8 @@ void Creature::UpdateDamagePhysical(WeaponAttackType attType)
     float total_pct   = GetModifierValue(unitMod, TOTAL_PCT);
     float total_phys  = GetTotalAuraModValue(UNIT_MOD_DAMAGE_PHYSICAL);
 
-    float weapon_mindamage = GetWeaponDamageRange(attType, MINDAMAGE);
-    float weapon_maxdamage = GetWeaponDamageRange(attType, MAXDAMAGE);
+    float weapon_mindamage = GetWeaponDamageRange(attType, MINDAMAGE) * m_raidDamageScale;
+    float weapon_maxdamage = GetWeaponDamageRange(attType, MAXDAMAGE) * m_raidDamageScale;
 
     // Disarm effects. Only applies to mobs with a weapon equipped. Sources suggest a
     // ~60% damage reduction on mobs which can be disarmed and have a weapon

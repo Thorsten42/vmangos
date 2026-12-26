@@ -921,8 +921,8 @@ struct mob_abomAI : public kt_p1AddAI
     void Reset() override
     {
         mortalWoundTimer = 7500;
-        m_creature->SetMaxHealth(90000);
-        m_creature->SetHealth(90000);
+        m_creature->SetMaxHealth(m_creature->GetRaidScaledHealth(90000));
+        m_creature->SetFullHealth();
     }
 
     void UpdateAI(uint32 const diff) override
@@ -954,8 +954,8 @@ struct mob_soldierAI : public kt_p1AddAI
 
     void Reset() override
     { 
-        m_creature->SetMaxHealth(2000);
-        m_creature->SetHealth(2000);
+        m_creature->SetMaxHealth(m_creature->GetRaidScaledHealth(2000));
+        m_creature->SetFullHealth();
     }
 
     void UpdateAI(uint32 const diff) override
@@ -991,8 +991,8 @@ struct mob_soulweaverAI : public kt_p1AddAI
     void Reset() override
     {
         hasHitSomeone = false;
-        m_creature->SetMaxHealth(70000);
-        m_creature->SetHealth(70000);
+        m_creature->SetMaxHealth(m_creature->GetRaidScaledHealth(70000));
+        m_creature->SetFullHealth();
     }
 
     void UpdateAI(uint32 const diff) override
