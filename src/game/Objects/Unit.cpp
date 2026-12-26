@@ -4114,7 +4114,11 @@ void Unit::RemoveSpellAuraHolder(SpellAuraHolder* holder, AuraRemoveMode mode)
         }
     }
     if (!foundInMap)
+    {
+        // Its removal is already running further up the call stack and will delete it.
         sLog.Out(LOG_BASIC, LOG_LVL_MINIMAL, "[Crash/Auras] Removing aura holder *not* in holders map ! Aura %u on %s", holder->GetId(), GetName());
+        return;
+    }
 
     holder->SetRemoveMode(mode);
     holder->UnregisterSingleCastHolder();
