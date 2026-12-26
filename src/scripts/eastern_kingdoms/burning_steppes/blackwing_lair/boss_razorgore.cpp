@@ -603,7 +603,7 @@ struct trigger_orb_of_commandAI : public ScriptedAI
                         pRazorgore->StopMoving();
                     }
 
-                    pRazorgore->SetMaxHealth(225000);
+                    pRazorgore->SetMaxHealth(pRazorgore->GetRaidScaledHealth(225000));
 
                     if (Unit* pChanneler = m_creature->GetMap()->GetUnit(m_uiPossesseurGuid))
                     {
@@ -629,8 +629,8 @@ struct trigger_orb_of_commandAI : public ScriptedAI
                 }
                 else if (!pRazorgore->HasAura(SPELL_POSSESS) && m_uiPossesseurGuid) // Possess finished
                 {
-                    if (pRazorgore->GetMaxHealth() != RAZORGORE_MAX_HEALTH_DURING_POSESSION)
-                        pRazorgore->SetMaxHealth(RAZORGORE_MAX_HEALTH_DURING_POSESSION);
+                    if (pRazorgore->GetMaxHealth() != pRazorgore->GetRaidScaledHealth(RAZORGORE_MAX_HEALTH_DURING_POSESSION))
+                        pRazorgore->SetMaxHealth(pRazorgore->GetRaidScaledHealth(RAZORGORE_MAX_HEALTH_DURING_POSESSION));
 
                     pRazorgore->GetMotionMaster()->Initialize();
                     m_creature->SetUInt64Value(UNIT_FIELD_CHANNEL_OBJECT, 0);

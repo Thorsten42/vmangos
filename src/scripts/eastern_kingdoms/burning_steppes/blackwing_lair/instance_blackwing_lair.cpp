@@ -1050,10 +1050,7 @@ struct go_egg_razAI: public GameObjectAI
                 if (pInstance->GetData64(DATA_EGG) == DONE)
                 {
                     pUser->RemoveAllAuras();
-                    if (pUser->GetMaxHealth() != RAZORGORE_MAX_HEALTH_DURING_POSESSION)
-                    {
-                        pUser->SetMaxHealth(RAZORGORE_MAX_HEALTH_DURING_POSESSION);
-                    }
+                    pUser->SetMaxHealth(static_cast<Creature*>(pUser)->GetRaidScaledHealth(RAZORGORE_MAX_HEALTH_DURING_POSESSION));
                     pUser->CastSpell(pUser, SPELL_WARMING_FLAMES, true);
                 }
             }
