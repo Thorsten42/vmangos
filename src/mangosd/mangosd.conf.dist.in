@@ -1170,6 +1170,25 @@ PerformanceLog.SlowPacketBroadcast = 0
 #        How many instances players can enter per hour per account.
 #        Default: 5
 #
+#    RaidScaling.Enable
+#        TortoiseWoW: creatures in a raid for 20 or 40 players follow the number of
+#        players inside (game masters in GM mode do not count, hired bots do). Of a
+#        full raid's values they have
+#            health and gold       players / maximum
+#            melee damage, mana    players / maximum + (maximum - players) / 100
+#        Spells keep their damage. A creature takes the number when it spawns, when
+#        its fight starts or ends and when players come or go; during a fight it can
+#        only become stronger. A full raid meets the values of the database. Raids
+#        for 10 players are never scaled.
+#        Default: 1 (true)
+#                 0 (false, always the values of a full raid)
+#
+#    RaidScaling.MinPlayers20
+#    RaidScaling.MinPlayers40
+#        With fewer players than this, raids for 20 and for 40 players stay as strong
+#        as for this number. 20 and 40 switch the scaling off for that size.
+#        Default: 8 and 16
+#
 #    Item.InstantSaveQuality
 #        Save character inventory instantly on receiving item of this quality or higher.
 #        Default: 6 - Artifact
@@ -1355,6 +1374,9 @@ Instance.IgnoreRaid = 0
 Instance.ResetTimeHour = 4
 Instance.UnloadDelay = 1800000
 Instance.PerHourLimit = 5
+RaidScaling.Enable = 1
+RaidScaling.MinPlayers20 = 8
+RaidScaling.MinPlayers40 = 16
 Item.InstantSaveQuality = 6
 Item.PreventDataMining = 1
 Quests.LowLevelHideDiff = 4
