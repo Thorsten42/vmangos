@@ -1,4 +1,5 @@
 #include "scriptPCH.h"
+#include "upper_karazhan_halls.h"
 
 enum
 {
@@ -12,12 +13,15 @@ enum
     SPELL_ARCANE_BLAST = 51116,
     SPELL_FROSTBOLT = 51118,
     SPELL_ARCANE_MISSILES = 51120,
-    SPELL_SHADEBOLT = 51121,
     SPELL_SHADOWBOLT = 51122,
     SPELL_SHADOWFORM = 51125,
+    SPELL_DOOM_OF_MEDIVH_BLAST = 40004,
+    SPELL_DOOM_OF_MEDIVH_DISPELLED = 40005,
+    SPELL_DOOM_OF_MEDIVH = 40006,
+    SPELL_CORRUPTION_OF_MEDIVH = 52674,
 
-    NPC_SHADE_OF_MEDIVH = 59994,
     NPC_UNSTOPPABLE_INFERNAL = 59995,
+    NPC_LINGERING_DOOM = 60062,
 };
 
 struct npc_echo_of_medivhAI : public ScriptedAI
@@ -31,17 +35,64 @@ struct npc_echo_of_medivhAI : public ScriptedAI
     bool m_phase2;
     bool m_phase3;
     bool m_phase4;
-    uint32 m_gazeOftheGuardianTimer;
-    uint32 m_summonShadeOfMedivhTimer;
+    uint32 m_nextSpell;
+    uint32 m_shadowBoltTimer;
+    uint32 m_doomTimer;
+    uint32 m_corruptionTimer;
+    uint32 m_spreadTimer;
+    ObjectGuid m_corrupted;
 
     void Reset() override
     {
         m_phase2 = false;
         m_phase3 = false;
         m_phase4 = false;
-        m_summonShadeOfMedivhTimer = 10000;
-        m_gazeOftheGuardianTimer = urand(20000, 25000);
+        m_nextSpell = 0;
+        m_shadowBoltTimer = 18000;
+        m_doomTimer = urand(6500, 16000);
+        m_corruptionTimer = urand(25000, 28000);
+        m_spreadTimer = 0;
+        m_corrupted.Clear();
     }
+
+    // Every 21 seconds one more stack on the whole raid; the fifth tears it apart.
+    void DoomOfMedivh()
+    {
+        std::vector<Player*> doomed;
+        for (auto const& ref : m_creature->GetMap()->GetPlayers())
+        {
+            Player* player = ref.getSource();
+            if (!player || !player->IsAlive() || player->IsGameMaster() || !player->IsWithinDistInMap(m_creature, 100.0f))
+                continue;
+            m_creature->CastSpell(player, SPELL_DOOM_OF_MEDIVH, true);
+            SpellAuraHolder* holder = player->GetSpellAuraHolder(SPELL_DOOM_OF_MEDIVH);
+            if (holder && holder->GetStackAmount() >= 5)
+                doomed.push_back(player);
+        }
+        for (Player* player : doomed)
+        {
+            player->RemoveAurasDueToSpell(SPELL_DOOM_OF_MEDIVH);
+            m_creature->CastSpell(player, SPELL_DOOM_OF_MEDIVH_DISPELLED, true);
+            if (Creature* doom = m_creature->SummonCreature(NPC_LINGERING_DOOM, player->GetPositionX(), player->GetPositionY(), player->GetPositionZ(), 0.0f, TEMPSUMMON_TIMED_COMBAT_OR_CORPSE_DESPAWN, 30000))
+                doom->CastSpell(doom, SPELL_DOOM_OF_MEDIVH_BLAST, true);
+        }
+    }
+
+    // It leaps over to those who stand close after six seconds.
+    void SpreadCorruption()
+    {
+        Player* corrupted = m_creature->GetMap()->GetPlayer(m_corrupted);
+        if (!corrupted || !corrupted->IsAlive() || !corrupted->HasAura(SPELL_CORRUPTION_OF_MEDIVH))
+            return;
+        for (auto const& ref : m_creature->GetMap()->GetPlayers())
+        {
+            Player* player = ref.getSource();
+            if (player && player != corrupted && player->IsAlive() && !player->IsGameMaster() && player->IsWithinDistInMap(corrupted, 8.0f) && !player->HasAura(SPELL_CORRUPTION_OF_MEDIVH)) // distance estimated
+                m_creature->CastSpell(player, SPELL_CORRUPTION_OF_MEDIVH, true);
+        }
+    }
+
+    void JustSummoned(Creature* summon) override { summon->SetInCombatWithZone(); }
 
     void SpellHit(SpellCaster* /*pCaster*/, SpellEntry const* pSpellEntry) override
     {
@@ -62,30 +113,32 @@ struct npc_echo_of_medivhAI : public ScriptedAI
         if (!m_creature->SelectHostileTarget() || !m_creature->GetVictim())
             return;
 
-        if (m_creature->HasAura(SPELL_SHADOWFORM))
+        if (upper_karazhan_bossAI::Ready(m_doomTimer, diff))
         {
-            if (m_summonShadeOfMedivhTimer <= diff)
-            {
-                m_creature->SummonCreature(NPC_SHADE_OF_MEDIVH, 0, 0, 0, 0, TEMPSUMMON_TIMED_COMBAT_OR_CORPSE_DESPAWN, 30000);
-                m_summonShadeOfMedivhTimer = 10000;
-            }
-            else
-                m_summonShadeOfMedivhTimer -= diff;
+            m_doomTimer = 21000;
+            DoomOfMedivh();
         }
+
+        if (upper_karazhan_bossAI::Ready(m_corruptionTimer, diff))
+        {
+            if (Unit* target = m_creature->SelectAttackingTarget(ATTACKING_TARGET_RANDOM, 0, nullptr, SELECT_FLAG_PLAYER))
+            {
+                m_creature->CastSpell(target, SPELL_CORRUPTION_OF_MEDIVH, true);
+                m_corrupted = target->GetObjectGuid();
+                m_corruptionTimer = urand(24500, 26700);
+                m_spreadTimer = 6000;
+            }
+        }
+
+        if (m_spreadTimer && upper_karazhan_bossAI::Ready(m_spreadTimer, diff))
+            SpreadCorruption();
+
+        bool const shadowform = m_creature->HasAura(SPELL_SHADOWFORM);
+        if (shadowform)
+            upper_karazhan_bossAI::Ready(m_shadowBoltTimer, diff);
 
         if (m_creature->IsNonMeleeSpellCasted())
             return;
-
-        if (m_gazeOftheGuardianTimer <= diff)
-        {
-            if (DoCastSpellIfCan(m_creature->GetVictim(), SPELL_GAZE_OF_THE_GUARDIAN) == CAST_OK)
-            {
-                m_gazeOftheGuardianTimer = urand(20000, 25000);
-                return;
-            }
-        }
-        else
-            m_gazeOftheGuardianTimer -= diff;
 
         if (m_creature->GetHealthPercent() < 80.0f && !m_phase2)
         {
@@ -111,21 +164,45 @@ struct npc_echo_of_medivhAI : public ScriptedAI
             return;
         }
 
-        std::vector<uint32> availableSpells = { SPELL_PYROBLAST, SPELL_FLAMESTRIKE, SPELL_FROST_NOVA, SPELL_ARCANE_BLAST, SPELL_FROSTBOLT, SPELL_ARCANE_MISSILES };
-        if (m_creature->HasAura(SPELL_SHADOWFORM))
-            availableSpells.push_back(SPELL_SHADOWBOLT);
-        else
-            availableSpells.push_back(SPELL_SHADEBOLT);
-
-        uint32 const spellId = SelectRandomContainerElement(availableSpells);
-
-        if (Unit* pTarget = m_creature->SelectAttackingTarget(ATTACKING_TARGET_RANDOM, 0, spellId, SELECT_FLAG_IN_LOS | SELECT_FLAG_PLAYER))
+        if (shadowform && !m_shadowBoltTimer)
         {
-            if (DoCastSpellIfCan(pTarget, spellId) == CAST_OK)
+            if (DoCastSpellIfCan(m_creature->GetVictim(), SPELL_SHADOWBOLT) == CAST_OK)
+            {
+                m_shadowBoltTimer = 20000;                  // estimated
                 return;
+            }
+        }
+
+        // Always the same order, one spell after the other.
+        static uint32 const spells[] = { SPELL_PYROBLAST, SPELL_FROST_NOVA, SPELL_ARCANE_BLAST, SPELL_GAZE_OF_THE_GUARDIAN, SPELL_FLAMESTRIKE, SPELL_FROSTBOLT };
+        uint32 const spellId = spells[m_nextSpell];
+        Unit* target = m_creature->GetVictim();
+        if (spellId == SPELL_FLAMESTRIKE || spellId == SPELL_FROSTBOLT || spellId == SPELL_PYROBLAST)
+            if (Unit* other = m_creature->SelectAttackingTarget(ATTACKING_TARGET_RANDOM, 0, spellId, SELECT_FLAG_IN_LOS | SELECT_FLAG_PLAYER))
+                target = other;
+        if (DoCastSpellIfCan(target, spellId) == CAST_OK)
+        {
+            m_nextSpell = (m_nextSpell + 1) % (sizeof(spells) / sizeof(spells[0]));
+            return;
         }
 
         DoMeleeAttackIfReady();
+    }
+};
+
+// 40006 - Doom of Medivh: dispelling it hurts and leaves an enemy behind
+struct spell_doom_of_medivh : public AuraScript
+{
+    void OnAfterApply(Aura* aura, bool apply) override
+    {
+        if (apply || aura->GetRemoveMode() != AURA_REMOVE_BY_DISPEL)
+            return;
+        Unit* target = aura->GetTarget();
+        Unit* caster = aura->GetCaster();
+        if (!caster || !caster->IsAlive() || !caster->IsInCombat())
+            return;
+        caster->CastSpell(target, SPELL_DOOM_OF_MEDIVH_DISPELLED, true);
+        caster->SummonCreature(NPC_LINGERING_DOOM, target->GetPositionX(), target->GetPositionY(), target->GetPositionZ(), 0.0f, TEMPSUMMON_TIMED_COMBAT_OR_CORPSE_DESPAWN, 30000);
     }
 };
 
@@ -142,4 +219,6 @@ void AddSC_boss_echo_of_medivh()
     newscript->Name = "npc_echo_of_medivh";
     newscript->GetAI = &GetAI_npc_echo_of_medivh;
     newscript->RegisterSelf();
+
+    RegisterUpperKarazhanAura<spell_doom_of_medivh>("spell_doom_of_medivh");
 }

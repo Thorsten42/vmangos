@@ -1,4 +1,5 @@
 #include "scriptPCH.h"
+#include "upper_karazhan_halls.h"
 
 namespace
 {
@@ -429,10 +430,144 @@ CreatureAI* GetAI_npc_kara_knight(Creature* pCreature)
 
 enum
 {
-    SPELL_VOID_ZONE = 28863,
+    SPELL_BLUNDER = 52667,
     SPELL_INVULNERABILITY = 51228,
     SPELL_SUMMON_PAWN = 51230,
     SPELL_KINGS_CURSE = 51231,
+
+    SPELL_CHARMING_PRESENCE = 41644,
+    SPELL_DARK_SUBSERVIENCE = 41647,
+    SPELL_QUEENS_FURY = 41649,
+
+    NPC_QUEEN = 59953,
+    NPC_IMAGE_OF_THE_QUEEN = 59954,
+};
+
+static uint32 LivingPieces(Creature* creature)
+{
+    uint32 count = 0;
+    for (uint32 entry : { NPC_BISHOP, NPC_KNIGHT, NPC_ROOK })
+        if (creature->FindNearestCreature(entry, 100.0f, true))
+            ++count;
+    return count;
+}
+
+// Her image charms one player and fades when that ends, at the latest when he is badly hurt.
+struct npc_image_of_the_queenAI : public ScriptedAI
+{
+    explicit npc_image_of_the_queenAI(Creature* creature) : ScriptedAI(creature)
+    {
+        SetCombatMovement(false);
+        m_creature->SetReactState(REACT_PASSIVE);
+    }
+
+    ObjectGuid m_charmed;
+    uint32 m_wait = 500;
+    bool m_fading = false;
+
+    void Reset() override {}
+
+    void Charm(Unit* player)
+    {
+        m_charmed = player->GetObjectGuid();
+        m_creature->CastSpell(player, SPELL_CHARMING_PRESENCE, true);
+    }
+
+    void UpdateAI(uint32 const diff) override
+    {
+        if (m_wait > diff)
+        {
+            m_wait -= diff;
+            return;
+        }
+        m_wait = 500;
+        if (m_fading)
+        {
+            m_creature->DoKillUnit();
+            return;
+        }
+        Player* player = m_creature->GetMap()->GetPlayer(m_charmed);
+        bool const charmed = player && player->IsAlive() && player->HasAura(SPELL_CHARMING_PRESENCE);
+        if (charmed && player->GetHealthPercent() >= 30.0f)
+            return;
+        if (charmed)
+            player->RemoveAurasDueToSpell(SPELL_CHARMING_PRESENCE);
+        m_fading = true;
+        m_wait = 1500;
+    }
+};
+
+/* The Queen comes when the first piece falls and leaves with the King. She cannot be hurt.
+ * Whoever bears her Dark Subservience has eight seconds to bow or kneel before her. */
+struct npc_kara_queenAI : public upper_karazhan_bossAI
+{
+    explicit npc_kara_queenAI(Creature* creature) : upper_karazhan_bossAI(creature)
+    {
+        SetCombatMovement(false);
+        npc_kara_queenAI::Reset();
+    }
+
+    uint32 m_subservience, m_image, m_fury, m_look;
+
+    void Reset() override
+    {
+        m_subservience = urand(8000, 10000);
+        m_image = urand(12000, 16500);
+        m_fury = 0;
+        m_look = 1000;
+    }
+
+    void ReceiveEmote(Player* player, uint32 emote) override
+    {
+        if ((emote == TEXTEMOTE_BOW || emote == TEXTEMOTE_KNEEL) && !player->IsMoving() && player->IsWithinDistInMap(m_creature, 8.0f)) // distance estimated
+            player->RemoveAurasDueToSpell(SPELL_DARK_SUBSERVIENCE);
+    }
+
+    // Bots do not know the custom: they bow from where they stand.
+    void LetBotsBow()
+    {
+        for (auto const& ref : m_creature->GetMap()->GetPlayers())
+        {
+            Player* player = ref.getSource();
+            if (!player || !player->IsAlive() || IsRealPlayer(player))
+                continue;
+            SpellAuraHolder* holder = player->GetSpellAuraHolder(SPELL_DARK_SUBSERVIENCE);
+            if (!holder || holder->GetAuraDuration() > 4000)
+                continue;
+            player->HandleEmote(EMOTE_ONESHOT_BOW);
+            player->RemoveAurasDueToSpell(SPELL_DARK_SUBSERVIENCE);
+        }
+    }
+
+    void JustSummoned(Creature* summon) override
+    {
+        upper_karazhan_bossAI::JustSummoned(summon);
+        if (npc_image_of_the_queenAI* image = dynamic_cast<npc_image_of_the_queenAI*>(summon->AI()))
+            if (Unit* target = RandomPlayer())
+                image->Charm(target);
+    }
+
+    void UpdateAI(uint32 const diff) override
+    {
+        if (!m_creature->SelectHostileTarget() || !m_creature->GetVictim())
+            return;
+
+        if (Ready(m_look, diff))
+        {
+            m_look = 1000;
+            LetBotsBow();
+        }
+        if (Ready(m_image, diff))
+        {
+            m_image = 12100;
+            float x, y, z;
+            m_creature->GetRelativePositions(3.0f, 0.0f, 0.0f, x, y, z);
+            m_creature->SummonCreature(NPC_IMAGE_OF_THE_QUEEN, x, y, z, m_creature->GetOrientation(), TEMPSUMMON_TIMED_OR_CORPSE_DESPAWN, 60000);
+        }
+        CastWhenReady(m_subservience, diff, RandomPlayer(), SPELL_DARK_SUBSERVIENCE, 12000);
+        if (LivingPieces(m_creature) < 2)
+            CastWhenReady(m_fury, diff, m_creature, SPELL_QUEENS_FURY, 10000, CF_TRIGGERED);
+    }
 };
 
 struct npc_kara_kingAI : public ScriptedAI
@@ -445,12 +580,41 @@ struct npc_kara_kingAI : public ScriptedAI
     uint32 m_voidZoneTimer;
     uint32 m_summonPawnTimer;
     uint32 m_kingsCurseTimer;
+    ObjectGuid m_queen;
 
     void Reset() override
     {
-        m_voidZoneTimer = 20000;
-        m_summonPawnTimer = urand(8000, 14000);
-        m_kingsCurseTimer = urand(40000, 50000);
+        m_voidZoneTimer = 19000;
+        m_summonPawnTimer = urand(15000, 18000);
+        m_kingsCurseTimer = urand(42500, 51500);
+    }
+
+    void DismissQueen()
+    {
+        if (Creature* queen = m_creature->GetMap()->GetCreature(m_queen))
+        {
+            queen->RemoveGuardians();
+            queen->AI()->EnterEvadeMode();                  // her images leave with her
+            queen->DespawnOrUnsummon();
+        }
+        m_queen.Clear();
+    }
+
+    void EnterEvadeMode() override
+    {
+        DismissQueen();
+        ScriptedAI::EnterEvadeMode();
+    }
+
+    void JustDied(Unit* /*killer*/) override { DismissQueen(); }
+
+    void JustSummoned(Creature* summon) override
+    {
+        if (summon->GetEntry() != NPC_QUEEN)
+            return;
+        m_queen = summon->GetObjectGuid();
+        summon->CastSpell(summon, SPELL_INVULNERABILITY, true);
+        summon->SetInCombatWithZone();
     }
 
     bool IsOnlyPiece() const
@@ -470,9 +634,9 @@ struct npc_kara_kingAI : public ScriptedAI
             m_voidZoneTimer = 1000;
             if (Unit* pTarget = m_creature->SelectAttackingTarget(ATTACKING_TARGET_RANDOM, 0))
             {
-                if (DoCastSpellIfCan(pTarget, SPELL_VOID_ZONE) == CAST_OK)
+                if (DoCastSpellIfCan(pTarget, SPELL_BLUNDER) == CAST_OK)
                 {
-                    m_voidZoneTimer = 20000;
+                    m_voidZoneTimer = urand(20000, 25000);
                     return;
                 }
             }
@@ -484,7 +648,7 @@ struct npc_kara_kingAI : public ScriptedAI
         {
             if (DoCastSpellIfCan(m_creature, SPELL_SUMMON_PAWN) == CAST_OK)
             {
-                m_summonPawnTimer = urand(8000, 14000);
+                m_summonPawnTimer = 12000;
                 return;
             }
         }
@@ -495,12 +659,15 @@ struct npc_kara_kingAI : public ScriptedAI
         {
             if (DoCastSpellIfCan(m_creature->GetVictim(), SPELL_KINGS_CURSE) == CAST_OK)
             {
-                m_kingsCurseTimer = urand(40000, 50000);
+                m_kingsCurseTimer = 48000;
                 return;
             }
         }
         else
             m_kingsCurseTimer -= uiDiff;
+
+        if (m_queen.IsEmpty() && LivingPieces(m_creature) < 3)
+            m_creature->SummonCreature(NPC_QUEEN, -11071.0f, -1893.0f, 220.8f, 5.4f, TEMPSUMMON_MANUAL_DESPAWN, 0);
 
         if (m_creature->HasAura(SPELL_INVULNERABILITY) && IsOnlyPiece())
             m_creature->RemoveAurasDueToSpell(SPELL_INVULNERABILITY);
@@ -538,6 +705,8 @@ void AddSC_boss_kings_council()
     newscript->GetAI = &GetAI_npc_kara_king;
     newscript->RegisterSelf();
 
+    RegisterUpperKarazhanAI<npc_kara_queenAI>("npc_kara_queen");
+    RegisterUpperKarazhanAI<npc_image_of_the_queenAI>("npc_image_of_the_queen");
     RegisterSpellScript("spell_restore_creature_to_life", &GetSpellScript<spell_restore_creature_to_life>);
     RegisterAuraScript("spell_pawns_advance", &GetAuraScript<spell_pawns_advance>);
 }
