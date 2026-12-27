@@ -180,6 +180,7 @@ the place in Tortoise.
 | City guards and the guards of the starting areas do not know the survival trainers | City guards show the way to the survival trainers | patch notes |
 | 175 creatures of the original game fight and talk as in VMaNGOS's 2019 world: 59 of them do nothing at all, others miss abilities, lines or never run away, 20 use the old random spell script | Creatures of the original game: VMaNGOS's corrected fights | VMaNGOS |
 | Cho'Rush the Observer (14324) rolls priest, shaman or mage, and his script loads the weapon that goes with it (12070 to 12072), but no such rows exist: he always holds the mage's staff. VMaNGOS has the same fault | Cho'Rush the Observer holds the staff of the class he rolled | found by Kalistoking (MCM core, `mod-dire-maul`); the staffs from CMaNGOS |
+| Timbermaw Hold (map 819) has no instance script, no reset time and no spells for its enemies: the bosses only strike, the barrier (300606) stays shut, and Ursol and Peroth'arn stand nowhere. The bosses have the health of a scaled-down raid, for example Karrsh 526,640 of 1,316,600 | Timbermaw Hold: the ten bosses and their company fight | combat log of a full raid |
 
 ## Extractors and map data
 
