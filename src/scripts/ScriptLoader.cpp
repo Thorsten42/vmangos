@@ -230,6 +230,17 @@ void AddSC_durotar();
 void AddSC_dustwallow_marsh();
 void AddSC_duskwood();
 void AddSC_felwood();
+void AddSC_boss_karrsh();   // timbermaw_hold
+void AddSC_boss_kronn();   // timbermaw_hold
+void AddSC_boss_loktanag();   // timbermaw_hold
+void AddSC_boss_ormanos();   // timbermaw_hold
+void AddSC_boss_partath();   // timbermaw_hold
+void AddSC_boss_perotharn();   // timbermaw_hold
+void AddSC_boss_rotgrowl();   // timbermaw_hold
+void AddSC_boss_selenaxx();   // timbermaw_hold
+void AddSC_boss_trioch();   // timbermaw_hold
+void AddSC_boss_ursol();   // timbermaw_hold
+void AddSC_instance_timbermaw_hold();   // timbermaw_hold
 void AddSC_feralas();
 void AddSC_moonglade();
 void AddSC_mulgore();
@@ -572,6 +583,17 @@ void AddScripts()
     AddSC_dustwallow_marsh();
     AddSC_duskwood();
     AddSC_felwood();
+    AddSC_boss_karrsh();
+    AddSC_boss_kronn();
+    AddSC_boss_loktanag();
+    AddSC_boss_ormanos();
+    AddSC_boss_partath();
+    AddSC_boss_perotharn();
+    AddSC_boss_rotgrowl();
+    AddSC_boss_selenaxx();
+    AddSC_boss_trioch();
+    AddSC_boss_ursol();
+    AddSC_instance_timbermaw_hold();
     AddSC_feralas();
     AddSC_moonglade();
     AddSC_mulgore();

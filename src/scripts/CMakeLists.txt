@@ -200,6 +200,18 @@ set (SCRIPTS_SRCS
     kalimdor/dustwallow_marsh/onyxias_lair/boss_onyxia.cpp
     kalimdor/dustwallow_marsh/onyxias_lair/instance_onyxia_lair.cpp
     kalimdor/felwood/felwood.cpp
+    kalimdor/felwood/timbermaw_hold/boss_karrsh.cpp
+    kalimdor/felwood/timbermaw_hold/boss_kronn.cpp
+    kalimdor/felwood/timbermaw_hold/boss_loktanag.cpp
+    kalimdor/felwood/timbermaw_hold/boss_ormanos.cpp
+    kalimdor/felwood/timbermaw_hold/boss_partath.cpp
+    kalimdor/felwood/timbermaw_hold/boss_perotharn.cpp
+    kalimdor/felwood/timbermaw_hold/boss_rotgrowl.cpp
+    kalimdor/felwood/timbermaw_hold/boss_selenaxx.cpp
+    kalimdor/felwood/timbermaw_hold/boss_trioch.cpp
+    kalimdor/felwood/timbermaw_hold/boss_ursol.cpp
+    kalimdor/felwood/timbermaw_hold/instance_timbermaw_hold.cpp
+    kalimdor/felwood/timbermaw_hold/timbermaw_hold.h
     kalimdor/feralas/feralas.cpp
     kalimdor/feralas/dire_maul/boss_gordok_king.cpp
     kalimdor/feralas/dire_maul/boss_immol_thar.cpp
