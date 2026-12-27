@@ -81,9 +81,10 @@ struct boss_kruulAI : public ScriptedAI
     {
         m_enraged = false;
         m_remorselessStrikesTimer = 2000;
-        m_markOfTheHighlordTimer = 30000;
-        m_callFromTheTwistingNetherTimer = 25000;
-        m_voidBoltVolleyTimer = 10000;
+        m_markOfTheHighlordTimer = 28000;
+        m_callFromTheTwistingNetherTimer = 23000;
+        m_voidBoltVolleyTimer = 7000;
+        SetCombatMovement(true);
     }
 
     void EnterCombat(Unit* pVictim) override
@@ -130,7 +131,7 @@ struct boss_kruulAI : public ScriptedAI
             {
                 if (DoCastSpellIfCan(m_creature->GetVictim(), SPELL_VOID_BOLT_VOLLEY) == CAST_OK)
                 {
-                    m_voidBoltVolleyTimer = 10000;
+                    m_voidBoltVolleyTimer = 5000;
                     return;
                 }
             }
@@ -164,6 +165,12 @@ struct boss_kruulAI : public ScriptedAI
                 {
                     m_enraged = true;
                     DoScriptText(SAY_ENRAGE, m_creature);
+                    // From here on he stands still, and two more infernals fall.
+                    SetCombatMovement(false);
+                    m_creature->StopMoving();
+                    for (uint32 i = 0; i < 2; ++i)
+                        if (Unit* target = m_creature->SelectAttackingTarget(ATTACKING_TARGET_RANDOM, 0, nullptr, SELECT_FLAG_PLAYER))
+                            m_creature->CastSpell(target, SPELL_CALL_FROM_THE_TWISTING_NETHER, true);
                     return;
                 }
             }

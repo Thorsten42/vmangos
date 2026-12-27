@@ -141,7 +141,6 @@ struct boss_keeper_gnarlmoonAI : public ScriptedAI
 
     void EnterCombat(Unit* pVictim) override
     {
-        m_creature->MonsterYell("DEBUG: Enter Combat");
 
         std::list<Player*> players;
         m_creature->GetAlivePlayerListInRange(m_creature, players, 100.0f);
@@ -158,7 +157,6 @@ struct boss_keeper_gnarlmoonAI : public ScriptedAI
 
     void BeginIntermission()
     {
-        m_creature->MonsterYell("DEBUG: Begin Intermission");
         m_creature->CastSpell(m_creature, SPELL_WORGEN_DIMENSION, true);
         m_deadOwlCount = 0;
         
@@ -175,7 +173,6 @@ struct boss_keeper_gnarlmoonAI : public ScriptedAI
 
     void EndIntermission()
     {
-        m_creature->MonsterYell("DEBUG: End Intermission");
         m_creature->RemoveAurasDueToSpell(SPELL_WORGEN_DIMENSION);
     }
 
@@ -183,7 +180,6 @@ struct boss_keeper_gnarlmoonAI : public ScriptedAI
     {
         if (pSummon->GetEntry() == NPC_BLUE_OWL || pSummon->GetEntry() == NPC_RED_OWL)
         {
-            m_creature->MonsterYell("DEBUG: Owl Died");
 
             if (++m_deadOwlCount >= 4)
                 EndIntermission();
