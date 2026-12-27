@@ -69,6 +69,7 @@ enum
     SPELL_LEY_LINE_DISTURBANCE = 51185,
     SPELL_CURSE_OF_MANASCALE   = 51186,
     SPELL_ARCANE_CHANNELING    = 51187,
+    SPELL_LEY_BEAM_MARK        = 52011,
 
     SAY_SIPHON_AFFINITY        = 52133,
     SAY_PHASE_1                = 52134,
@@ -92,6 +93,8 @@ struct boss_incantagosAI : public ScriptedAI
     uint32 m_blizzardTimer;
     uint32 m_leyLineDisturbanceTimer;
     uint32 m_curseOfManascaleTimer;
+    uint32 m_leyBeamTimer;
+    ObjectGuid m_leyBeamTarget;
     uint32 m_phase;
 
     void Reset() override
@@ -103,6 +106,8 @@ struct boss_incantagosAI : public ScriptedAI
         m_blizzardTimer = urand(14000, 17000);
         m_leyLineDisturbanceTimer = 30000;
         m_curseOfManascaleTimer = 13000;
+        m_leyBeamTimer = 0;
+        m_leyBeamTarget.Clear();
         m_phase = 0;
         m_creature->RemoveGuardians();
     }
@@ -221,6 +226,23 @@ struct boss_incantagosAI : public ScriptedAI
         if (!m_creature->SelectHostileTarget() || !m_creature->GetVictim())
             return;
 
+        // Five seconds after the mark the beam comes down where the marked one stands.
+        if (m_leyBeamTimer)
+        {
+            if (m_leyBeamTimer > uiDiff)
+            {
+                m_leyBeamTimer -= uiDiff;
+                return;
+            }
+
+            m_leyBeamTimer = 0;
+            m_creature->InterruptNonMeleeSpells(false);
+            Unit* pTarget = m_creature->GetMap()->GetUnit(m_leyBeamTarget);
+            if (pTarget && pTarget->IsAlive() && m_creature->IsWithinDistInMap(pTarget, 30.0f) && m_creature->IsWithinLOSInMap(pTarget))
+                m_creature->CastSpell(pTarget->GetPositionX(), pTarget->GetPositionY(), pTarget->GetPositionZ(), SPELL_GUIDED_LEY_BEAM, false);
+            return;
+        }
+
         if (m_phase < 2 && m_creature->GetHealthPercent() < 40.0f)
         {
             DoScriptText(SAY_PHASE_2, m_creature);
@@ -308,7 +330,20 @@ struct boss_incantagosAI : public ScriptedAI
 
         if (m_arcaneMissilesTimer <= uiDiff)
         {
-            if (DoCastSpellIfCan(m_creature->GetVictim(), (urand(0,3) ? SPELL_ARCANE_MISSILES : SPELL_GUIDED_LEY_BEAM)) == CAST_OK)
+            if (m_creature->IsNonMeleeSpellCasted(false))
+                return;
+
+            Unit* pVictim = m_creature->GetVictim();
+            if (!urand(0, 3) && m_creature->IsWithinDistInMap(pVictim, 30.0f) && m_creature->IsWithinLOSInMap(pVictim))
+            {
+                m_creature->CastSpell(pVictim, SPELL_LEY_BEAM_MARK, false);
+                m_leyBeamTimer = 5000;
+                m_leyBeamTarget = pVictim->GetObjectGuid();
+                m_arcaneMissilesTimer = urand(8000, 12000);
+                return;
+            }
+
+            if (DoCastSpellIfCan(pVictim, SPELL_ARCANE_MISSILES) == CAST_OK)
             {
                 m_arcaneMissilesTimer = urand(8000, 12000);
                 return;

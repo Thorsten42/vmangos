@@ -288,7 +288,11 @@ void AddSC_boss_incantagos();   // upper_karazhan_halls
 void AddSC_boss_keeper_gnarlmoon();   // upper_karazhan_halls
 void AddSC_boss_kings_council();   // upper_karazhan_halls
 void AddSC_boss_kruul();   // upper_karazhan_halls
+void AddSC_boss_mephistroth();   // upper_karazhan_halls
+void AddSC_boss_rupturan();   // upper_karazhan_halls
 void AddSC_boss_sanv_tasdal();   // upper_karazhan_halls
+void AddSC_instance_upper_karazhan_halls();   // upper_karazhan_halls
+void AddSC_gemstone_of_zhan();
 void AddSC_boss_blackwald_ii();   // lower_karazhan_halls
 void AddSC_boss_brood_queen_araxxna();   // lower_karazhan_halls
 void AddSC_boss_clawlord_howlfang();   // lower_karazhan_halls
@@ -640,7 +644,11 @@ void AddScripts()
     AddSC_boss_keeper_gnarlmoon();
     AddSC_boss_kings_council();
     AddSC_boss_kruul();
+    AddSC_boss_mephistroth();
+    AddSC_boss_rupturan();
     AddSC_boss_sanv_tasdal();
+    AddSC_instance_upper_karazhan_halls();
+    AddSC_gemstone_of_zhan();
     AddSC_boss_blackwald_ii();
     AddSC_boss_brood_queen_araxxna();
     AddSC_boss_clawlord_howlfang();
