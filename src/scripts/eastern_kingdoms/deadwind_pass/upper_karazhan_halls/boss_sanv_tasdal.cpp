@@ -97,9 +97,9 @@ struct boss_sanv_tasdalAI : public ScriptedAI
     void Reset() override
     {
         m_phase = 0;
-        m_riftEntanglementTimer = 5000;
-        m_netherBanishmentTimer = 3000;
-        m_curseOfTheRiftTimer = 7000;
+        m_riftEntanglementTimer = 1300;
+        m_netherBanishmentTimer = 1800;
+        m_curseOfTheRiftTimer = 5800;
         m_netherboltTimer = 1500;
         m_overflowingHatredTimer = 6000;
         m_riftFeedbackTimer = 55000;
@@ -138,18 +138,16 @@ struct boss_sanv_tasdalAI : public ScriptedAI
         {
             m_phase = 1;
             SummonRiftPortals();
-            m_creature->MonsterYell("DEBUG: Phase 2");
             return;
         }
 
-        if (m_phase < 2 && m_creature->GetHealthPercent() < 50.0f)
+        if (m_phase < 2 && m_creature->GetHealthPercent() < 40.0f)
         {
             m_phase = 2;
             m_overflowingHatredTimer = 55000;
-            m_riftFeedbackTimer = 60000;
+            m_riftFeedbackTimer = 64000;
             m_creature->InterruptNonMeleeSpells(false);
             m_creature->CastSpell(m_creature, SPELL_OPENING_THE_RIFT, false);
-            m_creature->MonsterYell("DEBUG: Phase 3");
             return;
         }
 
@@ -158,7 +156,6 @@ struct boss_sanv_tasdalAI : public ScriptedAI
             m_phase = 3;
             m_creature->CastSpell(m_creature, SPELL_LEADER_OF_THE_TRIBE, true);
             m_creature->CastSpell(m_creature, SPELL_ENRAGE, true);
-            m_creature->MonsterYell("DEBUG: Phase 4");
             return;
         }
 
@@ -170,7 +167,7 @@ struct boss_sanv_tasdalAI : public ScriptedAI
                 {
                     if (DoCastSpellIfCan(pTarget, SPELL_RIFT_ENTANGLEMENT) == CAST_OK)
                     {
-                        m_riftEntanglementTimer = 13000;
+                        m_riftEntanglementTimer = 6500;
                         return;
                     }
                 }
