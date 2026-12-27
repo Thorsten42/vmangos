@@ -325,7 +325,12 @@ set (SCRIPTS_SRCS
     eastern_kingdoms/deadwind_pass/upper_karazhan_halls/boss_keeper_gnarlmoon.cpp
     eastern_kingdoms/deadwind_pass/upper_karazhan_halls/boss_kings_council.cpp
     eastern_kingdoms/deadwind_pass/upper_karazhan_halls/boss_kruul.cpp
+    eastern_kingdoms/deadwind_pass/upper_karazhan_halls/boss_mephistroth.cpp
+    eastern_kingdoms/deadwind_pass/upper_karazhan_halls/boss_rupturan.cpp
     eastern_kingdoms/deadwind_pass/upper_karazhan_halls/boss_sanv_tasdal.cpp
+    eastern_kingdoms/deadwind_pass/upper_karazhan_halls/instance_upper_karazhan_halls.cpp
+    eastern_kingdoms/deadwind_pass/upper_karazhan_halls/gemstone_of_zhan.cpp
+    eastern_kingdoms/deadwind_pass/upper_karazhan_halls/upper_karazhan_halls.h
     eastern_kingdoms/dun_morogh/frostmane_hollow/boss_hailar_the_frigid.cpp
     eastern_kingdoms/dun_morogh/frostmane_hollow/frostmane_hollow.h
     eastern_kingdoms/eastern_plaguelands/scarlet_citadel/boss_abbendis.cpp
