@@ -157,9 +157,11 @@ void HostileReference::updateOnlineStatus()
     // ref is valid
     // target is no player or not gamemaster
     // target is not in flight
+    // target is not in another world on the same map
     if (isValid() &&
             (getTarget()->GetTypeId() != TYPEID_PLAYER || !((Player*)getTarget())->IsGameMaster()) &&
-            !getTarget()->IsTaxiFlying())
+            !getTarget()->IsTaxiFlying() &&
+            (getTarget()->GetWorldMask() & getSourceUnit()->GetWorldMask()))
         online = true;
 
     setAccessibleState(accessible);

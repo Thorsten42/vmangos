@@ -147,6 +147,8 @@ enum WorldMasks
     WORLD_DEFAULT_CREATURE = (WORLD_DEFAULT_MASK),
     WORLD_DEFAULT_CHAR     = (WORLD_DEFAULT_MASK),
     WORLD_SEE_ALL          = 0xF,
+    // A second world within a dungeon, for scripts. It ends with the visit to the map and is never saved.
+    WORLD_SCRIPTED         = 0x10,
 };
 
 
