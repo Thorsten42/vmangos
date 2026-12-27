@@ -722,6 +722,11 @@ branch restores follows these rules:
   character cancels a pending one or reclaims the live Player. Headless
   sessions never write `account.online`. The fork has no pdump character
   lock, so Tortoise's `IsCharacterLocked` checks have no counterpart.
+  `Player::IsBot()` is only true for VMaNGOS's PlayerBots: a rule about real
+  players has to rule out headless sessions as well.
+- World masks: `IsInMap`, targeting and threat follow the mask for creatures
+  too. `WORLD_SCRIPTED` is a second world for a dungeon script on the same
+  map; pets and summons go along, it is never saved and ends with the map.
 - Character creation (`Handlers/CharacterCreation.*`) runs on VMaNGOS's
   `Player::SaveNewPlayer`, which writes rows without building a Player:
   `PlayerScript::OnCreate` has nothing to pass and is not called. The

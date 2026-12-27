@@ -2375,6 +2375,7 @@ class Player final: public Unit
 
         // Nostalrius : Phasing
         void SetWorldMask(uint32 newMask) override;
+        uint32 GetSavedWorldMask() const;
 
         void RemoveDelayedOperation(uint32 operation)
         {
