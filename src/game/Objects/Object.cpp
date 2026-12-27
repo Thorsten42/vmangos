@@ -1786,7 +1786,8 @@ bool WorldObject::IsWithinDist2d(float x, float y, float dist2compare, SizeFacto
 
 bool WorldObject::IsInMap(WorldObject const* obj) const
 {
-    return IsInWorld() && obj->IsInWorld() && (FindMap() == obj->FindMap());
+    return IsInWorld() && obj->IsInWorld() && (FindMap() == obj->FindMap()) &&
+           ((m_worldMask & obj->m_worldMask) || CanSeeInWorld(obj) || obj->CanSeeInWorld(this));
 }
 
 bool WorldObject::IsWithinDist(WorldObject const* obj, float const dist2compare, bool const is3D, SizeFactor distcalc) const
@@ -2664,7 +2665,8 @@ Creature* WorldObject::SummonCreature(uint32 id, float x, float y, float z, floa
     pCreature->SetTempPacified(pacifiedTimer);
     pCreature->SetSummonPoint(pos);
 
-    // Active state set before added to map
+    // World mask and active state set before added to map
+    pCreature->SetWorldMask(GetWorldMask());
     pCreature->SetActiveObjectState(asActiveObject);
 
     pCreature->Summon(spwtype, despwtime, pFuncAiSetter);
@@ -2678,7 +2680,6 @@ Creature* WorldObject::SummonCreature(uint32 id, float x, float y, float z, floa
     if (pCreature->IsLinkingEventTrigger())
         GetMap()->GetCreatureLinkingHolder()->DoCreatureLinkingEvent(LINKING_EVENT_RESPAWN, pCreature);
 
-    pCreature->SetWorldMask(GetWorldMask());
     IncrementSummonCounter();
 
     // return the creature therewith the summoner has access to it
@@ -2703,6 +2704,7 @@ GameObject* WorldObject::SummonGameObject(uint32 entry, float x, float y, float 
         delete go;
         return nullptr;
     }
+    go->SetWorldMask(GetWorldMask());
     go->SetRespawnTime(respawnTime);
     if (attach && (GetTypeId() == TYPEID_PLAYER || GetTypeId() == TYPEID_UNIT)) //not sure how to handle this
         ((Unit*)this)->AddGameObject(go);
@@ -2715,7 +2717,6 @@ GameObject* WorldObject::SummonGameObject(uint32 entry, float x, float y, float 
         ((GameObject*)this)->AI()->JustSummoned(go);
 
     map->Add(go);
-    go->SetWorldMask(GetWorldMask());
     return go;
 }
 
