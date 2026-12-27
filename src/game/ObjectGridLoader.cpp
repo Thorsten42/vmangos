@@ -374,6 +374,12 @@ ObjectGridStoper::Visit(CreatureMapType& m)
         iter.getSource()->AI()->EnterEvadeMode();
         iter.getSource()->DeleteThreatList();
         iter.getSource()->RemoveAllDynObjects();
+
+        // Nothing updates the creature in an idle grid, so queue its changed fields here.
+        // Left pending, a field that evading changed (a display from a removed aura) and
+        // that is changed back after the next player got the create packet looks unchanged,
+        // and that player keeps the wrong value.
+        iter.getSource()->ExecuteDelayedActions();
     }
 }
 
