@@ -6602,6 +6602,10 @@ bool Unit::IsTargetableBy(WorldObject const* pCaster, bool forAoE, bool checkAli
 
     if (pCaster)
     {
+        // somebody in another world on the same map
+        if (!CanSeeInWorld(pCaster) && !pCaster->CanSeeInWorld(this))
+            return false;
+
         if (pCaster->IsCharmerOrOwnerPlayerOrPlayerItself())
         {
             // applies to both harmful and helpful
