@@ -52,7 +52,7 @@ struct npc_anomalusAI : public ScriptedAI
     void Reset() override
     {
         m_arcaneOverloadTimer = 7500;
-        m_unstableMagicTimer = 14000;
+        m_unstableMagicTimer = 22000;
         m_arcanePrisonTimer = 3000;
     }
 
