@@ -2339,6 +2339,23 @@ void Player::SetWorldMask(uint32 newMask)
 
     sObjectMgr.SetPlayerWorldMask(GetGUID(), newMask);
     WorldObject::SetWorldMask(newMask);
+    if (!IsInWorld())
+        return;
+
+    CallForAllControlledUnits([newMask](Unit* unit)
+    {
+        unit->SetWorldMask(newMask);
+        unit->GetHostileRefManager().updateThreatTables();
+        unit->UpdateObjectVisibility();
+    }, CONTROLLED_PET | CONTROLLED_MINIPET | CONTROLLED_GUARDIANS | CONTROLLED_TOTEMS);
+    GetHostileRefManager().updateThreatTables();
+    UpdateVisibilityAndView();
+}
+
+uint32 Player::GetSavedWorldMask() const
+{
+    uint32 const mask = GetWorldMask() & ~WORLD_SCRIPTED;
+    return mask ? mask : uint32(WORLD_DEFAULT_CHAR);
 }
 
 void Player::UpdateCinematic(uint32 diff)
@@ -3078,6 +3095,7 @@ void Player::AddToWorld()
     // Do not add/remove the player from the object storage
     // It will crash when updating the ObjectAccessor
     // The player should only be added when logging in
+    SetWorldMask(GetSavedWorldMask());                      // a scripted world ends with the visit to its map
     Unit::AddToWorld();
 
     for (int i = PLAYER_SLOT_START; i < PLAYER_SLOT_END; ++i)
@@ -18101,7 +18119,7 @@ void Player::SaveToDB(bool online, bool force)
     uberInsert.addUInt32(GetUInt32Value(PLAYER_AMMO_ID));
 
     uberInsert.addUInt32(uint32(GetByteValue(PLAYER_FIELD_BYTES, PLAYER_FIELD_BYTES_OFFSET_ACTION_BARS)));
-    uberInsert.addUInt32(GetWorldMask());
+    uberInsert.addUInt32(GetSavedWorldMask());
     uberInsert.addUInt64(uint64(m_createTime));
     uberInsert.addUInt8(m_xpGain ? 1 : 0);
     uberInsert.addUInt8(m_ignoreTitles ? 1 : 0);
@@ -18123,7 +18141,7 @@ void Player::SaveToDB(bool online, bool force)
     m_honorMgr.Save();
 
     // Systeme de phasing
-    sObjectMgr.SetPlayerWorldMask(GetGUIDLow(), GetWorldMask());
+    sObjectMgr.SetPlayerWorldMask(GetGUIDLow(), GetSavedWorldMask());
     GetSession()->SaveTutorialsData();                      // changed only while character in game
 
     bool const saved = CharacterDatabase.CommitTransaction();
@@ -20687,6 +20705,7 @@ void Player::LeaveCombatWithFarAwayCreatures()
             if (Creature* pCreature = ::ToCreature(pReference->getSourceUnit()))
             {
                 if (!pCreature->GetCharmerOrOwnerGuid().IsPlayer() &&
+                    (pCreature->GetWorldMask() & GetWorldMask()) &&  // not far, only in another world
                     !pCreature->IsWithinVisibilityDistanceOf(this, this, IsInVisibleList_Unsafe(pCreature)))
                 {
                     pReference = pReference->next();
