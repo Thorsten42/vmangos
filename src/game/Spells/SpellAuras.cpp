@@ -2650,6 +2650,10 @@ void Aura::HandleAuraModShapeshift(bool apply, bool Real)
             break;
     }
 
+    // remove other shapeshift before applying a new one, its removal resets the model
+    if (apply)
+        target->RemoveSpellsCausingAura(SPELL_AURA_MOD_SHAPESHIFT, GetHolder());
+
     std::pair<uint32, float> info = GetShapeshiftDisplayInfo(form, target);
     uint32 display_id = info.first;
     if (display_id > 0 && !target->GetTransForm())
@@ -2698,9 +2702,6 @@ void Aura::HandleAuraModShapeshift(bool apply, bool Real)
             default:
                 break;
         }
-
-        // remove other shapeshift before applying a new one
-        target->RemoveSpellsCausingAura(SPELL_AURA_MOD_SHAPESHIFT, GetHolder());
 
         if (!(ssEntry->flags1 & SHAPESHIFT_FLAG_STANCE))
             target->RemoveAurasWithInterruptFlags(AURA_INTERRUPT_SHAPESHIFTING_CANCELS, GetId());
