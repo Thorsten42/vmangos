@@ -101,7 +101,7 @@ struct npc_kara_bishopAI : public ScriptedAI
     void Reset() override
     {
         m_healTimer = 12000;
-        m_shadowboltVolleyTimer = 15000;
+        m_shadowboltVolleyTimer = 17000;
         m_redemptionTimer = 30000;
         m_silenceTimer = 14000;
     }
@@ -148,7 +148,7 @@ struct npc_kara_bishopAI : public ScriptedAI
         {
             if (DoCastSpellIfCan(m_creature->GetVictim(), SPELL_SHADOWBOLT_VOLLEY) == CAST_OK)
             {
-                m_shadowboltVolleyTimer = 15000;
+                m_shadowboltVolleyTimer = urand(18000, 21000);
                 return;
             }
         }
@@ -290,7 +290,7 @@ struct npc_kara_rookAI : public ScriptedAI
             {
                 if (DoCastSpellIfCan(m_creature, SPELL_FORTIFY) == CAST_OK)
                 {
-                    m_fortifyTimer = 35000;
+                    m_fortifyTimer = 50000;
                     return;
                 }
             }
@@ -393,7 +393,7 @@ struct npc_kara_knightAI : public ScriptedAI
                 if (DoCastSpellIfCan(m_creature, SPELL_SUMMON_GHASTLY_HORSEMEN) == CAST_OK)
                 {
                     bool alone = IsOnlyPiece();
-                    m_ghastlyHorsemenTimer = alone ? urand (10000, 15000) : urand(20000, 30000);
+                    m_ghastlyHorsemenTimer = alone ? urand (10000, 15000) : urand(30000, 40000);
 
                     uint32 count = alone ? 3 : 1;
                     for (uint32 i = 0; i < count; ++i)
@@ -409,7 +409,7 @@ struct npc_kara_knightAI : public ScriptedAI
         {
             if (DoCastSpellIfCan(m_creature->GetVictim(), SPELL_GLORIOUS_CLEAVE) == CAST_OK)
             {
-                m_cleaveTimer = 1300;
+                m_cleaveTimer = 2000;
                 return;
             }
         }
@@ -585,7 +585,7 @@ struct npc_kara_kingAI : public ScriptedAI
     void Reset() override
     {
         m_voidZoneTimer = 19000;
-        m_summonPawnTimer = urand(15000, 18000);
+        m_summonPawnTimer = urand(10000, 13000);
         m_kingsCurseTimer = urand(42500, 51500);
     }
 
