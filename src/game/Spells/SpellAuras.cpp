@@ -2576,6 +2576,10 @@ std::pair<unsigned int, float> GetShapeshiftDisplayInfo(ShapeshiftForm form, Uni
         if (uint32 glyphDisplay = GetGlyphFormDisplay(player, form))
             display_id = glyphDisplay;
 
+    if (Player* player = target->ToPlayer())
+        if (uint32 moduleDisplay = sScriptMgr.GetShapeshiftDisplay(player, form))
+            display_id = moduleDisplay;
+
     return {display_id,mod};
 }
 

@@ -166,6 +166,7 @@ enum PlayerHook
     PLAYERHOOK_GET_BOT_ROLES,
     PLAYERHOOK_ON_ADDON_MESSAGE,
     PLAYERHOOK_GET_BOT_REPOP_ENTRANCE,
+    PLAYERHOOK_GET_SHAPESHIFT_DISPLAY,
     PLAYERHOOK_END
 };
 
@@ -223,6 +224,8 @@ class PlayerScript : public ScriptObject
         // A managed bot released inside dungeon `mapId` (corpse at x, y, z): a
         // module may answer the area trigger id of the door to revive at (0: none).
         virtual uint32 GetBotRepopEntrance(Player* /*bot*/, uint32 /*mapId*/, float /*x*/, float /*y*/, float /*z*/) { return 0; }
+        // A module may give a shapeshift form another model (0: the core's own).
+        virtual uint32 GetShapeshiftDisplay(Player* /*player*/, ShapeshiftForm /*form*/) { return 0; }
 
         // A module may take an addon message as a command of its own. Return true
         // when the text was consumed; the core then does not relay it.
