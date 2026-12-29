@@ -168,7 +168,7 @@ struct npc_echo_of_medivhAI : public ScriptedAI
         {
             if (DoCastSpellIfCan(m_creature->GetVictim(), SPELL_SHADOWBOLT) == CAST_OK)
             {
-                m_shadowBoltTimer = 20000;                  // estimated
+                m_shadowBoltTimer = 15000;
                 return;
             }
         }

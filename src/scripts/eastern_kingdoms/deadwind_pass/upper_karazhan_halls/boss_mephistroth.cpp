@@ -62,7 +62,7 @@ struct boss_mephistrothAI : public upper_karazhan_bossAI
         m_rained = m_raining = false;
         m_nightmare = urand(8000, 10000);
         m_swarm = urand(16000, 19000);
-        m_shards = urand(17000, 22000);
+        m_shards = urand(18000, 29000);
         m_vampiric = urand(21500, 25000);
         m_paralysis = urand(28000, 30000);
         m_shackles = urand(75000, 85000);
@@ -235,7 +235,7 @@ struct boss_mephistrothAI : public upper_karazhan_bossAI
             CastWhenReady(m_shards, diff, m_creature, SPELL_SHARDS_OF_HELLFURY, urand(102000, 114000));
         CastWhenReady(m_terror, diff, m_creature, SPELL_NATHREZIM_TERROR, 31500);
         if (m_creature->GetHealthPercent() < 20.0f)
-            CastWhenReady(m_hatred, diff, m_creature, SPELL_BURNING_HATRED, 30000); // repeat estimated
+            CastWhenReady(m_hatred, diff, m_creature, SPELL_BURNING_HATRED, 35000);
         CastWhenReady(m_vampiric, diff, m_creature, SPELL_VAMPIRIC_AURA, urand(23000, 29000));
         CastWhenReady(m_swarm, diff, m_creature, SPELL_CARRION_SWARM, urand(16000, 23000));
         CastWhenReady(m_nightmare, diff, RandomPlayer(), SPELL_WAKING_NIGHTMARE, urand(9000, 16000));
@@ -388,6 +388,22 @@ struct spell_vampiric_aura : public AuraScript
     }
 };
 
+// 51945 - Burning Hatred: each second of the channel burns 250 more than the one before
+struct spell_burning_hatred : public SpellScript
+{
+    void OnEffectDamageCalculate(Spell* spell, SpellEffectIndex /*effIdx*/, float& damage) const override
+    {
+        if (Unit* caster = spell->m_casterUnit)
+            if (Aura* aura = caster->GetAura(SPELL_BURNING_HATRED, EFFECT_INDEX_0))
+                damage += 250.0f * aura->GetAuraTicks();
+    }
+};
+
+SpellScript* GetBurningHatredScript(SpellEntry const*)
+{
+    return new spell_burning_hatred();
+}
+
 // 51912 - Doom of Outland: kills unless it is dispelled, which calls a doomguard
 // 51913 - Dread of Outland: kills when it is dispelled, otherwise an imp comes
 struct spell_curse_of_outland : public AuraScript
@@ -420,4 +436,9 @@ void AddSC_boss_mephistroth()
     RegisterUpperKarazhanAura<spell_waking_nightmare>("spell_waking_nightmare");
     RegisterUpperKarazhanAura<spell_vampiric_aura>("spell_vampiric_aura");
     RegisterUpperKarazhanAura<spell_curse_of_outland>("spell_curse_of_outland");
+
+    Script* script = new Script;
+    script->Name = "spell_burning_hatred";
+    script->GetSpellScript = &GetBurningHatredScript;
+    script->RegisterSelf();
 }

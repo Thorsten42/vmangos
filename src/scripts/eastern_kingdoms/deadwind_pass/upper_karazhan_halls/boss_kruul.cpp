@@ -81,9 +81,9 @@ struct boss_kruulAI : public ScriptedAI
     {
         m_enraged = false;
         m_remorselessStrikesTimer = 2000;
-        m_markOfTheHighlordTimer = 28000;
-        m_callFromTheTwistingNetherTimer = 23000;
-        m_voidBoltVolleyTimer = 7000;
+        m_markOfTheHighlordTimer = 29500;
+        m_callFromTheTwistingNetherTimer = 24500;
+        m_voidBoltVolleyTimer = 5000;
         SetCombatMovement(true);
     }
 
@@ -151,7 +151,7 @@ struct boss_kruulAI : public ScriptedAI
                 if (Unit* pTarget = m_creature->SelectAttackingTarget(ATTACKING_TARGET_RANDOM, 0, SPELL_CALL_FROM_THE_TWISTING_NETHER, SELECT_FLAG_IN_LOS | SELECT_FLAG_PLAYER))
                 {
                     if (DoCastSpellIfCan(pTarget, SPELL_CALL_FROM_THE_TWISTING_NETHER) == CAST_OK)
-                        m_callFromTheTwistingNetherTimer = 15000;
+                        m_callFromTheTwistingNetherTimer = 20000;
                 }
             }
             else
