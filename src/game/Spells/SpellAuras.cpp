@@ -2849,7 +2849,8 @@ void Aura::HandleAuraTransform(bool apply, bool Real)
                 {
                     case 16739:                                 // Orb of Deception
                     {
-                        uint8 gender = sObjectMgr.GetCreatureDisplayInfoAddon(target->GetDisplayId())->gender;
+                        CreatureDisplayInfoAddon const* pDisplayAddon = sObjectMgr.GetCreatureDisplayInfoAddon(target->GetDisplayId());
+                        uint8 gender = pDisplayAddon ? pDisplayAddon->gender : target->GetGender();
                         switch (target->GetRace())
                         {
                             case RACE_TROLL:
