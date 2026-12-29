@@ -401,18 +401,36 @@ struct boss_mergothidAI : public ScriptedAI
     }
 
     bool m_bMoreSouls;
+    uint32 m_uiFixateTimer;
+    uint32 m_uiMindFlayDelay;
+    uint32 m_uiRiftTimer;
+    ObjectGuid m_fixateGuid;
 
     void Reset() override
     {
         m_bMoreSouls = false;
+        m_uiFixateTimer = urand(10000, 12000);
+        m_uiMindFlayDelay = 0;
+        m_uiRiftTimer = urand(18000, 22000);
+        m_fixateGuid.Clear();
+
+        if (m_creature->IsInWorld())
+            m_creature->RemoveGuardians();
+    }
+
+    void JustSummoned(Creature* pSummoned) override
+    {
+        if (Unit* pVictim = m_creature->GetVictim())
+            pSummoned->AI()->AttackStart(pVictim);
     }
 
     void JustDied(Unit* /*pKiller*/) override
     {
         DoScriptText(SAY_STORMWROUGHT_MERGOTHID_DEATH, m_creature);
+        m_creature->RemoveGuardians();
     }
 
-    void UpdateAI(uint32 /*uiDiff*/) override
+    void UpdateAI(uint32 uiDiff) override
     {
         if (!m_bMoreSouls && m_creature->HealthBelowPct(50))
         {
@@ -422,6 +440,48 @@ struct boss_mergothidAI : public ScriptedAI
 
         if (!m_creature->SelectHostileTarget() || !m_creature->GetVictim())
             return;
+
+        // The Mind Flay follows the emote after a moment and is tried once:
+        // out of sight, or with Mergothid stunned, the target gets away.
+        if (m_uiMindFlayDelay)
+        {
+            if (m_uiMindFlayDelay <= uiDiff)
+            {
+                m_uiMindFlayDelay = 0;
+
+                Unit* pTarget = m_creature->GetMap()->GetUnit(m_fixateGuid);
+                if (pTarget && pTarget->IsAlive())
+                    DoCastSpellIfCan(pTarget, SPELL_MERGOTHID_MIND_FLAY);
+            }
+            else
+                m_uiMindFlayDelay -= uiDiff;
+        }
+        else if (m_uiFixateTimer <= uiDiff)
+        {
+            if (!m_creature->IsNonMeleeSpellCasted(false))
+            {
+                if (Unit* pTarget = m_creature->SelectAttackingTarget(ATTACKING_TARGET_RANDOM, 0, nullptr, SELECT_FLAG_PLAYER))
+                {
+                    DoScriptText(EMOTE_STORMWROUGHT_MERGOTHID_FIXATE, m_creature, pTarget);
+                    m_fixateGuid = pTarget->GetObjectGuid();
+                    m_uiMindFlayDelay = 2000;
+                    m_uiFixateTimer = urand(22000, 28000);
+                }
+            }
+        }
+        else
+            m_uiFixateTimer -= uiDiff;
+
+        if (m_uiRiftTimer <= uiDiff)
+        {
+            if (!m_uiMindFlayDelay && DoCastSpellIfCan(m_creature, SPELL_SPAWN_RIFTTORN_NETHER_IMPS) == CAST_OK)
+            {
+                DoScriptText(EMOTE_STORMWROUGHT_MERGOTHID_RIFT, m_creature);
+                m_uiRiftTimer = urand(35000, 45000);
+            }
+        }
+        else
+            m_uiRiftTimer -= uiDiff;
 
         DoMeleeAttackIfReady();
     }
