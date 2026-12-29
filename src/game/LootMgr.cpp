@@ -24,6 +24,7 @@
 #include "ObjectMgr.h"
 #include "ProgressBar.h"
 #include "World.h"
+#include "Config/Config.h"
 #include "Util.h"
 #include "Conditions.h"
 #include "Group.h"
@@ -32,6 +33,11 @@
 #include "Player.h"
 #include "SpellAuras.h"
 #include "ScriptObjects.h"
+
+#include <functional>
+#include <map>
+#include <set>
+#include <unordered_set>
 
 static eConfigFloatValues const qualityToRate[MAX_ITEM_QUALITY] =
 {
@@ -53,6 +59,115 @@ LootStore LootTemplates_Mail(         "mail_loot_template",          "mail templ
 LootStore LootTemplates_Pickpocketing("pickpocketing_loot_template", "creature pickpocket lootid",         true);
 LootStore LootTemplates_Reference(    "reference_loot_template",     "reference id",                       false);
 LootStore LootTemplates_Skinning(     "skinning_loot_template",      "creature skinning id",               true);
+
+// Random world drops: rare and epic items that many creatures drop, through their own rows or the
+// lists they share. Rate.Drop.World.Rare and .Epic raise only these. What a boss or a few creatures
+// drop keeps its chance, and so does every group that would go above 100%.
+namespace WorldDrops
+{
+    size_t const MIN_CREATURE_LOOTS = 100;
+    float const MAX_CHANCE = 1.0f;                          // from here on it is that creature's own loot
+
+    struct Row
+    {
+        uint32 entry;
+        uint32 item;
+        float chance;
+        uint32 group;
+        int32 mincountOrRef;
+    };
+
+    static std::unordered_map<uint32, float> s_itemRates;
+
+    static std::vector<Row> LoadRows(char const* table)
+    {
+        std::vector<Row> rows;
+        std::unique_ptr<QueryResult> result = WorldDatabase.PQuery("SELECT entry, item, ChanceOrQuestChance, groupid, mincountOrRef FROM %s WHERE (%u >= patch_min) && (%u <= patch_max)", table, sWorld.GetWowPatch(), sWorld.GetWowPatch());
+        if (!result)
+            return rows;
+
+        rows.reserve(result->GetRowCount());
+        do
+        {
+            Field* fields = result->Fetch();
+            rows.push_back({ fields[0].GetUInt32(), fields[1].GetUInt32(), fields[2].GetFloat(), fields[3].GetUInt32(), fields[4].GetInt32() });
+        }
+        while (result->NextRow());
+        return rows;
+    }
+
+    static float GetRate(uint32 item, float chance, int32 mincountOrRef)
+    {
+        if (mincountOrRef < 0 || chance <= 0.0f || chance >= MAX_CHANCE)
+            return 1.0f;
+
+        auto itr = s_itemRates.find(item);
+        return itr != s_itemRates.end() ? itr->second : 1.0f;
+    }
+
+    // Called before the creature loot is loaded, the lists use the same items
+    static void FindItems()
+    {
+        s_itemRates.clear();
+
+        float const rareRate = std::max(0.0f, sConfig.GetFloatDefault("Rate.Drop.World.Rare", 1.0f));
+        float const epicRate = std::max(0.0f, sConfig.GetFloatDefault("Rate.Drop.World.Epic", 1.0f));
+        if (rareRate == 1.0f && epicRate == 1.0f)
+            return;
+
+        std::unordered_map<uint32, std::vector<Row>> lists;
+        for (Row const& row : LoadRows("reference_loot_template"))
+            lists[row.entry].push_back(row);
+
+        std::unordered_map<uint32, std::unordered_set<uint32>> creatureLoots;
+        std::function<void(uint32, Row const&, uint32)> addItems = [&](uint32 entry, Row const& row, uint32 depth)
+        {
+            if (row.mincountOrRef > 0)
+                creatureLoots[row.item].insert(entry);
+            else if (depth < 5)
+            {
+                auto itr = lists.find(-row.mincountOrRef);
+                if (itr != lists.end())
+                    for (Row const& listRow : itr->second)
+                        addItems(entry, listRow, depth + 1);
+            }
+        };
+        for (Row const& row : LoadRows("creature_loot_template"))
+            addItems(row.entry, row, 0);
+
+        uint32 rare = 0;
+        uint32 epic = 0;
+        for (auto const& itr : creatureLoots)
+        {
+            if (itr.second.size() < MIN_CREATURE_LOOTS)
+                continue;
+
+            ItemPrototype const* pProto = sObjectMgr.GetItemPrototype(itr.first);
+            if (!pProto || (pProto->Quality != ITEM_QUALITY_RARE && pProto->Quality != ITEM_QUALITY_EPIC))
+                continue;
+
+            bool const isEpic = pProto->Quality == ITEM_QUALITY_EPIC;
+            s_itemRates[itr.first] = isEpic ? epicRate : rareRate;
+            ++(isEpic ? epic : rare);
+        }
+        sLog.Out(LOG_BASIC, LOG_LVL_MINIMAL, "Random world drops: %u rare items with rate %.2f, %u epic items with rate %.2f", rare, rareRate, epic, epicRate);
+    }
+
+    // Groups of a table (entry, group) that would go above 100%
+    static std::set<std::pair<uint32, uint32>> FindFullGroups(char const* table)
+    {
+        std::set<std::pair<uint32, uint32>> fullGroups;
+        std::map<std::pair<uint32, uint32>, float> chances;
+        for (Row const& row : LoadRows(table))
+            if (row.group)
+                chances[{ row.entry, row.group }] += fabs(row.chance) * GetRate(row.item, row.chance, row.mincountOrRef);
+
+        for (auto const& itr : chances)
+            if (itr.second > 100.0f)
+                fullGroups.insert(itr.first);
+        return fullGroups;
+    }
+}
 
 class LootTemplate::LootGroup                               // A set of loot definitions for items (refs are not allowed)
 {
@@ -107,6 +222,12 @@ void LootStore::LoadLootTable()
     //                                                                 0      1     2                    3        4              5         6
     std::unique_ptr<QueryResult> result = WorldDatabase.PQuery("SELECT entry, item, ChanceOrQuestChance, groupid, mincountOrRef, maxcount, condition_id FROM %s WHERE ((%u >= patch_min) && (%u <= patch_max)) && ((mincountOrRef < 0) || (item NOT IN (SELECT entry FROM forbidden_items WHERE (after_or_before = 0 && patch <= %u) || (after_or_before = 1 && patch >= %u))))", GetName(), sWorld.GetWowPatch(), sWorld.GetWowPatch(), sWorld.GetWowPatch(), sWorld.GetWowPatch());
 
+    bool const hasWorldDrops = !WorldDrops::s_itemRates.empty() && (this == &LootTemplates_Creature || this == &LootTemplates_Reference);
+    std::set<std::pair<uint32, uint32>> fullGroups;
+    if (hasWorldDrops)
+        fullGroups = WorldDrops::FindFullGroups(GetName());
+    uint32 raised = 0;
+
     if (result)
     {
         BarGoLink bar(result->GetRowCount());
@@ -149,6 +270,16 @@ void LootStore::LoadLootTable()
                 }
             }
 
+            if (hasWorldDrops && !fullGroups.count({ entry, group }))
+            {
+                float const rate = WorldDrops::GetRate(item, chanceOrQuestChance, mincountOrRef);
+                if (rate != 1.0f)
+                {
+                    chanceOrQuestChance *= rate;
+                    ++raised;
+                }
+            }
+
             LootStoreItem storeitem = LootStoreItem(item, chanceOrQuestChance, group, conditionId, mincountOrRef, maxcount);
 
             if (!storeitem.IsValid(*this, entry))           // Validity checks
@@ -183,6 +314,8 @@ void LootStore::LoadLootTable()
 
         sLog.Out(LOG_BASIC, LOG_LVL_MINIMAL, "");
         sLog.Out(LOG_BASIC, LOG_LVL_MINIMAL, ">> Loaded %u loot definitions (%lu templates)", count, (unsigned long)m_LootTemplates.size());
+        if (hasWorldDrops)
+            sLog.Out(LOG_BASIC, LOG_LVL_MINIMAL, ">> %u of them are random world drops with a changed rate (%u full groups left alone)", raised, (uint32)fullGroups.size());
     }
     else
     {
@@ -1425,6 +1558,8 @@ void LootTemplate::CheckLootRefs(LootIdSet* ref_set) const
 
 void LoadLootTemplates_Creature()
 {
+    WorldDrops::FindItems();
+
     LootIdSet ids_set, ids_setUsed;
     LootTemplates_Creature.LoadAndCollectLootIds(ids_set);
 

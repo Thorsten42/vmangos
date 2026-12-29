@@ -2682,6 +2682,13 @@ Visibility.ForceActiveObjects = 1
 #         Drop rates (items by quality and money)
 #         Default: 1
 #
+#    Rate.Drop.World.Rare
+#    Rate.Drop.World.Epic
+#         Rate of random world drops only: rare and epic items that are on the loot of 100 or more
+#         creatures, with a chance below 1%. The loot of bosses and single creatures is not changed.
+#         After a change: .reload config, then .reload all_loot
+#         Default: 1
+#
 #    Rate.XP.Kill
 #    Rate.XP.Kill.Elite
 #    Rate.XP.Quest
@@ -2875,6 +2882,8 @@ Rate.Drop.Item.Legendary = 1
 Rate.Drop.Item.Artifact = 1
 Rate.Drop.Item.Referenced = 1
 Rate.Drop.Money = 1
+Rate.Drop.World.Rare = 1
+Rate.Drop.World.Epic = 1
 Rate.XP.Kill = 1
 Rate.XP.Kill.Elite = 1
 Rate.XP.Quest = 1
