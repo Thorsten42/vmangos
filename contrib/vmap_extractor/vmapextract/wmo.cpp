@@ -438,11 +438,13 @@ int WMOGroup::ConvertToVMAPGroupWmo(FILE* output, WMORoot* rootWMO, bool pPrecis
         fwrite(LIQU_h, 4, 2, output);
 
         // according to https://wowdev.wiki/
+        // 15 is no type at all: the tiles have it then, also in a WMO whose types are
+        // LiquidType.dbc ids (flag 4). TortoiseWoW's own WMOs have the flag and 15.
         uint32 liquidEntry;
-        if (rootWMO->flags & 4)
-            liquidEntry = liquidType;
-        else if (liquidType == 15)
+        if (liquidType == 15)
             liquidEntry = 0;
+        else if (rootWMO->flags & 4)
+            liquidEntry = liquidType;
         else
             liquidEntry = liquidType + 1;
 
