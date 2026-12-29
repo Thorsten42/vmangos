@@ -39,8 +39,8 @@ struct boss_lady_drazareAI : public ScriptedAI
 
     void Reset() override
     {
-        m_uiDarkSeductionTimer = urand(19000, 20000);
-        m_uiDrazareEmbraceAuraTimer = urand(12000, 24000);
+        m_uiDarkSeductionTimer = urand(6000, 13000);
+        m_uiDrazareEmbraceAuraTimer = 1500;
     }
 
     void Aggro(Unit* /*pWho*/) override
@@ -71,7 +71,7 @@ struct boss_lady_drazareAI : public ScriptedAI
             if (CastRandomPlayerSpell(SPELL_DARK_SEDUCTION))
             {
                 DoScriptText(SAY_STORMWROUGHT_DRAZARE_SEDUCTION, m_creature);
-                m_uiDarkSeductionTimer = urand(39000, 58000);
+                m_uiDarkSeductionTimer = urand(12000, 18000);
             }
         }
         else
@@ -81,7 +81,7 @@ struct boss_lady_drazareAI : public ScriptedAI
         {
             // 44053 expires into 44052 through SpellAuraHolder::HandleCastOnAuraRemoval.
             if (CastRandomPlayerSpell(SPELL_DRAZARE_EMBRACE_AURA))
-                m_uiDrazareEmbraceAuraTimer = urand(12000, 24000);
+                m_uiDrazareEmbraceAuraTimer = urand(14000, 18000);
         }
         else
             m_uiDrazareEmbraceAuraTimer -= uiDiff;

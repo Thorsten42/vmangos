@@ -60,9 +60,7 @@ struct boss_ighalforAI : public ScriptedAI
 
     bool m_bPhaseTriggered;
     bool m_bChanneling;
-    bool m_bImpsFiveSeconds;
-    bool m_bImpsTwentySeconds;
-    bool m_bImpsThirtyFiveSeconds;
+    uint8 m_uiImpWaves;
     bool m_bGreatMergothidLine;
     bool m_bMergothidSummoned;
     bool m_bMergothidReleased;
@@ -71,6 +69,7 @@ struct boss_ighalforAI : public ScriptedAI
     uint32 m_uiDeathCoilTimer;
     uint32 m_uiFlamestrikeTimer;
     uint32 m_uiCurseOfAgonyTimer;
+    uint32 m_uiImmolateTimer;
     uint32 m_uiChannelTimer;
 
     void Reset() override
@@ -82,16 +81,15 @@ struct boss_ighalforAI : public ScriptedAI
         m_uiMergothidGUID = 0;
         m_bPhaseTriggered = false;
         m_bChanneling = false;
-        m_bImpsFiveSeconds = false;
-        m_bImpsTwentySeconds = false;
-        m_bImpsThirtyFiveSeconds = false;
+        m_uiImpWaves = 0;
         m_bGreatMergothidLine = false;
         m_bMergothidSummoned = false;
         m_bMergothidReleased = false;
         m_bTempleLine = false;
-        m_uiDeathCoilTimer = 12000;
-        m_uiFlamestrikeTimer = 7000;
-        m_uiCurseOfAgonyTimer = 18000;
+        m_uiDeathCoilTimer = urand(5000, 10000);
+        m_uiFlamestrikeTimer = urand(1500, 8000);
+        m_uiCurseOfAgonyTimer = urand(0, 5000);
+        m_uiImmolateTimer = urand(5000, 12000);
         m_uiChannelTimer = 0;
 
         StopChanneling();
@@ -190,6 +188,20 @@ struct boss_ighalforAI : public ScriptedAI
         }
         else
             m_uiCurseOfAgonyTimer -= uiDiff;
+    }
+
+    void CastImmolate(uint32 uiDiff)
+    {
+        if (m_uiImmolateTimer <= uiDiff)
+        {
+            if (Unit* pTarget = m_creature->SelectAttackingTarget(ATTACKING_TARGET_RANDOM, 0, SPELL_IGHALFOR_IMMOLATE, SELECT_FLAG_IN_LOS | SELECT_FLAG_NO_TOTEM))
+            {
+                if (DoCastSpellIfCan(pTarget, SPELL_IGHALFOR_IMMOLATE) == CAST_OK)
+                    m_uiImmolateTimer = urand(15000, 20000);
+            }
+        }
+        else
+            m_uiImmolateTimer -= uiDiff;
     }
 
     void StartPhaseTransition()
@@ -327,21 +339,10 @@ struct boss_ighalforAI : public ScriptedAI
     {
         m_uiChannelTimer += uiDiff;
 
-        if (!m_bImpsFiveSeconds && m_uiChannelTimer >= 5 * IN_MILLISECONDS)
+        // four waves: after 5, 19, 33 and 47 seconds
+        if (m_uiImpWaves < 4 && m_uiChannelTimer >= (5 + 14 * m_uiImpWaves) * IN_MILLISECONDS)
         {
-            m_bImpsFiveSeconds = true;
-            SpawnImpWave();
-        }
-
-        if (!m_bImpsTwentySeconds && m_uiChannelTimer >= 20 * IN_MILLISECONDS)
-        {
-            m_bImpsTwentySeconds = true;
-            SpawnImpWave();
-        }
-
-        if (!m_bImpsThirtyFiveSeconds && m_uiChannelTimer >= 35 * IN_MILLISECONDS)
-        {
-            m_bImpsThirtyFiveSeconds = true;
+            ++m_uiImpWaves;
             SpawnImpWave();
         }
 
@@ -383,6 +384,7 @@ struct boss_ighalforAI : public ScriptedAI
             CastDeathCoil(uiDiff);
             CastFlamestrike(uiDiff);
             CastCurseOfAgony(uiDiff);
+            CastImmolate(uiDiff);
             DoMeleeAttackIfReady();
         }
     }
@@ -401,18 +403,43 @@ struct boss_mergothidAI : public ScriptedAI
     }
 
     bool m_bMoreSouls;
+    bool m_bRiftEmote;
+    uint32 m_uiBindingTimer;
+    uint32 m_uiCurseTimer;
+    uint32 m_uiRiftTimer;
 
     void Reset() override
     {
         m_bMoreSouls = false;
+        m_bRiftEmote = false;
+        m_uiBindingTimer = 4900;
+        m_uiCurseTimer = 10900;
+        m_uiRiftTimer = urand(23000, 27000);
+
+        if (m_creature->IsInWorld())
+            m_creature->RemoveGuardians();
+    }
+
+    // the emote comes with the imps, at the end of the cast
+    void JustSummoned(Creature* pSummoned) override
+    {
+        if (m_bRiftEmote)
+        {
+            m_bRiftEmote = false;
+            DoScriptText(EMOTE_STORMWROUGHT_MERGOTHID_RIFT, m_creature);
+        }
+
+        if (Unit* pVictim = m_creature->GetVictim())
+            pSummoned->AI()->AttackStart(pVictim);
     }
 
     void JustDied(Unit* /*pKiller*/) override
     {
         DoScriptText(SAY_STORMWROUGHT_MERGOTHID_DEATH, m_creature);
+        m_creature->RemoveGuardians();
     }
 
-    void UpdateAI(uint32 /*uiDiff*/) override
+    void UpdateAI(uint32 uiDiff) override
     {
         if (!m_bMoreSouls && m_creature->HealthBelowPct(50))
         {
@@ -422,6 +449,39 @@ struct boss_mergothidAI : public ScriptedAI
 
         if (!m_creature->SelectHostileTarget() || !m_creature->GetVictim())
             return;
+
+        // five seconds of cast time to break the line of sight or to stun him
+        if (m_uiBindingTimer <= uiDiff)
+        {
+            Unit* pVictim = m_creature->GetVictim();
+            if (DoCastSpellIfCan(pVictim, SPELL_BINDING_OF_MERGOTHID) == CAST_OK)
+            {
+                DoScriptText(EMOTE_STORMWROUGHT_MERGOTHID_FIXATE, m_creature, pVictim);
+                m_uiBindingTimer = urand(25000, 31000);
+            }
+        }
+        else
+            m_uiBindingTimer -= uiDiff;
+
+        if (m_uiCurseTimer <= uiDiff)
+        {
+            if (DoCastSpellIfCan(m_creature->GetVictim(), SPELL_CURSE_OF_MERGOTHID) == CAST_OK)
+                m_uiCurseTimer = urand(21000, 23000);
+        }
+        else
+            m_uiCurseTimer -= uiDiff;
+
+        if (m_uiRiftTimer <= uiDiff)
+        {
+            // also while imps of the last call are alive
+            if (DoCastSpellIfCan(m_creature, SPELL_SPAWN_RIFTTORN_NETHER_IMPS, CF_FORCE_CAST) == CAST_OK)
+            {
+                m_bRiftEmote = true;
+                m_uiRiftTimer = urand(26000, 28000);
+            }
+        }
+        else
+            m_uiRiftTimer -= uiDiff;
 
         DoMeleeAttackIfReady();
     }

@@ -9,14 +9,10 @@ struct boss_subjugator_halthas_shadecrestAI : public ScriptedAI
     }
 
     uint32 m_uiDominateMindTimer;
-    uint32 m_uiFlamestrikeTimer;
-    uint32 m_uiFearTimer;
 
     void Reset() override
     {
-        m_uiDominateMindTimer = urand(12000, 16000);
-        m_uiFlamestrikeTimer = 0;
-        m_uiFearTimer = urand(18000, 24000);
+        m_uiDominateMindTimer = urand(10000, 11000);
     }
 
     void Aggro(Unit* /*pWho*/) override
@@ -36,31 +32,18 @@ struct boss_subjugator_halthas_shadecrestAI : public ScriptedAI
 
         if (m_uiDominateMindTimer <= uiDiff)
         {
-            if (DoCastSpellIfCan(m_creature->GetVictim(), SPELL_DOMINATE_MIND) == CAST_OK)
+            // never the one he is fighting
+            Unit* pTarget = m_creature->SelectAttackingTarget(ATTACKING_TARGET_RANDOM, 1, SPELL_DOMINATE_MIND, SELECT_FLAG_PLAYER | SELECT_FLAG_IN_LOS);
+            if (pTarget && DoCastSpellIfCan(pTarget, SPELL_DOMINATE_MIND) == CAST_OK)
             {
                 DoScriptText(SAY_STORMWROUGHT_HALTHAS_DOMINATE, m_creature);
-                m_uiDominateMindTimer = urand(26000, 34000);
+                m_uiDominateMindTimer = urand(14000, 16000);
             }
         }
         else
             m_uiDominateMindTimer -= uiDiff;
 
-        if (m_uiFlamestrikeTimer <= uiDiff)
-        {
-            if (DoCastSpellIfCan(m_creature->GetVictim(), SPELL_HALTHAS_FLAMESTRIKE) == CAST_OK)
-                m_uiFlamestrikeTimer = urand(12000, 16000);
-        }
-        else
-            m_uiFlamestrikeTimer -= uiDiff;
-
-        if (m_uiFearTimer <= uiDiff)
-        {
-            if (DoCastSpellIfCan(m_creature, SPELL_HALTHAS_FEAR) == CAST_OK)
-                m_uiFearTimer = urand(24000, 32000);
-        }
-        else
-            m_uiFearTimer -= uiDiff;
-
+        UpdateSpellsList(uiDiff);
         DoMeleeAttackIfReady();
     }
 };

@@ -8,15 +8,11 @@ struct boss_deathlord_tidebaneAI : public ScriptedAI
         Reset();
     }
 
-    uint32 m_uiRainOfFireTimer;
-    uint32 m_uiDarkPlagueTimer;
     uint32 m_uiWailOfSoulsTimer;
 
     void Reset() override
     {
-        m_uiRainOfFireTimer = urand(9000, 13000);
-        m_uiDarkPlagueTimer = urand(4000, 7000);
-        m_uiWailOfSoulsTimer = urand(16000, 22000);
+        m_uiWailOfSoulsTimer = urand(23000, 25000);
     }
 
     void Aggro(Unit* /*pWho*/) override
@@ -29,37 +25,10 @@ struct boss_deathlord_tidebaneAI : public ScriptedAI
         DoScriptText(SAY_STORMWROUGHT_TIDEBANE_DEATH, m_creature);
     }
 
-    Unit* SelectRandomTarget(uint32 uiSpellId)
-    {
-        return m_creature->SelectAttackingTarget(ATTACKING_TARGET_RANDOM, 0, uiSpellId, SELECT_FLAG_IN_LOS | SELECT_FLAG_NO_TOTEM);
-    }
-
     void UpdateAI(uint32 uiDiff) override
     {
         if (!m_creature->SelectHostileTarget() || !m_creature->GetVictim())
             return;
-
-        if (m_uiRainOfFireTimer <= uiDiff)
-        {
-            if (Unit* pTarget = SelectRandomTarget(SPELL_RAIN_OF_FIRE))
-            {
-                if (DoCastSpellIfCan(pTarget, SPELL_RAIN_OF_FIRE) == CAST_OK)
-                    m_uiRainOfFireTimer = urand(18000, 24000);
-            }
-        }
-        else
-            m_uiRainOfFireTimer -= uiDiff;
-
-        if (m_uiDarkPlagueTimer <= uiDiff)
-        {
-            if (Unit* pTarget = SelectRandomTarget(SPELL_DARK_PLAGUE))
-            {
-                if (DoCastSpellIfCan(pTarget, SPELL_DARK_PLAGUE) == CAST_OK)
-                    m_uiDarkPlagueTimer = urand(10000, 14000);
-            }
-        }
-        else
-            m_uiDarkPlagueTimer -= uiDiff;
 
         if (m_uiWailOfSoulsTimer <= uiDiff)
         {
@@ -72,6 +41,7 @@ struct boss_deathlord_tidebaneAI : public ScriptedAI
         else
             m_uiWailOfSoulsTimer -= uiDiff;
 
+        UpdateSpellsList(uiDiff);
         DoMeleeAttackIfReady();
     }
 };

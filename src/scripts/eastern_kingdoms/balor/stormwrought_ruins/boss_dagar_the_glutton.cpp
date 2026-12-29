@@ -8,12 +8,7 @@ struct boss_dagar_the_gluttonAI : public ScriptedAI
         Reset();
     }
 
-    uint32 m_uiConsumeFleshTimer;
-
-    void Reset() override
-    {
-        m_uiConsumeFleshTimer = urand(6000, 8000);
-    }
+    void Reset() override {}
 
     void Aggro(Unit* /*pWho*/) override
     {
@@ -30,14 +25,7 @@ struct boss_dagar_the_gluttonAI : public ScriptedAI
         if (!m_creature->SelectHostileTarget() || !m_creature->GetVictim())
             return;
 
-        if (m_uiConsumeFleshTimer <= uiDiff)
-        {
-            if (DoCastSpellIfCan(m_creature->GetVictim(), SPELL_CONSUME_FLESH) == CAST_OK)
-                m_uiConsumeFleshTimer = urand(12000, 16000);
-        }
-        else
-            m_uiConsumeFleshTimer -= uiDiff;
-
+        UpdateSpellsList(uiDiff);
         DoMeleeAttackIfReady();
     }
 };

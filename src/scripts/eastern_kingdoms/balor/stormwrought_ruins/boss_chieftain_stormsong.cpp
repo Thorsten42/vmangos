@@ -8,16 +8,10 @@ struct boss_chieftain_stormsongAI : public ScriptedAI
         Reset();
     }
 
-    uint32 m_uiForkedLightningTimer;
-    uint32 m_uiStunBombTimer;
-    uint32 m_uiLightningStrikeTimer;
     bool m_bDidThreatReset;
 
     void Reset() override
     {
-        m_uiForkedLightningTimer = urand(5000, 8000);
-        m_uiStunBombTimer = urand(25000, 30000);
-        m_uiLightningStrikeTimer = urand(12000, 16000);
         m_bDidThreatReset = false;
     }
 
@@ -42,33 +36,7 @@ struct boss_chieftain_stormsongAI : public ScriptedAI
             m_bDidThreatReset = true;
         }
 
-        if (m_uiForkedLightningTimer <= uiDiff)
-        {
-            if (DoCastSpellIfCan(m_creature->GetVictim(), SPELL_FORKED_LIGHTNING) == CAST_OK)
-                m_uiForkedLightningTimer = urand(11000, 15000);
-        }
-        else
-            m_uiForkedLightningTimer -= uiDiff;
-
-        if (m_uiStunBombTimer <= uiDiff)
-        {
-            if (Unit* pTarget = m_creature->SelectAttackingTarget(ATTACKING_TARGET_RANDOM, 0, SPELL_STUN_BOMB, SELECT_FLAG_IN_LOS | SELECT_FLAG_NO_TOTEM))
-            {
-                if (DoCastSpellIfCan(pTarget, SPELL_STUN_BOMB) == CAST_OK)
-                    m_uiStunBombTimer = urand(25000, 30000);
-            }
-        }
-        else
-            m_uiStunBombTimer -= uiDiff;
-
-        if (m_uiLightningStrikeTimer <= uiDiff)
-        {
-            if (DoCastSpellIfCan(m_creature->GetVictim(), SPELL_LIGHTNING_STRIKE) == CAST_OK)
-                m_uiLightningStrikeTimer = urand(14000, 20000);
-        }
-        else
-            m_uiLightningStrikeTimer -= uiDiff;
-
+        UpdateSpellsList(uiDiff);
         DoMeleeAttackIfReady();
     }
 };

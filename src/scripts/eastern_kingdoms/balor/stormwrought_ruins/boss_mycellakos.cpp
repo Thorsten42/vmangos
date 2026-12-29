@@ -19,9 +19,9 @@ struct boss_mycellakosAI : public ScriptedAI
 
     void Reset() override
     {
-        m_uiFungusTimer = 8000;
+        m_uiFungusTimer = 1500;
         m_uiFungusDetonateTimer = 0;
-        m_uiDecayingMoldTimer = urand(25000, 30000);
+        m_uiDecayingMoldTimer = 0;
         m_bFungusActive = false;
         m_fFungusX = m_fFungusY = m_fFungusZ = m_fFungusO = 0.0f;
     }
@@ -63,10 +63,10 @@ struct boss_mycellakosAI : public ScriptedAI
             m_fFungusZ = m_creature->GetPositionZ();
             m_fFungusO = m_creature->GetOrientation();
 
-            m_creature->SummonGameObject(GO_VOLATILE_FUNGUS, m_fFungusX, m_fFungusY, m_fFungusZ, m_fFungusO, 0.0f, 0.0f, 0.0f, 0.0f, 3);
+            m_creature->SummonGameObject(GO_VOLATILE_FUNGUS, m_fFungusX, m_fFungusY, m_fFungusZ, m_fFungusO, 0.0f, 0.0f, 0.0f, 0.0f, 7);
             m_bFungusActive = true;
-            m_uiFungusDetonateTimer = 3000;
-            m_uiFungusTimer = urand(15000, 20000);
+            m_uiFungusDetonateTimer = 6500;
+            m_uiFungusTimer = urand(13000, 15000);
         }
         else
             m_uiFungusTimer -= uiDiff;
