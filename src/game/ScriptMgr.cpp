@@ -1990,6 +1990,19 @@ uint32 ScriptMgr::GetBotRepopEntrance(Player* bot, uint32 mapId, float x, float 
     return triggerId;
 }
 
+// The first module answer (a display id) wins; 0: no answer.
+uint32 ScriptMgr::GetShapeshiftDisplay(Player* player, ShapeshiftForm form)
+{
+    uint32 displayId = 0;
+    ScriptRegistry<PlayerScript>::ForEachEnabledHookWithReturn(PLAYERHOOK_GET_SHAPESHIFT_DISPLAY,
+        [&](PlayerScript* script)
+        {
+            displayId = script->GetShapeshiftDisplay(player, form);
+            return displayId != 0;
+        });
+    return displayId;
+}
+
 bool ScriptMgr::OnAddonMessage(Player* from, std::string const& msg)
 {
     bool consumed = false;
