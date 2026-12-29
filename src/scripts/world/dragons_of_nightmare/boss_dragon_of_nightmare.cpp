@@ -233,11 +233,15 @@ GameObjectAI* GetAI_go_putrid_shroom(GameObject* pGo)
 
 CreatureAI* GetAI_boss_dragon_of_nightmare(Creature* pCreature)
 {
-    auto permVar = GetDrakeVar(pCreature->GetEntry());
-    auto permEntry = sObjectMgr.GetSavedVariable(permVar, 0);
+    // Only the event's own spawns swap places. A dragon called by the Stones of Dreams is the one that was called.
+    if (!pCreature->IsTemporarySummon())
+    {
+        auto permVar = GetDrakeVar(pCreature->GetEntry());
+        auto permEntry = sObjectMgr.GetSavedVariable(permVar, 0);
 
-    if (permEntry && permEntry != pCreature->GetEntry())
-        pCreature->UpdateEntry(permEntry);
+        if (permEntry && permEntry != pCreature->GetEntry())
+            pCreature->UpdateEntry(permEntry);
+    }
 
     switch (pCreature->GetEntry())
     {
