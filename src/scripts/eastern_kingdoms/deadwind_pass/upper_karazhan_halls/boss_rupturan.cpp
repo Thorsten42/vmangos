@@ -45,10 +45,10 @@ struct boss_rupturanAI : public upper_karazhan_bossAI
     void Reset() override
     {
         Appear();
-        m_armor = 6000;
-        m_ignite = urand(12000, 14000);
-        m_boulder = urand(15000, 17000);
-        m_earthquake = 33000;
+        m_armor = 8000;
+        m_ignite = urand(14000, 15000);
+        m_boulder = urand(17000, 18000);
+        m_earthquake = urand(35000, 42000);
         m_mound = 13000;
         m_felheart = 0;
     }
@@ -227,7 +227,7 @@ struct boss_rupturanAI : public upper_karazhan_bossAI
             else
                 m_boulder = 1000;
         }
-        CastWhenReady(m_earthquake, diff, m_creature, SPELL_EARTHQUAKE, 60000); // repeat estimated
+        CastWhenReady(m_earthquake, diff, m_creature, SPELL_EARTHQUAKE, urand(35000, 40000));
 
         DoMeleeAttackIfReady();
     }

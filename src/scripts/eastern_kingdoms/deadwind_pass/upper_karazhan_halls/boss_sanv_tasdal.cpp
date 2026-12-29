@@ -64,7 +64,7 @@ enum
     SPELL_NETHER_BANISHMENT   = 51195,
     SPELL_CURSE_OF_THE_RIFT   = 51196,
     SPELL_NETHERBOLT          = 51198,
-    SPELL_OVERFLOWING_HATRED  = 51204,
+    SPELL_OVERFLOWING_HATRED  = 51203,
     SPELL_RIFT_FEEDBACK       = 51205,
     SPELL_ENRAGE              = 51206,
     SPELL_LEADER_OF_THE_TRIBE = 51207,
@@ -137,6 +137,7 @@ struct boss_sanv_tasdalAI : public ScriptedAI
         if (m_phase < 1 && m_creature->GetHealthPercent() < 80.0f)
         {
             m_phase = 1;
+            m_overflowingHatredTimer = 25000;
             SummonRiftPortals();
             return;
         }
@@ -145,7 +146,7 @@ struct boss_sanv_tasdalAI : public ScriptedAI
         {
             m_phase = 2;
             m_overflowingHatredTimer = 55000;
-            m_riftFeedbackTimer = 64000;
+            m_riftFeedbackTimer = 62000;
             m_creature->InterruptNonMeleeSpells(false);
             m_creature->CastSpell(m_creature, SPELL_OPENING_THE_RIFT, false);
             return;
@@ -221,7 +222,7 @@ struct boss_sanv_tasdalAI : public ScriptedAI
             {
                 if (DoCastSpellIfCan(m_creature, SPELL_OVERFLOWING_HATRED) == CAST_OK)
                 {
-                    m_overflowingHatredTimer = m_phase == 1 ? 8500 : urand(30000, 37000);
+                    m_overflowingHatredTimer = 50000;
                     return;
                 }
             }
@@ -235,7 +236,7 @@ struct boss_sanv_tasdalAI : public ScriptedAI
             {
                 if (DoCastSpellIfCan(m_creature, SPELL_RIFT_FEEDBACK) == CAST_OK)
                 {
-                    m_riftFeedbackTimer = 45000;
+                    m_riftFeedbackTimer = 50000;
                     return;
                 }
             }

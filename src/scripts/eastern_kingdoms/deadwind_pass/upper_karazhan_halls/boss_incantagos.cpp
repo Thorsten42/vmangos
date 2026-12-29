@@ -99,13 +99,13 @@ struct boss_incantagosAI : public ScriptedAI
 
     void Reset() override
     {
-        m_summonLeySeekerTimer = urand(45000, 55000);
+        m_summonLeySeekerTimer = urand(25000, 40000);
         m_summonWhelpsTimer = urand(30000, 35000);
         m_arcaneMissilesTimer = urand(8000, 12000);
         m_gazeOfIncantagosTimer = 7000;
         m_blizzardTimer = urand(14000, 17000);
-        m_leyLineDisturbanceTimer = 30000;
-        m_curseOfManascaleTimer = 13000;
+        m_leyLineDisturbanceTimer = urand(36000, 44000);
+        m_curseOfManascaleTimer = urand(17000, 25000);
         m_leyBeamTimer = 0;
         m_leyBeamTarget.Clear();
         m_phase = 0;
@@ -256,7 +256,7 @@ struct boss_incantagosAI : public ScriptedAI
             {
                 if (DoCastSpellIfCan(m_creature, SPELL_SUMMON_LEY_SEEKER) == CAST_OK)
                 {
-                    m_summonLeySeekerTimer = urand(45000, 55000);
+                    m_summonLeySeekerTimer = urand(28000, 34000);
                     return;
                 }
             }
@@ -278,7 +278,7 @@ struct boss_incantagosAI : public ScriptedAI
             {
                 if (DoCastSpellIfCan(m_creature, SPELL_LEY_LINE_DISTURBANCE) == CAST_OK)
                 {
-                    m_leyLineDisturbanceTimer = 30000;
+                    m_leyLineDisturbanceTimer = urand(50000, 55000);
                     return;
                 }
             }
