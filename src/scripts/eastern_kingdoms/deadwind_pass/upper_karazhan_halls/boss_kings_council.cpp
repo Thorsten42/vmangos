@@ -519,7 +519,7 @@ struct npc_kara_queenAI : public upper_karazhan_bossAI
 
     void ReceiveEmote(Player* player, uint32 emote) override
     {
-        if ((emote == TEXTEMOTE_BOW || emote == TEXTEMOTE_KNEEL) && player->IsWithinDistInMap(m_creature, 10.0f))
+        if ((emote == TEXTEMOTE_BOW || emote == TEXTEMOTE_KNEEL) && player->IsWithinDistInMap(m_creature, 5.0f))
             player->RemoveAurasDueToSpell(SPELL_DARK_SUBSERVIENCE);
     }
 
