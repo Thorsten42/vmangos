@@ -324,6 +324,34 @@ private:
     float i_range;
 };
 
+static GameObject* FindLinkedTrap(GameObject* object, bool useSpellRange)
+{
+    uint32 trapEntry = object->GetGOInfo()->GetLinkedGameObjectEntry();
+
+    if (!trapEntry)
+        return nullptr;
+
+    GameObjectInfo const* trapInfo = sObjectMgr.GetGameObjectTemplate(trapEntry);
+    if (!trapInfo || trapInfo->type != GAMEOBJECT_TYPE_TRAP)
+        return nullptr;
+
+    // The range to search for linked trap is weird. We set 0.5 as default. Most (all?)
+    // traps are probably expected to be pretty much at the same location as the used GO,
+    // so it appears that using range from spell is obsolete.
+    float range = 0.5f;
+
+    if (useSpellRange)
+        if (SpellEntry const* trapSpell = sSpellMgr.GetSpellEntry(trapInfo->trap.spellId))
+            range = Spells::GetSpellMaxRange(sSpellRangeStore.LookupEntry(trapSpell->rangeIndex));
+
+    // search nearest linked GO
+    GameObject* trapGO = nullptr;
+    MaNGOS::NearestGameObjectEntryInObjectRangeCheck go_check(*object, trapEntry, range);
+    MaNGOS::GameObjectLastSearcher<MaNGOS::NearestGameObjectEntryInObjectRangeCheck> checker(trapGO, go_check);
+    Cell::VisitGridObjects(object, checker, range);
+    return trapGO;
+}
+
 void GameObject::Update(uint32 update_diff, uint32 /*p_time*/)
 {
     WorldObject::Update(update_diff, update_diff);
@@ -724,6 +752,22 @@ void GameObject::Update(uint32 update_diff, uint32 /*p_time*/)
             if (m_spawnedByDefault)
             {
                 m_respawnTime = time(nullptr) + ComputeRespawnDelay();
+
+                // A trap that only its chest sets off leaves with the chest and returns with it.
+                // On its own timer it could stand there alone, and some look just like the chest.
+                if (GetGoType() == GAMEOBJECT_TYPE_CHEST)
+                {
+                    GameObject* trapGO = FindLinkedTrap(this, false);
+                    if (trapGO && trapGO->m_spawnedByDefault && trapGO->m_respawnDelayTime && !trapGO->GetGOInfo()->trap.radius)
+                    {
+                        trapGO->m_useTimes = 0;
+                        trapGO->SetLootState(GO_READY);
+                        trapGO->m_respawnTime = m_respawnTime;
+                        if (sWorld.getConfig(CONFIG_BOOL_SAVE_RESPAWN_TIME_IMMEDIATELY))
+                            trapGO->SaveRespawnTime();
+                        trapGO->UpdateObjectVisibility();
+                    }
+                }
             }
             else
                 m_respawnTime = 0;
@@ -1340,35 +1384,7 @@ void GameObject::SummonLinkedTrapIfAny()
 
 void GameObject::TriggerLinkedGameObject(Unit* target)
 {
-    uint32 trapEntry = GetGOInfo()->GetLinkedGameObjectEntry();
-
-    if (!trapEntry)
-        return;
-
-    GameObjectInfo const* trapInfo = sObjectMgr.GetGameObjectTemplate(trapEntry);
-    if (!trapInfo || trapInfo->type != GAMEOBJECT_TYPE_TRAP)
-        return;
-
-    SpellEntry const* trapSpell = sSpellMgr.GetSpellEntry(trapInfo->trap.spellId);
-
-    // The range to search for linked trap is weird. We set 0.5 as default. Most (all?)
-    // traps are probably expected to be pretty much at the same location as the used GO,
-    // so it appears that using range from spell is obsolete.
-    float range = 0.5f;
-
-    if (trapSpell)                                          // checked at load already
-        range = Spells::GetSpellMaxRange(sSpellRangeStore.LookupEntry(trapSpell->rangeIndex));
-
-    // search nearest linked GO
-    GameObject* trapGO = nullptr;
-
-    {
-        // search closest with base of used GO, using max range of trap spell as search radius (why? See above)
-        MaNGOS::NearestGameObjectEntryInObjectRangeCheck go_check(*this, trapEntry, range);
-        MaNGOS::GameObjectLastSearcher<MaNGOS::NearestGameObjectEntryInObjectRangeCheck> checker(trapGO, go_check);
-
-        Cell::VisitGridObjects(this, checker, range);
-    }
+    GameObject* trapGO = FindLinkedTrap(this, true);
 
     // found correct GO
     if (trapGO && trapGO->isSpawned())
@@ -1377,26 +1393,7 @@ void GameObject::TriggerLinkedGameObject(Unit* target)
 
 void GameObject::RespawnLinkedGameObject()
 {
-    uint32 trapEntry = GetGOInfo()->GetLinkedGameObjectEntry();
-
-    if (!trapEntry)
-        return;
-
-    GameObjectInfo const* trapInfo = sObjectMgr.GetGameObjectTemplate(trapEntry);
-    if (!trapInfo || trapInfo->type != GAMEOBJECT_TYPE_TRAP)
-        return;
-
-    float range = 0.5f;
-
-    // search nearest linked GO
-    GameObject* trapGO = nullptr;
-    {
-        // search closest with base of used GO, using max range of trap spell as search radius
-        MaNGOS::NearestGameObjectEntryInObjectRangeCheck go_check(*this, trapEntry, range);
-        MaNGOS::GameObjectLastSearcher<MaNGOS::NearestGameObjectEntryInObjectRangeCheck> checker(trapGO, go_check);
-
-        Cell::VisitGridObjects(this, checker, range);
-    }
+    GameObject* trapGO = FindLinkedTrap(this, false);
 
     // Respawn the trap
     if (trapGO && !trapGO->isSpawned())
