@@ -63,6 +63,7 @@ void AddSC_boss_warmastervoone();
 void AddSC_boss_razorgore();                         //blackwing_lair
 void AddSC_boss_vael();
 void AddSC_boss_broodlord();
+void AddSC_boss_ezzel_darkbrewer();
 void AddSC_boss_firemaw();
 void AddSC_boss_ebonroc();
 void AddSC_boss_flamegor();
@@ -423,6 +424,7 @@ void AddScripts()
     AddSC_boss_razorgore();                                 //blackwing_lair
     AddSC_boss_vael();
     AddSC_boss_broodlord();
+    AddSC_boss_ezzel_darkbrewer();
     AddSC_boss_firemaw();
     AddSC_boss_ebonroc();
     AddSC_boss_flamegor();

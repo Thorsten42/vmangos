@@ -76,6 +76,7 @@ set (SCRIPTS_SRCS
     eastern_kingdoms/burning_steppes/blackwing_lair/boss_broodlord_lashlayer.cpp
     eastern_kingdoms/burning_steppes/blackwing_lair/boss_chromaggus.cpp
     eastern_kingdoms/burning_steppes/blackwing_lair/boss_ebonroc.cpp
+    eastern_kingdoms/burning_steppes/blackwing_lair/boss_ezzel_darkbrewer.cpp
     eastern_kingdoms/burning_steppes/blackwing_lair/boss_firemaw.cpp
     eastern_kingdoms/burning_steppes/blackwing_lair/boss_flamegor.cpp
     eastern_kingdoms/burning_steppes/blackwing_lair/boss_nefarian.cpp
