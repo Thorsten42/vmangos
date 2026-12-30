@@ -183,6 +183,8 @@ public:
 
     void Verify(LootStore const& lootstore, uint32 id, uint32 group_id) const;
     void CheckLootRefs(LootIdSet* ref_set) const;
+    LootStoreItemList const& GetExplicitlyChanced() const { return ExplicitlyChanced; }
+    LootStoreItemList const& GetEqualChanced() const { return EqualChanced; }
 private:
     LootStoreItemList ExplicitlyChanced;                // Entries with chances defined in DB
     LootStoreItemList EqualChanced;                     // Zero chances - every entry takes the same chance
@@ -1462,6 +1464,21 @@ void LootTemplate::Process(Loot& loot, LootStore const& store, Player* lootOwner
     // Now processing groups
     for (const auto& group : Groups)
         group.Process(loot, lootOwner);
+}
+
+size_t LootTemplate::GetGroupsCount() const
+{
+    return Groups.size();
+}
+
+LootStoreItemList const& LootTemplate::GetExplicitlyChanced(size_t group) const
+{
+    return Groups[group].GetExplicitlyChanced();
+}
+
+LootStoreItemList const& LootTemplate::GetEqualChanced(size_t group) const
+{
+    return Groups[group].GetEqualChanced();
 }
 
 // True if template includes at least 1 quest drop entry

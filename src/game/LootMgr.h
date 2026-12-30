@@ -199,6 +199,7 @@ class LootStore
         char const* GetName() const { return m_name; }
         char const* GetEntryName() const { return m_entryName; }
         bool IsRatesAllowed() const { return m_ratesAllowed; }
+        LootTemplateMap const& GetLootTemplates() const { return m_LootTemplates; }
     protected:
         void LoadLootTable();
         void Clear();
@@ -228,6 +229,12 @@ class LootTemplate
         // Checks integrity of the template
         void Verify(LootStore const& store, uint32 Id) const;
         void CheckLootRefs(LootIdSet* ref_set) const;
+
+        // The loaded rows, for modules that generate loot themselves
+        LootStoreItemList const& GetEntries() const { return Entries; }
+        size_t GetGroupsCount() const;
+        LootStoreItemList const& GetExplicitlyChanced(size_t group) const;
+        LootStoreItemList const& GetEqualChanced(size_t group) const;
     private:
         LootStoreItemList Entries;                          // not grouped only
         LootGroups        Groups;                           // groups have own (optimised) processing, grouped entries go there
