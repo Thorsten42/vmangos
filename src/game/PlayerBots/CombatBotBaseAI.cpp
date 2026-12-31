@@ -1396,7 +1396,7 @@ void CombatBotBaseAI::PopulateSpellData()
                     if (IsHigherRankSpell(m_spells.druid.pAquaticForm))
                         m_spells.druid.pAquaticForm = pSpellEntry;
                 }
-                else if (pSpellEntry->Id == (24858)) // Moonkin Form
+                else if (pSpellEntry->Id == 24858 || pSpellEntry->Id == 51430) // Moonkin Form
                 {
                     if (IsHigherRankSpell(m_spells.druid.pMoonkinForm))
                         m_spells.druid.pMoonkinForm = pSpellEntry;

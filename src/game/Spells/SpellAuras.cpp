@@ -5841,7 +5841,8 @@ void Aura::HandleShapeshiftBoosts(bool apply)
             spellId1 = 7381;
             break;
         case FORM_MOONKIN:
-            spellId1 = 24905;
+            // TortoiseWoW: the form learned at level 40 has its own passive
+            spellId1 = GetId() == 51430 ? 51431 : 24905;
             break;
         case FORM_NEW_TREE:                                 // TortoiseWoW: Tree of Life Form
             spellId1 = 45707;
