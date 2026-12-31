@@ -385,6 +385,7 @@ set (SCRIPTS_SRCS
     world/boss_rares.cpp
     world/boss_snowball.cpp
     world/boss_turtlhu.cpp
+    world/brewfest.cpp
     world/event_bloody_coins.cpp
     world/custom_exploration_triggers.cpp
     world/feature_gardening.cpp

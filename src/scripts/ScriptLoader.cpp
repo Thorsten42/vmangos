@@ -354,6 +354,7 @@ void AddSC_boss_avatar_of_pompa();   // events
 void AddSC_boss_rares();   // events
 void AddSC_boss_xmas_wolf();   // events
 void AddSC_boss_turtlhu();   // events
+void AddSC_brewfest();
 void AddSC_arena_tournament();   // events
 void AddSC_custom_exploration_triggers();   // miscellaneous
 void AddSC_gardening();   // miscellaneous
@@ -711,6 +712,7 @@ void AddScripts()
     AddSC_boss_rares();
     AddSC_boss_xmas_wolf();
     AddSC_boss_turtlhu();
+    AddSC_brewfest();
     AddSC_arena_tournament();
     AddSC_custom_exploration_triggers();
     AddSC_gardening();
