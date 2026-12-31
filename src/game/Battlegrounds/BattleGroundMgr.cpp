@@ -29,6 +29,7 @@
 #include "BattleGroundAB.h"
 #include "BattleGroundBR.h"
 #include "BattleGroundSV.h"
+#include "BattleGroundTG.h"
 #include "BattleGroundWS.h"
 #include "MapManager.h"
 #include "Map.h"
@@ -1515,6 +1516,9 @@ BattleGround* BattleGroundMgr::CreateNewBattleGround(BattleGroundTypeId bgTypeId
         case BATTLEGROUND_SV:
             bg = new BattleGroundSV(*(BattleGroundSV*)bgTemplate);
             break;
+        case BATTLEGROUND_TG:
+            bg = new BattleGroundTG(*(BattleGroundTG*)bgTemplate);
+            break;
         default:
             //error, but it is handled few lines above
             return 0;
@@ -1555,6 +1559,9 @@ uint32 BattleGroundMgr::CreateBattleGround(BattleGroundTypeId bgTypeId, uint32 m
             break;
         case BATTLEGROUND_SV:
             bg = new BattleGroundSV;
+            break;
+        case BATTLEGROUND_TG:
+            bg = new BattleGroundTG;
             break;
         default:
             bg = new BattleGround;
@@ -1788,6 +1795,8 @@ BattleGroundQueueTypeId BattleGroundMgr::BgQueueTypeId(BattleGroundTypeId bgType
             return ARENA_QUEUE_BR;
         case BATTLEGROUND_SV:
             return BATTLEGROUND_QUEUE_SV;
+        case BATTLEGROUND_TG:
+            return BATTLEGROUND_QUEUE_TG;
         default:
             return BATTLEGROUND_QUEUE_NONE;
     }
@@ -1807,6 +1816,8 @@ BattleGroundTypeId BattleGroundMgr::BgTemplateId(BattleGroundQueueTypeId bgQueue
             return BATTLEGROUND_BR;
         case BATTLEGROUND_QUEUE_SV:
             return BATTLEGROUND_SV;
+        case BATTLEGROUND_QUEUE_TG:
+            return BATTLEGROUND_TG;
         default:
             return BattleGroundTypeId(0);                   // used for unknown template (it exist and do nothing)
     }

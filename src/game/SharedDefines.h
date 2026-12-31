@@ -1646,12 +1646,14 @@ enum BattleGroundTypeId
     BATTLEGROUND_AB            = 3,
     BATTLEGROUND_BR            = 4,                         // Turtle: the Blood Ring arena (3 vs 3)
     BATTLEGROUND_SV            = 5,                         // Turtle: Sunnyglade Valley
+    BATTLEGROUND_TG            = 6,                         // Turtle: Thorn Gorge
 };
-#define MAX_BATTLEGROUND_TYPE_ID 6
+#define MAX_BATTLEGROUND_TYPE_ID 7
 
 // Turtle's battleground maps
 #define MAP_BLOOD_RING          26
 #define MAP_SUNNYGLADE_VALLEY   27
+#define MAP_THORN_GORGE         821
 
 inline BattleGroundTypeId GetBattleGroundTypeIdByMapId(uint32 mapId)
 {
@@ -1662,6 +1664,7 @@ inline BattleGroundTypeId GetBattleGroundTypeIdByMapId(uint32 mapId)
         case MAP_ARATHI_BASIN:   return BATTLEGROUND_AB;
         case MAP_BLOOD_RING:     return BATTLEGROUND_BR;
         case MAP_SUNNYGLADE_VALLEY: return BATTLEGROUND_SV;
+        case MAP_THORN_GORGE:    return BATTLEGROUND_TG;
         default:                 return BATTLEGROUND_TYPE_NONE;
     }
 }
@@ -1675,6 +1678,7 @@ inline uint32 GetBattleGrounMapIdByTypeId(BattleGroundTypeId bgTypeId)
         case BATTLEGROUND_AB:   return MAP_ARATHI_BASIN;
         case BATTLEGROUND_BR:   return MAP_BLOOD_RING;
         case BATTLEGROUND_SV:   return MAP_SUNNYGLADE_VALLEY;
+        case BATTLEGROUND_TG:   return MAP_THORN_GORGE;
         default:                return 0;   //none
     }
 }

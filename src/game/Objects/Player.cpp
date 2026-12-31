@@ -9489,6 +9489,7 @@ void Player::SendInitWorldStates(uint32 zoneid) const
         case 3277:                                      // WS
         case 3358:                                      // AB
         case 5023:                                      // SV
+        case 5722:                                      // TG
             if (BattleGround* bg = GetBattleGround())
                 bg->FillInitialWorldStates(packet->states);
             break;

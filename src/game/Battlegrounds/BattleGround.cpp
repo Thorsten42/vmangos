@@ -688,6 +688,7 @@ int32 BattleGround::GetWinnerText(Team winner) const
         case BATTLEGROUND_WS:
             return (winner == HORDE ? BCT_BG_WS_H_WINS : BCT_BG_WS_A_WINS);
         case BATTLEGROUND_AB:
+        case BATTLEGROUND_TG:
             return (winner == HORDE ? BCT_BG_AB_H_WINS : BCT_BG_AB_A_WINS);
     }
     return 0;

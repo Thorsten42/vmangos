@@ -30,6 +30,7 @@
 #include "Object.h"
 #include "Chat.h"
 #include "BattleGroundMgr.h"
+#include "BattleGroundTG.h"
 #include "BattleGroundWS.h"
 #include "BattleGround.h"
 #include "Language.h"
@@ -305,6 +306,20 @@ void WorldSession::HandleBattleGroundPlayerPositionsOpcode(NullClientPacket cons
                 pFlagCarrier = sObjectMgr.GetPlayer(((BattleGroundWS*)bg)->GetAllianceFlagPickerGuid());
 
             if (pFlagCarrier)
+            {
+                WorldPackets::Battleground::BattlegroundPlayerPosition position;
+                position.playerGuid = pFlagCarrier->GetObjectGuid();
+                position.x = pFlagCarrier->GetPositionX();
+                position.y = pFlagCarrier->GetPositionY();
+                packet->flagCarrier = position;
+            }
+            break;
+        }
+        case BATTLEGROUND_TG:
+        {
+            // Turtle: Thorn Gorge has one flag, its carrier is shown to their own team
+            Player* pFlagCarrier = sObjectMgr.GetPlayer(static_cast<BattleGroundTG*>(bg)->GetFlagCarrierGuid());
+            if (pFlagCarrier && pFlagCarrier->GetTeam() == _player->GetTeam())
             {
                 WorldPackets::Battleground::BattlegroundPlayerPosition position;
                 position.playerGuid = pFlagCarrier->GetObjectGuid();

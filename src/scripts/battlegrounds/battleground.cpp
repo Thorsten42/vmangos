@@ -22,6 +22,7 @@ SDCategory: Battlegrounds
 EndScriptData */
 
 #include "scriptPCH.h"
+#include "BattleGroundTG.h"
 
 // **** Script Info ****
 // Spiritguides in battlegrounds resurrecting many players at once
@@ -202,6 +203,40 @@ SpellScript* GetScript_BattlegroundBannerTrigger(SpellEntry const*)
     return new BattlegroundBannerTriggerScript();
 }
 
+// 59011 - Thorn Gorge Flag Pickup
+struct ThornGorgeFlagPickupScript : SpellScript
+{
+    bool OnEffectExecute(Spell* spell, SpellEffectIndex effIdx) const final
+    {
+        if (effIdx == EFFECT_INDEX_0)
+            if (Player* player = ToPlayer(spell->GetUnitTarget()))
+                if (BattleGroundTG* bg = dynamic_cast<BattleGroundTG*>(player->GetBattleGround()))
+                    bg->EventFlagPickupDone(player);
+        return false;
+    }
+};
+
+SpellScript* GetScript_ThornGorgeFlagPickup(SpellEntry const*)
+{
+    return new ThornGorgeFlagPickupScript();
+}
+
+// 59006 - Thorn Gorge Flag Drop
+struct ThornGorgeFlagDropScript : SpellScript
+{
+    void OnSummon(Spell* spell, GameObject* summon) const final
+    {
+        if (Player* player = ToPlayer(spell->m_caster))
+            if (BattleGroundTG* bg = dynamic_cast<BattleGroundTG*>(player->GetBattleGround()))
+                bg->SetDroppedFlagGuid(summon->GetObjectGuid());
+    }
+};
+
+SpellScript* GetScript_ThornGorgeFlagDrop(SpellEntry const*)
+{
+    return new ThornGorgeFlagDropScript();
+}
+
 CreatureAI* GetAI_npc_etendard(Creature* pCreature)
 {
     return new npc_etendardAI(pCreature);
@@ -294,6 +329,16 @@ void AddSC_battleground()
     newscript = new Script;
     newscript->Name = "spell_battleground_banner_trigger";
     newscript->GetSpellScript = &GetScript_BattlegroundBannerTrigger;
+    newscript->RegisterSelf();
+
+    newscript = new Script;
+    newscript->Name = "spell_thorn_gorge_flag_pickup";
+    newscript->GetSpellScript = &GetScript_ThornGorgeFlagPickup;
+    newscript->RegisterSelf();
+
+    newscript = new Script;
+    newscript->Name = "spell_thorn_gorge_flag_drop";
+    newscript->GetSpellScript = &GetScript_ThornGorgeFlagDrop;
     newscript->RegisterSelf();
 
     newscript = new Script;

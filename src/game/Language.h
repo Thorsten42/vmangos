@@ -1172,6 +1172,20 @@ enum MangosStrings
     LANG_ARENA_FIFTEEN_SECONDS          = 11103,            // Tortoise 703
     LANG_BG_SV_START_ONE_MINUTE         = 11104,            // Tortoise 10051
     LANG_BG_SV_START_HALF_MINUTE        = 11105,            // Tortoise 10052
+
+    // Turtle: Thorn Gorge
+    LANG_BG_TG_START_ONE_MINUTE         = 11111,
+    LANG_BG_TG_START_HALF_MINUTE        = 11112,
+    LANG_BG_TG_HAS_BEGUN                = 11113,
+    LANG_BG_TG_NODE_CLAIMED             = 11114,
+    LANG_BG_TG_FLAG_TAKEN               = 11115,
+    LANG_BG_TG_FLAG_DROPPED             = 11116,
+    LANG_BG_TG_FLAG_CAPTURED            = 11117,
+    LANG_BG_TG_FLAG_RESPAWNED           = 11118,
+    LANG_BG_TG_AMBERHORN_VILLAGE        = 11119,
+    LANG_BG_TG_FARSEER_SPIRE            = 11120,
+    LANG_BG_TG_GRIMTOTEM_RUINS          = 11121,
+    LANG_BG_TG_MAGE_TOWER               = 11122,
     LANG_ARENA_BEGUN                    = 704,
 };
 #endif

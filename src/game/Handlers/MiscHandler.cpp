@@ -90,7 +90,7 @@ public:
         bool const showBotsInWhoList = sWorld.getConfig(CONFIG_BOOL_PLAYER_BOT_SHOW_IN_WHO_LIST);
         AccountTypes const gmLevelInWhoList = (AccountTypes)sWorld.getConfig(CONFIG_UINT32_GM_LEVEL_IN_WHO_LIST);
         uint32 const zone = sess->GetPlayer()->GetCachedZoneId();
-        bool const notInBattleground = !((zone == 2597) || (zone == 3277) || (zone == 3358));
+        bool const notInBattleground = !((zone == 2597) || (zone == 3277) || (zone == 3358) || (zone == 5023) || (zone == 5722));
 
         auto packet = std::make_unique<WorldPackets::Misc::WhoResponse>();
 

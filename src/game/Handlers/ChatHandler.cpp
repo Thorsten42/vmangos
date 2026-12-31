@@ -45,6 +45,7 @@
 #include "ShopMgr.h"
 #include "LFTMgr.h"
 #include "BarbershopMgr.h"
+#include "Battlegrounds/BattleGroundTG.h"
 #include "GMTicketMgr.h"
 #include "ScriptObjects.h"
 #include "Utilities/Random.h"
@@ -940,7 +941,7 @@ bool WorldSession::HandleTurtleAddonMessage(uint32 type, std::string const& msg)
             static std::pair<char const*, BattleGroundTypeId> const names[] =
             {
                 { "Warsong", BATTLEGROUND_WS }, { "Arathi", BATTLEGROUND_AB }, { "Alterac", BATTLEGROUND_AV },
-                { "Sunnyglade", BATTLEGROUND_SV }, { "Arena", BATTLEGROUND_BR },
+                { "Sunnyglade", BATTLEGROUND_SV }, { "Arena", BATTLEGROUND_BR }, { "ThornGorge", BATTLEGROUND_TG },
             };
             bool any = false;
             for (auto const& name : names)
@@ -1007,6 +1008,15 @@ bool WorldSession::HandleTurtleAddonMessage(uint32 type, std::string const& msg)
         }
         else if (msg.find("Titles:List") != std::string::npos)
             _player->SendEarnedTitles();
+        return true;
+    }
+
+    // The scoreboard asks for the columns of Turtle's battlegrounds.
+    if (msg == "TW_BG\tC2S_SCOREBOARD")
+    {
+        if (BattleGround* bg = _player->GetBattleGround())
+            if (bg->GetTypeID() == BATTLEGROUND_TG)
+                static_cast<BattleGroundTG*>(bg)->SendScoreboard(_player);
         return true;
     }
 
