@@ -1097,6 +1097,19 @@ struct spell_druid_primal_fury : public AuraScript
     }
 };
 
+// Set bonuses that raise one part of an effect through SPELLMOD_CUSTOM_VALUE_1: Owlkin Frenzy's mana
+// regeneration (Stormrage Regalia) and the health of the bear forms (Dreamwalker Harness)
+struct spell_druid_set_bonus_value : public AuraScript
+{
+    int32 OnAuraValueCalculate(Aura* /*aura*/, Unit* caster, Unit* /*target*/, SpellEntry const* spellInfo, SpellEffectIndex effIdx, Item* /*castItem*/, int32 value) override
+    {
+        if (effIdx == EFFECT_INDEX_1 && caster && spellInfo)
+            if (Player* modOwner = caster->GetSpellModOwner())
+                modOwner->ApplySpellMod(spellInfo->Id, SPELLMOD_CUSTOM_VALUE_1, value);
+        return value;
+    }
+};
+
 struct spell_druid_cenarion_blessing : public AuraScript
 {
     optional<SpellAuraProcResult> OnProc(Unit* owner, Unit* /*victim*/, uint32 /*damage*/, int32 /*originalAmount*/, Aura* aura, SpellEntry const* /*procSpell*/, uint32 /*procFlag*/, uint32 /*procEx*/, uint32 /*cooldown*/) override
@@ -1141,4 +1154,5 @@ void AddSC_druid_spell_scripts()
     RegisterAuraScript("spell_druid_glyph_of_the_moon", &GetAuraScript<spell_druid_glyph_of_the_moon>);
     RegisterAuraScript("spell_druid_primal_fury", &GetAuraScript<spell_druid_primal_fury>);
     RegisterAuraScript("spell_druid_cenarion_blessing", &GetAuraScript<spell_druid_cenarion_blessing>);
+    RegisterAuraScript("spell_druid_set_bonus_value", &GetAuraScript<spell_druid_set_bonus_value>);
 }
