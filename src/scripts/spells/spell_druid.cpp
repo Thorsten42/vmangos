@@ -54,6 +54,15 @@ enum DruidSpells
     SPELL_DRUID_CARNAGE_COMBO_POINT = 52736,
     SPELL_DRUID_EQUILIBRIUM_INSECT_SWARM = 52924,
     SPELL_DRUID_EQUILIBRIUM_MOONFIRE = 52925,
+    SPELL_DRUID_HURRICANE_R1 = 16914,
+    SPELL_DRUID_HURRICANE_R2 = 17401,
+    SPELL_DRUID_HURRICANE_R3 = 17402,
+    SPELL_DRUID_AVIANAS_TORRENT_PASSIVE = 52341,
+    SPELL_DRUID_AVIANAS_TORRENT_R1 = 52338,
+    SPELL_DRUID_AVIANAS_TORRENT_R2 = 52339,
+    SPELL_DRUID_AVIANAS_TORRENT_R3 = 52340,
+    SPELL_DRUID_INNERVATE = 29166,
+    SPELL_DRUID_LESSER_INNERVATE = 52332,
 };
 
 template <class T>
@@ -1127,6 +1136,58 @@ struct spell_druid_cenarion_blessing : public AuraScript
 };
 }
 
+// set bonus Aviana's Torrent: a second storm in the same place, which outlasts an interrupted Hurricane
+struct spell_druid_hurricane : public SpellScript
+{
+    void OnCast(Spell* spell) const override
+    {
+        Unit* caster = spell->m_casterUnit;
+        if (!caster || !caster->HasAura(SPELL_DRUID_AVIANAS_TORRENT_PASSIVE))
+            return;
+
+        uint32 torrent = 0;
+        switch (spell->m_spellInfo->Id)
+        {
+            case SPELL_DRUID_HURRICANE_R1: torrent = SPELL_DRUID_AVIANAS_TORRENT_R1; break;
+            case SPELL_DRUID_HURRICANE_R2: torrent = SPELL_DRUID_AVIANAS_TORRENT_R2; break;
+            case SPELL_DRUID_HURRICANE_R3: torrent = SPELL_DRUID_AVIANAS_TORRENT_R3; break;
+            default: return;
+        }
+
+        float x, y, z;
+        spell->m_targets.getDestination(x, y, z);
+        caster->CastSpell(x, y, z, torrent, true);
+    }
+};
+
+// set bonus: Innervate on somebody else gives the druid a lesser one
+struct spell_druid_lesser_innervate : public AuraScript
+{
+    optional<SpellAuraProcResult> OnProc(Unit* owner, Unit* victim, uint32 /*damage*/, int32 /*originalAmount*/, Aura* aura, SpellEntry const* procSpell, uint32 /*procFlag*/, uint32 /*procEx*/, uint32 cooldown) override
+    {
+        if (!procSpell || procSpell->Id != SPELL_DRUID_INNERVATE || !victim || victim == owner)
+            return SPELL_AURA_PROC_CANT_TRIGGER;
+
+        return owner->TriggerProccedSpell(owner, nullptr, SPELL_DRUID_LESSER_INNERVATE, nullptr, aura, cooldown);
+    }
+};
+
+// set bonus: 10% chance from Rip, 6% from Rake; the spells that share their class bits don't count
+struct spell_druid_improved_attacks : public AuraScript
+{
+    optional<SpellAuraProcResult> OnProc(Unit* /*owner*/, Unit* /*victim*/, uint32 /*damage*/, int32 /*originalAmount*/, Aura* /*aura*/, SpellEntry const* procSpell, uint32 /*procFlag*/, uint32 /*procEx*/, uint32 /*cooldown*/) override
+    {
+        if (!procSpell || !procSpell->HasAura(SPELL_AURA_PERIODIC_DAMAGE))
+            return SPELL_AURA_PROC_CANT_TRIGGER;
+
+        if (!procSpell->IsFitToFamilyMask<CF_DRUID_RIP_BITE>() &&
+           (!procSpell->HasEffect(SPELL_EFFECT_SCHOOL_DAMAGE) || !roll_chance_u(60)))
+            return SPELL_AURA_PROC_CANT_TRIGGER;
+
+        return nullopt;
+    }
+};
+
 void AddSC_druid_spell_scripts()
 {
     RegisterSpellScript("spell_druid_reshift", &GetSpellScript<spell_druid_reshift>);
@@ -1155,4 +1216,7 @@ void AddSC_druid_spell_scripts()
     RegisterAuraScript("spell_druid_primal_fury", &GetAuraScript<spell_druid_primal_fury>);
     RegisterAuraScript("spell_druid_cenarion_blessing", &GetAuraScript<spell_druid_cenarion_blessing>);
     RegisterAuraScript("spell_druid_set_bonus_value", &GetAuraScript<spell_druid_set_bonus_value>);
+    RegisterSpellScript("spell_druid_hurricane", &GetSpellScript<spell_druid_hurricane>);
+    RegisterAuraScript("spell_druid_lesser_innervate", &GetAuraScript<spell_druid_lesser_innervate>);
+    RegisterAuraScript("spell_druid_improved_attacks", &GetAuraScript<spell_druid_improved_attacks>);
 }

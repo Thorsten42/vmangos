@@ -85,6 +85,10 @@ enum ShamanSpells
     SPELL_SHAMAN_EARTHQUAKE_R3           = 48308,
     SPELL_SHAMAN_EARTHQUAKE_SPLASH       = 52878,
     SPELL_SHAMAN_EARTHQUAKE_AFTERSHOCK   = 51489,
+    SPELL_SHAMAN_ECHOED_THUNDER_DAMAGE   = 51842,
+    SPELL_SHAMAN_EARTH_SHIELD_RESISTANCE = 51866,
+    SPELL_SHAMAN_EARTH_SHIELD_SET_BONUS  = 51867,
+    SPELL_SHAMAN_LIGHTNING_BOLT_COPY     = 51869,
 };
 
 template <class T>
@@ -902,6 +906,19 @@ struct spell_shaman_earth_shield : public AuraScript
         TriggerElementalShell(owner);
         return nullopt;
     }
+
+    // set bonus: resistances and less pushback for as long as the shield is up
+    void OnAfterApply(Aura* aura, bool apply) override
+    {
+        if (!aura || aura->GetEffIndex() != EFFECT_INDEX_0)
+            return;
+
+        Unit* target = aura->GetTarget();
+        if (!apply)
+            target->RemoveAurasDueToSpell(SPELL_SHAMAN_EARTH_SHIELD_RESISTANCE);
+        else if (target->HasAura(SPELL_SHAMAN_EARTH_SHIELD_SET_BONUS))
+            target->CastSpell(target, SPELL_SHAMAN_EARTH_SHIELD_RESISTANCE, true, nullptr, aura);
+    }
 };
 
 struct spell_shaman_improved_fire_totems : public AuraScript
@@ -1692,6 +1709,32 @@ struct spell_spirit_armor : public AuraScript
 };
 }
 
+// set bonus buff: the next melee swing deals a share of its damage again as Nature damage
+struct spell_shaman_echoed_thunder : public AuraScript
+{
+    optional<SpellAuraProcResult> OnProc(Unit* owner, Unit* victim, uint32 damage, int32 /*originalAmount*/, Aura* aura, SpellEntry const* /*procSpell*/, uint32 /*procFlag*/, uint32 /*procEx*/, uint32 cooldown) override
+    {
+        int32 basepoints[MAX_EFFECT_INDEX] = { int32(damage * aura->GetModifier()->m_amount / 100), 0, 0 };
+        if (!basepoints[EFFECT_INDEX_0])
+            return SPELL_AURA_PROC_CANT_TRIGGER;
+
+        return owner->TriggerProccedSpell(victim, basepoints, SPELL_SHAMAN_ECHOED_THUNDER_DAMAGE, nullptr, aura, cooldown);
+    }
+};
+
+// set bonus: a second Lightning Bolt with its damage reduced by the bonus's value
+struct spell_shaman_lightning_bolt_duplication : public AuraScript
+{
+    optional<SpellAuraProcResult> OnProc(Unit* owner, Unit* victim, uint32 damage, int32 /*originalAmount*/, Aura* aura, SpellEntry const* /*procSpell*/, uint32 /*procFlag*/, uint32 /*procEx*/, uint32 cooldown) override
+    {
+        int32 basepoints[MAX_EFFECT_INDEX] = { int32(damage * (100 - aura->GetModifier()->m_amount) / 100), 0, 0 };
+        if (basepoints[EFFECT_INDEX_0] <= 0)
+            return SPELL_AURA_PROC_CANT_TRIGGER;
+
+        return owner->TriggerProccedSpell(victim, basepoints, SPELL_SHAMAN_LIGHTNING_BOLT_COPY, nullptr, aura, cooldown);
+    }
+};
+
 void AddSC_shaman_spell_scripts()
 {
     RegisterSpellScript("spell_shaman_thunderhead", &GetSpellScript<spell_shaman_thunderhead>);
@@ -1728,4 +1771,6 @@ void AddSC_shaman_spell_scripts()
     RegisterAuraScript("spell_shaman_calming_river", &GetAuraScript<spell_shaman_calming_river>);
     RegisterSpellScript("spell_shaman_totemic_recall", &GetSpellScript<spell_shaman_totemic_recall>);
     RegisterAuraScript("spell_spirit_armor", &GetAuraScript<spell_spirit_armor>);
+    RegisterAuraScript("spell_shaman_echoed_thunder", &GetAuraScript<spell_shaman_echoed_thunder>);
+    RegisterAuraScript("spell_shaman_lightning_bolt_duplication", &GetAuraScript<spell_shaman_lightning_bolt_duplication>);
 }
