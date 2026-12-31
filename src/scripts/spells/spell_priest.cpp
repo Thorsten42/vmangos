@@ -27,6 +27,8 @@ enum PriestSpells
     SPELL_PRIEST_VAMPIRIC_EMBRACE_HEAL             = 15290,
     SPELL_PRIEST_HOLY_NOVA_R2                      = 15430,
     SPELL_PRIEST_HOLY_NOVA_R3                      = 15431,
+    SPELL_PRIEST_IMPROVED_FADE_R1                  = 15274,
+    SPELL_PRIEST_IMPROVED_FADE_R2                  = 15311,
     SPELL_PRIEST_SHADOWGUARD_R1                    = 18137,
     SPELL_PRIEST_TOUCH_OF_WEAKNESS_DAMAGE_R2       = 19249,
     SPELL_PRIEST_TOUCH_OF_WEAKNESS_DAMAGE_R3       = 19251,
@@ -737,6 +739,46 @@ struct spell_priest_enlighten_link : public AuraScript
     }
 };
 
+// 586, 9578, 9579, 9592, 10941, 10942 - Fade: less threat by a percentage and a fixed amount
+// while it lasts. Improved Fade keeps a part of it from coming back.
+struct spell_priest_fade : public AuraScript
+{
+    void OnAfterApply(Aura* aura, bool apply) override
+    {
+        if (aura->GetEffIndex() != EFFECT_INDEX_0)
+            return;
+
+        Unit* target = aura->GetTarget();
+        if (apply)
+        {
+            float const pct = -aura->GetModifier()->m_amount / 100.0f;
+            float const flat = -aura->GetSpellProto()->CalculateSimpleValue(EFFECT_INDEX_1);
+            for (HostileReference* ref = target->GetHostileRefManager().getFirst(); ref; ref = ref->next())
+            {
+                float const threat = ref->getThreat();
+                if (threat > 0.0f && ref->getTempThreatModifyer() == 0.0f)
+                    ref->setTempThreatModifier(-std::min(threat, threat * pct + flat));
+            }
+            return;
+        }
+
+        float kept = 0.0f;
+        for (Aura const* dummy : target->GetAurasByType(SPELL_AURA_DUMMY))
+            if (dummy->GetId() == SPELL_PRIEST_IMPROVED_FADE_R1 || dummy->GetId() == SPELL_PRIEST_IMPROVED_FADE_R2)
+                kept = -dummy->GetModifier()->m_amount / 100.0f;
+
+        for (HostileReference* ref = target->GetHostileRefManager().getFirst(); ref; ref = ref->next())
+        {
+            float const removed = ref->getTempThreatModifyer();
+            if (removed >= 0.0f)
+                continue;
+            ref->resetTempThreat();
+            if (kept > 0.0f)
+                ref->addThreat(removed * kept);
+        }
+    }
+};
+
 struct spell_priest_shadowguard : public AuraScript
 {
     optional<SpellAuraProcResult> OnProc(Unit* owner, Unit* victim, uint32 /*damage*/, int32 /*originalAmount*/, Aura* aura, SpellEntry const* /*procSpell*/, uint32 /*procFlag*/, uint32 /*procEx*/, uint32 cooldown) override
@@ -920,6 +962,7 @@ void AddSC_priest_spell_scripts()
     RegisterSpellScript("spell_priest_shadow_mend", &GetSpellScript<spell_priest_shadow_mend>);
     RegisterAuraScript("spell_priest_enlighten", &GetAuraScript<spell_priest_enlighten>);
     RegisterAuraScript("spell_priest_enlighten_link", &GetAuraScript<spell_priest_enlighten_link>);
+    RegisterAuraScript("spell_priest_fade", &GetAuraScript<spell_priest_fade>);
     RegisterAuraScript("spell_priest_shadowguard", &GetAuraScript<spell_priest_shadowguard>);
     RegisterAuraScript("spell_priest_blessed_recovery", &GetAuraScript<spell_priest_blessed_recovery>);
     RegisterAuraScript("spell_priest_lightwell", &GetAuraScript<spell_priest_lightwell>);
