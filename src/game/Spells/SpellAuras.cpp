@@ -2486,6 +2486,9 @@ std::pair<unsigned int, float> GetShapeshiftDisplayInfo(ShapeshiftForm form, Uni
         display_id = 632;
         mod = 0.80f;
         break;
+    case FORM_SWIFT_TRAVEL:
+        display_id = 21257;
+        break;
     case FORM_AQUA:
         display_id = 2428;
         mod = 0.80f;
@@ -2631,6 +2634,7 @@ void Aura::HandleAuraModShapeshift(bool apply, bool Real)
         case FORM_CAT:
         case FORM_TREE:
         case FORM_TRAVEL:
+        case FORM_SWIFT_TRAVEL:
         case FORM_AQUA:
         case FORM_BEAR:
         case FORM_DIREBEAR:
@@ -5817,6 +5821,9 @@ void Aura::HandleShapeshiftBoosts(bool apply)
             break;
         case FORM_TRAVEL:
             spellId1 = 5419;
+            break;
+        case FORM_SWIFT_TRAVEL:                             // TortoiseWoW: Swift Travel Form
+            spellId1 = 51399;
             break;
         case FORM_AQUA:
             spellId1 = 5421;

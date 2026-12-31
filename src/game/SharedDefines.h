@@ -1414,6 +1414,7 @@ enum ShapeshiftForm
     FORM_GHOUL              = 0x07,
     FORM_DIREBEAR           = 0x08,
     FORM_NEW_TREE           = 0x09,                         // TortoiseWoW: Tree of Life Form (45705)
+    FORM_SWIFT_TRAVEL       = 0x0B,                         // TortoiseWoW: Swift Travel Form (51398)
     FORM_CREATUREBEAR       = 0x0E,
     FORM_CREATURECAT        = 0x0F,
     FORM_GHOSTWOLF          = 0x10,
