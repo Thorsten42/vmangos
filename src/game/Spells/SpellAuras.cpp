@@ -2639,6 +2639,7 @@ void Aura::HandleAuraModShapeshift(bool apply, bool Real)
         case FORM_BEAR:
         case FORM_DIREBEAR:
         case FORM_MOONKIN:
+        case FORM_NEW_TREE:
         {
             // Cast Shapeshift Form Effect to remove slows and roots.
             target->CastSpell(target, 9033, true);
