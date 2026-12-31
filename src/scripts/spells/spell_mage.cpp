@@ -798,6 +798,46 @@ struct spell_mage_arcane_meditation : public AuraScript
     }
 };
 
+// Accelerated Arcana: casting speed increases also speed up Arcane Missiles (51981) and the
+// cooldown recovery of Arcane Surge and Arcane Rupture (51979), like the warlock's Rapid Deterioration.
+struct spell_mage_accelerated_arcana : public AuraScript
+{
+    int32 OnAuraValueCalculate(Aura* /*aura*/, Unit* caster, Unit* target, SpellEntry const* /*spellInfo*/, SpellEffectIndex /*effIdx*/, Item* /*castItem*/, int32 value) override
+    {
+        return value - int32(std::ceil(GetSpellHastePercent(caster ? caster : target)));
+    }
+
+    void OnCastSpeedChanged(Aura* aura) override
+    {
+        SpellAuraHolder* holder = aura ? aura->GetHolder() : nullptr;
+        Unit* target = aura ? aura->GetTarget() : nullptr;
+        if (!holder || !target)
+            return;
+
+        for (uint32 i = 0; i < MAX_EFFECT_INDEX; ++i)
+        {
+            Aura* modAura = holder->GetAuraByEffectIndex(SpellEffectIndex(i));
+            if (!modAura)
+                continue;
+
+            int32 const amount = OnAuraValueCalculate(modAura, target, target, holder->GetSpellProto(), SpellEffectIndex(i), nullptr,
+                holder->GetSpellProto()->CalculateSimpleValue(SpellEffectIndex(i)));
+            if (amount == modAura->GetModifier()->m_amount)
+                continue;
+
+            modAura->ApplyModifier(false, true);
+            modAura->GetModifier()->m_amount = amount;
+            modAura->ApplyModifier(true, true);
+        }
+    }
+
+    static float GetSpellHastePercent(Unit const* unit)
+    {
+        float const castSpeedMod = unit ? unit->GetFloatValue(UNIT_MOD_CAST_SPEED) : 0.0f;
+        return castSpeedMod > 0.0f && castSpeedMod < 1.0f ? 100.0f / castSpeedMod - 100.0f : 0.0f;
+    }
+};
+
 struct spell_mage_brilliance_aura : public AuraScript
 {
     void OnAfterApply(Aura* aura, bool apply) override
@@ -994,6 +1034,7 @@ void AddSC_mage_spell_scripts()
     RegisterAuraScript("spell_mage_arcane_rupture_buff", &GetAuraScript<spell_mage_arcane_rupture_buff>);
     RegisterAuraScript("spell_mage_arcane_power", &GetAuraScript<spell_mage_arcane_power>);
     RegisterAuraScript("spell_mage_arcane_meditation", &GetAuraScript<spell_mage_arcane_meditation>);
+    RegisterAuraScript("spell_mage_accelerated_arcana", &GetAuraScript<spell_mage_accelerated_arcana>);
     RegisterAuraScript("spell_mage_brilliance_aura", &GetAuraScript<spell_mage_brilliance_aura>);
     RegisterSpellScript("spell_mage_amplify_dampen_magic", &GetSpellScript<spell_mage_amplify_dampen_magic>);
     RegisterAuraScript("spell_mage_amplify_dampen_magic_aura", &GetAuraScript<spell_mage_amplify_dampen_magic_aura>);

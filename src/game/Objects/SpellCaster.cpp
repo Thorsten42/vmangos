@@ -428,6 +428,12 @@ float SpellCaster::GetMeleeMissChance(Unit const* pVictim, WeaponAttackType attT
         // Bonuses from attacker aura and ratings
         hitChance += pUnit->GetWeaponBasedAuraModifier(attType, SPELL_AURA_MOD_HIT_CHANCE);
 
+        // TortoiseWoW: Surefooted counts twice while dual wielding
+        if (pUnit->IsPlayer() && pUnit->HaveOffhandWeapon())
+            for (Aura const* aura : pUnit->GetAurasByType(SPELL_AURA_MOD_HIT_CHANCE))
+                if (aura->GetId() == 19290 || aura->GetId() == 19294 || aura->GetId() == 24283)
+                    hitChance += aura->GetModifier()->m_amount;
+
         // TortoiseWoW: pets gaining a percentage of their owner's hit chance (the owner's spell hit, as in TortoiseWoW)
         if (pUnit->IsPet())
             if (Unit* owner = pUnit->GetOwner())

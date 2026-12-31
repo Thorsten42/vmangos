@@ -512,7 +512,7 @@ struct spell_hunter_experimental_ammunition : public AuraScript
         else if (owner->HasAura(SPELL_HUNTER_ENCHANTED_AMMUNITION))
             nextState = SPELL_HUNTER_EXPLOSIVE_AMMUNITION;
 
-        int32 elementalDamage = damage * std::max(0, int32(aura->GetModifier()->m_amount) + 1) / 100;
+        int32 elementalDamage = damage * std::max(0, int32(aura->GetModifier()->m_amount)) / 100;
         if (!elementalDamage)
             return SPELL_AURA_PROC_FAILED;
 

@@ -463,7 +463,7 @@ struct spell_warrior_blood_drinker : public AuraScript
             !owner->HasAura(SPELL_WARRIOR_ENRAGE_R5))
             return SPELL_AURA_PROC_FAILED;
 
-        int32 const heal = std::max<int32>(1, int32(owner->GetMaxHealth()) * (aura->GetModifier()->m_amount + 1) / 10000);
+        int32 const heal = std::max<int32>(1, int32(owner->GetMaxHealth()) * aura->GetModifier()->m_amount / 10000);
         owner->CastCustomSpell(owner, SPELL_WARRIOR_BLOOD_DRINKER_HEAL, &heal, nullptr, nullptr, true, nullptr, aura);
         return SPELL_AURA_PROC_OK;
     }
@@ -488,7 +488,7 @@ struct spell_warrior_defensive_tactics : public AuraScript
         if (!offhand || offhand->IsBroken() || offhand->GetProto()->InventoryType != INVTYPE_SHIELD)
             return;
 
-        threat *= (100.0f + (aura->GetModifier()->m_amount + 1) * 30 / 100) / 100.0f;
+        threat *= (100.0f + aura->GetModifier()->m_amount * 30 / 100) / 100.0f;
     }
 };
 
