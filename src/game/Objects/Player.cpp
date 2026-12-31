@@ -7232,17 +7232,25 @@ void Player::CheckAreaExploreAndOutdoor()
     if (GetTransport())
         isOutdoor = IsOutdoorOnTransport();
 
+    if (HasFlag(PLAYER_FLAGS, PLAYER_FLAGS_RESTING) && GetRestType() == REST_TYPE_IN_TAVERN)
+    {
+        // The back rooms of many inns lie outside the trigger, so leaving it is not enough. Docks and terraces
+        // forbid mounts like a room does, but are the outside of a building (group flag 0x8). Some inns are
+        // built from such groups alone, that is what the 10 yards are for.
+        uint32 mogpFlags;
+        int32 adtId, rootId, groupId;
+        bool const onExterior = !isOutdoor && GetTerrain()->GetAreaInfo(GetPositionX(), GetPositionY(), GetPositionZ(), mogpFlags, adtId, rootId, groupId) && (mogpFlags & 0x8);
+        AreaTriggerEntry const* at = sObjectMgr.GetAreaTrigger(m_innTriggerId);
+        if ((isOutdoor || onExterior) &&
+            (!at || !IsPointInAreaTriggerZone(at, GetMapId(), GetPositionX(), GetPositionY(), GetPositionZ(), isOutdoor ? 0.0f : 10.0f)))
+        {
+            // Player left inn (REST_TYPE_IN_CITY overrides REST_TYPE_IN_TAVERN, so just clear rest)
+            SetRestType(REST_TYPE_NO);
+        }
+    }
+
     if (isOutdoor)
     {
-        if (HasFlag(PLAYER_FLAGS, PLAYER_FLAGS_RESTING) && GetRestType() == REST_TYPE_IN_TAVERN)
-        {
-            AreaTriggerEntry const* at = sObjectMgr.GetAreaTrigger(m_innTriggerId);
-            if (!at || !IsPointInAreaTriggerZone(at, GetMapId(), GetPositionX(), GetPositionY(), GetPositionZ()))
-            {
-                // Player left inn (REST_TYPE_IN_CITY overrides REST_TYPE_IN_TAVERN, so just clear rest)
-                SetRestType(REST_TYPE_NO);
-            }
-        }
         // Check if we need to reaply outdoor only passive spells
         if (sWorld.getConfig(CONFIG_BOOL_VMAP_INDOOR_CHECK))
         {
