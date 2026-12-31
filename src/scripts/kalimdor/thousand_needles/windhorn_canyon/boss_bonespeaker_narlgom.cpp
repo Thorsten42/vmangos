@@ -12,8 +12,8 @@ struct boss_bonespeaker_narlgomAI : public ScriptedAI
 
     void Reset() override
     {
-        m_boneArmorTimer = urand(0, 1 * IN_MILLISECONDS);
-        m_rainOfFireTimer = urand(1 * IN_MILLISECONDS, 2 * IN_MILLISECONDS);
+        m_boneArmorTimer = 0;
+        m_rainOfFireTimer = 0;
         m_idleChannelTimer = 1 * IN_MILLISECONDS;
         m_summonedRotag = false;
     }
@@ -67,7 +67,7 @@ struct boss_bonespeaker_narlgomAI : public ScriptedAI
         {
             if (DoCastSpellIfCan(m_creature, SPELL_BONE_ARMOR, CF_AURA_NOT_PRESENT) == CAST_OK)
             {
-                m_boneArmorTimer = urand(14 * IN_MILLISECONDS, 31 * IN_MILLISECONDS);
+                m_boneArmorTimer = urand(11 * IN_MILLISECONDS, 23 * IN_MILLISECONDS);
                 return;
             }
         }
@@ -78,7 +78,7 @@ struct boss_bonespeaker_narlgomAI : public ScriptedAI
         {
             if (DoCastSpellIfCan(m_creature->GetVictim(), SPELL_RAIN_OF_FIRE) == CAST_OK)
             {
-                m_rainOfFireTimer = urand(17 * IN_MILLISECONDS, 22 * IN_MILLISECONDS);
+                m_rainOfFireTimer = urand(14 * IN_MILLISECONDS, 22 * IN_MILLISECONDS);
                 return;
             }
         }

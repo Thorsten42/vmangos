@@ -26,8 +26,8 @@ struct boss_searistraszAI : public ScriptedAI
 
     void Reset() override
     {
-        m_uiFireballTimer = urand(5 * IN_MILLISECONDS, 7 * IN_MILLISECONDS);
-        m_uiFlameBreathTimer = urand(2 * IN_MILLISECONDS, 4 * IN_MILLISECONDS);
+        m_uiFireballTimer = 4 * IN_MILLISECONDS;
+        m_uiFlameBreathTimer = 2 * IN_MILLISECONDS;
         m_uiWingFlapTimer = urand(500, 1500);
         m_bUsedHalfHealthLine = false;
 
@@ -76,7 +76,7 @@ struct boss_searistraszAI : public ScriptedAI
         if (m_uiFlameBreathTimer < uiDiff)
         {
             if (DoCastSpellIfCan(m_creature->GetVictim(), SPELL_FLAME_BREATH) == CAST_OK)
-                m_uiFlameBreathTimer = urand(28 * IN_MILLISECONDS, 36 * IN_MILLISECONDS);
+                m_uiFlameBreathTimer = urand(18 * IN_MILLISECONDS, 32 * IN_MILLISECONDS);
         }
         else
             m_uiFlameBreathTimer -= uiDiff;
@@ -88,7 +88,7 @@ struct boss_searistraszAI : public ScriptedAI
                 pTarget = m_creature->GetVictim();
 
             if (DoCastSpellIfCan(pTarget, SPELL_FIREBALL) == CAST_OK)
-                m_uiFireballTimer = urand(18 * IN_MILLISECONDS, 23 * IN_MILLISECONDS);
+                m_uiFireballTimer = urand(14 * IN_MILLISECONDS, 19 * IN_MILLISECONDS);
         }
         else
             m_uiFireballTimer -= uiDiff;

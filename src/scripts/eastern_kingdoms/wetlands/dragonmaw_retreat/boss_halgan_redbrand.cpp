@@ -4,7 +4,8 @@
 enum
 {
     SPELL_CURSE_OF_AGONY    = 11711,
-    SPELL_MIND_FLAY         = 17311,
+    SPELL_MIND_FLAY         = 17313,
+    SPELL_DRAIN_LIFE        = 7651,
     SPELL_PSYCHIC_SCREAM    = 22884,
 };
 
@@ -17,13 +18,15 @@ struct boss_halgan_redbrandAI : public ScriptedAI
 
     uint32 m_uiCurseOfAgonyTimer;
     uint32 m_uiMindFlayTimer;
+    uint32 m_uiDrainLifeTimer;
 
     bool m_bUsedPsychicScream;
 
     void Reset() override
     {
-        m_uiCurseOfAgonyTimer = urand(2 * IN_MILLISECONDS, 4 * IN_MILLISECONDS);
-        m_uiMindFlayTimer = urand(5 * IN_MILLISECONDS, 7 * IN_MILLISECONDS);
+        m_uiCurseOfAgonyTimer = 0;
+        m_uiMindFlayTimer = 1 * IN_MILLISECONDS;
+        m_uiDrainLifeTimer = 5 * IN_MILLISECONDS;
 
         m_bUsedPsychicScream = false;
     }
@@ -65,7 +68,7 @@ struct boss_halgan_redbrandAI : public ScriptedAI
             if (Unit* pTarget = SelectRandomHostileTarget(SPELL_CURSE_OF_AGONY))
             {
                 if (DoCastSpellIfCan(pTarget, SPELL_CURSE_OF_AGONY) == CAST_OK)
-                    m_uiCurseOfAgonyTimer = urand(14 * IN_MILLISECONDS, 18 * IN_MILLISECONDS);
+                    m_uiCurseOfAgonyTimer = urand(7 * IN_MILLISECONDS, 12 * IN_MILLISECONDS);
             }
         }
         else
@@ -76,11 +79,22 @@ struct boss_halgan_redbrandAI : public ScriptedAI
             if (Unit* pTarget = SelectRandomHostileTarget(SPELL_MIND_FLAY))
             {
                 if (DoCastSpellIfCan(pTarget, SPELL_MIND_FLAY) == CAST_OK)
-                    m_uiMindFlayTimer = urand(10 * IN_MILLISECONDS, 14 * IN_MILLISECONDS);
+                    m_uiMindFlayTimer = urand(13 * IN_MILLISECONDS, 18 * IN_MILLISECONDS);
             }
         }
         else
             m_uiMindFlayTimer -= uiDiff;
+
+        if (m_uiDrainLifeTimer < uiDiff)
+        {
+            if (Unit* pTarget = SelectRandomHostileTarget(SPELL_DRAIN_LIFE))
+            {
+                if (DoCastSpellIfCan(pTarget, SPELL_DRAIN_LIFE) == CAST_OK)
+                    m_uiDrainLifeTimer = urand(10 * IN_MILLISECONDS, 16 * IN_MILLISECONDS);
+            }
+        }
+        else
+            m_uiDrainLifeTimer -= uiDiff;
 
         DoMeleeAttackIfReady();
     }

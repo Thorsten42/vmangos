@@ -21,9 +21,9 @@ struct boss_bogpaw_truthsayAI : public ScriptedAI
 
     void Reset() override
     {
-        m_uiEntanglingRootsTimer = urand(5 * IN_MILLISECONDS, 7 * IN_MILLISECONDS);
-        m_uiLightningCloudTimer = urand(2 * IN_MILLISECONDS, 4 * IN_MILLISECONDS);
-        m_uiHealingWaveTimer = urand(6 * IN_MILLISECONDS, 8 * IN_MILLISECONDS);
+        m_uiEntanglingRootsTimer = 0;
+        m_uiLightningCloudTimer = 3 * IN_MILLISECONDS;
+        m_uiHealingWaveTimer = 0;
     }
 
     Unit* SelectRandomHostileTarget(uint32 uiSpellId)
@@ -60,7 +60,7 @@ struct boss_bogpaw_truthsayAI : public ScriptedAI
             if (Unit* pTarget = SelectHealingTarget())
             {
                 if (DoCastSpellIfCan(pTarget, SPELL_HEALING_WAVE) == CAST_OK)
-                    m_uiHealingWaveTimer = urand(8 * IN_MILLISECONDS, 11 * IN_MILLISECONDS);
+                    m_uiHealingWaveTimer = urand(13 * IN_MILLISECONDS, 16 * IN_MILLISECONDS);
             }
             else
                 m_uiHealingWaveTimer = urand(2 * IN_MILLISECONDS, 3 * IN_MILLISECONDS);
@@ -84,7 +84,7 @@ struct boss_bogpaw_truthsayAI : public ScriptedAI
             if (Unit* pTarget = SelectRandomHostileTarget(SPELL_ENTANGLING_ROOTS))
             {
                 if (DoCastSpellIfCan(pTarget, SPELL_ENTANGLING_ROOTS) == CAST_OK)
-                    m_uiEntanglingRootsTimer = urand(12 * IN_MILLISECONDS, 15 * IN_MILLISECONDS);
+                    m_uiEntanglingRootsTimer = urand(9 * IN_MILLISECONDS, 13 * IN_MILLISECONDS);
             }
         }
         else
