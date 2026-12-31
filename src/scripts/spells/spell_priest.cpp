@@ -111,6 +111,9 @@ enum PriestSpells
     SPELL_PRIEST_ENLIGHTEN                         = 51476,
     SPELL_PRIEST_IMPROVED_LIGHTWELL                = 51798,
     SPELL_PRIEST_BOOK_OF_PRAYER_MANA               = 52942,
+    SPELL_PRIEST_ORACLES_INSIGHT                   = 52966,
+    SPELL_PRIEST_SEARING_SHADOWS                   = 51781,
+    SPELL_PRIEST_CASTIGATION                       = 52883,
 };
 
 constexpr float LIGHTWELL_SPLENDOR_RADIUS = 30.0f;
@@ -949,6 +952,81 @@ private:
 
 }
 
+// set bonus: a Mind Flay tick adds a burst of the priest's Shadow Word: Pain on that target
+struct spell_priest_searing_shadows : public AuraScript
+{
+    optional<SpellAuraProcResult> OnProc(Unit* owner, Unit* victim, uint32 /*damage*/, int32 /*originalAmount*/, Aura* aura, SpellEntry const* /*procSpell*/, uint32 /*procFlag*/, uint32 /*procEx*/, uint32 cooldown) override
+    {
+        if (!victim || !victim->IsAlive())
+            return SPELL_AURA_PROC_CANT_TRIGGER;
+
+        for (Aura* pain : victim->GetAurasByType(SPELL_AURA_PERIODIC_DAMAGE))
+        {
+            if (pain->GetCasterGuid() != owner->GetObjectGuid() ||
+               !pain->GetSpellProto()->IsFitToFamily<SPELLFAMILY_PRIEST, CF_PRIEST_SHADOW_WORD_PAIN>())
+                continue;
+
+            // the original realm's logs show 1.96 ticks whatever the size of the tick
+            int32 basepoints[MAX_EFFECT_INDEX] = { int32(pain->GetModifier()->m_amount * 1.96f), 0, 0 };
+            return owner->TriggerProccedSpell(victim, basepoints, SPELL_PRIEST_SEARING_SHADOWS, nullptr, aura, cooldown);
+        }
+
+        return SPELL_AURA_PROC_CANT_TRIGGER;
+    }
+};
+
+// set bonus buff: lasts until a Mind Blast critically hits, other Mind Blasts leave it
+struct spell_priest_dark_transcendance : public AuraScript
+{
+    optional<SpellAuraProcResult> OnProc(Unit* owner, Unit* /*victim*/, uint32 /*damage*/, int32 /*originalAmount*/, Aura* aura, SpellEntry const* /*procSpell*/, uint32 /*procFlag*/, uint32 /*procEx*/, uint32 /*cooldown*/) override
+    {
+        owner->RemoveAurasDueToSpell(aura->GetId());
+        return SPELL_AURA_PROC_CANT_TRIGGER;
+    }
+};
+
+// set bonus buff: a share of the damage the wearer of the aura deals heals them
+struct spell_priest_vampiric_aura : public AuraScript
+{
+    optional<SpellAuraProcResult> OnProc(Unit* owner, Unit* /*victim*/, uint32 damage, int32 /*originalAmount*/, Aura* aura, SpellEntry const* /*procSpell*/, uint32 /*procFlag*/, uint32 /*procEx*/, uint32 /*cooldown*/) override
+    {
+        if (uint32 const heal = uint32(damage * aura->GetModifier()->m_amount / 100))
+            owner->DealHeal(owner, heal, aura->GetSpellProto());
+        return SPELL_AURA_PROC_OK;
+    }
+};
+
+// set bonus: one stack per Chastise, two when it critically hits
+struct spell_priest_oracles_insight : public AuraScript
+{
+    optional<SpellAuraProcResult> OnProc(Unit* owner, Unit* /*victim*/, uint32 /*damage*/, int32 /*originalAmount*/, Aura* aura, SpellEntry const* /*procSpell*/, uint32 /*procFlag*/, uint32 procEx, uint32 cooldown) override
+    {
+        if (procEx & PROC_EX_CRITICAL_HIT)
+            owner->CastSpell(owner, SPELL_PRIEST_ORACLES_INSIGHT, true, nullptr, aura);
+        return owner->TriggerProccedSpell(owner, nullptr, SPELL_PRIEST_ORACLES_INSIGHT, nullptr, aura, cooldown);
+    }
+};
+
+// set bonus: Smite spends a charge of Inner Fire to burn the target
+struct spell_priest_castigation : public AuraScript
+{
+    optional<SpellAuraProcResult> OnProc(Unit* owner, Unit* victim, uint32 /*damage*/, int32 /*originalAmount*/, Aura* aura, SpellEntry const* /*procSpell*/, uint32 /*procFlag*/, uint32 /*procEx*/, uint32 cooldown) override
+    {
+        SpellAuraHolder* innerFire = nullptr;
+        for (Aura* armor : owner->GetAurasByType(SPELL_AURA_MOD_RESISTANCE))
+            if (armor->GetSpellProto()->IsFitToFamily<SPELLFAMILY_PRIEST, CF_PRIEST_INNER_FIRE>())
+                innerFire = armor->GetHolder();
+
+        if (!innerFire)
+            return SPELL_AURA_PROC_CANT_TRIGGER;
+
+        SpellAuraProcResult const result = owner->TriggerProccedSpell(victim, nullptr, SPELL_PRIEST_CASTIGATION, nullptr, aura, cooldown);
+        if (result == SPELL_AURA_PROC_OK && innerFire->DropAuraCharge())
+            owner->RemoveSpellAuraHolder(innerFire);
+        return result;
+    }
+};
+
 void AddSC_priest_spell_scripts()
 {
     RegisterSpellAndAuraScript("spell_priest_power_word_shield", &GetSpellScript<spell_priest_power_word_shield>, &GetAuraScript<spell_priest_power_word_shield_aura>);
@@ -969,4 +1047,9 @@ void AddSC_priest_spell_scripts()
     RegisterAuraScript("spell_priest_elunes_grace", &GetAuraScript<spell_priest_elunes_grace>);
     RegisterSpellScript("spell_champion_buff", &GetSpellScript<spell_champion_buff>);
     RegisterAuraScript("spell_proclaim_champion", &GetAuraScript<spell_proclaim_champion>);
+    RegisterAuraScript("spell_priest_searing_shadows", &GetAuraScript<spell_priest_searing_shadows>);
+    RegisterAuraScript("spell_priest_dark_transcendance", &GetAuraScript<spell_priest_dark_transcendance>);
+    RegisterAuraScript("spell_priest_vampiric_aura", &GetAuraScript<spell_priest_vampiric_aura>);
+    RegisterAuraScript("spell_priest_oracles_insight", &GetAuraScript<spell_priest_oracles_insight>);
+    RegisterAuraScript("spell_priest_castigation", &GetAuraScript<spell_priest_castigation>);
 }

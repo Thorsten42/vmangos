@@ -30,6 +30,12 @@ enum ItemSpells
     SPELL_ITEM_ENDLESS_BOND_SELF = 58125,
     SPELL_ITEM_ENDLESS_BOND_TARGET = 58126,
     SPELL_ITEM_CACOPHONY_OF_KNOWLEDGE = 58232,
+    SPELL_ITEM_TRICOLORED_BLAST_FIRE = 52933,
+    SPELL_ITEM_TRICOLORED_BLAST_NATURE = 52934,
+    SPELL_ITEM_TRICOLORED_BLAST_FROST = 52935,
+    SPELL_ITEM_BROODING_RAGE = 58159,
+    SPELL_ITEM_ENRAGED_ROAR = 58160,
+    SPELL_ITEM_CERVID_REJUVENATION = 58168,
 };
 
 enum MoonwhisperBundleOfBeads
@@ -1631,6 +1637,46 @@ SpellScript* GetScript_DiggingClaw(SpellEntry const*)
     return new DiggingClawScript();
 }
 
+// set bonus: the same blast as Fire, Nature and Frost damage
+struct spell_item_tricolored_blast : public AuraScript
+{
+    optional<SpellAuraProcResult> OnProc(Unit* owner, Unit* victim, uint32 /*damage*/, int32 /*originalAmount*/, Aura* aura, SpellEntry const* /*procSpell*/, uint32 /*procFlag*/, uint32 /*procEx*/, uint32 /*cooldown*/) override
+    {
+        for (uint32 const blast : { SPELL_ITEM_TRICOLORED_BLAST_FIRE, SPELL_ITEM_TRICOLORED_BLAST_NATURE, SPELL_ITEM_TRICOLORED_BLAST_FROST })
+            if (victim && victim->IsAlive())
+                owner->CastSpell(victim, blast, true, nullptr, aura);
+        return SPELL_AURA_PROC_OK;
+    }
+};
+
+// set bonus: the last stack of Brooding Rage turns into the roar
+struct spell_item_brooding_rage : public AuraScript
+{
+    optional<SpellAuraProcResult> OnProc(Unit* owner, Unit* /*victim*/, uint32 /*damage*/, int32 /*originalAmount*/, Aura* aura, SpellEntry const* /*procSpell*/, uint32 /*procFlag*/, uint32 /*procEx*/, uint32 /*cooldown*/) override
+    {
+        owner->CastSpell(owner, SPELL_ITEM_BROODING_RAGE, true, nullptr, aura);
+
+        SpellAuraHolder* rage = owner->GetSpellAuraHolder(SPELL_ITEM_BROODING_RAGE);
+        if (rage && rage->GetStackAmount() >= rage->GetSpellProto()->StackAmount)
+        {
+            owner->RemoveAurasDueToSpell(SPELL_ITEM_BROODING_RAGE);
+            owner->CastSpell(owner, SPELL_ITEM_ENRAGED_ROAR, true, nullptr, aura);
+        }
+        return SPELL_AURA_PROC_OK;
+    }
+};
+
+// set bonus: a share of base health and base mana
+struct spell_item_cervid_rejuvenation : public AuraScript
+{
+    optional<SpellAuraProcResult> OnProc(Unit* owner, Unit* /*victim*/, uint32 /*damage*/, int32 /*originalAmount*/, Aura* aura, SpellEntry const* /*procSpell*/, uint32 /*procFlag*/, uint32 /*procEx*/, uint32 cooldown) override
+    {
+        float const share = aura->GetModifier()->m_amount / 100.0f;
+        int32 basepoints[MAX_EFFECT_INDEX] = { int32(owner->GetCreateHealth() * share), int32(owner->GetCreateMana() * share), 0 };
+        return owner->TriggerProccedSpell(owner, basepoints, SPELL_ITEM_CERVID_REJUVENATION, nullptr, aura, cooldown);
+    }
+};
+
 void AddSC_item_spell_scripts()
 {
     RegisterAuraScript("spell_item_persistent_shield", &GetAuraScript<spell_item_persistent_shield>);
@@ -1712,4 +1758,7 @@ void AddSC_item_spell_scripts()
     RegisterSpellScript("spell_heavy_armor_kit", &GetScript_HeavyArmorKit);
     RegisterSpellScript("spell_instant_cast", &GetScript_InstantCast);
     RegisterSpellScript("spell_digging_claw", &GetScript_DiggingClaw);
+    RegisterAuraScript("spell_item_tricolored_blast", &GetAuraScript<spell_item_tricolored_blast>);
+    RegisterAuraScript("spell_item_brooding_rage", &GetAuraScript<spell_item_brooding_rage>);
+    RegisterAuraScript("spell_item_cervid_rejuvenation", &GetAuraScript<spell_item_cervid_rejuvenation>);
 }

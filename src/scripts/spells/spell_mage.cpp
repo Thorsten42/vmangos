@@ -65,6 +65,8 @@ enum MageSpells
     SPELL_MAGE_ERUPTING_SHIELD_DAMAGE        = 52583,
     SPELL_MAGE_NETHER_OVERCHARGE             = 52594,
     SPELL_MAGE_NETHER_OVERCHARGE_BUFF        = 52595,
+    SPELL_MAGE_ARCANE_POWER_BUFF             = 12042,
+    SPELL_MAGE_COALESCED_MANA                = 52581,
 };
 
 enum MageMisc
@@ -1013,6 +1015,22 @@ AuraScript* GetScript_MageCombustionBuff(SpellEntry const*)
 
 #endif
 
+// set bonus: arcane critical strikes give mana back while Arcane Power lasts
+struct spell_mage_coalesced_mana : public AuraScript
+{
+    optional<SpellAuraProcResult> OnProc(Unit* owner, Unit* /*victim*/, uint32 /*damage*/, int32 /*originalAmount*/, Aura* aura, SpellEntry const* /*procSpell*/, uint32 /*procFlag*/, uint32 /*procEx*/, uint32 /*cooldown*/) override
+    {
+        if (!owner->HasAura(SPELL_MAGE_ARCANE_POWER_BUFF))
+            return SPELL_AURA_PROC_CANT_TRIGGER;
+
+        // Arcane Power's cut of mana gains doesn't touch this one in logs
+        uint32 const mana = uint32(owner->GetMaxPower(POWER_MANA) * aura->GetModifier()->m_amount / 100);
+        owner->SendEnergizeSpellLog(owner, SPELL_MAGE_COALESCED_MANA, mana, POWER_MANA);
+        owner->SetPower(POWER_MANA, std::min(owner->GetPower(POWER_MANA) + mana, owner->GetMaxPower(POWER_MANA)));
+        return SPELL_AURA_PROC_OK;
+    }
+};
+
 void AddSC_mage_spell_scripts()
 {
     RegisterSpellScript("spell_mage_arcane_missiles", &GetSpellScript<spell_mage_arcane_missiles>);
@@ -1042,4 +1060,5 @@ void AddSC_mage_spell_scripts()
 #if SUPPORTED_CLIENT_BUILD > CLIENT_BUILD_1_10_2
     RegisterAuraScript("spell_mage_combustion_buff", &GetScript_MageCombustionBuff);
 #endif
+    RegisterAuraScript("spell_mage_coalesced_mana", &GetAuraScript<spell_mage_coalesced_mana>);
 }

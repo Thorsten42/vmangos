@@ -99,6 +99,7 @@ enum WarlockSpells
     SPELL_WARLOCK_UNLEASHED_POTENTIAL_VISUAL     = 52965,
     SPELL_WARLOCK_GREATER_DEMON_ENSLAVE          = 53222,
     SPELL_WARLOCK_ENSLAVE_HEALING_REDUCTION      = 58184,
+    SPELL_WARLOCK_IMPROVED_CORRUPTION_DAMAGE     = 51769,
 };
 
 template <class T>
@@ -1753,6 +1754,30 @@ struct spell_warlock_power_overwhelming : public SpellScript
 };
 }
 
+// set bonus: Corruption deals 1.5 sec. of its damage when it is applied
+struct spell_warlock_corruption_on_application : public AuraScript
+{
+    optional<SpellAuraProcResult> OnProc(Unit* owner, Unit* victim, uint32 /*damage*/, int32 /*originalAmount*/, Aura* aura, SpellEntry const* /*procSpell*/, uint32 /*procFlag*/, uint32 /*procEx*/, uint32 cooldown) override
+    {
+        if (!victim || !victim->IsAlive())
+            return SPELL_AURA_PROC_CANT_TRIGGER;
+
+        for (Aura* corruption : victim->GetAurasByType(SPELL_AURA_PERIODIC_DAMAGE))
+        {
+            SpellEntry const* spellInfo = corruption->GetSpellProto();
+            uint32 const amplitude = spellInfo->EffectAmplitude[corruption->GetEffIndex()];
+            if (corruption->GetCasterGuid() != owner->GetObjectGuid() || !amplitude ||
+               !spellInfo->IsFitToFamily<SPELLFAMILY_WARLOCK, CF_WARLOCK_CORRUPTION>())
+                continue;
+
+            int32 basepoints[MAX_EFFECT_INDEX] = { int32(corruption->GetModifier()->m_amount * 1500.0f / amplitude), 0, 0 };
+            return owner->TriggerProccedSpell(victim, basepoints, SPELL_WARLOCK_IMPROVED_CORRUPTION_DAMAGE, nullptr, aura, cooldown);
+        }
+
+        return SPELL_AURA_PROC_CANT_TRIGGER;
+    }
+};
+
 void AddSC_warlock_spell_scripts()
 {
     RegisterSpellScript("spell_warlock_fire_shield", &GetSpellScript<spell_warlock_fire_shield>);
@@ -1793,4 +1818,5 @@ void AddSC_warlock_spell_scripts()
     RegisterGameObjectAI("go_warlock_demon_gate", &GetAI_go_warlock_demon_gate);
     RegisterSpellScript("spell_warlock_ritual_of_doom", &GetSpellScript<spell_warlock_ritual_of_doom>);
     RegisterSpellScript("spell_warlock_power_overwhelming", &GetSpellScript<spell_warlock_power_overwhelming>);
+    RegisterAuraScript("spell_warlock_corruption_on_application", &GetAuraScript<spell_warlock_corruption_on_application>);
 }
