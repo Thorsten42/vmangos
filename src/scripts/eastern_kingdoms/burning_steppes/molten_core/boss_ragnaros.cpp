@@ -41,6 +41,7 @@ enum
 
     SPELL_ELEMENTAL_FIRE_KILL = 19773, // Kill Majordomo
     SPELL_ELEMENTAL_FIRE_AURA = 20563, // Aura: trigger Elemental Fire (20564) on every hit
+    SPELL_ELEMENTAL_FIRE_SPLASH = 44058, // Turtle: burns everybody within 10 yards of the target
     SPELL_MELT_WEAPON_AURA    = 21387, // Aura: trigger Melt Weapon (21388) on melee damage taken
     SPELL_WRATH_OF_RAGNAROS   = 20566, // PBAOE Knockback
     SPELL_MAGMA_BLAST         = 20565, // Ranged attack when no one in melee range
@@ -598,6 +599,50 @@ CreatureAI* GetAI_boss_ragnaros(Creature* pCreature)
     return new boss_ragnarosAI(pCreature);
 }
 
+// 20564 - Elemental Fire (Ragnaros)
+struct spell_ragnaros_elemental_fire : public SpellScript
+{
+    void OnHit(Spell* spell, SpellMissInfo missInfo) const override
+    {
+        if (missInfo != SPELL_MISS_NONE || !spell->m_casterUnit)
+            return;
+
+        if (Unit* target = spell->GetUnitTarget())
+            spell->m_casterUnit->CastSpell(target, SPELL_ELEMENTAL_FIRE_SPLASH, true);
+    }
+};
+
+SpellScript* GetSpellScript_ragnaros_elemental_fire(SpellEntry const*)
+{
+    return new spell_ragnaros_elemental_fire;
+}
+
+// 44058 - Elemental Fire, the part that jumps over
+struct spell_ragnaros_elemental_fire_splash : public SpellScript
+{
+    void OnTargetMapFilled(Spell* spell, SpellEffectIndex /*effIdx*/, uint32 /*targetMode*/, std::list<Unit*>& targets) const override
+    {
+        targets.clear();
+
+        Unit* center = spell->m_targets.getUnitTarget();
+        if (!center || !spell->m_casterUnit)
+            return;
+
+        // around the burning player, not around Ragnaros
+        for (const auto& itr : center->GetMap()->GetPlayers())
+        {
+            Player* player = itr.getSource();
+            if (player && player != center && player->IsAlive() && player->IsWithinDistInMap(center, 10.0f) && spell->m_casterUnit->IsValidAttackTarget(player))
+                targets.push_back(player);
+        }
+    }
+};
+
+SpellScript* GetSpellScript_ragnaros_elemental_fire_splash(SpellEntry const*)
+{
+    return new spell_ragnaros_elemental_fire_splash;
+}
+
 void AddSC_boss_ragnaros()
 {
     Script* newscript;
@@ -606,4 +651,13 @@ void AddSC_boss_ragnaros()
     newscript->GetAI = &GetAI_boss_ragnaros;
     newscript->RegisterSelf();
 
+    newscript = new Script;
+    newscript->Name = "spell_ragnaros_elemental_fire";
+    newscript->GetSpellScript = &GetSpellScript_ragnaros_elemental_fire;
+    newscript->RegisterSelf();
+
+    newscript = new Script;
+    newscript->Name = "spell_ragnaros_elemental_fire_splash";
+    newscript->GetSpellScript = &GetSpellScript_ragnaros_elemental_fire_splash;
+    newscript->RegisterSelf();
 }

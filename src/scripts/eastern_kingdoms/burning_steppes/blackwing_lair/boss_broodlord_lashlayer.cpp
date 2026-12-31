@@ -25,6 +25,7 @@ enum Broodlord : uint32
     SPELL_CLEAVE                = 15284, //26350
     SPELL_KNOCK_AWAY            = 18670, //25778
     SPELL_BLAST_WAVE            = 23331,
+    SPELL_SERRATED_WOUND        = 52754, // Turtle
 
     // World of Warcraft Client Patch 1.8.0 (2005-10-11)
     // - Fixed a bug that was causing Broodlord Lashlayer to do less damage 
@@ -52,6 +53,7 @@ struct boss_broodlordAI : public ScriptedAI
     uint32 m_uiBlastWaveTimer;
     uint32 m_uiMortalStrikeTimer;
     uint32 m_uiKnockAwayTimer;
+    uint32 m_uiSerratedWoundTimer;
     uint32 m_uiInCombatTimer;
     bool m_bMobsDesactives;
 
@@ -62,6 +64,7 @@ struct boss_broodlordAI : public ScriptedAI
         m_uiMortalStrikeTimer   = 25000;
         m_uiKnockAwayTimer      = urand(20000, 25000);
         m_uiInCombatTimer       = 2000;
+        m_uiSerratedWoundTimer  = 15000;
     }
 
     void Aggro(Unit* /*pWho*/) override
@@ -199,6 +202,15 @@ struct boss_broodlordAI : public ScriptedAI
         }
         else
             m_uiKnockAwayTimer -= uiDiff;
+
+        // Turtle: Serrated Wound Timer
+        if (m_uiSerratedWoundTimer < uiDiff)
+        {
+            if (DoCastSpellIfCan(m_creature->GetVictim(), SPELL_SERRATED_WOUND) == CAST_OK)
+                m_uiSerratedWoundTimer = 25000;
+        }
+        else
+            m_uiSerratedWoundTimer -= uiDiff;
 
         DoMeleeAttackIfReady();
 

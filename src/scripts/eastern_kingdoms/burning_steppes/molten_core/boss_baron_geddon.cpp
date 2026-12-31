@@ -30,6 +30,8 @@ EndScriptData */
 #define SPELL_IGNITEMANA            19659
 #define SPELL_LIVINGBOMB            20475
 #define SPELL_ARMAGEDDOM            20478
+#define SPELL_MOLTEN_GROUND         44060 // Turtle: left behind by a living bomb
+#define SPELL_CATASTROPHIC_REACTION 44061 // Turtle
 
 struct boss_baron_geddonAI : public ScriptedAI
 {
@@ -204,11 +206,35 @@ CreatureAI* GetAI_boss_baron_geddon(Creature* pCreature)
     return new boss_baron_geddonAI(pCreature);
 }
 
+// 44060 - Molten Ground (Baron Geddon)
+struct spell_geddon_molten_ground : public SpellScript
+{
+    bool OnEffectExecute(Spell* spell, SpellEffectIndex effIdx) const override
+    {
+        // a living bomb that goes off on ground that still burns
+        if (effIdx == EFFECT_INDEX_0 && spell->m_casterUnit && spell->m_casterUnit->HasAura(SPELL_MOLTEN_GROUND))
+            if (Creature* geddon = spell->m_casterUnit->FindNearestCreature(NPC_GEDDON, 200.0f))
+                geddon->CastSpell(geddon, SPELL_CATASTROPHIC_REACTION, true);
+
+        return true;
+    }
+};
+
+SpellScript* GetSpellScript_geddon_molten_ground(SpellEntry const*)
+{
+    return new spell_geddon_molten_ground;
+}
+
 void AddSC_boss_baron_geddon()
 {
     Script* newscript;
     newscript = new Script;
     newscript->Name = "boss_baron_geddon";
     newscript->GetAI = &GetAI_boss_baron_geddon;
+    newscript->RegisterSelf();
+
+    newscript = new Script;
+    newscript->Name = "spell_geddon_molten_ground";
+    newscript->GetSpellScript = &GetSpellScript_geddon_molten_ground;
     newscript->RegisterSelf();
 }

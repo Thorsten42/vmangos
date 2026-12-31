@@ -30,6 +30,7 @@ enum Golemagg : uint32
     SPELL_EARTHQUAKE     = 19798,
     SPELL_GOLEMAGG_TRUST = 20553,
     SPELL_ATTRACK_RAGER  = 20544,
+    SPELL_ENRAGE         = 19953, // Turtle
 
     // Events
     EVENT_PYROBLAST      = 1,
@@ -50,10 +51,12 @@ struct boss_golemaggAI : public ScriptedAI
     std::list<ObjectGuid> m_addList;
 
     bool m_bEnraged = false;
+    bool m_bRaged = false;
 
     void Reset() override
     {
         m_bEnraged = false;
+        m_bRaged = false;
         m_CombatEvents.Reset();
         m_addList.clear();
 
@@ -133,6 +136,13 @@ struct boss_golemaggAI : public ScriptedAI
 
     void DamageTaken(Unit*, uint32& uiDamage) override
     {
+        // Turtle: he rages for 10 seconds at 25%
+        if (!m_bRaged && m_creature->GetHealthPercent() < 25.f)
+        {
+            if (DoCastSpellIfCan(m_creature, SPELL_ENRAGE, CF_TRIGGERED) == CAST_OK)
+                m_bRaged = true;
+        }
+
         if (!m_bEnraged)
         {
             // At 10% health, Golemagg will Earthquake,
@@ -142,7 +152,7 @@ struct boss_golemaggAI : public ScriptedAI
                 if (DoCastSpellIfCan(m_creature, SPELL_ATTRACK_RAGER) == CAST_OK)
                 {
                     m_bEnraged = true;
-                    m_CombatEvents.ScheduleEvent(EVENT_EARTHQUAKE, Seconds(5));
+                    m_CombatEvents.ScheduleEvent(EVENT_EARTHQUAKE, Seconds(3));
                 }
             }
         }
@@ -194,7 +204,7 @@ struct boss_golemaggAI : public ScriptedAI
                 {
                     if (DoCastSpellIfCan(m_creature->GetVictim(), SPELL_EARTHQUAKE) == CAST_OK)
                     {
-                        m_CombatEvents.Repeat(Seconds(5));
+                        m_CombatEvents.Repeat(Seconds(3));
                         return;
                     }
 

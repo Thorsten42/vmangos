@@ -25,6 +25,7 @@ enum Flamegor : uint32
     SPELL_WING_BUFFET     = 23339,
     SPELL_FRENZY          = 23342, // This spell periodically triggers fire nova
     SPELL_THRASH          = 3391,
+    SPELL_OVERBEARING_RAGE = 52756, // Turtle: the player fights for him
 };
 
 struct boss_flamegorAI : public ScriptedAI
@@ -40,12 +41,23 @@ struct boss_flamegorAI : public ScriptedAI
     uint32 m_uiShadowFlameTimer;
     uint32 m_uiWingBuffetTimer;
     uint32 m_uiFrenzyTimer;
+    uint32 m_uiOverbearingRageTimer;
+    ObjectGuid m_ragingPlayerGuid;
 
     void Reset() override
     {
         m_uiShadowFlameTimer = 16000; // These times are probably wrong
         m_uiWingBuffetTimer  = 30000;
         m_uiFrenzyTimer      = 10000;
+        m_uiOverbearingRageTimer = 20000;
+        ReleaseRagingPlayer();
+    }
+
+    void ReleaseRagingPlayer()
+    {
+        if (Player* pPlayer = m_ragingPlayerGuid.IsEmpty() ? nullptr : m_creature->GetMap()->GetPlayer(m_ragingPlayerGuid))
+            pPlayer->RemoveAurasDueToSpell(SPELL_OVERBEARING_RAGE);
+        m_ragingPlayerGuid.Clear();
     }
 
     void Aggro(Unit* /*pWho*/) override
@@ -58,6 +70,8 @@ struct boss_flamegorAI : public ScriptedAI
 
     void JustDied(Unit* /*pKiller*/) override
     {
+        ReleaseRagingPlayer();
+
         if (m_pInstance)
             m_pInstance->SetData(TYPE_FLAMEGOR, DONE);
     }
@@ -113,6 +127,25 @@ struct boss_flamegorAI : public ScriptedAI
         }
         else
             m_uiFrenzyTimer -= uiDiff;
+
+        // Turtle: Overbearing Rage lasts until the player is beaten below 25% health
+        if (!m_ragingPlayerGuid.IsEmpty())
+        {
+            Player* pPlayer = m_creature->GetMap()->GetPlayer(m_ragingPlayerGuid);
+            if (!pPlayer || !pPlayer->IsAlive() || !pPlayer->HasAura(SPELL_OVERBEARING_RAGE) || pPlayer->GetHealthPercent() < 25.0f)
+                ReleaseRagingPlayer();
+        }
+        else if (m_uiOverbearingRageTimer < uiDiff)
+        {
+            Unit* pTarget = m_creature->SelectAttackingTarget(ATTACKING_TARGET_RANDOM, 0, SPELL_OVERBEARING_RAGE, SELECT_FLAG_PLAYER);
+            if (pTarget && pTarget != m_creature->GetVictim() && DoCastSpellIfCan(pTarget, SPELL_OVERBEARING_RAGE) == CAST_OK)
+            {
+                m_ragingPlayerGuid = pTarget->GetObjectGuid();
+                m_uiOverbearingRageTimer = 30000;
+            }
+        }
+        else
+            m_uiOverbearingRageTimer -= uiDiff;
 
         if (m_creature->IsAttackReady() && !urand(0, 2))
             DoCastSpellIfCan(m_creature, SPELL_THRASH);

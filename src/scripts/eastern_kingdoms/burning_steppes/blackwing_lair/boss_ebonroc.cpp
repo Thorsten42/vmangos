@@ -23,6 +23,8 @@ enum Ebonroc : uint32
     SPELL_WING_BUFFET       = 23339,
     SPELL_SHADOW_OF_EBONROC = 23340,
     SPELL_THRASH            = 3391,
+
+    NPC_SHADOWFLAME_SPARK   = 65151, // Turtle
 };
 
 struct boss_ebonrocAI : public ScriptedAI
@@ -38,12 +40,34 @@ struct boss_ebonrocAI : public ScriptedAI
     uint32 m_uiShadowFlameTimer;
     uint32 m_uiWingBuffetTimer;
     uint32 m_uiShadowOfEbonrocTimer;
+    uint32 m_uiSparksTimer;
 
     void Reset() override
     {
         m_uiShadowFlameTimer        = 16000;                // These times are probably wrong
         m_uiWingBuffetTimer         = 30000;
         m_uiShadowOfEbonrocTimer    = 8000;
+        m_uiSparksTimer             = 16000;
+    }
+
+    // Turtle: sparks nothing can hurt, each one after its own player
+    void SummonSparks()
+    {
+        uint32 const count = 1 + m_creature->GetMap()->GetPlayersCountExceptGMs() / 20;
+        for (uint32 i = 0; i < count; ++i)
+        {
+            Unit* pTarget = m_creature->SelectAttackingTarget(ATTACKING_TARGET_RANDOM, 0, nullptr, SELECT_FLAG_PLAYER);
+            if (!pTarget)
+                return;
+
+            float x, y, z;
+            m_creature->GetRandomPoint(m_creature->GetPositionX(), m_creature->GetPositionY(), m_creature->GetPositionZ(), 8.0f, x, y, z);
+            if (Creature* pSpark = m_creature->SummonCreature(NPC_SHADOWFLAME_SPARK, x, y, z, m_creature->GetAngle(pTarget), TEMPSUMMON_TIMED_DESPAWN, 15000))
+            {
+                pSpark->AI()->AttackStart(pTarget);
+                pSpark->AddThreat(pTarget, 1000000.0f);
+            }
+        }
     }
 
     void Aggro(Unit* /*pWho*/) override
@@ -108,6 +132,15 @@ struct boss_ebonrocAI : public ScriptedAI
         }
         else
             m_uiShadowOfEbonrocTimer -= uiDiff;
+
+        // Shadowflame Sparks Timer
+        if (m_uiSparksTimer < uiDiff)
+        {
+            SummonSparks();
+            m_uiSparksTimer = 8000;
+        }
+        else
+            m_uiSparksTimer -= uiDiff;
 
         if (m_creature->IsAttackReady() && !urand(0, 2))
             DoCastSpellIfCan(m_creature, SPELL_THRASH);

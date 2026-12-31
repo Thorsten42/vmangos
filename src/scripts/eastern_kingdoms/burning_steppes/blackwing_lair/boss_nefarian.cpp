@@ -49,6 +49,8 @@ enum Nefarian : uint32
     SPELL_DRUID                 = 23398, // cat form
     SPELL_PRIEST                = 23401, // corrupted healing
     SPELL_PALADIN               = 23418, // syphon blessing
+    SPELL_BLESSING_OF_PEASANTS  = 52873, // Turtle: the first of the five false blessings
+    SPELL_BLESSING_OF_PERIL     = 52877, // Turtle: the last
     SPELL_SHAMAN                = 23425, // totems
     SPELL_CORRUPTED_TOTEM       = 23424,
     SPELL_WARLOCK               = 23427, // infernals -> should trigger 23426
@@ -93,6 +95,7 @@ struct boss_nefarianAI : ScriptedAI
     uint32 m_uiCleaveTimer;
     uint32 m_uiTailLashTimer;
     uint32 m_uiClassCallTimer;
+    uint32 m_uiSiphonBlessingTimer;
     bool m_bPhase3;
     uint8 m_uiTransitionStage;
     uint32 m_uiTransitionTimer;
@@ -109,6 +112,7 @@ struct boss_nefarianAI : ScriptedAI
         m_uiCleaveTimer         = urand(7000, 10000);
         m_uiTailLashTimer       = 10000;
         m_uiClassCallTimer      = urand(25000, 35000);
+        m_uiSiphonBlessingTimer = 5000;
         m_bPhase3               = false;
         m_bTransitionDone       = m_creature->GetMapId() != MAP_BLACKWING_LAIR;
         m_bWarriorStance        = false;
@@ -201,6 +205,29 @@ struct boss_nefarianAI : ScriptedAI
         }
     }
 
+    // Turtle: paladins under Siphon Blessing curse a raid member with one of five false blessings every 5 seconds
+    void HandleSiphonBlessing()
+    {
+        Map::PlayerList const& players = m_creature->GetMap()->GetPlayers();
+        for (const auto& itr : players)
+        {
+            Player* pPaladin = itr.getSource();
+            if (!pPaladin || !pPaladin->IsAlive() || !pPaladin->HasAura(SPELL_PALADIN))
+                continue;
+
+            std::vector<Player*> targets;
+            for (const auto& itr2 : players)
+            {
+                Player* pPlayer = itr2.getSource();
+                if (pPlayer && pPlayer->IsAlive() && !pPlayer->IsGameMaster() && pPlayer->IsWithinDistInMap(pPaladin, 40.0f))
+                    targets.push_back(pPlayer);
+            }
+
+            if (!targets.empty())
+                pPaladin->CastSpell(targets[urand(0, targets.size() - 1)], urand(SPELL_BLESSING_OF_PEASANTS, SPELL_BLESSING_OF_PERIL), true);
+        }
+    }
+
     bool HandleClassCall(uint8 ClassCalled)
     {
         if (!ClassCalled)
@@ -236,6 +263,7 @@ struct boss_nefarianAI : ScriptedAI
                         case CLASS_PALADIN:
                         {
                             pPlayer->CastSpell(pPlayer, SPELL_PALADIN, true);
+                            m_uiSiphonBlessingTimer = 5000;
                             break;
                         }
                         case CLASS_HUNTER:
@@ -394,6 +422,15 @@ struct boss_nefarianAI : ScriptedAI
         }
         else
             m_uiClassCallTimer -= uiDiff;
+
+        // Siphon Blessing Timer
+        if (m_uiSiphonBlessingTimer < uiDiff)
+        {
+            HandleSiphonBlessing();
+            m_uiSiphonBlessingTimer = 5000;
+        }
+        else
+            m_uiSiphonBlessingTimer -= uiDiff;
 
         // Phase3 begins when we are below X health
         if (!m_bPhase3 && m_creature->GetHealthPercent() < 20.0f)

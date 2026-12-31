@@ -442,7 +442,7 @@ struct broodcommander_axelusAI : public ScriptedAI
         if (m_uiWarderTimer <= uiDiff)
         {
             SummonAxelusWarder(m_creature);
-            m_uiWarderTimer = 45000;
+            m_uiWarderTimer = 30000;
         }
         else
             m_uiWarderTimer -= uiDiff;

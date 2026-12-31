@@ -17,14 +17,16 @@ enum eSpells
 {
     SpellImpendingDoom = 19702,             // Inflicts 2000 Shadow damage to nearby enemies after 10 sec. Radius: 40 yards.
     SpellCurse         = 19703,             // Curses nearby enemies, increasing the costs of their spells and abilities by 100% for 5 min. Radius: 40 yards.
-    SpellShadowShock   = 19460              // Instantly lashes nearby enemies with dark magic, inflicting Shadow damage. Radius: 20 yards.
+    SpellShadowShock   = 19460,             // Instantly lashes nearby enemies with dark magic, inflicting Shadow damage. Radius: 20 yards.
+    SpellProtectorRage = 44057              // Turtle: the Flamewaker Protectors' Enrage, stacks twice
 };
 
 enum eEvents
 {
     EventImpendingDoom = 1,
     EventCurse = 2,
-    EventShadowShock = 3
+    EventShadowShock = 3,
+    EventProtectorsAttack = 4
 };
 
 struct boss_lucifronAI : public ScriptedAI
@@ -37,6 +39,7 @@ struct boss_lucifronAI : public ScriptedAI
 
     void Reset() override
     {
+        m_RousedCount = 0;
         m_Events.Reset(); // wipe existing events or old timers are executed again on subsequent attempts
         m_Events.ScheduleEvent(eEvents::EventImpendingDoom, Seconds(10));       // Zerix: 10s Initial Cast, Repeats every 20s.
         m_Events.ScheduleEvent(eEvents::EventCurse, Seconds(20));               // Zerix: 20s Initial Cast, Repeats every 15s.
@@ -60,10 +63,32 @@ struct boss_lucifronAI : public ScriptedAI
             m_Instance->SetData(TYPE_LUCIFRON, DONE);
     }
 
+    // Turtle: at 50% and again at 20% the living protectors rage and the dead ones stand up again
+    void RouseProtectors()
+    {
+        std::list<Creature*> protectors;
+        GetCreatureListWithEntryInGrid(protectors, m_creature, NPC_FLAMEWAKER_PROTECTOR, 200.0f);
+        for (Creature* protector : protectors)
+        {
+            if (protector->IsAlive())
+                protector->CastSpell(protector, eSpells::SpellProtectorRage, true);
+            else
+                protector->Respawn();
+        }
+
+        m_Events.ScheduleEvent(eEvents::EventProtectorsAttack, Seconds(2));
+    }
+
     void UpdateAI(uint32 const p_Diff) override
     {
         if (!m_creature->SelectHostileTarget() || !m_creature->GetVictim())
             return;
+
+        if (m_RousedCount < 2 && m_creature->GetHealthPercent() <= (m_RousedCount ? 20.0f : 50.0f))
+        {
+            ++m_RousedCount;
+            RouseProtectors();
+        }
 
         m_Events.Update(p_Diff);
         while (auto l_EventId = m_Events.ExecuteEvent())
@@ -93,6 +118,15 @@ struct boss_lucifronAI : public ScriptedAI
                             m_Events.Repeat(Seconds(6));
                     break;
                 }
+                case eEvents::EventProtectorsAttack:
+                {
+                    std::list<Creature*> protectors;
+                    GetCreatureListWithEntryInGrid(protectors, m_creature, NPC_FLAMEWAKER_PROTECTOR, 200.0f);
+                    for (Creature* protector : protectors)
+                        if (protector->IsAlive() && !protector->IsInCombat())
+                            protector->AI()->AttackStart(m_creature->GetVictim());
+                    break;
+                }
                 default: break;
             }
         }
@@ -102,6 +136,7 @@ struct boss_lucifronAI : public ScriptedAI
 
 private:
     EventMap m_Events;
+    uint8 m_RousedCount = 0;
     ScriptedInstance* m_Instance;
 };
 

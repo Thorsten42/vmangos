@@ -38,6 +38,7 @@ enum Vaelestrasz : uint32
 
     // Inflicts 925 to 1075 (600 to 700) damage on enemies in a cone behind the caster, knocking them back.
     SPELL_TAIL_SWEEP            = 15847,
+    SPELL_BLAZE_OF_GLORY        = 52755, // Turtle
 
     // TO FIX : explode at the end
     // Damage done increased by 100%. Attack speed increased by 100%. Spells become instant cast. Reduces max health by 5% every second; eventually causes player to die. Vael only casts Burning Adrenaline in two scenarios: He will cast it on random mana users every 15 seconds and he will cast it on the current tank every 45 seconds. When mana-using raid members are afflicted, they must move away to a designated area or bomb the raid with a 4376 to 5624 AoE blast. Non mana users will not be afflicted unless they are currently tanking Vaelastrasz. Note that ice blocks or divine shield will not prevent this debuff from killing the player.
@@ -87,6 +88,7 @@ struct boss_vaelAI : public ScriptedAI
     uint32 m_uiFireNovaTimer;
     uint32 m_uiBurningAdrenalineCasterTimer;
     uint32 m_uiBurningAdrenalineTankTimer;
+    uint32 m_uiBlazeOfGloryTimer;
     uint32 m_uiTailSweepTimer;
     uint32 m_uiSelectableTimer;
     uint32 m_uiInitTimer;
@@ -112,6 +114,7 @@ struct boss_vaelAI : public ScriptedAI
         m_uiBurningAdrenalineTankTimer   = 45000;
         m_uiFireNovaTimer                = 4000;
         m_uiTailSweepTimer               = 8000;
+        m_uiBlazeOfGloryTimer            = 10000;
         m_uiSelectableTimer              = 0;
         m_uiIntroTimer                   = 0;
         m_uiIntroPhase                   = 0;
@@ -126,6 +129,14 @@ struct boss_vaelAI : public ScriptedAI
         m_playerGuid.Clear();
         m_nefariusGuid.Clear();
         m_creature->SetHealthPercent(30.0f);
+    }
+
+    // Blaze of Glory has no duration of its own
+    void RemoveBlazeOfGlory()
+    {
+        for (const auto& itr : m_creature->GetMap()->GetPlayers())
+            if (Player* pPlayer = itr.getSource())
+                pPlayer->RemoveAurasDueToSpell(SPELL_BLAZE_OF_GLORY);
     }
 
     void BeginSpeech(Unit* target)
@@ -189,6 +200,7 @@ struct boss_vaelAI : public ScriptedAI
 
     void JustDied(Unit* /*pKiller*/) override
     {
+        RemoveBlazeOfGlory();
         m_creature->SetRespawnDelay(7 * DAY);
         if (m_pInstance)
             m_pInstance->SetData(TYPE_VAELASTRASZ, DONE);
@@ -198,6 +210,7 @@ struct boss_vaelAI : public ScriptedAI
     {
         if (m_pInstance)
             m_pInstance->SetData(TYPE_VAELASTRASZ, FAIL);
+        RemoveBlazeOfGlory();
         m_creature->SetFactionTemplateId(FACTION_MONSTER);
         m_creature->SetStandState(UNIT_STAND_STATE_STAND);
         m_creature->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_IMMUNE_TO_NPC);
@@ -412,6 +425,15 @@ struct boss_vaelAI : public ScriptedAI
         }
         else
             m_uiFireNovaTimer -= uiDiff;
+
+        // Turtle: Blaze of Glory, faster and burning, up to five times on the whole raid
+        if (m_uiBlazeOfGloryTimer < uiDiff)
+        {
+            if (DoCastSpellIfCan(m_creature, SPELL_BLAZE_OF_GLORY) == CAST_OK)
+                m_uiBlazeOfGloryTimer = 20000;
+        }
+        else
+            m_uiBlazeOfGloryTimer -= uiDiff;
 
         // Tail Sweep Timer
         if (m_uiTailSweepTimer < uiDiff)

@@ -33,6 +33,16 @@ enum Razorgore : uint32
     SPELL_EXPLOSION       = 20038, // TODO : better use?
 };
 
+// the creatures that come while Razorgore is controlled
+static std::vector<uint32> const RAZORGORE_REINFORCEMENTS =
+{
+    NPC_BLACKWING_LEGGIONAIRE,
+    NPC_BLACKWING_MAGE,
+    NPC_BLACKWING_MARKSMAN,
+    NPC_DEATH_TALON_DRAGONSPAWN,
+    NPC_DEATH_TALON_SCORCHER,
+};
+
 // North
 #define SPAWN_X1 -7530.4072f
 #define SPAWN_Y1 -1062.4177f
@@ -186,7 +196,7 @@ struct boss_razorgoreAI : public ScriptedAI
         if (m_pInstance->GetData(TYPE_RAZORGORE) != IN_PROGRESS)
         {
             std::list<Creature *> lCreature;
-            GetCreatureListWithEntryInGrid(lCreature, m_creature, { NPC_BLACKWING_LEGGIONAIRE, NPC_BLACKWING_MAGE, NPC_DEATH_TALON_DRAGONSPAWN }, 250.0f);
+            GetCreatureListWithEntryInGrid(lCreature, m_creature, RAZORGORE_REINFORCEMENTS, 250.0f);
 
             for (const auto& itr : lCreature)
                 itr->DeleteLater();
@@ -234,7 +244,7 @@ struct boss_razorgoreAI : public ScriptedAI
     void EvadeTroops()
     {
         std::list<Creature*> lCreatureNear;
-        GetCreatureListWithEntryInGrid(lCreatureNear, m_creature, { NPC_BLACKWING_LEGGIONAIRE, NPC_BLACKWING_MAGE, NPC_DEATH_TALON_DRAGONSPAWN }, 250.0f);
+        GetCreatureListWithEntryInGrid(lCreatureNear, m_creature, RAZORGORE_REINFORCEMENTS, 250.0f);
 
         for (const auto& it : lCreatureNear)
         {
@@ -373,7 +383,7 @@ struct trigger_orb_of_commandAI : public ScriptedAI
             return;
 
         std::list<Creature*> lCreatureNear;
-        GetCreatureListWithEntryInGrid(lCreatureNear, m_creature, { NPC_BLACKWING_LEGGIONAIRE, NPC_BLACKWING_MAGE, NPC_DEATH_TALON_DRAGONSPAWN }, 250.0f);
+        GetCreatureListWithEntryInGrid(lCreatureNear, m_creature, RAZORGORE_REINFORCEMENTS, 250.0f);
 
         for (const auto& it : lCreatureNear)
         {
@@ -432,7 +442,7 @@ struct trigger_orb_of_commandAI : public ScriptedAI
         std::list<Creature*> lOrc;
         uint32 uiType = 0;
 
-        GetCreatureListWithEntryInGrid(lDrake, m_creature, { NPC_DEATH_TALON_DRAGONSPAWN, NPC_BLACKWING_LEGGIONAIRE, NPC_BLACKWING_MAGE }, 250.0f);
+        GetCreatureListWithEntryInGrid(lDrake, m_creature, RAZORGORE_REINFORCEMENTS, 250.0f);
 
         if ((lDrake.size() >= 12) && (lOrc.size() >= 40))
             return;
@@ -447,7 +457,7 @@ struct trigger_orb_of_commandAI : public ScriptedAI
         {
             case 1:
             {
-                uiID = NPC_BLACKWING_LEGGIONAIRE;
+                uiID = urand(0, 2) ? NPC_BLACKWING_LEGGIONAIRE : NPC_BLACKWING_MARKSMAN; // Turtle: marksmen
                 if (urand(0, 1))
                 {
                     bSpawnTwo = true;
@@ -465,7 +475,7 @@ struct trigger_orb_of_commandAI : public ScriptedAI
             }
             case 3:
             {
-                uiID = NPC_DEATH_TALON_DRAGONSPAWN;
+                uiID = urand(0, 2) ? NPC_DEATH_TALON_DRAGONSPAWN : NPC_DEATH_TALON_SCORCHER; // Turtle: scorchers
                 break;
             }
         }
@@ -615,7 +625,7 @@ struct trigger_orb_of_commandAI : public ScriptedAI
                         }
 
                         std::list<Creature*> lCreature;
-                        GetCreatureListWithEntryInGrid(lCreature, m_creature, { NPC_DEATH_TALON_DRAGONSPAWN, NPC_BLACKWING_LEGGIONAIRE, NPC_BLACKWING_MAGE }, 150.0f);
+                        GetCreatureListWithEntryInGrid(lCreature, m_creature, RAZORGORE_REINFORCEMENTS, 150.0f);
 
                         for (const auto& itr : lCreature)
                         {
@@ -637,7 +647,7 @@ struct trigger_orb_of_commandAI : public ScriptedAI
                     m_creature->SetUInt32Value(UNIT_CHANNEL_SPELL, 0);
 
                     std::list<Creature*> lCreature;
-                    GetCreatureListWithEntryInGrid(lCreature, m_creature, { NPC_DEATH_TALON_DRAGONSPAWN, NPC_BLACKWING_LEGGIONAIRE, NPC_BLACKWING_MAGE }, 150.0f);
+                    GetCreatureListWithEntryInGrid(lCreature, m_creature, RAZORGORE_REINFORCEMENTS, 150.0f);
 
                     for (const auto& itr : lCreature)
                         itr->GetThreatManager().modifyThreatPercent(pRazorgore, -100);

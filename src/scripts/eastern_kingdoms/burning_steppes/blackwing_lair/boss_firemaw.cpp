@@ -23,7 +23,59 @@ enum Firemaw : uint32
     SPELL_WING_BUFFET   = 23339,
     SPELL_FLAME_BUFFET  = 23341,
     SPELL_THRASH        = 3391,
+
+    // Turtle
+    NPC_SHADOWFLAME_JET         = 29476,
+    SPELL_SHADOWFLAME_BURST     = 46855, // burns the player who stands on the jet
+    SPELL_SHADOWFLAME_EXPLOSION = 46856, // burns the whole raid when nobody does
 };
+
+// 29476 - Shadowflame Jet
+struct npc_shadowflame_jetAI : public ScriptedAI
+{
+    explicit npc_shadowflame_jetAI(Creature* pCreature) : ScriptedAI(pCreature)
+    {
+        SetCombatMovement(false);
+        Reset();
+    }
+
+    uint32 m_uiCheckTimer;
+
+    void Reset() override
+    {
+        m_uiCheckTimer = 4000;
+    }
+
+    void AttackStart(Unit* /*pWho*/) override {}
+    void MoveInLineOfSight(Unit* /*pWho*/) override {}
+
+    void UpdateAI(uint32 const uiDiff) override
+    {
+        if (m_uiCheckTimer > uiDiff)
+        {
+            m_uiCheckTimer -= uiDiff;
+            return;
+        }
+        m_uiCheckTimer = 4000;
+
+        for (const auto& itr : m_creature->GetMap()->GetPlayers())
+        {
+            Player* pPlayer = itr.getSource();
+            if (pPlayer && pPlayer->IsAlive() && !pPlayer->IsGameMaster() && pPlayer->IsWithinDist3d(m_creature->GetPositionX(), m_creature->GetPositionY(), m_creature->GetPositionZ(), 4.0f))
+            {
+                m_creature->CastSpell(pPlayer, SPELL_SHADOWFLAME_BURST, true);
+                return;
+            }
+        }
+
+        m_creature->CastSpell(m_creature, SPELL_SHADOWFLAME_EXPLOSION, true);
+    }
+};
+
+CreatureAI* GetAI_npc_shadowflame_jet(Creature* pCreature)
+{
+    return new npc_shadowflame_jetAI(pCreature);
+}
 
 struct boss_firemawAI : public ScriptedAI
 {
@@ -38,9 +90,11 @@ struct boss_firemawAI : public ScriptedAI
     uint32 m_uiShadowFlameTimer;
     uint32 m_uiWingBuffetTimer;
     uint32 m_uiFlameBuffetTimer;
+    uint32 m_uiJetsTimer;
 
     void Reset() override
     {
+        m_uiJetsTimer        = 0;
         m_uiShadowFlameTimer = 16000;
         m_uiWingBuffetTimer  = 30000;
         m_uiFlameBuffetTimer = 2000;
@@ -77,6 +131,28 @@ struct boss_firemawAI : public ScriptedAI
         }
     }
 
+    // Turtle: jets of shadowflame that somebody has to stand on
+    void SummonJets()
+    {
+        uint32 const count = std::min<uint32>(3, 1 + m_creature->GetMap()->GetPlayersCountExceptGMs() / 15);
+        for (uint32 i = 0; i < count; ++i)
+        {
+            Unit* pTarget = m_creature->SelectAttackingTarget(ATTACKING_TARGET_RANDOM, 0, nullptr, SELECT_FLAG_PLAYER);
+            if (!pTarget)
+                return;
+
+            float x, y, z;
+            // somewhere near, but not right under the player
+            uint32 tries = 0;
+            do
+                pTarget->GetRandomPoint(pTarget->GetPositionX(), pTarget->GetPositionY(), pTarget->GetPositionZ(), 15.0f, x, y, z);
+            while (pTarget->IsWithinDist3d(x, y, z, 6.0f) && ++tries < 10);
+
+            if (Creature* pJet = m_creature->SummonCreature(NPC_SHADOWFLAME_JET, x, y, z, 0.0f, TEMPSUMMON_TIMED_DESPAWN, 13000))
+                pJet->SetFactionTemplateId(m_creature->GetFactionTemplateId());
+        }
+    }
+
     void UpdateAI(uint32 const uiDiff) override
     {
         if (!m_creature->SelectHostileTarget() || !m_creature->GetVictim())
@@ -86,10 +162,25 @@ struct boss_firemawAI : public ScriptedAI
         if (m_uiShadowFlameTimer < uiDiff)
         {
             if (DoCastSpellIfCan(m_creature, SPELL_SHADOW_FLAME) == CAST_OK)
+            {
                 m_uiShadowFlameTimer = 16000;
+                m_uiJetsTimer = 2500; // once the flame is out
+            }
         }
         else
             m_uiShadowFlameTimer -= uiDiff;
+
+        // Shadowflame Jets Timer
+        if (m_uiJetsTimer)
+        {
+            if (m_uiJetsTimer <= uiDiff)
+            {
+                SummonJets();
+                m_uiJetsTimer = 0;
+            }
+            else
+                m_uiJetsTimer -= uiDiff;
+        }
 
         // Wing Buffet Timer
         if (m_uiWingBuffetTimer < uiDiff)
@@ -132,5 +223,10 @@ void AddSC_boss_firemaw()
     newscript = new Script;
     newscript->Name = "boss_firemaw";
     newscript->GetAI = &GetAI_boss_firemaw;
+    newscript->RegisterSelf();
+
+    newscript = new Script;
+    newscript->Name = "npc_shadowflame_jet";
+    newscript->GetAI = &GetAI_npc_shadowflame_jet;
     newscript->RegisterSelf();
 }
