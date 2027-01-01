@@ -366,6 +366,8 @@ class Creature : public Unit
         bool IsVisibleInGridForPlayer(Player const* pl) const override;
 
         void RemoveCorpse();
+        bool MailWonLoot(LootItem& lootItem);
+        void MailWonLoot();
         bool IsDeadByDefault() const { return m_isDeadByDefault; }
 
         void ForcedDespawn(uint32 msTimeToDespawn = 0, uint32 secsTimeToRespawn = 0);

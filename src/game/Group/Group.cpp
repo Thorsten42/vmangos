@@ -1144,40 +1144,69 @@ void Group::EndRoll(Loot* loot)
     }
 }
 
+// The creature whose corpse the roll is about
+static Creature* GetRollCreature(Roll* roll)
+{
+    if (WorldObject const* lootTarget = roll->getLoot()->GetLootTarget())
+        if (lootTarget->IsCreature() && lootTarget->IsInWorld())
+            return lootTarget->GetMap()->GetCreature(lootTarget->GetObjectGuid());
+
+    return nullptr;
+}
+
+// The item is the winner's from now on. It goes into the bags. If they can't take it, it stays on the corpse for the
+// winner alone. A winner who is gone gets it by mail.
+void Group::GiveRollItem(Roll* roll, ObjectGuid winnerGuid, char const* rollName)
+{
+    Loot* loot = roll->getLoot();
+    LootItem* item = &(loot->items[roll->itemSlot]);
+    item->is_blocked = false;
+    item->lootOwner = winnerGuid;
+
+    Player* player = sObjectMgr.GetPlayer(winnerGuid);
+    if (!player)
+    {
+        Creature* creature = GetRollCreature(roll);
+        if (!creature || !creature->MailWonLoot(*item))
+            return;
+
+        loot->NotifyItemRemoved(roll->itemSlot);
+        if (loot->isLooted())
+        {
+            creature->AllLootRemovedFromCorpse();
+            creature->RemoveFlag(UNIT_DYNAMIC_FLAGS, UNIT_DYNFLAG_LOOTABLE);
+            loot->clear();
+        }
+        return;
+    }
+
+    ItemPosCountVec dest;
+    InventoryResult msg = player->CanStoreNewItem(NULL_BAG, NULL_SLOT, dest, roll->itemid, item->count);
+    if (msg != EQUIP_ERR_OK)
+    {
+        player->SendEquipError(msg, nullptr, nullptr, 0, roll->itemid);
+        return;
+    }
+
+    item->is_looted = true;
+    loot->NotifyItemRemoved(roll->itemSlot);
+    --loot->unlootedCount;
+    sLog.Player(player->GetSession(), LOG_LOOTS, LOG_LVL_MINIMAL, "%s wins %s roll for %ux%u [loot from %s]",
+             player->GetShortDescription().c_str(), rollName, item->count, item->itemid, roll->lootedTargetGUID.GetString().c_str());
+    if (Item* newItem = player->StoreNewItem(dest, roll->itemid, true, item->randomPropertyId))
+    {
+        player->OnReceivedItem(newItem);
+        player->AllowRaidLootTrade(newItem, *item, loot->GetLootTarget());
+    }
+    if (loot->isLooted())
+        player->GetSession()->DoLootRelease(loot->GetLootTarget()->GetObjectGuid());
+}
+
 void Group::CountSingleLooterRoll(Roll* roll)
 {
     ObjectGuid playerGuid = roll->playerVote.begin()->first;
-    Player* player = sObjectMgr.GetPlayer(playerGuid);
     SendLootRollWon(playerGuid, uint8(100), ROLL_NEED, *roll);
-
-    LootItem* item = &(roll->getLoot()->items[roll->itemSlot]);
-    if (player)
-    {
-        ItemPosCountVec dest;
-        InventoryResult msg = player->CanStoreNewItem(NULL_BAG, NULL_SLOT, dest, roll->itemid, item->count);
-        if (msg == EQUIP_ERR_OK)
-        {
-            item->is_looted = true;
-            roll->getLoot()->NotifyItemRemoved(roll->itemSlot);
-            --roll->getLoot()->unlootedCount;
-            sLog.Player(player->GetSession(), LOG_LOOTS, LOG_LVL_MINIMAL, "%s wins need roll for %ux%u [loot from %s]",
-                player->GetShortDescription().c_str(), item->count, item->itemid, roll->lootedTargetGUID.GetString().c_str());
-            if (Item* newItem = player->StoreNewItem(dest, roll->itemid, true, item->randomPropertyId))
-            {
-                player->OnReceivedItem(newItem);
-                player->AllowRaidLootTrade(newItem, *item, roll->getLoot()->GetLootTarget());
-            }
-            if (roll->getLoot()->isLooted())
-                player->GetSession()->DoLootRelease(roll->getLoot()->GetLootTarget()->GetObjectGuid());
-        }
-        else
-        {
-            item->is_blocked = false;
-            item->lootOwner = playerGuid;
-            player->SendEquipError(msg, nullptr, nullptr, 0, roll->itemid);
-        }
-    }
-
+    GiveRollItem(roll, playerGuid, "need");
     delete roll;
 }
 
@@ -1192,10 +1221,7 @@ void Group::CountTheRoll(Rolls::iterator& rollI)
     }
 
     // taken now: the roll loses its loot if the winner gets the last item
-    Creature* creature = nullptr;
-    if (WorldObject const* lootTarget = roll->getLoot()->GetLootTarget())
-        if (lootTarget->IsCreature() && lootTarget->IsInWorld())
-            creature = lootTarget->GetMap()->GetCreature(lootTarget->GetObjectGuid());
+    Creature* creature = GetRollCreature(roll);
 
     //end of the roll
     if (roll->totalNeed > 0)
@@ -1204,7 +1230,6 @@ void Group::CountTheRoll(Rolls::iterator& rollI)
         {
             uint8 maxresul = 0;
             ObjectGuid maxguid  = (*roll->playerVote.begin()).first;
-            Player* player;
 
             for (Roll::PlayerVote::const_iterator itr = roll->playerVote.begin(); itr != roll->playerVote.end(); ++itr)
             {
@@ -1220,37 +1245,7 @@ void Group::CountTheRoll(Rolls::iterator& rollI)
                 }
             }
             SendLootRollWon(maxguid, maxresul, ROLL_NEED, *roll);
-            player = sObjectMgr.GetPlayer(maxguid);
-
-            LootItem* item = &(roll->getLoot()->items[roll->itemSlot]);
-            if (player)
-            {
-                ItemPosCountVec dest;
-                InventoryResult msg = player->CanStoreNewItem(NULL_BAG, NULL_SLOT, dest, roll->itemid, item->count);
-                if (msg == EQUIP_ERR_OK)
-                {
-                    item->is_looted = true;
-                    roll->getLoot()->NotifyItemRemoved(roll->itemSlot);
-                    --roll->getLoot()->unlootedCount;
-                    sLog.Player(player->GetSession(), LOG_LOOTS, LOG_LVL_MINIMAL, "%s wins need roll for %ux%u [loot from %s]",
-                             player->GetShortDescription().c_str(), item->count, item->itemid, roll->lootedTargetGUID.GetString().c_str());
-                    if (Item* newItem = player->StoreNewItem(dest, roll->itemid, true, item->randomPropertyId))
-                    {
-                        player->OnReceivedItem(newItem);
-                        player->AllowRaidLootTrade(newItem, *item, roll->getLoot()->GetLootTarget());
-                    }
-                    if (roll->getLoot()->isLooted())
-                        player->GetSession()->DoLootRelease(roll->getLoot()->GetLootTarget()->GetObjectGuid());
-                }
-                else
-                {
-                    item->is_blocked = false;
-                    item->lootOwner = maxguid;
-                    player->SendEquipError(msg, nullptr, nullptr, 0, roll->itemid);
-                }
-            }
-            else
-                item->lootOwner = maxguid;
+            GiveRollItem(roll, maxguid, "need");
         }
     }
     else if (roll->totalGreed > 0)
@@ -1259,7 +1254,6 @@ void Group::CountTheRoll(Rolls::iterator& rollI)
         {
             uint8 maxresul = 0;
             ObjectGuid maxguid = (*roll->playerVote.begin()).first;
-            Player* player;
 
             Roll::PlayerVote::iterator itr;
             for (itr = roll->playerVote.begin(); itr != roll->playerVote.end(); ++itr)
@@ -1276,34 +1270,7 @@ void Group::CountTheRoll(Rolls::iterator& rollI)
                 }
             }
             SendLootRollWon(maxguid, maxresul, ROLL_GREED, *roll);
-            player = sObjectMgr.GetPlayer(maxguid);
-
-            if (player)
-            {
-                ItemPosCountVec dest;
-                LootItem* item = &(roll->getLoot()->items[roll->itemSlot]);
-                InventoryResult msg = player->CanStoreNewItem(NULL_BAG, NULL_SLOT, dest, roll->itemid, item->count);
-                if (msg == EQUIP_ERR_OK)
-                {
-                    item->is_looted = true;
-                    roll->getLoot()->NotifyItemRemoved(roll->itemSlot);
-                    --roll->getLoot()->unlootedCount;
-                    sLog.Player(player->GetSession(), LOG_LOOTS, LOG_LVL_MINIMAL, "%s wins greed roll for %ux%u [loot from %s]",
-                             player->GetShortDescription().c_str(), item->count, item->itemid, roll->lootedTargetGUID.GetString().c_str());
-                    if (Item* newItem = player->StoreNewItem(dest, roll->itemid, true, item->randomPropertyId))
-                    {
-                        player->OnReceivedItem(newItem);
-                        player->AllowRaidLootTrade(newItem, *item, roll->getLoot()->GetLootTarget());
-                    }
-                    if (roll->getLoot()->isLooted())
-                        player->GetSession()->DoLootRelease(roll->getLoot()->GetLootTarget()->GetObjectGuid());
-                }
-                else
-                {
-                    item->is_blocked = false;
-                    player->SendEquipError(msg, nullptr, nullptr, 0, roll->itemid);
-                }
-            }
+            GiveRollItem(roll, maxguid, "greed");
         }
     }
     else

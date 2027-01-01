@@ -753,6 +753,13 @@ void WorldSession::HandleLootMasterGiveOpcode(WorldPackets::Loot::LootMasterGive
 
     LootItem& item = pLoot->items[packet.slotId];
 
+    // won by a roll before the group changed to master loot
+    if (!item.lootOwner.IsEmpty() && item.lootOwner != packet.playerGuid)
+    {
+        _player->SendLootError(packet.lootGuid, LOOT_ERROR_MASTER_OTHER);
+        return;
+    }
+
     ItemPosCountVec dest;
     InventoryResult msg = target->CanStoreNewItem(NULL_BAG, NULL_SLOT, dest, item.itemid, item.count);
     if (msg != EQUIP_ERR_OK)

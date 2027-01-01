@@ -440,6 +440,7 @@ class Group
         }
 
         void CountSingleLooterRoll(Roll* roll);
+        void GiveRollItem(Roll* roll, ObjectGuid winnerGuid, char const* rollName);
         void CountTheRoll(Rolls::iterator& roll);           // iterator update to next, in CountRollVote if true
         bool CountRollVote(ObjectGuid const& playerGUID, Rolls::iterator& roll, RollVote vote);
 

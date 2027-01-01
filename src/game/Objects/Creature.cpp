@@ -310,6 +310,8 @@ void Creature::RemoveFromWorld()
     // Remove the creature from the accessor
     if (IsInWorld())
     {
+        MailWonLoot();                                      // the map is unloaded with the corpse on it
+
         if (GetUInt32Value(UNIT_CREATED_BY_SPELL))
         {
             StartCooldownForSummoner();
@@ -325,6 +327,38 @@ void Creature::RemoveFromWorld()
     Unit::RemoveFromWorld();
 }
 
+// Sends an item that a player won a roll for to its winner, by guid: one who logged out gets it too
+bool Creature::MailWonLoot(LootItem& lootItem)
+{
+    ItemPrototype const* pProto = sObjectMgr.GetItemPrototype(lootItem.itemid);
+    if (!pProto)
+        return false;
+
+    Item* pItem = Item::CreateItem(lootItem.itemid, lootItem.count, lootItem.lootOwner);
+    if (!pItem)
+        return false;
+
+    if (lootItem.randomPropertyId)
+        pItem->SetItemRandomProperties(lootItem.randomPropertyId);
+
+    lootItem.is_looted = true;
+    --loot.unlootedCount;
+
+    pItem->SaveToDB();
+    MailDraft(pProto->Name1, "You won a roll for this item but were unable to loot it in time.")
+        .AddItem(pItem)
+        .SendMailTo(MailReceiver(lootItem.lootOwner), MailSender(MAIL_CREATURE, GetEntry()), MAIL_CHECK_MASK_COPIED);
+    return true;
+}
+
+// TortoiseWoW: what was won and not taken is mailed when the corpse goes
+void Creature::MailWonLoot()
+{
+    for (auto& itr : loot.items)
+        if (!itr.is_looted && !itr.lootOwner.IsEmpty() && !itr.freeforall)  // freeforall: a player's own copy of a quest drop
+            MailWonLoot(itr);
+}
+
 void Creature::RemoveCorpse()
 {
     if ((GetDeathState() != CORPSE && !IsDeadByDefault()) || (GetDeathState() != ALIVE && IsDeadByDefault()))
@@ -337,37 +371,7 @@ void Creature::RemoveCorpse()
     // stop loot rolling before loot clear and for close client dialogs
     StopGroupLoot();
 
-    // TortoiseWoW: rare items a player won a roll for but did not loot are mailed to them
-    if (loot.unlootedCount)
-    {
-        for (auto& itr : loot.items)
-        {
-            if (itr.is_looted || itr.needs_quest || itr.lootOwner.IsEmpty())
-                continue;
-
-            ItemPrototype const* pProto = sObjectMgr.GetItemPrototype(itr.itemid);
-            if (!pProto || pProto->Quality < ITEM_QUALITY_RARE)
-                continue;
-
-            // by guid: a winner who logged out gets the mail too
-            if (Item* pItem = Item::CreateItem(itr.itemid, itr.count, itr.lootOwner))
-            {
-                if (itr.randomPropertyId)
-                    pItem->SetItemRandomProperties(itr.randomPropertyId);
-
-                itr.is_looted = true;
-                --loot.unlootedCount;
-
-                pItem->SaveToDB();
-                MailDraft(pProto->Name1, "You won a roll for this item but were unable to loot it in time.")
-                    .AddItem(pItem)
-                    .SendMailTo(MailReceiver(itr.lootOwner), MailSender(MAIL_CREATURE, GetEntry()), MAIL_CHECK_MASK_COPIED, 15 * MINUTE, 1 * DAY);
-
-                if (!loot.unlootedCount)
-                    break;
-            }
-        }
-    }
+    MailWonLoot();
 
     loot.clear();
     uint32 respawnDelay = 0;
