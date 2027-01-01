@@ -7777,6 +7777,16 @@ SpellCastResult Spell::CheckItems()
     return SPELL_CAST_OK;
 }
 
+// TortoiseWoW: aura scripts changing the chance to resist pushback
+static void CalculateScriptedPushbackResist(Unit const* caster, SpellEntry const* spellInfo, int32& resistChance)
+{
+    for (auto const& itr : caster->GetSpellAuraHolderMap())
+        if (AuraScript* script = itr.second->GetAuraScript())
+            for (int32 i = 0; i < MAX_EFFECT_INDEX; ++i)
+                if (Aura* aura = itr.second->GetAuraByEffectIndex(SpellEffectIndex(i)))
+                    script->OnPushbackResistCalculate(aura, spellInfo, resistChance);
+}
+
 void Spell::Delayed()
 {
     if (!m_caster || !m_caster->IsPlayer())
@@ -7793,6 +7803,7 @@ void Spell::Delayed()
     int32 resistChance = 100;                               //must be initialized to 100 for percent modifiers
     ((Player*)m_caster)->ApplySpellMod(m_spellInfo->Id, SPELLMOD_NOT_LOSE_CASTING_TIME, resistChance, this);
     resistChance += m_casterUnit->GetTotalAuraModifier(SPELL_AURA_RESIST_PUSHBACK) - 100;
+    CalculateScriptedPushbackResist(m_casterUnit, m_spellInfo, resistChance);
     if (roll_chance_i(resistChance))
         return;
 
@@ -7823,6 +7834,7 @@ void Spell::DelayedChannel()
     int32 resistChance = 100;                               //must be initialized to 100 for percent modifiers
     ((Player*)m_caster)->ApplySpellMod(m_spellInfo->Id, SPELLMOD_NOT_LOSE_CASTING_TIME, resistChance, this);
     resistChance += m_casterUnit->GetTotalAuraModifier(SPELL_AURA_RESIST_PUSHBACK) - 100;
+    CalculateScriptedPushbackResist(m_casterUnit, m_spellInfo, resistChance);
     if (roll_chance_i(resistChance))
         return;
 

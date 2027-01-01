@@ -271,6 +271,8 @@ struct AuraScript
     virtual void OnAuraChargesChanged(SpellAuraHolder* /*holder*/) {}
     // TortoiseWoW: called on an attacker's auras when threat is calculated
     virtual void OnThreatCalculate(Aura* /*aura*/, SpellEntry const* /*threatSpell*/, SpellSchoolMask /*schoolMask*/, float& /*threat*/) {}
+    // TortoiseWoW: called on a caster's auras when damage would push the spell back, the chance to resist that is in percent
+    virtual void OnPushbackResistCalculate(Aura* /*aura*/, SpellEntry const* /*spellInfo*/, int32& /*resistChance*/) {}
     // TortoiseWoW: called at the start of each periodic tick
     virtual void OnPeriodicTick(Aura* /*aura*/) {}
     // called on periodic spell trigger

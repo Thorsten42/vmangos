@@ -629,7 +629,7 @@ uint32 GetEarthShieldMaxCharges(Unit* owner, SpellAuraHolder* holder)
     return charges;
 }
 
-bool IsOffensiveNatureDirectSpell(Unit const* owner, Unit* victim, SpellEntry const* procSpell, uint32 procFlag, uint32 procEx, bool isVictim)
+bool IsOffensiveDirectSpell(Unit const* owner, Unit* victim, SpellEntry const* procSpell, uint32 procFlag, uint32 procEx, bool isVictim)
 {
     if (!owner || !victim || !procSpell || isVictim)
         return false;
@@ -637,7 +637,8 @@ bool IsOffensiveNatureDirectSpell(Unit const* owner, Unit* victim, SpellEntry co
     if (!owner->IsValidAttackTarget(victim))
         return false;
 
-    if (!(procSpell->GetSpellSchoolMask() & SPELL_SCHOOL_MASK_NATURE))
+    // the hits of weapon imbues are not spells the shaman casts
+    if (procSpell->IsFitToFamily<SPELLFAMILY_SHAMAN, CF_SHAMAN_FLAMETONGUE_WEAPON, CF_SHAMAN_FLAMETONGUE_ATTACK, CF_SHAMAN_FROSTBRAND_ATTACK>())
         return false;
 
     if (procSpell->IsPositiveSpell())
@@ -1145,8 +1146,8 @@ struct spell_shaman_call_of_earth : public AuraScript
     {
         if (!holder || !IsCallOfEarthSpell(holder->GetId()))
             return nullopt;
-        // Ambiguity between spell description and patch notes on whether this procs on all damaging spells or just nature ones
-        if (!IsOffensiveNatureDirectSpell(owner, victim, procSpell, procFlag, procExtra, isVictim))
+        // the tooltip says "direct damaging spells", older patch notes named only Nature spells
+        if (!IsOffensiveDirectSpell(owner, victim, procSpell, procFlag, procExtra, isVictim))
             return SPELL_PROC_TRIGGER_FAILED;
 
         return HasEarthShield(owner)
@@ -1180,6 +1181,12 @@ struct spell_shaman_call_of_earth : public AuraScript
 
         earthShield->RefreshHolder();
         return SPELL_AURA_PROC_OK;
+    }
+
+    void OnPushbackResistCalculate(Aura* aura, SpellEntry const* spellInfo, int32& resistChance) override
+    {
+        if (aura->GetEffIndex() == EFFECT_INDEX_1 && spellInfo->HasEffect(SPELL_EFFECT_SCHOOL_DAMAGE) && HasEarthShield(aura->GetTarget()))
+            resistChance += aura->GetModifier()->m_amount;
     }
 };
 
