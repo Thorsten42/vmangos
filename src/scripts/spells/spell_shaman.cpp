@@ -502,14 +502,15 @@ int32 CalculateImprovedMoltenBlastDamage(Unit* caster, SpellAuraHolder* flameSho
     if (!periodicAura)
         return 0;
 
-    int32 const remainingDuration = flameShock->GetAuraDuration();
+    // the caller refreshes the Flame Shock next: this is the time it gets back
+    int32 const restoredDuration = flameShock->GetAuraMaxDuration() - flameShock->GetAuraDuration();
     uint32 const period = periodicAura->GetModifier()->periodictime;
     int32 const tickDamage = periodicAura->GetModifier()->m_amount;
-    if (remainingDuration <= 0 || !period || tickDamage <= 0)
+    if (restoredDuration <= 0 || !period || tickDamage <= 0)
         return 0;
 
-    int32 const remainingDamage = int32(float(tickDamage) * float(remainingDuration) / float(period));
-    return remainingDamage * pct / 100;
+    int32 const restoredDamage = int32(float(tickDamage) * float(restoredDuration) / float(period));
+    return restoredDamage * pct / 100;
 }
 
 void FocusSearingTotem(Unit* caster, Unit* target)
