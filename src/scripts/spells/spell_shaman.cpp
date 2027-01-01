@@ -949,7 +949,8 @@ struct spell_shaman_stoneskin : public AuraScript
         if (pct <= 0)
             return value;
 
-        return value * (100 + pct) / 100;
+        // the block bonus has only a placeholder of 1%, its real size is the talent's
+        return effIdx == EFFECT_INDEX_1 ? pct : value * (100 + pct) / 100;
     }
 };
 
