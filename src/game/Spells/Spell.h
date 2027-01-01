@@ -283,6 +283,7 @@ class Spell
         void AddTriggeredSpell(uint32 spellId);
         void AddPrecastSpell(uint32 spellId);
         float GetTotalEffectDamage() const { return m_damage; }
+        float GetWeaponEffectDamage() const { return m_weaponDamage; }
         float GetTotalEffectHealing() const { return m_healing; }
         void SetTotalEffectHealing(float healing) { m_healing = healing; }
         // TortoiseWoW script API: destroy the cast item even if it is not used up
@@ -497,6 +498,7 @@ class Spell
 
         // Damage and healing in effects need just calculate
         float m_damage = 0;                                 // Damage   in effects count here
+        float m_weaponDamage = 0;                           // The part of it that comes from weapon damage effects
         float m_healing = 0;                                // Healing in effects count here
         int32 m_absorbed = 0;
 

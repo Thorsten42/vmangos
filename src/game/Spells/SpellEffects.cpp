@@ -3651,7 +3651,9 @@ void Spell::EffectWeaponDmg(SpellEffectIndex effIdx)
         m_spellScript->OnEffectDamageCalculate(this, effIdx, bonus);
 
     // prevent negative damage
-    m_damage += bonus > 0.f ? bonus : 0.f;
+    bonus = std::max(bonus, 0.0f);
+    m_damage += bonus;
+    m_weaponDamage += bonus;
 }
 
 void Spell::EffectThreat(SpellEffectIndex effIdx)

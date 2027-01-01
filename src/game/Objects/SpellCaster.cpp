@@ -1410,6 +1410,9 @@ float SpellCaster::MeleeDamageBonusDone(Unit const* pVictim, float pdamage, Weap
     uint32 creatureTypeMask = pVictim->GetCreatureTypeMask();
     uint32 schoolMask = spell ? spell->m_spellSchoolMask : (spellProto ? spellProto->GetSpellSchoolMask() : GetMeleeDamageSchoolMask());
 
+    // Spells with both school and weapon damage: the weapon part has the caster's damage auras already
+    float const weaponDamage = spell && !isWeaponDamageBasedSpell ? std::min(spell->GetWeaponEffectDamage(), pdamage) : 0.0f;
+
     // FLAT damage bonus auras
     // =======================
     float DoneFlat  = 0;
@@ -1423,6 +1426,9 @@ float SpellCaster::MeleeDamageBonusDone(Unit const* pVictim, float pdamage, Weap
         Unit::AuraList const& mModDamageDone = pUnit->GetAurasByType(SPELL_AURA_MOD_DAMAGE_DONE);
         for (const auto i : mModDamageDone)
         {
+            if (weaponDamage && i->GetModifier()->m_miscvalue & schoolMask & SPELL_SCHOOL_MASK_NORMAL)
+                continue;
+
             if (i->GetModifier()->m_miscvalue & schoolMask &&                         // schoolmask has to fit with the intrinsic spell school
                     (i->GetModifier()->m_miscvalue & GetMeleeDamageSchoolMask() ||    // AND schoolmask has to fit with weapon damage school (essential for non-physical spells)
                      spellProto->DmgClass == SPELL_DAMAGE_CLASS_RANGED) &&               // Some ranged physical attacks use magic damage, ex. Arcane Shot
@@ -1457,6 +1463,7 @@ float SpellCaster::MeleeDamageBonusDone(Unit const* pVictim, float pdamage, Weap
     // PERCENT damage auras
     // ====================
     float DonePercent   = 1.0f;
+    float DonePercentNotWeapon = 1.0f;
 
     if (!isWeaponDamageBasedSpell && GetTypeId() == TYPEID_UNIT && !(IsPet() && ((Creature*)this)->GetOwnerGuid().IsPlayer()))
         DonePercent *= Creature::_GetSpellDamageMod(((Creature*)this)->GetCreatureInfo()->rank);
@@ -1471,11 +1478,11 @@ float SpellCaster::MeleeDamageBonusDone(Unit const* pVictim, float pdamage, Weap
                     i->GetModifier()->m_miscvalue & GetMeleeDamageSchoolMask() &&         // AND schoolmask has to fit with weapon damage school (essential for non-physical spells)
                     ((i->GetSpellProto()->EquippedItemClass == -1) ||                     // general, weapon independent
                      (pWeapon && pWeapon->IsFitToSpellRequirements(i->GetSpellProto()))))  // OR used weapon fits aura requirements
-                DonePercent *= (i->GetModifier()->m_amount + 100.0f) / 100.0f;
+                DonePercentNotWeapon *= (i->GetModifier()->m_amount + 100.0f) / 100.0f;
         }
 
         if (pUnit && attType == OFF_ATTACK)
-            DonePercent *= pUnit->GetModifierValue(UNIT_MOD_DAMAGE_OFFHAND, TOTAL_PCT);                    // no school check required
+            DonePercentNotWeapon *= pUnit->GetModifierValue(UNIT_MOD_DAMAGE_OFFHAND, TOTAL_PCT);                    // no school check required
     }
 
     // Pet happiness increases damage of Hunter pet melee spells
@@ -1552,7 +1559,7 @@ float SpellCaster::MeleeDamageBonusDone(Unit const* pVictim, float pdamage, Weap
     if (!flat)
         DoneTotal = 0.0f;
 
-    float tmpDamage = (pdamage + DoneTotal * int32(stack)) * DonePercent;
+    float tmpDamage = ((pdamage - weaponDamage + DoneTotal * int32(stack)) * DonePercentNotWeapon + weaponDamage) * DonePercent;
 
     // apply spellmod to Done damage
     if (spellProto && pUnit)

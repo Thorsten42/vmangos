@@ -8548,6 +8548,7 @@ void Spell::ClearCastItem()
 void Spell::ResetEffectDamageAndHeal()
 {
     m_damage = 0;
+    m_weaponDamage = 0;
     m_healing = 0;
     m_absorbed = 0;
 }
