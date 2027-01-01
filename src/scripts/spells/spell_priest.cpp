@@ -112,6 +112,8 @@ enum PriestSpells
     SPELL_PRIEST_IMPROVED_LIGHTWELL                = 51798,
     SPELL_PRIEST_BOOK_OF_PRAYER_MANA               = 52942,
     SPELL_PRIEST_ORACLES_INSIGHT                   = 52966,
+    SPELL_PRIEST_SHADOW_WEAVING_TARGET             = 15258,
+    SPELL_PRIEST_SHADOW_WEAVING                    = 58136,
     SPELL_PRIEST_SEARING_SHADOWS                   = 51781,
     SPELL_PRIEST_CASTIGATION                       = 52883,
 };
@@ -500,6 +502,47 @@ struct spell_priest_inspiration : public AuraScript
         bool const validHeal = procSpell->IsFitToFamily<SPELLFAMILY_PRIEST, CF_PRIEST_PRAYER_OF_HEALING, CF_PRIEST_HEAL,
             CF_PRIEST_FLASH_HEAL, CF_PRIEST_GREATER_HEAL>();
         return validHeal && (procExtra & PROC_EX_CRITICAL_HIT) && (procFlag & PROC_FLAG_DEAL_HELPFUL_SPELL) ? SPELL_PROC_TRIGGER_OK : SPELL_PROC_TRIGGER_FAILED;
+    }
+};
+
+struct spell_priest_shadow_weaving : public AuraScript
+{
+    optional<SpellProcEventTriggerCheck> OnCheckProc(Unit const* /*owner*/, Unit* victim, SpellAuraHolder* /*holder*/, SpellEntry const* procSpell, uint32 procFlag, uint32 procExtra, WeaponAttackType /*attType*/, bool isVictim) override
+    {
+        // casts that land, not their ticks; the class mask is checked with the effect
+        return !isVictim && victim && procSpell && (procFlag & PROC_FLAG_DEAL_HARMFUL_SPELL) && !(procExtra & PROC_EX_CAST_END) &&
+            (procExtra & (PROC_EX_NORMAL_HIT | PROC_EX_CRITICAL_HIT)) ? SPELL_PROC_TRIGGER_OK : SPELL_PROC_TRIGGER_FAILED;
+    }
+
+    optional<SpellAuraProcResult> OnProc(Unit* owner, Unit* victim, uint32 /*damage*/, int32 /*originalAmount*/, Aura* aura, SpellEntry const* /*procSpell*/, uint32 /*procFlag*/, uint32 /*procEx*/, uint32 /*cooldown*/) override
+    {
+        bool const newStack = roll_chance_i(aura->GetModifier()->m_amount);
+        uint32 const ownStacks = GetStacks(owner, SPELL_PRIEST_SHADOW_WEAVING) + (newStack ? 1 : 0);
+        if (!ownStacks || !victim->IsAlive())
+            return SPELL_AURA_PROC_FAILED;
+
+        SetStacks(owner, SPELL_PRIEST_SHADOW_WEAVING, ownStacks, owner);
+
+        // at least the priest's number, one more than before if the enemy has it longer
+        uint32 const targetStacks = GetStacks(victim, SPELL_PRIEST_SHADOW_WEAVING_TARGET) + (newStack ? 1 : 0);
+        SetStacks(victim, SPELL_PRIEST_SHADOW_WEAVING_TARGET, std::max(ownStacks, targetStacks), owner);
+        return SPELL_AURA_PROC_OK;
+    }
+
+private:
+    static uint32 GetStacks(Unit const* unit, uint32 spellId)
+    {
+        SpellAuraHolder const* holder = unit->GetSpellAuraHolder(spellId);
+        return holder ? holder->GetStackAmount() : 0;
+    }
+
+    static void SetStacks(Unit* unit, uint32 spellId, uint32 stacks, Unit* caster)
+    {
+        SpellAuraHolder* holder = unit->GetSpellAuraHolder(spellId);
+        if (!holder)
+            holder = unit->AddAura(spellId, 0, caster);
+        if (holder)
+            holder->SetStackAmount(std::min(stacks, holder->GetSpellProto()->StackAmount));
     }
 };
 
@@ -1033,6 +1076,7 @@ void AddSC_priest_spell_scripts()
     RegisterSpellScript("spell_priest_holy_nova", &GetSpellScript<spell_priest_holy_nova>);
     RegisterSpellScript("spell_priest_chastise", &GetSpellScript<spell_priest_chastise>);
     RegisterAuraScript("spell_priest_inspiration", &GetAuraScript<spell_priest_inspiration>);
+    RegisterAuraScript("spell_priest_shadow_weaving", &GetAuraScript<spell_priest_shadow_weaving>);
     RegisterAuraScript("spell_priest_book_of_prayer", &GetAuraScript<spell_priest_book_of_prayer>);
     RegisterAuraScript("spell_priest_vampiric_embrace", &GetAuraScript<spell_priest_vampiric_embrace>);
     RegisterSpellScript("spell_priest_touch_of_weakness_trigger", &GetSpellScript<spell_priest_touch_of_weakness_trigger>);
