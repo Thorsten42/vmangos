@@ -375,6 +375,12 @@ struct spell_warrior_unbridled_wrath : public SpellScript
 
 struct spell_warrior_master_strike : public SpellScript
 {
+    bool OnEffectExecute(Spell* /*spell*/, SpellEffectIndex effIdx) const override
+    {
+        // the trigger effect names no spell, the one for the weapon is cast below
+        return effIdx != EFFECT_INDEX_1;
+    }
+
     void OnEffectExecuted(Spell* spell, SpellEffectIndex effIdx) const override
     {
         if (effIdx != EFFECT_INDEX_0 || !spell->m_casterUnit)
