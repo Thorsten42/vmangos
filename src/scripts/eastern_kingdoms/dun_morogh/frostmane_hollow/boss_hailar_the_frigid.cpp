@@ -104,6 +104,10 @@ struct npc_frostmane_ritualistAI : public ScriptedAI
             return;
         }
 
+        // he fights nobody, but has to leave combat when nobody is left
+        if (m_creature->IsInCombat())
+            m_creature->SelectHostileTarget();
+
         if (m_creature->IsNonMeleeSpellCasted(false))
             return;
 
