@@ -27,6 +27,8 @@ enum ShamanSpells
     SPELL_SHAMAN_IMPROVED_MOLTEN_BLAST_R2 = 46108,
     SPELL_SHAMAN_MOLTEN_CORE              = 46110,
     SPELL_SHAMAN_REKINDLED_FLAME          = 46109,
+    SPELL_SHAMAN_FLAMETONGUE_ATTACK       = 10444,
+    SPELL_SHAMAN_FLAMETONGUE_ATTACK_TOTEM = 52373,
     SPELL_SHAMAN_ELEMENTAL_WEAPONS_R1     = 16266,
     SPELL_SHAMAN_ELEMENTAL_WEAPONS_R2     = 29079,
     SPELL_SHAMAN_ELEMENTAL_WEAPONS_R3     = 29080,
@@ -1441,7 +1443,9 @@ struct spell_shaman_flametongue_proc : public SpellScript
                 totalDamage += totalDamage * setBonus->GetBasePoints() / 100;
         }
 
-        spell->m_caster->CastCustomSpell(target, 10444, &totalDamage, nullptr, nullptr, true, weapon);
+        uint32 const attackId = spell->m_spellInfo->IsFitToFamily<SPELLFAMILY_SHAMAN, CF_SHAMAN_FLAMETONGUE_TOTEM>() ?
+            SPELL_SHAMAN_FLAMETONGUE_ATTACK_TOTEM : SPELL_SHAMAN_FLAMETONGUE_ATTACK;
+        spell->m_caster->CastCustomSpell(target, attackId, &totalDamage, nullptr, nullptr, true, weapon);
         return false;
     }
 };
