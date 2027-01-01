@@ -1200,6 +1200,8 @@ struct spell_shaman_undertow : public AuraScript
 
         if (waterShield->GetAuraCharges() >= maxCharges)
         {
+            // a globe is used up and gives its mana
+            owner->CastSpell(owner, waterShield->GetSpellProto()->EffectTriggerSpell[EFFECT_INDEX_0], true);
             if (waterShield->DropAuraCharge())
                 owner->RemoveSpellAuraHolder(waterShield);
             return SPELL_AURA_PROC_OK;
