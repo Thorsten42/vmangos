@@ -11353,7 +11353,7 @@ SpellAuraHolder* Unit::AddAura(uint32 spellId, uint32 addAuraFlags, Unit* pCaste
     for (uint8 i = 0; i < MAX_EFFECT_INDEX; ++i)
     {
         uint8 eff = spellInfo->Effect[i];
-        if (eff >= TOTAL_SPELL_EFFECTS)
+        if (eff >= TOTAL_SPELL_EFFECTS || !spellInfo->EffectApplyAuraName[i])
             continue;
 
         if (Spells::IsAreaAuraEffect(eff)           ||
@@ -11370,6 +11370,13 @@ SpellAuraHolder* Unit::AddAura(uint32 spellId, uint32 addAuraFlags, Unit* pCaste
             holder->AddAura(aur, SpellEffectIndex(i));
         }
     }
+
+    if (holder->IsEmptyHolder())
+    {
+        delete holder;
+        return nullptr;
+    }
+
     if (!AddSpellAuraHolder(holder))
         holder = nullptr;
     return holder;

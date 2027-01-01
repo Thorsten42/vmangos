@@ -1016,7 +1016,7 @@ bool ChatHandler::HandleAuraHelper(uint32 spellId, int32 duration, Unit* unit)
     for (uint8 i = 0; i < MAX_EFFECT_INDEX; ++i)
     {
         uint8 eff = spellInfo->Effect[i];
-        if (eff >= TOTAL_SPELL_EFFECTS)
+        if (eff >= TOTAL_SPELL_EFFECTS || !spellInfo->EffectApplyAuraName[i])
             continue;
         if (Spells::IsAreaAuraEffect(eff) ||
             eff == SPELL_EFFECT_APPLY_AURA ||
@@ -1026,6 +1026,15 @@ bool ChatHandler::HandleAuraHelper(uint32 spellId, int32 duration, Unit* unit)
             holder->AddAura(aur, SpellEffectIndex(i));
         }
     }
+
+    if (holder->IsEmptyHolder())
+    {
+        delete holder;
+        PSendSysMessage(LANG_SPELL_NO_HAVE_AURAS, spellId);
+        SetSentErrorMessage(true);
+        return false;
+    }
+
     if (!unit->AddSpellAuraHolder(holder))
         holder = nullptr;
     return true;
