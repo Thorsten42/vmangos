@@ -874,9 +874,18 @@ float TerrainInfo::GetHeightStatic(float x, float y, float z, bool useVmaps/*=tr
 }
 
 
-inline bool IsOutdoorWMO(uint32 mogpFlags)
+inline bool IsOutdoorWMO(uint32 mogpFlags, int32 rootId, int32 groupId, uint32 mapId)
 {
-    return (mogpFlags & 0x8000) != 0;
+    // Rooms that the client takes for outdoors, but the server never did.
+    if (mapId == 489 && (groupId == 19307 || groupId == 19343)) // Warsong Gulch: flag rooms, Horde and Alliance
+        return false;
+    if (mapId == 30 && (rootId == 0 || rootId == 4013 ||        // Alterac Valley: entrance tunnels, Alliance and Horde
+                        rootId == 4193 || rootId == 4293))      // and towers
+        return false;
+
+    // As in the client: the outside of a building (0x8), which docks, terraces and bridges are as well,
+    // or a part of it that is lit like the outside (0x8000).
+    return (mogpFlags & 0x8008) != 0;
 }
 
 bool TerrainInfo::IsOutdoors(float x, float y, float z) const
@@ -888,7 +897,7 @@ bool TerrainInfo::IsOutdoors(float x, float y, float z) const
     if (!GetAreaInfo(x, y, z, mogpFlags, adtId, rootId, groupId))
         return true;
 
-    return IsOutdoorWMO(mogpFlags);
+    return IsOutdoorWMO(mogpFlags, rootId, groupId, GetMapId());
 }
 
 bool TerrainInfo::GetAreaInfo(float x, float y, float z, uint32& flags, int32& adtId, int32& rootId, int32& groupId) const
@@ -944,7 +953,7 @@ uint16 TerrainInfo::GetAreaFlag(float x, float y, float z, bool* isOutdoors) con
     if (isOutdoors)
     {
         if (haveAreaInfo)
-            *isOutdoors = IsOutdoorWMO(mogpFlags);
+            *isOutdoors = IsOutdoorWMO(mogpFlags, rootId, groupId, GetMapId());
         else
             *isOutdoors = true;
     }
