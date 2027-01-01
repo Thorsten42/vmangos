@@ -4461,7 +4461,11 @@ bool Player::AddSpell(uint32 spellId, bool active, bool learning, bool dependent
     if (uint32 firstRank = sSpellMgr.GetFirstSpellInChain(spellId))
         if (uint32 nextRank = sSpellMgr.GetSpellBookSuccessorSpellId(firstRank))
             if (GetTalentSpellPos(firstRank) && !GetTalentSpellPos(nextRank))
-                cannotSupercede = true;
+#if SUPPORTED_CLIENT_BUILD > CLIENT_BUILD_1_7_1
+                // later clients only need it where the book shows all ranks but the first (rank 2 has higher ranks and no successor)
+                if (!sSpellMgr.GetSpellBookSuccessorSpellId(nextRank) && sSpellMgr.GetSpellChainNext().count(nextRank))
+#endif
+                    cannotSupercede = true;
 
     PlayerSpellMap::iterator itr = m_spells.find(spellId);
     if (itr != m_spells.end())
@@ -4541,6 +4545,33 @@ bool Player::AddSpell(uint32 spellId, bool active, bool learning, bool dependent
                 return false;
 
             disabledCase = true;
+
+            // back after a talent reset: it replaces the rank the talent has taught again
+            if (active && !cannotSupercede)
+            {
+                for (uint32 prevId = sSpellMgr.GetPrevSpellInChain(spellId); prevId; prevId = sSpellMgr.GetPrevSpellInChain(prevId))
+                {
+                    PlayerSpellMap::iterator prevItr = m_spells.find(prevId);
+                    if (prevItr == m_spells.end() || prevItr->second.state == PLAYERSPELL_REMOVED || !prevItr->second.active)
+                        continue;
+
+                    if (!sSpellMgr.GetSpellBookSuccessorSpellId(prevId))
+                        continue;
+
+                    if (IsInWorld())
+                    {
+                        auto supercededPacket = std::make_unique<WorldPackets::Spell::SupercededSpell>();
+                        supercededPacket->oldSpellId = prevId;
+                        supercededPacket->newSpellId = spellId;
+                        GetSession()->SendPacket(std::move(supercededPacket));
+                    }
+
+                    prevItr->second.active = false;
+                    if (prevItr->second.state != PLAYERSPELL_NEW)
+                        prevItr->second.state = PLAYERSPELL_CHANGED;
+                    supercededOld = true;
+                }
+            }
         }
         else switch (itr->second.state)
             {

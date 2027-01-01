@@ -383,9 +383,25 @@ void MasterPlayer::LoadActions(std::unique_ptr<QueryResult> result)
             uint8 button = fields[0].GetUInt8();
             uint32 action = fields[1].GetUInt32();
             uint8 type = fields[2].GetUInt8();
+            ActionButtonUpdateState state = ACTIONBUTTON_UNCHANGED;
+
+            // a rank that has left the spell book would leave the button empty: it shows the rank that replaced it
+            Player* player = GetSession()->GetPlayer();
+            if (type == ACTION_BUTTON_SPELL && player && player->HasSpell(action) && !player->HasActiveSpell(action))
+            {
+                uint32 rank = sSpellMgr.GetSpellBookSuccessorSpellId(action);
+                while (rank && !player->HasActiveSpell(rank))
+                    rank = sSpellMgr.GetSpellBookSuccessorSpellId(rank);
+
+                if (rank)
+                {
+                    action = rank;
+                    state = ACTIONBUTTON_CHANGED;
+                }
+            }
 
             if (ActionButton* ab = addActionButton(button, action, type))
-                ab->uState = ACTIONBUTTON_UNCHANGED;
+                ab->uState = state;
             else
                 m_actionButtons[button].uState = ACTIONBUTTON_DELETED;
         }
