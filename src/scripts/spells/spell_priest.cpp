@@ -343,15 +343,29 @@ bool IsEnlightenHelperSpell(uint32 spellId)
     }
 }
 
+// a spell's place in the spell book counts too: Starshards (Arcane) and Searing Shot (Fire) are Discipline spells
+bool IsDisciplineOrHolySpell(SpellEntry const* spellInfo)
+{
+    if (GetSchoolMask(spellInfo->School) & SPELL_SCHOOL_MASK_HOLY)
+        return true;
+
+    SkillLineAbilityMapBounds const bounds = sSpellMgr.GetSkillLineAbilityMapBoundsBySpellId(spellInfo->Id);
+    for (auto itr = bounds.first; itr != bounds.second; ++itr)
+        if (itr->second->skillId == SKILL_DISCIPLINE)
+            return true;
+
+    return false;
+}
+
 bool IsEnlightenTriggerSpell(SpellEntry const* procSpell, uint32 procFlag, uint32 procEx)
 {
     if (!procSpell || IsEnlightenHelperSpell(procSpell->Id) || !(procEx & PROC_EX_CAST_END))
         return false;
 
-    if (procSpell->SpellFamilyName != SPELLFAMILY_PRIEST || !(GetSchoolMask(procSpell->School) & SPELL_SCHOOL_MASK_HOLY))
+    if (procSpell->SpellFamilyName != SPELLFAMILY_PRIEST || !IsDisciplineOrHolySpell(procSpell))
         return false;
 
-    return procFlag & (PROC_FLAG_DEAL_HELPFUL_ABILITY | PROC_FLAG_DEAL_HELPFUL_SPELL | PROC_FLAG_DEAL_HARMFUL_ABILITY | PROC_FLAG_DEAL_HARMFUL_SPELL);
+    return procFlag & (PROC_FLAG_DEAL_RANGED_ABILITY | PROC_FLAG_DEAL_HELPFUL_ABILITY | PROC_FLAG_DEAL_HELPFUL_SPELL | PROC_FLAG_DEAL_HARMFUL_ABILITY | PROC_FLAG_DEAL_HARMFUL_SPELL);
 }
 
 bool IsValidEnlightenTarget(Unit const* owner, Unit const* tutored)
