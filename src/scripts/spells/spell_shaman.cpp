@@ -1707,6 +1707,17 @@ struct spell_spirit_armor : public AuraScript
     {
         aura->GetTarget()->UpdateArmor();
     }
+
+    void OnThreatCalculate(Aura* aura, SpellEntry const* /*threatSpell*/, SpellSchoolMask /*schoolMask*/, float& threat) override
+    {
+        if (aura->GetModifier()->m_auraname != SPELL_AURA_MOD_THREAT)
+            return;
+
+        // the core has already added the talent's threat, which needs a shield
+        Player const* player = aura->GetTarget()->ToPlayer();
+        if (player && !player->HasItemFitToSpellReqirements(aura->GetSpellProto()))
+            threat = threat * 100.0f / float(100 + aura->GetModifier()->m_amount);
+    }
 };
 }
 

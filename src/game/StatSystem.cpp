@@ -144,12 +144,9 @@ void Player::UpdateArmor()
     if (GetClass() == CLASS_SHAMAN)
     {
         float shieldArmorPct = 0.0f;
-        if (HasAura(45953))
-            shieldArmorPct = 30.0f;
-        else if (HasAura(45952))
-            shieldArmorPct = 20.0f;
-        else if (HasAura(45951))
-            shieldArmorPct = 10.0f;
+        for (uint32 const talentId : { 45951, 45952, 45953 })
+            if (Aura const* talent = GetAura(talentId, EFFECT_INDEX_0))
+                shieldArmorPct = std::max(shieldArmorPct, talent->GetModifier()->m_amount);
 
         if (shieldArmorPct > 0.0f)
         {
