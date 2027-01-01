@@ -143,10 +143,15 @@ struct boss_maleki_the_pallidAI : public ScriptedAI
             if ((pTarget->GetDistance2d(m_creature) > (NeedMoveCloser ? 20.0f : 40.0f)) || (GetManaPercent() < 10.0f))
             {
                 SetCombatMovement(true);
-                m_creature->GetMotionMaster()->MoveChase(pTarget);
+                // MoveChase stops the creature first, so a new one on every update never takes a step
+                if (m_creature->GetMotionMaster()->GetCurrentMovementGeneratorType() != CHASE_MOTION_TYPE)
+                    m_creature->GetMotionMaster()->MoveChase(pTarget);
             }
             else
             {
+                // without the stop he walks on to the end of his path, next to the target
+                if (m_creature->GetMotionMaster()->GetCurrentMovementGeneratorType() == CHASE_MOTION_TYPE)
+                    m_creature->StopMoving();
                 SetCombatMovement(false);
                 m_creature->GetMotionMaster()->MoveIdle();
             }
