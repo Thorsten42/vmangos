@@ -52,6 +52,8 @@ enum DruidSpells
     SPELL_DRUID_PRIMAL_FEROCITY = 52372,
     SPELL_DRUID_CARNAGE_HEAL = 52735,
     SPELL_DRUID_CARNAGE_COMBO_POINT = 52736,
+    SPELL_DRUID_CARNAGE_RANK_1 = 16998,
+    SPELL_DRUID_CARNAGE_RANK_2 = 16999,
     SPELL_DRUID_EQUILIBRIUM_INSECT_SWARM = 52924,
     SPELL_DRUID_EQUILIBRIUM_MOONFIRE = 52925,
     SPELL_DRUID_HURRICANE_R1 = 16914,
@@ -219,12 +221,6 @@ int32 GetBalanceOfAllThingsStarfireCritBonus(Unit* caster)
     }
 
     return bonus;
-}
-
-bool IsDruidFerociousBite(SpellEntry const* spellInfo)
-{
-    return spellInfo && spellInfo->IsFitToFamily<SPELLFAMILY_DRUID, CF_DRUID_RIP_BITE>() &&
-            spellInfo->HasEffect(SPELL_EFFECT_SCHOOL_DAMAGE);
 }
 
 void DealDruidExtraPeriodicDamageTick(Unit* caster, Unit* target, Aura* periodicAura)
@@ -730,6 +726,22 @@ struct spell_druid_ferocious_bite : public SpellScript
     {
         Player* player = spell && spell->m_casterUnit ? spell->m_casterUnit->ToPlayer() : nullptr;
         AddDruidPrimalFerocityStacks(player, comboPoints);
+        if (!player)
+            return;
+
+        // Carnage: the chance is per combo point, and the new point has to come after the old ones are gone
+        for (uint32 const carnageId : { SPELL_DRUID_CARNAGE_RANK_1, SPELL_DRUID_CARNAGE_RANK_2 })
+        {
+            Aura const* carnage = player->GetAura(carnageId, EFFECT_INDEX_1);
+            if (!carnage || !roll_chance_f(carnage->GetSpellProto()->EffectPointsPerComboPoint[EFFECT_INDEX_1] * comboPoints))
+                continue;
+
+            Unit* target = spell->m_targets.getUnitTarget();
+            RefreshDruidCarnageBleed(target, player->GetObjectGuid(), uint64(1) << CF_DRUID_RAKE_CLAW, 494);
+            RefreshDruidCarnageBleed(target, player->GetObjectGuid(), uint64(1) << CF_DRUID_RIP_BITE, 108);
+            spell->AddTriggeredSpell(SPELL_DRUID_CARNAGE_COMBO_POINT);
+            break;
+        }
     }
 
     void OnEffectDamageCalculate(Spell* spell, SpellEffectIndex effIdx, float& damage) const override
@@ -820,7 +832,7 @@ struct spell_druid_balance_of_all_things : public AuraScript
 
 struct spell_druid_carnage : public AuraScript
 {
-    optional<SpellAuraProcResult> OnProc(Unit* owner, Unit* victim, uint32 damage, int32 /*originalAmount*/, Aura* aura, SpellEntry const* procSpell, uint32 /*procFlag*/, uint32 /*procEx*/, uint32 /*cooldown*/) override
+    optional<SpellAuraProcResult> OnProc(Unit* owner, Unit* /*victim*/, uint32 damage, int32 /*originalAmount*/, Aura* aura, SpellEntry const* procSpell, uint32 /*procFlag*/, uint32 /*procEx*/, uint32 /*cooldown*/) override
     {
         if (!owner || !procSpell || !damage)
             return SPELL_AURA_PROC_FAILED;
@@ -839,31 +851,7 @@ struct spell_druid_carnage : public AuraScript
                 owner->CastCustomSpell(owner, SPELL_DRUID_CARNAGE_HEAL, &heal, nullptr, nullptr, true, nullptr, aura);
                 return SPELL_AURA_PROC_OK;
             }
-            case EFFECT_INDEX_1:
-            {
-                Player* player = owner->ToPlayer();
-                if (!player || !victim || !IsDruidFerociousBite(procSpell))
-                    return SPELL_AURA_PROC_CANT_TRIGGER;
-
-                uint8 const comboPoints = player->GetComboPoints();
-                if (!comboPoints)
-                    return SPELL_AURA_PROC_FAILED;
-
-                float const chance = float(aura->GetSpellProto()->CalculateSimpleValue(EFFECT_INDEX_0) * 2 * comboPoints);
-                if (!roll_chance_f(chance))
-                    return SPELL_AURA_PROC_FAILED;
-
-                RefreshDruidCarnageBleed(victim, owner->GetObjectGuid(), uint64(1) << CF_DRUID_RAKE_CLAW, 494);
-                RefreshDruidCarnageBleed(victim, owner->GetObjectGuid(), uint64(1) << CF_DRUID_RIP_BITE, 108);
-
-                if (Spell* spell = owner->GetCurrentSpell(CURRENT_GENERIC_SPELL))
-                    spell->AddTriggeredSpell(SPELL_DRUID_CARNAGE_COMBO_POINT);
-                else
-                    owner->CastSpell(victim, SPELL_DRUID_CARNAGE_COMBO_POINT, true, nullptr, aura);
-
-                return SPELL_AURA_PROC_OK;
-            }
-            default:
+            default:                                        // the second effect: see spell_druid_ferocious_bite
                 break;
         }
 
