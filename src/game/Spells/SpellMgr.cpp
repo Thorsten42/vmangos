@@ -191,7 +191,7 @@ struct DoSpellProcEvent
         SpellProcEventMap::const_iterator spellItr = spe_map.find(spell_id);
         if (spellItr == spe_map.end())
             spe_map[spell_id] = spe;
-        // if custom rank data added then it must be same except ppm
+        // if custom rank data added then it must be same except ppm and cooldown
         else
         {
             SpellProcEventEntry const& r_spe = spellItr->second;
@@ -216,13 +216,10 @@ struct DoSpellProcEvent
             if (spe.procEx != r_spe.procEx)
                 sLog.Out(LOG_DBERROR, LOG_LVL_MINIMAL, "Spell %u listed in `spell_proc_event` as custom rank have different procEx from first rank in chain", spell_id);
 
-            // only ppm allowed has been different from first rank
+            // only ppm and cooldown allowed has been different from first rank
 
             if (spe.customChance != r_spe.customChance)
                 sLog.Out(LOG_DBERROR, LOG_LVL_MINIMAL, "Spell %u listed in `spell_proc_event` as custom rank have different customChance from first rank in chain", spell_id);
-
-            if (spe.cooldown != r_spe.cooldown)
-                sLog.Out(LOG_DBERROR, LOG_LVL_MINIMAL, "Spell %u listed in `spell_proc_event` as custom rank have different cooldown from first rank in chain", spell_id);
         }
     }
 
@@ -232,8 +229,8 @@ struct DoSpellProcEvent
     }
     bool IsValidCustomRank(SpellProcEventEntry const& spe, uint32 entry, uint32 first_id)
     {
-        // let have independent data in table for spells with ppm rates (exist rank dependent ppm rate spells)
-        if (!spe.ppmRate)
+        // let have independent data in table for spells with ppm rates or cooldowns (exist rank dependent ones)
+        if (!spe.ppmRate && !spe.cooldown)
         {
             sLog.Out(LOG_DBERROR, LOG_LVL_MINIMAL, "Spell %u listed in `spell_proc_event` is not first rank (%u) in chain", entry, first_id);
             // prevent loading since it won't have an effect anyway
