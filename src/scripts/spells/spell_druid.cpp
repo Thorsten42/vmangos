@@ -55,6 +55,7 @@ enum DruidSpells
     SPELL_DRUID_CARNAGE_RANK_2 = 16999,
     SPELL_DRUID_EQUILIBRIUM_INSECT_SWARM = 52924,
     SPELL_DRUID_EQUILIBRIUM_MOONFIRE = 52925,
+    SPELL_DRUID_CENARION_HARNESS = 52352,
     SPELL_DRUID_DIZZYING_SPORES = 56540,
     SPELL_DRUID_HURRICANE_R1 = 16914,
     SPELL_DRUID_HURRICANE_R2 = 17401,
@@ -706,6 +707,11 @@ struct spell_druid_ferocious_bite : public SpellScript
         AddDruidPrimalFerocityStacks(player, comboPoints);
         if (!player)
             return;
+
+        // Cenarion Harness: not an effect of the aura itself, because Rip has the class bit of Ferocious Bite
+        if (Aura* harness = player->GetAura(SPELL_DRUID_CENARION_HARNESS, EFFECT_INDEX_0))
+            if (roll_chance_f(harness->GetSpellProto()->EffectPointsPerComboPoint[EFFECT_INDEX_0] * comboPoints))
+                player->CastSpell(player, harness->GetSpellProto()->EffectTriggerSpell[EFFECT_INDEX_0], true, nullptr, harness);
 
         // Carnage: the chance is per combo point, and the new point has to come after the old ones are gone
         for (uint32 const carnageId : { SPELL_DRUID_CARNAGE_RANK_1, SPELL_DRUID_CARNAGE_RANK_2 })
