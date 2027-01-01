@@ -1073,7 +1073,23 @@ struct spell_druid_cenarion_blessing : public AuraScript
         if (!owner)
             return SPELL_AURA_PROC_FAILED;
 
-        Unit* target = owner->FindLowestHpFriendlyUnit(30.0f);
+        // not FindLowestHpFriendlyUnit: that one knows only those in the same fight and looks for the most health missing
+        std::list<Unit*> friends;
+        MaNGOS::AnyFriendlyUnitInObjectRangeCheck check(owner, 30.0f);
+        MaNGOS::UnitListSearcher<MaNGOS::AnyFriendlyUnitInObjectRangeCheck> searcher(friends, check);
+        Cell::VisitAllObjects(owner, searcher, 30.0f);
+
+        Unit* target = nullptr;
+        float lowest = 100.0f;
+        for (Unit* unit : friends)
+        {
+            if (unit->GetHealthPercent() >= lowest || unit->HasFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_NOT_SELECTABLE))
+                continue;
+
+            target = unit;
+            lowest = unit->GetHealthPercent();
+        }
+
         if (!target)
             return SPELL_AURA_PROC_FAILED;
 
