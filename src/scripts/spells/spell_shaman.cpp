@@ -1225,7 +1225,7 @@ struct spell_shaman_tidal_surge : public AuraScript
         if (!holder || !IsTidalSurgeSpell(holder->GetId()))
             return nullopt;
 
-        if (!owner || !victim || isVictim || !procSpell || !victim->GetSpellAuraHolder(SPELL_SHAMAN_HEALING_WAY))
+        if (!owner || !victim || isVictim || !procSpell || !victim->GetSpellAuraHolder(SPELL_SHAMAN_HEALING_WAY, owner->GetObjectGuid()))
             return SPELL_PROC_TRIGGER_FAILED;
 
         if (!(procFlag & PROC_FLAG_DEAL_HELPFUL_SPELL) || !(procExtra & (PROC_EX_NORMAL_HIT | PROC_EX_CRITICAL_HIT)))
