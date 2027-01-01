@@ -807,7 +807,7 @@ struct spell_druid_fungal_infection : public AuraScript
             return;
 
         caster->CastSpell(target, SPELL_DRUID_DIZZYING_SPORES, true);
-        target->RemoveAurasDueToSpell(aura->GetId());
+        target->RemoveAurasByCasterSpell(aura->GetId(), caster->GetObjectGuid());
     }
 };
 
