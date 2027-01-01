@@ -1198,7 +1198,8 @@ void Aura::HandleAddModifier(bool apply, bool Real)
             this,
             // prevent expire spell mods with (charges > 0 && m_stackAmount > 1)
             // all this spell expected expire not at use but at spell proc event check
-            GetSpellProto()->StackAmount > 1 ? 0 : GetHolder()->GetAuraCharges());
+            // TortoiseWoW: Ancestral Swiftness weakens all of the spell it is used for, Earthquake's splash can't take the charge
+            GetSpellProto()->StackAmount > 1 || (GetId() == 16188 && GetEffIndex() == EFFECT_INDEX_1) ? 0 : GetHolder()->GetAuraCharges());
     }
     else if (!m_extraSpellMods.empty())
     {
