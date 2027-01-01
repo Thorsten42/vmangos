@@ -1646,6 +1646,19 @@ float SpellCaster::SpellHealingBonusDone(Unit const* pVictim, SpellEntry const* 
                     break;
             }
         }
+
+        // TortoiseWoW: Genesis Raiment, 10% more for each kind of healing over time on the target
+        if (pVictim && spellProto->IsFitToFamily<SPELLFAMILY_DRUID, CF_DRUID_HEALING_TOUCH>() && pUnit->HasAura(52345))
+        {
+            bool rejuvenation = false;
+            bool regrowth = false;
+            for (Aura const* aura : pVictim->GetAurasByType(SPELL_AURA_PERIODIC_HEAL))
+            {
+                rejuvenation |= aura->GetSpellProto()->IsFitToFamily<SPELLFAMILY_DRUID, CF_DRUID_REJUVENATION>();
+                regrowth |= aura->GetSpellProto()->IsFitToFamily<SPELLFAMILY_DRUID, CF_DRUID_REGROWTH>();
+            }
+            DoneTotalMod *= 1.0f + 0.1f * (int32(rejuvenation) + int32(regrowth));
+        }
     }
 
     // Done fixed damage bonus auras

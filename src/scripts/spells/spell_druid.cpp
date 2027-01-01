@@ -46,7 +46,6 @@ enum DruidSpells
     SPELL_DRUID_CENARION_BLESSING_HEAL = 52324,
     SPELL_DRUID_RAPID_SOLSTICE = 52336,
     SPELL_DRUID_RAPID_SOLSTICE_PASSIVE = 52337,
-    SPELL_DRUID_RESTO_T25_5P_BONUS = 52345,
     SPELL_DRUID_PRIMAL_FEROCITY_STACK = 52369,
     SPELL_DRUID_ASHAMANES_FURY = 52370,
     SPELL_DRUID_PRIMAL_FEROCITY = 52372,
@@ -460,28 +459,6 @@ struct spell_druid_aessinas_bloom : public AuraScript
 
 struct spell_druid_healing_touch : public SpellScript
 {
-    bool OnEffectHealCalculate(Spell* spell, SpellEffectIndex /*effIdx*/, int32& heal) const override
-    {
-        if (!spell || !spell->m_casterUnit || !spell->m_casterUnit->HasAura(SPELL_DRUID_RESTO_T25_5P_BONUS))
-            return true;
-
-        Unit* target = spell->GetUnitTarget();
-        if (!target || !spell->m_spellInfo->IsFitToFamily<SPELLFAMILY_DRUID, CF_DRUID_HEALING_TOUCH>())
-            return true;
-
-        int32 bonusPct = 0;
-        if (TargetHasDruidPeriodicHeal<CF_DRUID_REJUVENATION>(target))
-            bonusPct += 10;
-
-        if (TargetHasDruidPeriodicHeal<CF_DRUID_REGROWTH>(target))
-            bonusPct += 10;
-
-        if (bonusPct > 0)
-            heal = heal * (100 + bonusPct) / 100;
-
-        return true;
-    }
-
     void OnFinish(Spell* spell, bool ok) const override
     {
         if (!ok || !spell || !spell->m_casterUnit || !spell->GetPowerCost())
