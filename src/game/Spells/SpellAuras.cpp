@@ -357,6 +357,9 @@ void Aura::Refresh(Unit* caster, Unit* target, SpellAuraHolder* pRefreshWithHold
     m_periodicTick = 0;
     Player* modOwner = caster ? caster->GetSpellModOwner() : nullptr;
     m_applyTime = time(nullptr);
+    // the tick time already has the caster's modifiers, start from the spell's own
+    if (GetSpellProto()->EffectAmplitude[m_effIndex])
+        m_modifier.periodictime = GetSpellProto()->EffectAmplitude[m_effIndex];
     CalculatePeriodic(modOwner, true);
 
     // re-calculation of damage amount
