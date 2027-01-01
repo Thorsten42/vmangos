@@ -265,8 +265,16 @@ derived['static_flags1'] |= 0x00000400  # NO_AUTOMATIC_REGEN from regeneration !
 twc, vmc = columns('tw', 'creature_template'), columns('vm', 'creature_template')
 extra = KEEP_EXTRA['creature_template']
 common = [c for c in vmc if c in twc and c != 'patch']
+
+def peak(t, what):
+    """Health or mana at the highest level. Tortoise's server goes from the lower to the higher of its two values over the
+    levels, so a creature with one level has the lower one (Creature::SelectLevel). A lower one of 0 is no value."""
+    low, high = f'LEAST({t}.{what}_min, {t}.{what}_max)', f'GREATEST({t}.{what}_min, {t}.{what}_max)'
+    return f'IF({t}.level_min={t}.level_max AND {low}>0, {low}, {high})'
+
+
 # Work table: Turtle's rows with the VMaNGOS row (patch 10 view) and the 2019 row beside them.
-sql("""
+sql(f"""
 DROP TABLE IF EXISTS tmp_ct;
 CREATE TABLE tmp_ct ENGINE=InnoDB AS SELECT t.*, 0 AS has_vm, 0 AS stats_same, 0 AS flags_same, 0 AS disp_same,
   CAST(NULL AS DOUBLE) AS f_health, CAST(NULL AS DOUBLE) AS f_mana, CAST(NULL AS DOUBLE) AS f_armor,
@@ -284,8 +292,8 @@ UPDATE tmp_ct t JOIN tmp_vm_ct v USING (entry) SET t.has_vm=1;
 UPDATE tmp_ct t JOIN tmp_vm_ct v USING (entry) JOIN tmp_v19_ct o USING (entry) SET
   t.stats_same = (t.level_min<=>o.level_min AND t.level_max<=>o.level_max AND t.rank<=>o.rank
     AND t.unit_class<=>o.unit_class AND o.health_max>0 AND o.dmg_max>0),
-  t.f_health = t.health_max/o.health_max,
-  t.f_mana = IF(o.mana_max>0, t.mana_max/o.mana_max, IF(t.mana_max>0, NULL, 1)),
+  t.f_health = {peak('t', 'health')}/{peak('o', 'health')},
+  t.f_mana = IF({peak('o', 'mana')}>0, {peak('t', 'mana')}/{peak('o', 'mana')}, IF({peak('t', 'mana')}>0, NULL, 1)),
   t.f_armor = IF(o.armor>0, t.armor/o.armor, IF(t.armor>0, NULL, 1)),
   t.f_damage = ((t.dmg_min+t.dmg_max)*t.dmg_multiplier)/((o.dmg_min+o.dmg_max)*o.dmg_multiplier),
   t.flags_same = (t.unit_flags<=>o.unit_flags AND t.type_flags<=>o.type_flags AND t.flags_extra<=>o.flags_extra
@@ -322,7 +330,7 @@ UPDATE creature_template c JOIN tmp_ct t USING (entry) LEFT JOIN tmp_vm_ct v USI
 """)
 
 # Stats.
-sql("""
+sql(f"""
 UPDATE creature_template c JOIN tmp_ct t USING (entry) JOIN tmp_vm_ct v USING (entry)
   SET c.unit_class=v.unit_class, c.level_min=v.level_min, c.level_max=v.level_max,
       c.health_multiplier=v.health_multiplier*t.f_health, c.mana_multiplier=v.mana_multiplier*t.f_mana,
@@ -334,8 +342,8 @@ UPDATE creature_template c JOIN tmp_ct t USING (entry)
   JOIN vm.creature_classlevelstats hi ON hi.class=c.unit_class AND hi.level=LEAST(GREATEST(c.level_max,1),63)
   JOIN vm.creature_classlevelstats mid ON mid.class=c.unit_class
        AND mid.level=LEAST(GREATEST(ROUND((c.level_min+c.level_max)/2),1),63)
-  SET c.health_multiplier = IF(hi.health>0 AND t.health_max>0, t.health_max/hi.health, 1),
-      c.mana_multiplier = IF(hi.mana>0, t.mana_max/hi.mana, 1),
+  SET c.health_multiplier = IF(hi.health>0 AND t.health_max>0, {peak('t', 'health')}/hi.health, 1),
+      c.mana_multiplier = IF(hi.mana>0, {peak('t', 'mana')}/hi.mana, 1),
       c.armor_multiplier = IF(mid.armor>0, t.armor/mid.armor, IF(t.armor>0, 1, 0)),
       c.damage_multiplier = IF(mid.melee_damage>0, (t.dmg_min+t.dmg_max)/2*t.dmg_multiplier/mid.melee_damage, 1),
       c.damage_variance = IF(t.dmg_min+t.dmg_max>0, ABS(t.dmg_max-t.dmg_min)/(t.dmg_max+t.dmg_min), 0.14),
