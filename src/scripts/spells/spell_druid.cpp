@@ -1180,6 +1180,15 @@ struct spell_druid_hurricane : public SpellScript
     }
 };
 
+struct spell_druid_primal_ferocity : public AuraScript
+{
+    void OnAfterApply(Aura* aura, bool apply) override
+    {
+        if (!apply)
+            aura->GetTarget()->RemoveAurasDueToSpell(SPELL_DRUID_PRIMAL_FEROCITY_STACK);
+    }
+};
+
 // set bonus: Innervate on somebody else gives the druid a lesser one
 struct spell_druid_lesser_innervate : public AuraScript
 {
@@ -1240,6 +1249,7 @@ void AddSC_druid_spell_scripts()
     RegisterAuraScript("spell_druid_cenarion_blessing", &GetAuraScript<spell_druid_cenarion_blessing>);
     RegisterAuraScript("spell_druid_set_bonus_value", &GetAuraScript<spell_druid_set_bonus_value>);
     RegisterSpellScript("spell_druid_hurricane", &GetSpellScript<spell_druid_hurricane>);
+    RegisterAuraScript("spell_druid_primal_ferocity", &GetAuraScript<spell_druid_primal_ferocity>);
     RegisterAuraScript("spell_druid_lesser_innervate", &GetAuraScript<spell_druid_lesser_innervate>);
     RegisterAuraScript("spell_druid_improved_attacks", &GetAuraScript<spell_druid_improved_attacks>);
 }
