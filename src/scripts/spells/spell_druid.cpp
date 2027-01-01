@@ -754,6 +754,24 @@ struct spell_druid_thorns_explosion : public AuraScript
     }
 };
 
+// Idol of Evergrowth: Demoralizing Roar does the damage of the bear's own Thorns to everybody near
+struct spell_druid_idol_of_evergrowth : public AuraScript
+{
+    optional<SpellAuraProcResult> OnProc(Unit* owner, Unit* /*victim*/, uint32 /*damage*/, int32 /*originalAmount*/, Aura* aura, SpellEntry const* /*procSpell*/, uint32 /*procFlag*/, uint32 /*procEx*/, uint32 /*cooldown*/) override
+    {
+        int32 damage = 0;
+        for (Aura const* shield : owner->GetAurasByType(SPELL_AURA_DAMAGE_SHIELD))
+            if (shield->GetSpellProto()->IsFitToFamily<SPELLFAMILY_DRUID, CF_DRUID_THORNS>())
+                damage = std::max(damage, int32(shield->GetModifier()->m_amount));
+
+        if (!damage)
+            return SPELL_AURA_PROC_CANT_TRIGGER;
+
+        owner->CastCustomSpell(owner, aura->GetSpellProto()->EffectTriggerSpell[aura->GetEffIndex()], &damage, nullptr, nullptr, true, nullptr, aura);
+        return SPELL_AURA_PROC_OK;
+    }
+};
+
 struct spell_druid_idol_of_equilibrium : public SpellScript
 {
     bool OnEffectExecute(Spell* spell, SpellEffectIndex effIdx) const override
@@ -1177,6 +1195,7 @@ void AddSC_druid_spell_scripts()
     RegisterAuraScript("spell_druid_preservation", &GetAuraScript<spell_druid_preservation>);
     RegisterAuraScript("spell_druid_glyph_of_the_moon", &GetAuraScript<spell_druid_glyph_of_the_moon>);
     RegisterAuraScript("spell_druid_primal_fury", &GetAuraScript<spell_druid_primal_fury>);
+    RegisterAuraScript("spell_druid_idol_of_evergrowth", &GetAuraScript<spell_druid_idol_of_evergrowth>);
     RegisterAuraScript("spell_druid_cenarion_blessing", &GetAuraScript<spell_druid_cenarion_blessing>);
     RegisterAuraScript("spell_druid_set_bonus_value", &GetAuraScript<spell_druid_set_bonus_value>);
     RegisterSpellScript("spell_druid_hurricane", &GetSpellScript<spell_druid_hurricane>);
