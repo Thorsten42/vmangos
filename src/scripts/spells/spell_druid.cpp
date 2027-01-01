@@ -55,6 +55,7 @@ enum DruidSpells
     SPELL_DRUID_CARNAGE_RANK_2 = 16999,
     SPELL_DRUID_EQUILIBRIUM_INSECT_SWARM = 52924,
     SPELL_DRUID_EQUILIBRIUM_MOONFIRE = 52925,
+    SPELL_DRUID_DIZZYING_SPORES = 56540,
     SPELL_DRUID_HURRICANE_R1 = 16914,
     SPELL_DRUID_HURRICANE_R2 = 17401,
     SPELL_DRUID_HURRICANE_R3 = 17402,
@@ -789,6 +790,21 @@ struct spell_druid_idol_of_the_moonfang : public AuraScript
     }
 };
 
+// Idol of Propagation: the fungus bursts once its bearer falls below 20% health
+struct spell_druid_fungal_infection : public AuraScript
+{
+    void OnPeriodicTickEnd(Aura* aura) override
+    {
+        Unit* target = aura->GetTarget();
+        Unit* caster = aura->GetCaster();
+        if (!caster || !target->IsAlive() || target->GetHealthPercent() >= 20.0f)
+            return;
+
+        caster->CastSpell(target, SPELL_DRUID_DIZZYING_SPORES, true);
+        target->RemoveAurasDueToSpell(aura->GetId());
+    }
+};
+
 struct spell_druid_idol_of_equilibrium : public SpellScript
 {
     bool OnEffectExecute(Spell* spell, SpellEffectIndex effIdx) const override
@@ -1214,6 +1230,7 @@ void AddSC_druid_spell_scripts()
     RegisterAuraScript("spell_druid_primal_fury", &GetAuraScript<spell_druid_primal_fury>);
     RegisterAuraScript("spell_druid_idol_of_evergrowth", &GetAuraScript<spell_druid_idol_of_evergrowth>);
     RegisterAuraScript("spell_druid_idol_of_the_moonfang", &GetAuraScript<spell_druid_idol_of_the_moonfang>);
+    RegisterAuraScript("spell_druid_fungal_infection", &GetAuraScript<spell_druid_fungal_infection>);
     RegisterAuraScript("spell_druid_cenarion_blessing", &GetAuraScript<spell_druid_cenarion_blessing>);
     RegisterAuraScript("spell_druid_set_bonus_value", &GetAuraScript<spell_druid_set_bonus_value>);
     RegisterSpellScript("spell_druid_hurricane", &GetSpellScript<spell_druid_hurricane>);
