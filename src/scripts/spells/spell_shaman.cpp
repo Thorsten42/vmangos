@@ -792,11 +792,6 @@ bool IsImprovedWaterShieldSpell(uint32 spellId)
     }
 }
 
-bool IsCalmingWindsSpellModTarget(SpellEntry const* spellInfo)
-{
-    return spellInfo && spellInfo->SpellFamilyName == SPELLFAMILY_SHAMAN && (spellInfo->SpellFamilyFlags & uint64(50331648));
-}
-
 uint32 CalculateBasePowerCost(SpellEntry const* spellInfo, Unit* caster)
 {
     if (!spellInfo || !caster)
@@ -994,7 +989,7 @@ struct spell_shaman_calming_winds : public AuraScript
         }
         else if (aura->GetEffIndex() == EFFECT_INDEX_1)
         {
-            if (!IsCalmingWindsSpellModTarget(threatSpell))
+            if (!threatSpell || !aura->IsAffectedOnSpell(threatSpell))
                 return;
         }
         else
