@@ -772,6 +772,23 @@ struct spell_druid_idol_of_evergrowth : public AuraScript
     }
 };
 
+// Idol of the Moonfang: twice as much for a critical strike
+struct spell_druid_idol_of_the_moonfang : public AuraScript
+{
+    optional<SpellAuraProcResult> OnProc(Unit* owner, Unit* /*victim*/, uint32 /*damage*/, int32 /*originalAmount*/, Aura* aura, SpellEntry const* /*procSpell*/, uint32 /*procFlag*/, uint32 procEx, uint32 /*cooldown*/) override
+    {
+        SpellEntry const* restore = sSpellMgr.GetSpellEntry(aura->GetSpellProto()->EffectTriggerSpell[aura->GetEffIndex()]);
+        if (!restore)
+            return SPELL_AURA_PROC_FAILED;
+
+        int32 const factor = (procEx & PROC_EX_CRITICAL_HIT) ? 2 : 1;
+        int32 const mana = restore->CalculateSimpleValue(EFFECT_INDEX_0) * factor;
+        int32 const health = restore->CalculateSimpleValue(EFFECT_INDEX_1) * factor;
+        owner->CastCustomSpell(owner, restore, &mana, &health, nullptr, true, nullptr, aura);
+        return SPELL_AURA_PROC_OK;
+    }
+};
+
 struct spell_druid_idol_of_equilibrium : public SpellScript
 {
     bool OnEffectExecute(Spell* spell, SpellEffectIndex effIdx) const override
@@ -1196,6 +1213,7 @@ void AddSC_druid_spell_scripts()
     RegisterAuraScript("spell_druid_glyph_of_the_moon", &GetAuraScript<spell_druid_glyph_of_the_moon>);
     RegisterAuraScript("spell_druid_primal_fury", &GetAuraScript<spell_druid_primal_fury>);
     RegisterAuraScript("spell_druid_idol_of_evergrowth", &GetAuraScript<spell_druid_idol_of_evergrowth>);
+    RegisterAuraScript("spell_druid_idol_of_the_moonfang", &GetAuraScript<spell_druid_idol_of_the_moonfang>);
     RegisterAuraScript("spell_druid_cenarion_blessing", &GetAuraScript<spell_druid_cenarion_blessing>);
     RegisterAuraScript("spell_druid_set_bonus_value", &GetAuraScript<spell_druid_set_bonus_value>);
     RegisterSpellScript("spell_druid_hurricane", &GetSpellScript<spell_druid_hurricane>);
