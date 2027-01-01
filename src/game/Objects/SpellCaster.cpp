@@ -1617,7 +1617,7 @@ float SpellCaster::SpellHealingBonusDone(Unit const* pVictim, SpellEntry const* 
             switch (i->GetModifier()->m_miscvalue)
             {
                 case 4415: // Increased Rejuvenation Healing
-                    DoneTotal += i->GetModifier()->m_amount / 4; // 4 ticks
+                    DoneTotal += i->GetModifier()->m_amount / std::max<int32>(1, spellProto->GetAuraMaxTicks());
                     break;
                 case 3736: // Hateful Totem of the Third Wind / Increased Lesser Healing Wave / Savage Totem of the Third Wind
                     DoneTotal += i->GetModifier()->m_amount;
