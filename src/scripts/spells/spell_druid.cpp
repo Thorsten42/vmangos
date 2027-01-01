@@ -747,24 +747,6 @@ struct spell_druid_ferocious_bite : public SpellScript
         damage += int32(player->GetPower(POWER_ENERGY) * spell->m_spellInfo->DmgMultiplier[effIdx]);
         player->SetPower(POWER_ENERGY, 0);
 
-        if (spell->m_spellInfo->Id == 22567 || spell->m_spellInfo->Id == 22568 || spell->m_spellInfo->Id == 22827 ||
-                spell->m_spellInfo->Id == 22828 || spell->m_spellInfo->Id == 22829)
-        {
-            static uint32 const feralAggressionRanks[] = {16858, 16859, 16860, 16861, 16862};
-            for (uint32 feralAggressionId : feralAggressionRanks)
-            {
-                if (!player->HasSpell(feralAggressionId))
-                    continue;
-
-                if (SpellEntry const* feralAggressionInfo = sSpellMgr.GetSpellEntry(feralAggressionId))
-                {
-                    int32 damageBonusPct = feralAggressionInfo->EffectBasePoints[EFFECT_INDEX_1] + 1;
-                    damage = int32(float(damage) * (100.0f + damageBonusPct) / 100.0f);
-                }
-                break;
-            }
-        }
-
     }
 };
 
