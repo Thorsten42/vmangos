@@ -347,7 +347,7 @@ struct spell_mage_ignite : public AuraScript
 
 struct spell_mage_mana_shield : public AuraScript
 {
-    void OnManaAbsorb(Aura* aura, int32& currentAbsorb, int32& /*remainingDamage*/) override
+    void OnManaAbsorb(Aura* aura, int32 currentAbsorb, int32 /*remainingDamage*/) override
     {
         if (!aura || aura->GetEffIndex() != EFFECT_INDEX_0 || currentAbsorb <= 0)
             return;
@@ -356,15 +356,15 @@ struct spell_mage_mana_shield : public AuraScript
         if (!target || !target->HasAura(SPELL_MAGE_ERUPTING_SHIELD))
             return;
 
-        int32 const remainingAbsorb = aura->GetModifier()->m_amount;
-        if (currentAbsorb < remainingAbsorb)
+        // only when it breaks
+        if (aura->GetModifier()->m_amount > 0)
             return;
 
         Aura const* setBonus = target->GetAura(SPELL_MAGE_ERUPTING_SHIELD, EFFECT_INDEX_0);
         if (!setBonus || setBonus->GetModifier()->m_amount <= 0)
             return;
 
-        int32 damage = std::max(aura->GetInitialAbsorbAmount(), remainingAbsorb) * setBonus->GetModifier()->m_amount / 100;
+        int32 damage = std::max(aura->GetInitialAbsorbAmount(), currentAbsorb) * setBonus->GetModifier()->m_amount / 100;
         if (damage <= 0)
             return;
 

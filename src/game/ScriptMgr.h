@@ -253,8 +253,8 @@ struct AuraScript
     virtual optional<SpellAuraProcResult> OnProc(Unit* /*pOwner*/, Unit* /*pVictim*/, uint32 /*amount*/, int32 /*originalAmount*/, Aura* /*triggeredByAura*/, SpellEntry const* /*procSpell*/, uint32 /*procFlag*/, uint32 /*procEx*/, uint32 /*cooldown*/) { optional<SpellAuraProcResult> nothing; return nothing; }
     // called on absorb of this aura
     virtual void OnAbsorb(Aura* /*aura*/, int32& /*currentAbsorb*/, int32& /*remainingDamage*/, bool& /*dropCharge*/, DamageEffectType /*damageType*/) {}
-    // called on mana shield absorb of this aura
-    virtual void OnManaAbsorb(Aura* /*aura*/, int32& /*currentAbsorb*/, int32& /*remainingDamage*/) {}
+    // called after this mana shield has absorbed: its amount is already lowered, and at 0 it is already removed
+    virtual void OnManaAbsorb(Aura* /*aura*/, int32 /*currentAbsorb*/, int32 /*remainingDamage*/) {}
     // called on periodic auras which need amount calculation (damage, heal, burn, drain)
     virtual void OnPeriodicCalculateAmount(Aura* /*aura*/, float& /*amount*/) {}
     // TortoiseWoW: periodic damage hooks

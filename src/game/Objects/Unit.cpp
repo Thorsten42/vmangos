@@ -2176,17 +2176,26 @@ void Unit::CalculateDamageAbsorbAndResist(SpellCaster* pCaster, SpellSchoolMask 
                 ApplyPowerMod(POWER_MANA, manaReduction, false);
             }
 
-            if ((*i)->GetAuraScript())
-                (*i)->GetAuraScript()->OnManaAbsorb((*i), currentAbsorb, remainingDamage);
+            // The shield is lowered and gone before its script runs: what the script sets off can come back to this unit at once.
+            Aura* const aura = *i;
+            SpellAuraHolder* const holder = aura->GetHolder();
+            holder->SetInUse(true);
+            aura->SetInUse(true);
 
-            (*i)->GetModifier()->m_amount -= currentAbsorb;
-            if ((*i)->GetModifier()->m_amount <= 0)
-            {
-                RemoveAurasDueToSpell((*i)->GetId());
-                next = vManaShield.begin();
-            }
-
+            aura->GetModifier()->m_amount -= currentAbsorb;
             remainingDamage -= currentAbsorb;
+            bool const broken = aura->GetModifier()->m_amount <= 0;
+            if (broken)
+                RemoveAurasDueToSpell(aura->GetId());
+
+            if (aura->GetAuraScript())
+                aura->GetAuraScript()->OnManaAbsorb(aura, currentAbsorb, remainingDamage);
+
+            if (broken)
+                next = vManaShield.begin();
+
+            aura->SetInUse(false);
+            holder->SetInUse(false);
         }
     };
 
