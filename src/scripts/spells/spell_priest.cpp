@@ -77,6 +77,8 @@ enum PriestSpells
     SPELL_PRIEST_FLICKERING_LIGHT                  = 52886,
     SPELL_PRIEST_FLICKERING_LIGHT_BUFF             = 52887,
     SPELL_PRIEST_BLESSED_WILDFIRE                  = 52939,
+    SPELL_PRIEST_LIGHT_INFUSION_PASSIVE            = 52977,
+    SPELL_PRIEST_LIGHT_INFUSION                    = 52978,
     SPELL_PRIEST_PAIN_SPIKE_SET_BONUS              = 52699,
     SPELL_PRIEST_PAIN_SPIKE_SET_HEAL               = 52700,
     SPELL_PRIEST_VAMPIRIC_TOUCH_R1                 = 45557,
@@ -1141,6 +1143,15 @@ struct spell_priest_smite : public SpellScript
             spell->m_casterUnit->CastSpell(spell->m_casterUnit, SPELL_PRIEST_FLICKERING_LIGHT_BUFF, true);
     }
 };
+
+struct spell_priest_lightwell_cast : public SpellScript
+{
+    void OnCast(Spell* spell) const override
+    {
+        if (spell->m_casterUnit && spell->m_casterUnit->HasAura(SPELL_PRIEST_LIGHT_INFUSION_PASSIVE))
+            spell->m_casterUnit->CastSpell(spell->m_casterUnit, SPELL_PRIEST_LIGHT_INFUSION, true);
+    }
+};
 void AddSC_priest_spell_scripts()
 {
     RegisterSpellAndAuraScript("spell_priest_power_word_shield", &GetSpellScript<spell_priest_power_word_shield>, &GetAuraScript<spell_priest_power_word_shield_aura>);
@@ -1158,7 +1169,7 @@ void AddSC_priest_spell_scripts()
     RegisterAuraScript("spell_priest_fade", &GetAuraScript<spell_priest_fade>);
     RegisterAuraScript("spell_priest_shadowguard", &GetAuraScript<spell_priest_shadowguard>);
     RegisterAuraScript("spell_priest_blessed_recovery", &GetAuraScript<spell_priest_blessed_recovery>);
-    RegisterAuraScript("spell_priest_lightwell", &GetAuraScript<spell_priest_lightwell>);
+    RegisterSpellAndAuraScript("spell_priest_lightwell", &GetSpellScript<spell_priest_lightwell_cast>, &GetAuraScript<spell_priest_lightwell>);
     RegisterAuraScript("spell_priest_elunes_grace", &GetAuraScript<spell_priest_elunes_grace>);
     RegisterSpellScript("spell_champion_buff", &GetSpellScript<spell_champion_buff>);
     RegisterAuraScript("spell_proclaim_champion", &GetAuraScript<spell_proclaim_champion>);
