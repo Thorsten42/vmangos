@@ -1383,16 +1383,18 @@ struct spell_shaman_frostbrand_attack : public SpellScript
 
 struct spell_shaman_lightning_speed : public AuraScript
 {
-    optional<SpellProcEventTriggerCheck> OnCheckProc(Unit const* /*owner*/, Unit* /*victim*/, SpellAuraHolder* /*holder*/, SpellEntry const* procSpell, uint32 /*procFlag*/, uint32 /*procExtra*/, WeaponAttackType /*attType*/, bool /*isVictim*/) override
+    optional<SpellProcEventTriggerCheck> OnCheckProc(Unit const* /*owner*/, Unit* /*victim*/, SpellAuraHolder* /*holder*/, SpellEntry const* procSpell, uint32 /*procFlag*/, uint32 procExtra, WeaponAttackType /*attType*/, bool /*isVictim*/) override
     {
-        if (!procSpell)
+        // the end of a cast comes as an event of its own, only a hit rolls
+        if (!procSpell || (procExtra & PROC_EX_CAST_END))
             return SPELL_PROC_TRIGGER_FAILED;
 
         if (procSpell->IsFitToFamily<SPELLFAMILY_SHAMAN, CF_SHAMAN_LIGHTNING_BOLT>())
             return roll_chance_u(10) ? SPELL_PROC_TRIGGER_OK : SPELL_PROC_TRIGGER_ROLL_FAILED;
 
-        if (procSpell->SpellIconID == 2210)
-            return roll_chance_u(50) ? SPELL_PROC_TRIGGER_OK : SPELL_PROC_TRIGGER_ROLL_FAILED;
+        // the weapon's half and the Nature half of Lightning Strike each roll
+        if (procSpell->IsFitToFamily<SPELLFAMILY_SHAMAN, CF_SHAMAN_LIGHTNING_STRIKE>())
+            return roll_chance_u(15) ? SPELL_PROC_TRIGGER_OK : SPELL_PROC_TRIGGER_ROLL_FAILED;
 
         return SPELL_PROC_TRIGGER_FAILED;
     }
