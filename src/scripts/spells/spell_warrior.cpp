@@ -537,7 +537,7 @@ struct spell_warrior_sweeping_strikes : public AuraScript
 
         Unit* target = owner->SelectRandomUnfriendlyTarget(victim, radius, false, true, true);
         if (!target)
-            return SPELL_AURA_PROC_OK;
+            return SPELL_AURA_PROC_FAILED;
 
         int32 basepoints = 0;
         uint32 triggerSpellId = SPELL_WARRIOR_SWEEPING_STRIKES_TRIGGER;
