@@ -74,6 +74,8 @@ enum PriestSpells
     SPELL_PRIEST_SHADOWGUARD_DAMAGE_R6             = 28382,
     SPELL_PRIEST_TOUCH_OF_WEAKNESS_TRIGGER         = 28598,
     SPELL_PRIEST_PAIN_SPIKE_HEAL                   = 45556,
+    SPELL_PRIEST_FLICKERING_LIGHT                  = 52886,
+    SPELL_PRIEST_FLICKERING_LIGHT_BUFF             = 52887,
     SPELL_PRIEST_BLESSED_WILDFIRE                  = 52939,
     SPELL_PRIEST_PAIN_SPIKE_SET_BONUS              = 52699,
     SPELL_PRIEST_PAIN_SPIKE_SET_HEAL               = 52700,
@@ -1129,6 +1131,16 @@ struct spell_priest_blessed_wildfire_shield : public AuraScript
         return SPELL_AURA_PROC_OK;
     }
 };
+
+struct spell_priest_smite : public SpellScript
+{
+    void OnSuccessfulFinish(Spell* spell) const override
+    {
+        // Flickering Light comes from instant Smites only
+        if (spell->m_casterUnit && !spell->IsTriggered() && !spell->GetCastTime() && spell->m_casterUnit->HasAura(SPELL_PRIEST_FLICKERING_LIGHT))
+            spell->m_casterUnit->CastSpell(spell->m_casterUnit, SPELL_PRIEST_FLICKERING_LIGHT_BUFF, true);
+    }
+};
 void AddSC_priest_spell_scripts()
 {
     RegisterSpellAndAuraScript("spell_priest_power_word_shield", &GetSpellScript<spell_priest_power_word_shield>, &GetAuraScript<spell_priest_power_word_shield_aura>);
@@ -1157,4 +1169,5 @@ void AddSC_priest_spell_scripts()
     RegisterAuraScript("spell_priest_castigation", &GetAuraScript<spell_priest_castigation>);
     RegisterAuraScript("spell_priest_blessed_wildfire_chastise", &GetAuraScript<spell_priest_blessed_wildfire_chastise>);
     RegisterAuraScript("spell_priest_blessed_wildfire_shield", &GetAuraScript<spell_priest_blessed_wildfire_shield>);
+    RegisterSpellScript("spell_priest_smite", &GetSpellScript<spell_priest_smite>);
 }
