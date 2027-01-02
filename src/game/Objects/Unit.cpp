@@ -1528,12 +1528,12 @@ void Unit::CalculateMeleeDamage(Unit* pVictim, uint32 damage, CalcDamageInfo* da
 
             uint32 creatureTypeMask = damageInfo->target->GetCreatureTypeMask();
             int32 mod = GetTotalAuraModifierByMiscMask(SPELL_AURA_MOD_CRIT_PERCENT_VERSUS, creatureTypeMask);
-            // TortoiseWoW scales only the crit-versus bonus here, as Tortoise does.
-            mod *= pVictim->GetTotalAuraMultiplier(SPELL_AURA_MOD_CRIT_DAMAGE_BONUS_TAKEN);
-            damageInfo->totalDamage = uint32((damageInfo->totalDamage) * float((200.0f + mod) / 100.0f));
+            // TortoiseWoW: Resilience takes its share off the whole critical hit, as for spells and abilities
+            float const critMod = (200.0f + mod) / 100.0f * pVictim->GetTotalAuraMultiplier(SPELL_AURA_MOD_CRIT_DAMAGE_BONUS_TAKEN);
+            damageInfo->totalDamage = uint32((damageInfo->totalDamage) * critMod);
 
             for (uint8 i = 0; i < m_weaponDamageCount[damageInfo->attackType]; i++)
-                damageInfo->subDamage[i].damage = uint32((damageInfo->subDamage[i].damage) * float((200.0f + mod) / 100.0f));
+                damageInfo->subDamage[i].damage = uint32((damageInfo->subDamage[i].damage) * critMod);
 
             break;
         }
