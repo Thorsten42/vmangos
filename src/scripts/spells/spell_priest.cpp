@@ -75,6 +75,7 @@ enum PriestSpells
     SPELL_PRIEST_TOUCH_OF_WEAKNESS_TRIGGER         = 28598,
     SPELL_PRIEST_PAIN_SPIKE_HEAL                   = 45556,
     SPELL_PRIEST_SHADOW_WORD_PAIN_R8               = 10894,
+    SPELL_PRIEST_MANA_RENEWAL                      = 41357,
     SPELL_PRIEST_FLICKERING_LIGHT                  = 52886,
     SPELL_PRIEST_FLICKERING_LIGHT_BUFF             = 52887,
     SPELL_PRIEST_BLESSED_WILDFIRE                  = 52939,
@@ -1167,6 +1168,24 @@ struct spell_priest_burning_zeal : public AuraScript
         return owner->TriggerProccedSpell(victim, nullptr, SPELL_PRIEST_BURNING_ZEAL, nullptr, aura, cooldown);
     }
 };
+
+// a tick of Renew gives back a part of what Renew costs the priest
+struct spell_priest_mana_renewal : public AuraScript
+{
+    optional<SpellAuraProcResult> OnProc(Unit* owner, Unit* /*victim*/, uint32 /*amount*/, int32 /*originalAmount*/, Aura* aura, SpellEntry const* procSpell, uint32 /*procFlag*/, uint32 /*procEx*/, uint32 cooldown) override
+    {
+        if (!procSpell)
+            return SPELL_AURA_PROC_FAILED;
+
+        uint32 const cost = Spell::CalculatePowerCost(procSpell, owner, nullptr, nullptr, false);
+        int32 basepoints[MAX_EFFECT_INDEX] = { int32(cost * aura->GetModifier()->m_amount / 100), 0, 0 };
+        if (!basepoints[EFFECT_INDEX_0])
+            return SPELL_AURA_PROC_FAILED;
+
+        return owner->TriggerProccedSpell(owner, basepoints, SPELL_PRIEST_MANA_RENEWAL, nullptr, aura, cooldown);
+    }
+};
+
 void AddSC_priest_spell_scripts()
 {
     RegisterSpellAndAuraScript("spell_priest_power_word_shield", &GetSpellScript<spell_priest_power_word_shield>, &GetAuraScript<spell_priest_power_word_shield_aura>);
@@ -1197,4 +1216,5 @@ void AddSC_priest_spell_scripts()
     RegisterAuraScript("spell_priest_blessed_wildfire_shield", &GetAuraScript<spell_priest_blessed_wildfire_shield>);
     RegisterSpellScript("spell_priest_smite", &GetSpellScript<spell_priest_smite>);
     RegisterAuraScript("spell_priest_burning_zeal", &GetAuraScript<spell_priest_burning_zeal>);
+    RegisterAuraScript("spell_priest_mana_renewal", &GetAuraScript<spell_priest_mana_renewal>);
 }
