@@ -69,6 +69,8 @@ enum MageSpells
     SPELL_MAGE_NETHER_OVERCHARGE_BUFF        = 52595,
     SPELL_MAGE_ARCANE_POWER_BUFF             = 12042,
     SPELL_MAGE_COALESCED_MANA                = 52581,
+    SPELL_MAGE_IMPROVED_PRESENCE_OF_MIND     = 52566,
+    SPELL_MAGE_IMPROVED_PRESENCE_OF_MIND_BUFF = 52649,
 };
 
 enum MageMisc
@@ -1046,6 +1048,20 @@ struct spell_mage_mirror_magic : public AuraScript
         return owner->TriggerProccedSpell(victim, basepoints, aura->GetSpellProto()->EffectTriggerSpell[aura->GetEffIndex()], nullptr, aura, cooldown);
     }
 };
+
+struct spell_mage_presence_of_mind : public AuraScript
+{
+    void OnAfterApply(Aura* aura, bool apply) override
+    {
+        // used up, not cancelled or dispelled
+        if (apply || aura->GetEffIndex() != EFFECT_INDEX_0 || aura->GetRemoveMode() != AURA_REMOVE_BY_DEFAULT)
+            return;
+
+        Unit* target = aura->GetTarget();
+        if (target->IsAlive() && target->HasAura(SPELL_MAGE_IMPROVED_PRESENCE_OF_MIND))
+            target->CastSpell(target, SPELL_MAGE_IMPROVED_PRESENCE_OF_MIND_BUFF, true);
+    }
+};
 void AddSC_mage_spell_scripts()
 {
     RegisterSpellScript("spell_mage_arcane_missiles", &GetSpellScript<spell_mage_arcane_missiles>);
@@ -1077,4 +1093,5 @@ void AddSC_mage_spell_scripts()
 #endif
     RegisterAuraScript("spell_mage_coalesced_mana", &GetAuraScript<spell_mage_coalesced_mana>);
     RegisterAuraScript("spell_mage_mirror_magic", &GetAuraScript<spell_mage_mirror_magic>);
+    RegisterAuraScript("spell_mage_presence_of_mind", &GetAuraScript<spell_mage_presence_of_mind>);
 }
