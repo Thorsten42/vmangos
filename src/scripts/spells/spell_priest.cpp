@@ -74,6 +74,7 @@ enum PriestSpells
     SPELL_PRIEST_SHADOWGUARD_DAMAGE_R6             = 28382,
     SPELL_PRIEST_TOUCH_OF_WEAKNESS_TRIGGER         = 28598,
     SPELL_PRIEST_PAIN_SPIKE_HEAL                   = 45556,
+    SPELL_PRIEST_BLESSED_WILDFIRE                  = 52939,
     SPELL_PRIEST_PAIN_SPIKE_SET_BONUS              = 52699,
     SPELL_PRIEST_PAIN_SPIKE_SET_HEAL               = 52700,
     SPELL_PRIEST_VAMPIRIC_TOUCH_R1                 = 45557,
@@ -411,14 +412,16 @@ struct spell_priest_power_word_shield_aura : public AuraScript
             return;
 
         Unit* caster = aura->GetCaster();
-        if (!caster)
+        if (caster && caster->HasAura(SPELL_PRIEST_RESURGENT_SHIELD))
+            ActivateResurgentShield(caster, aura);
+    }
+
+    static void ActivateResurgentShield(Unit* caster, Aura* aura)
+    {
+        SpellEntry const* talentInfo = sSpellMgr.GetSpellEntry(SPELL_PRIEST_RESURGENT_SHIELD);
+        if (!talentInfo)
             return;
 
-        Aura* resurgentShield = caster->GetAura(SPELL_PRIEST_RESURGENT_SHIELD, EFFECT_INDEX_0);
-        if (!resurgentShield)
-            return;
-
-        SpellEntry const* talentInfo = resurgentShield->GetSpellProto();
         int32 const totalAbsorb = aura->GetInitialAbsorbAmount();
         int32 const powerPct = talentInfo->CalculateSimpleValue(EFFECT_INDEX_0);
         int32 const manaPct = talentInfo->CalculateSimpleValue(EFFECT_INDEX_1);
@@ -1084,6 +1087,48 @@ struct spell_priest_castigation : public AuraScript
     }
 };
 
+// The set bonuses of Power Word: Shield and Chastise give as many stacks of Blessed Wildfire as their value says
+void GrantBlessedWildfire(Unit* owner, Aura* bonus)
+{
+    SpellAuraHolder* holder = owner->GetSpellAuraHolder(SPELL_PRIEST_BLESSED_WILDFIRE);
+    uint32 const stacks = (holder ? holder->GetStackAmount() : 0) + bonus->GetModifier()->m_amount;
+
+    owner->CastSpell(owner, SPELL_PRIEST_BLESSED_WILDFIRE, true, nullptr, bonus);
+    holder = owner->GetSpellAuraHolder(SPELL_PRIEST_BLESSED_WILDFIRE);
+    if (holder)
+        holder->SetStackAmount(std::min(stacks, holder->GetSpellProto()->StackAmount));
+}
+
+struct spell_priest_blessed_wildfire_chastise : public AuraScript
+{
+    optional<SpellAuraProcResult> OnProc(Unit* owner, Unit* /*victim*/, uint32 /*amount*/, int32 /*originalAmount*/, Aura* aura, SpellEntry const* /*procSpell*/, uint32 /*procFlag*/, uint32 /*procEx*/, uint32 /*cooldown*/) override
+    {
+        if (aura->GetEffIndex() == EFFECT_INDEX_0)
+            GrantBlessedWildfire(owner, aura);
+
+        return SPELL_AURA_PROC_OK;
+    }
+};
+
+// "causes your Power Word: Shield to grant 5 stacks of Blessed Wildfire and activate Resurgent Shield", once every 15 seconds
+struct spell_priest_blessed_wildfire_shield : public AuraScript
+{
+    optional<SpellAuraProcResult> OnProc(Unit* owner, Unit* victim, uint32 /*amount*/, int32 /*originalAmount*/, Aura* aura, SpellEntry const* procSpell, uint32 /*procFlag*/, uint32 /*procEx*/, uint32 /*cooldown*/) override
+    {
+        if (!owner->IsSpellReady(aura->GetSpellProto()))
+            return SPELL_AURA_PROC_FAILED;
+
+        owner->AddCooldown(aura->GetSpellProto(), nullptr, false, 15 * IN_MILLISECONDS);
+        GrantBlessedWildfire(owner, aura);
+
+        if (victim && procSpell)
+            if (SpellAuraHolder* shield = victim->GetSpellAuraHolder(procSpell->Id, owner->GetObjectGuid()))
+                if (Aura* absorb = shield->GetAuraByEffectIndex(EFFECT_INDEX_0))
+                    spell_priest_power_word_shield_aura::ActivateResurgentShield(owner, absorb);
+
+        return SPELL_AURA_PROC_OK;
+    }
+};
 void AddSC_priest_spell_scripts()
 {
     RegisterSpellAndAuraScript("spell_priest_power_word_shield", &GetSpellScript<spell_priest_power_word_shield>, &GetAuraScript<spell_priest_power_word_shield_aura>);
@@ -1110,4 +1155,6 @@ void AddSC_priest_spell_scripts()
     RegisterAuraScript("spell_priest_vampiric_aura", &GetAuraScript<spell_priest_vampiric_aura>);
     RegisterAuraScript("spell_priest_oracles_insight", &GetAuraScript<spell_priest_oracles_insight>);
     RegisterAuraScript("spell_priest_castigation", &GetAuraScript<spell_priest_castigation>);
+    RegisterAuraScript("spell_priest_blessed_wildfire_chastise", &GetAuraScript<spell_priest_blessed_wildfire_chastise>);
+    RegisterAuraScript("spell_priest_blessed_wildfire_shield", &GetAuraScript<spell_priest_blessed_wildfire_shield>);
 }
