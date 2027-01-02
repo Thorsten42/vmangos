@@ -63,6 +63,9 @@ enum WarriorSpells
     SPELL_WARRIOR_MASTER_STRIKE_STAFF          = 54021,
     SPELL_WARRIOR_MASTER_STRIKE_DAGGER         = 54022,
     SPELL_WARRIOR_DIE_BY_THE_SWORD_PARRY       = 45589,
+    SPELL_WARRIOR_BULWARK_OF_THE_BROTHERHOOD   = 41362,
+    SPELL_WARRIOR_JUSTICE_OF_THE_BROTHERHOOD   = 41364,
+    SPELL_WARRIOR_PERSISTENCE_OF_THE_BROTHERHOOD = 41365,
 };
 
 constexpr int32 RAGE_POWER_PER_RAGE = 10;
@@ -576,8 +579,11 @@ struct spell_warrior_retaliation : public AuraScript
 {
     void OnAfterApply(Aura* aura, bool apply) override
     {
-        if (!apply)
-            aura->GetTarget()->RemoveAurasDueToSpell(SPELL_WARRIOR_DIE_BY_THE_SWORD_PARRY);
+        if (apply)
+            return;
+
+        aura->GetTarget()->RemoveAurasDueToSpell(SPELL_WARRIOR_DIE_BY_THE_SWORD_PARRY);
+        aura->GetTarget()->RemoveAurasByCasterSpell(SPELL_WARRIOR_PERSISTENCE_OF_THE_BROTHERHOOD, aura->GetCasterGuid());
     }
 
     optional<SpellAuraProcResult> OnProc(Unit* owner, Unit* victim, uint32 /*damage*/, int32 /*originalAmount*/, Aura* aura, SpellEntry const* /*procSpell*/, uint32 /*procFlag*/, uint32 /*procEx*/, uint32 /*cooldown*/) override
@@ -587,6 +593,16 @@ struct spell_warrior_retaliation : public AuraScript
 
         owner->CastSpell(victim, SPELL_WARRIOR_RETALIATION_TRIGGER, true, nullptr, aura);
         return SPELL_AURA_PROC_OK;
+    }
+};
+
+// 871, 1719 - Shield Wall and Recklessness: the group's gift from the Brotherhood set ends with them
+struct spell_warrior_brotherhood_gift : public AuraScript
+{
+    void OnAfterApply(Aura* aura, bool apply) override
+    {
+        if (!apply && aura->GetEffIndex() == EFFECT_INDEX_0)
+            aura->GetTarget()->RemoveAurasByCasterSpell(aura->GetId() == SPELL_WARRIOR_RECKLESSNESS ? SPELL_WARRIOR_JUSTICE_OF_THE_BROTHERHOOD : SPELL_WARRIOR_BULWARK_OF_THE_BROTHERHOOD, aura->GetCasterGuid());
     }
 };
 
@@ -710,6 +726,7 @@ void AddSC_warrior_spell_scripts()
     RegisterAuraScript("spell_warrior_defensive_tactics", &GetAuraScript<spell_warrior_defensive_tactics>);
     RegisterAuraScript("spell_warrior_sweeping_strikes", &GetAuraScript<spell_warrior_sweeping_strikes>);
     RegisterAuraScript("spell_warrior_retaliation", &GetAuraScript<spell_warrior_retaliation>);
+    RegisterAuraScript("spell_warrior_brotherhood_gift", &GetAuraScript<spell_warrior_brotherhood_gift>);
     RegisterAuraScript("spell_adrift_strikes", &GetAuraScript<spell_adrift_strikes>);
     RegisterAuraScript("spell_warrior_blood_fury", &GetScript_WarriorBloodFury);
 }
