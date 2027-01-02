@@ -1539,6 +1539,7 @@ class Player final: public Unit
         void UpdateChannelStartPosition();
         // chanceMultiplier: TortoiseWoW, scripts that force weapon procs (more than 1 also reports a missed proc to the player)
         void CastItemCombatSpell(Unit* Target, WeaponAttackType attType, float chanceMultiplier = 1.0f);
+        void UseEnchantmentCharge(Item* item, SpellEntry const* spellInfo, uint32 charges);
         bool HasDamagingWeaponProc() const;                 // TortoiseWoW: main hand weapon or its enchants can proc damage
         void CastItemUseSpell(Item* item, SpellCastTargets const& targets);
 

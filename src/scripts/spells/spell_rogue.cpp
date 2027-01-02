@@ -168,14 +168,7 @@ void CastRoguePoisonFromWeapon(Player* player, Unit* target, WeaponAttackType at
         else
             player->CastSpell(target, procSpellId, true, weapon);
 
-        uint32 charges = weapon->GetEnchantmentCharges(TEMP_ENCHANTMENT_SLOT);
-        if (charges > 1)
-            weapon->SetEnchantmentCharges(TEMP_ENCHANTMENT_SLOT, charges - 1);
-        else if (charges == 1)
-        {
-            player->ApplyEnchantment(weapon, TEMP_ENCHANTMENT_SLOT, false);
-            weapon->ClearEnchantment(TEMP_ENCHANTMENT_SLOT);
-        }
+        player->UseEnchantmentCharge(weapon, spellInfo, weapon->GetEnchantmentCharges(TEMP_ENCHANTMENT_SLOT));
         break;
     }
 }
