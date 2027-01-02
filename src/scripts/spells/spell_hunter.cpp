@@ -1054,6 +1054,10 @@ struct spell_hunter_eyes_of_the_beast : public AuraScript
 {
     void OnAfterApply(Aura* aura, bool apply) override
     {
+        // once, not for each of the spell's two auras
+        if (aura->GetEffIndex() != EFFECT_INDEX_0)
+            return;
+
         Unit* caster = aura->GetCaster();
         if (!caster)
             return;
