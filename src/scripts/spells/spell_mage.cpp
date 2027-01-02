@@ -809,7 +809,13 @@ struct spell_mage_accelerated_arcana : public AuraScript
 {
     int32 OnAuraValueCalculate(Aura* /*aura*/, Unit* caster, Unit* target, SpellEntry const* /*spellInfo*/, SpellEffectIndex /*effIdx*/, Item* /*castItem*/, int32 value) override
     {
-        return value - int32(std::ceil(GetSpellHastePercent(caster ? caster : target)));
+        // haste divides: at twice the speed a tick takes half the time
+        Unit const* unit = caster ? caster : target;
+        float const castSpeedMod = unit ? unit->GetFloatValue(UNIT_MOD_CAST_SPEED) : 1.0f;
+        if (castSpeedMod <= 0.0f || castSpeedMod >= 1.0f)
+            return value;
+
+        return int32(std::lround((100 + value) * castSpeedMod)) - 100;
     }
 
     void OnCastSpeedChanged(Aura* aura) override
@@ -834,12 +840,6 @@ struct spell_mage_accelerated_arcana : public AuraScript
             modAura->GetModifier()->m_amount = amount;
             modAura->ApplyModifier(true, true);
         }
-    }
-
-    static float GetSpellHastePercent(Unit const* unit)
-    {
-        float const castSpeedMod = unit ? unit->GetFloatValue(UNIT_MOD_CAST_SPEED) : 0.0f;
-        return castSpeedMod > 0.0f && castSpeedMod < 1.0f ? 100.0f / castSpeedMod - 100.0f : 0.0f;
     }
 };
 

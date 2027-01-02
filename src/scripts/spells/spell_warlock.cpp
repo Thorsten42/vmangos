@@ -1136,11 +1136,12 @@ struct spell_warlock_rapid_deterioration : public AuraScript
             return value;
 
         Unit* owner = caster ? caster : target;
-        float castSpeedIncrease = RAPID_DETERIORATION_CAST_SPEED + GetSpellHastePercent(owner);
+        float castSpeedIncrease = (100.0f + RAPID_DETERIORATION_CAST_SPEED) * (100.0f + GetSpellHastePercent(owner)) / 100.0f - 100.0f;
         if (spellInfo->Id == SPELL_WARLOCK_RAPID_DETERIORATION_R1)
             castSpeedIncrease *= 0.5f;
 
-        return -int32(std::ceil(castSpeedIncrease));
+        // haste divides: at twice the speed a tick takes half the time
+        return int32(std::lround(10000.0f / (100.0f + castSpeedIncrease))) - 100;
     }
 
     void OnCastSpeedChanged(Aura* aura) override
