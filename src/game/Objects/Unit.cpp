@@ -5652,6 +5652,12 @@ float Unit::GetSpellCritChance(Unit const* pVictim, SpellEntry const* spellProto
                             if (pVictim->IsFrozen())
                                 critChance += i->GetModifier()->m_amount;
                             break;
+                        // The Stormhowl (41198): healing spells, for each Healing Way on the target
+                        case 5061:
+                            if (spellProto->IsPositiveSpell())
+                                if (SpellAuraHolder const* healingWay = pVictim->GetSpellAuraHolder(29203))
+                                    critChance += i->GetModifier()->m_amount * int32(healingWay->GetStackAmount());
+                            break;
                         default:
                             break;
                     }
