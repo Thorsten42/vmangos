@@ -96,6 +96,8 @@ enum ShamanSpells
     SPELL_SHAMAN_FLOWING_WATER_DISEASE   = 41108,
     SPELL_SHAMAN_FLOWING_WATER_POISON    = 41109,
     SPELL_SHAMAN_FLOWING_WATER_FIRE      = 41110,
+    SPELL_SHAMAN_PURGE_HASTE_PASSIVE     = 52701,
+    SPELL_SHAMAN_PURGE_HASTE             = 52702,
 };
 
 template <class T>
@@ -1884,6 +1886,16 @@ struct spell_shaman_flowing_water_mana_spring : public AuraScript
         }
     }
 };
+
+struct spell_shaman_purge : public SpellScript
+{
+    void OnSuccessfulDispel(Spell* spell, SpellEffectIndex /*effIdx*/) const override
+    {
+        // Gift of the Gathering Storm
+        if (spell->m_casterUnit && spell->m_casterUnit->HasAura(SPELL_SHAMAN_PURGE_HASTE_PASSIVE))
+            spell->m_casterUnit->CastSpell(spell->m_casterUnit, SPELL_SHAMAN_PURGE_HASTE, true);
+    }
+};
 void AddSC_shaman_spell_scripts()
 {
     RegisterSpellScript("spell_shaman_thunderhead", &GetSpellScript<spell_shaman_thunderhead>);
@@ -1924,4 +1936,5 @@ void AddSC_shaman_spell_scripts()
     RegisterAuraScript("spell_shaman_lightning_bolt_duplication", &GetAuraScript<spell_shaman_lightning_bolt_duplication>);
     RegisterAuraScript("spell_shaman_flowing_water", &GetAuraScript<spell_shaman_flowing_water>);
     RegisterAuraScript("spell_shaman_flowing_water_mana_spring", &GetAuraScript<spell_shaman_flowing_water_mana_spring>);
+    RegisterSpellScript("spell_shaman_purge", &GetSpellScript<spell_shaman_purge>);
 }
