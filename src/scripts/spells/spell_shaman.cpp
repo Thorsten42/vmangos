@@ -91,6 +91,11 @@ enum ShamanSpells
     SPELL_SHAMAN_EARTH_SHIELD_RESISTANCE = 51866,
     SPELL_SHAMAN_EARTH_SHIELD_SET_BONUS  = 51867,
     SPELL_SHAMAN_LIGHTNING_BOLT_COPY     = 51869,
+    SPELL_SHAMAN_FLOWING_WATER_HEALING_STREAM = 41106,
+    SPELL_SHAMAN_FLOWING_WATER_MANA_SPRING = 41107,
+    SPELL_SHAMAN_FLOWING_WATER_DISEASE   = 41108,
+    SPELL_SHAMAN_FLOWING_WATER_POISON    = 41109,
+    SPELL_SHAMAN_FLOWING_WATER_FIRE      = 41110,
 };
 
 template <class T>
@@ -1756,6 +1761,102 @@ struct spell_shaman_lightning_bolt_duplication : public AuraScript
     }
 };
 
+// Totem of Flowing Water: the party has the gift of the water totem that stands, as long as it stands
+struct spell_shaman_flowing_water : public AuraScript
+{
+    static uint32 GetGift(Unit* owner)
+    {
+        Totem* totem = owner->GetTotem(TOTEM_SLOT_WATER);
+        if (!totem || !totem->IsAlive())
+            return 0;
+
+        uint32 const totemSpell = totem->GetUInt32Value(UNIT_CREATED_BY_SPELL);
+        switch (totemSpell)
+        {
+            case 5394:  // Healing Stream Totem
+            case 6375:
+            case 6377:
+            case 10462:
+            case 10463:
+                return SPELL_SHAMAN_FLOWING_WATER_HEALING_STREAM;
+            case 5675:  // Mana Spring Totem
+            case 10495:
+            case 10496:
+            case 10497:
+            case 24854: // Enamored Water Spirit's
+                return SPELL_SHAMAN_FLOWING_WATER_MANA_SPRING;
+            case 8170:  // Disease Cleansing Totem
+                return SPELL_SHAMAN_FLOWING_WATER_DISEASE;
+            case 8166:  // Poison Cleansing Totem
+                return SPELL_SHAMAN_FLOWING_WATER_POISON;
+            case 8184:  // Fire Resistance Totem
+            case 10537:
+            case 10538:
+                return SPELL_SHAMAN_FLOWING_WATER_FIRE;
+            default:
+                return 0;
+        }
+    }
+
+    static void SetGift(Unit* owner, uint32 gift, Aura* aura)
+    {
+        for (uint32 spellId = SPELL_SHAMAN_FLOWING_WATER_HEALING_STREAM; spellId <= SPELL_SHAMAN_FLOWING_WATER_FIRE; ++spellId)
+        {
+            bool const has = owner->GetSpellAuraHolder(spellId, owner->GetObjectGuid()) != nullptr;
+            if (spellId == gift && !has)
+                owner->CastSpell(owner, spellId, true, nullptr, aura);
+            else if (spellId != gift && has)
+                owner->RemoveAurasByCasterSpell(spellId, owner->GetObjectGuid());
+        }
+    }
+
+    void OnAuraInit(Aura* aura) override
+    {
+        aura->SetPeriodicTimer(500);
+    }
+
+    void OnPeriodicTick(Aura* aura) override
+    {
+        SetGift(aura->GetTarget(), GetGift(aura->GetTarget()), aura);
+    }
+
+    void OnAfterApply(Aura* aura, bool apply) override
+    {
+        if (!apply)
+            SetGift(aura->GetTarget(), 0, aura);
+    }
+};
+
+// the gift of the Mana Spring Totem: each pulse (2 seconds, as the totem's) can restore 1% mana, 4 rage or 10 energy
+struct spell_shaman_flowing_water_mana_spring : public AuraScript
+{
+    void OnAuraInit(Aura* aura) override
+    {
+        aura->SetPeriodicTimer(2000);
+    }
+
+    void OnPeriodicDummy(Aura* aura) override
+    {
+        Unit* target = aura->GetTarget();
+        if (!target->IsAlive() || !roll_chance_u(10))
+            return;
+
+        switch (Powers const power = target->GetPowerType())
+        {
+            case POWER_MANA:
+                target->EnergizeBySpell(target, aura->GetId(), target->GetMaxPower(POWER_MANA) / 100, power);
+                break;
+            case POWER_RAGE:
+                target->EnergizeBySpell(target, aura->GetId(), 40, power);
+                break;
+            case POWER_ENERGY:
+                target->EnergizeBySpell(target, aura->GetId(), 10, power);
+                break;
+            default:
+                break;
+        }
+    }
+};
 void AddSC_shaman_spell_scripts()
 {
     RegisterSpellScript("spell_shaman_thunderhead", &GetSpellScript<spell_shaman_thunderhead>);
@@ -1794,4 +1895,6 @@ void AddSC_shaman_spell_scripts()
     RegisterAuraScript("spell_spirit_armor", &GetAuraScript<spell_spirit_armor>);
     RegisterAuraScript("spell_shaman_echoed_thunder", &GetAuraScript<spell_shaman_echoed_thunder>);
     RegisterAuraScript("spell_shaman_lightning_bolt_duplication", &GetAuraScript<spell_shaman_lightning_bolt_duplication>);
+    RegisterAuraScript("spell_shaman_flowing_water", &GetAuraScript<spell_shaman_flowing_water>);
+    RegisterAuraScript("spell_shaman_flowing_water_mana_spring", &GetAuraScript<spell_shaman_flowing_water_mana_spring>);
 }

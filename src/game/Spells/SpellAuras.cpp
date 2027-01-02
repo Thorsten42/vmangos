@@ -883,6 +883,8 @@ void AreaAura::Update(uint32 diff)
                 }
 
                 AreaAura* aur = new AreaAura(actualSpellInfo, m_effIndex, &actualBasePoints, holder, target, caster, nullptr, GetSpellProto()->Id);
+                if (holder->GetAuraScript())
+                    holder->GetAuraScript()->OnAuraInit(aur);
                 holder->AddAura(aur, m_effIndex);
 
                 if (!holder->IsPassive() && !holder->IsPermanent())

@@ -2439,6 +2439,8 @@ void Spell::EffectApplyAreaAura(SpellEffectIndex effIdx)
         return;
 
     AreaAura* Aur = new AreaAura(m_spellInfo, effIdx, &m_currentBasePoints[effIdx], m_spellAuraHolder, unitTarget, m_casterUnit ? m_casterUnit : unitTarget, m_CastItem);
+    if (m_spellAuraHolder->GetAuraScript())
+        m_spellAuraHolder->GetAuraScript()->OnAuraInit(Aur);
     m_spellAuraHolder->AddAura(Aur, effIdx);
 }
 
