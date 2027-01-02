@@ -98,6 +98,8 @@ enum ShamanSpells
     SPELL_SHAMAN_FLOWING_WATER_FIRE      = 41110,
     SPELL_SHAMAN_PURGE_HASTE_PASSIVE     = 52701,
     SPELL_SHAMAN_PURGE_HASTE             = 52702,
+    SPELL_SHAMAN_STORMWOLFS_CUNNING_PASSIVE = 51891,
+    SPELL_SHAMAN_STORMWOLFS_CUNNING      = 51890,
 };
 
 template <class T>
@@ -1896,6 +1898,38 @@ struct spell_shaman_purge : public SpellScript
             spell->m_casterUnit->CastSpell(spell->m_casterUnit, SPELL_SHAMAN_PURGE_HASTE, true);
     }
 };
+
+struct spell_shaman_elemental_mastery : public SpellScript
+{
+    void OnCast(Spell* spell) const override
+    {
+        // Stormhowl Garb
+        if (spell->m_casterUnit && spell->m_casterUnit->HasAura(SPELL_SHAMAN_STORMWOLFS_CUNNING_PASSIVE))
+            spell->m_casterUnit->CastSpell(spell->m_casterUnit, SPELL_SHAMAN_STORMWOLFS_CUNNING, true);
+    }
+};
+
+// Stormhowl Garb: a critical hit with a Nature spell starts the 12 seconds again
+struct spell_shaman_stormwolfs_cunning : public AuraScript
+{
+    optional<SpellProcEventTriggerCheck> OnCheckProc(Unit const* /*owner*/, Unit* victim, SpellAuraHolder* /*holder*/, SpellEntry const* procSpell, uint32 procFlag, uint32 procExtra, WeaponAttackType /*attType*/, bool isVictim) override
+    {
+        if (isVictim || !victim || !procSpell || (procExtra & PROC_EX_CAST_END) || !(procExtra & PROC_EX_CRITICAL_HIT) ||
+            !(procFlag & PROC_FLAG_DEAL_HARMFUL_SPELL) || !(procSpell->GetSpellSchoolMask() & SPELL_SCHOOL_MASK_NATURE))
+            return SPELL_PROC_TRIGGER_FAILED;
+
+        return SPELL_PROC_TRIGGER_OK;
+    }
+
+    optional<SpellAuraProcResult> OnProc(Unit* /*owner*/, Unit* /*victim*/, uint32 /*amount*/, int32 /*originalAmount*/, Aura* aura, SpellEntry const* /*procSpell*/, uint32 /*procFlag*/, uint32 /*procEx*/, uint32 /*cooldown*/) override
+    {
+        if (aura->GetEffIndex() == EFFECT_INDEX_1)
+            aura->GetHolder()->RefreshHolder();
+
+        return SPELL_AURA_PROC_OK;
+    }
+};
+
 void AddSC_shaman_spell_scripts()
 {
     RegisterSpellScript("spell_shaman_thunderhead", &GetSpellScript<spell_shaman_thunderhead>);
@@ -1937,4 +1971,6 @@ void AddSC_shaman_spell_scripts()
     RegisterAuraScript("spell_shaman_flowing_water", &GetAuraScript<spell_shaman_flowing_water>);
     RegisterAuraScript("spell_shaman_flowing_water_mana_spring", &GetAuraScript<spell_shaman_flowing_water_mana_spring>);
     RegisterSpellScript("spell_shaman_purge", &GetSpellScript<spell_shaman_purge>);
+    RegisterSpellScript("spell_shaman_elemental_mastery", &GetSpellScript<spell_shaman_elemental_mastery>);
+    RegisterAuraScript("spell_shaman_stormwolfs_cunning", &GetAuraScript<spell_shaman_stormwolfs_cunning>);
 }
