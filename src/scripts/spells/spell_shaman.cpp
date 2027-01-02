@@ -1683,13 +1683,14 @@ struct spell_shaman_calming_river : public AuraScript
 {
     void OnAuraInit(Aura* aura) override
     {
-        aura->SetPeriodicTimer(5000);
+        if (aura->GetEffIndex() == EFFECT_INDEX_0)
+            aura->SetPeriodicTimer(5000);
     }
 
-    void OnPeriodicDummy(Aura* aura) override
+    void OnPeriodicTick(Aura* aura) override
     {
         Unit* target = aura->GetTarget();
-        if (target->HasAura(45527) && target->GetPower(POWER_MANA) != target->GetMaxPower(POWER_MANA))
+        if (GetActiveWaterShieldHolder(target) && target->GetPower(POWER_MANA) != target->GetMaxPower(POWER_MANA))
             target->CastSpell(target, 47358, true, nullptr, aura);
     }
 };
