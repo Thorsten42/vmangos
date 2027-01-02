@@ -3738,7 +3738,12 @@ void Spell::EffectInterruptCast(SpellEffectIndex effIdx)
                 && ((i == CURRENT_GENERIC_SPELL && curSpellInfo->HasSpellInterruptFlag(SPELL_INTERRUPT_FLAG_DAMAGE_PUSHBACK))
                 || (i == CURRENT_CHANNELED_SPELL && curSpellInfo->HasChannelInterruptFlag(AURA_INTERRUPT_ACTION_CANCELS))))
             {
-                unitTarget->LockOutSpells(curSpellInfo->GetSpellSchoolMask(), m_spellInfo->GetDuration());
+                // TortoiseWoW: Improved Pummel (51614, 51615) makes the lockout last longer
+                int32 lockout = m_spellInfo->GetDuration();
+                if (Player* modOwner = m_casterUnit ? m_casterUnit->GetSpellModOwner() : nullptr)
+                    modOwner->ApplySpellMod(m_spellInfo->Id, SPELLMOD_DURATION, lockout, this);
+
+                unitTarget->LockOutSpells(curSpellInfo->GetSpellSchoolMask(), lockout);
                 unitTarget->InterruptSpell(CurrentSpellTypes(i), false);
 
                 ExecuteLogInfo info(unitTarget->GetObjectGuid());
