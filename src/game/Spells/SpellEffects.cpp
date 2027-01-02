@@ -1741,6 +1741,15 @@ void Spell::EffectApplyAura(SpellEffectIndex effIdx)
 
     Aura* aur = CreateAura(m_spellInfo, effIdx, &m_currentBasePoints[effIdx], m_spellAuraHolder, unitTarget, caster, m_CastItem);
     m_spellAuraHolder->AddAura(aur, effIdx);
+
+    // The aura works out its damage by itself and doesn't know this spell, so a modifier for the next
+    // damage over time spell (Corrupted Soul, Uncoiled Shadows) gives its charge here.
+    if (aur->GetModifier()->m_auraname == SPELL_AURA_PERIODIC_DAMAGE || aur->GetModifier()->m_auraname == SPELL_AURA_PERIODIC_LEECH)
+        if (Player* modOwner = caster->GetSpellModOwner())
+        {
+            float unused = 1.0f;
+            modOwner->ApplySpellMod(m_spellInfo->Id, SPELLMOD_DOT, unused, this);
+        }
 }
 
 void Spell::EffectPowerDrain(SpellEffectIndex effIdx)
