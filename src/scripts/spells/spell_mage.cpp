@@ -71,6 +71,8 @@ enum MageSpells
     SPELL_MAGE_COALESCED_MANA                = 52581,
     SPELL_MAGE_IMPROVED_PRESENCE_OF_MIND     = 52566,
     SPELL_MAGE_IMPROVED_PRESENCE_OF_MIND_BUFF = 52649,
+    SPELL_MAGE_CRYSTAL_INFUSION              = 52690,
+    SPELL_MAGE_CRYSTAL_INFUSION_BUFF         = 52691,
 };
 
 enum MageMisc
@@ -1062,6 +1064,15 @@ struct spell_mage_presence_of_mind : public AuraScript
             target->CastSpell(target, SPELL_MAGE_IMPROVED_PRESENCE_OF_MIND_BUFF, true);
     }
 };
+
+struct spell_mage_mana_gem : public SpellScript
+{
+    void OnCast(Spell* spell) const override
+    {
+        if (spell->m_casterUnit && spell->m_casterUnit->HasAura(SPELL_MAGE_CRYSTAL_INFUSION))
+            spell->m_casterUnit->CastSpell(spell->m_casterUnit, SPELL_MAGE_CRYSTAL_INFUSION_BUFF, true);
+    }
+};
 void AddSC_mage_spell_scripts()
 {
     RegisterSpellScript("spell_mage_arcane_missiles", &GetSpellScript<spell_mage_arcane_missiles>);
@@ -1094,4 +1105,5 @@ void AddSC_mage_spell_scripts()
     RegisterAuraScript("spell_mage_coalesced_mana", &GetAuraScript<spell_mage_coalesced_mana>);
     RegisterAuraScript("spell_mage_mirror_magic", &GetAuraScript<spell_mage_mirror_magic>);
     RegisterAuraScript("spell_mage_presence_of_mind", &GetAuraScript<spell_mage_presence_of_mind>);
+    RegisterSpellScript("spell_mage_mana_gem", &GetSpellScript<spell_mage_mana_gem>);
 }
