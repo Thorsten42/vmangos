@@ -62,6 +62,7 @@ enum WarriorSpells
     SPELL_WARRIOR_MASTER_STRIKE_FIST_WEAPON    = 54020,
     SPELL_WARRIOR_MASTER_STRIKE_STAFF          = 54021,
     SPELL_WARRIOR_MASTER_STRIKE_DAGGER         = 54022,
+    SPELL_WARRIOR_DIE_BY_THE_SWORD_PARRY       = 45589,
 };
 
 constexpr int32 RAGE_POWER_PER_RAGE = 10;
@@ -573,6 +574,12 @@ struct spell_warrior_sweeping_strikes : public AuraScript
 
 struct spell_warrior_retaliation : public AuraScript
 {
+    void OnAfterApply(Aura* aura, bool apply) override
+    {
+        if (!apply)
+            aura->GetTarget()->RemoveAurasDueToSpell(SPELL_WARRIOR_DIE_BY_THE_SWORD_PARRY);
+    }
+
     optional<SpellAuraProcResult> OnProc(Unit* owner, Unit* victim, uint32 /*damage*/, int32 /*originalAmount*/, Aura* aura, SpellEntry const* /*procSpell*/, uint32 /*procFlag*/, uint32 /*procEx*/, uint32 /*cooldown*/) override
     {
         if (!victim || !owner->HasInArc(victim) || owner->HasUnitState(UNIT_STATE_CAN_NOT_REACT))
