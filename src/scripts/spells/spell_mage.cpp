@@ -69,6 +69,7 @@ enum MageSpells
     SPELL_MAGE_NETHER_OVERCHARGE_BUFF        = 52595,
     SPELL_MAGE_ARCANE_POWER_BUFF             = 12042,
     SPELL_MAGE_COALESCED_MANA                = 52581,
+    SPELL_MAGE_ENIGMA_BLIZZARD_BONUS         = 26127,
     SPELL_MAGE_IMPROVED_PRESENCE_OF_MIND     = 52566,
     SPELL_MAGE_IMPROVED_PRESENCE_OF_MIND_BUFF = 52649,
     SPELL_MAGE_CRYSTAL_INFUSION              = 52690,
@@ -1073,6 +1074,30 @@ struct spell_mage_mana_gem : public SpellScript
             spell->m_casterUnit->CastSpell(spell->m_casterUnit, SPELL_MAGE_CRYSTAL_INFUSION_BUFF, true);
     }
 };
+
+// Enigma Regalia: "Your Blizzard spell has a 30% chance to be uninterruptible". Each Blizzard rolls once when it starts,
+// the amount of the bonus (the client's data has 100 there, nothing else reads it) keeps the answer for this channel.
+struct spell_mage_blizzard : public SpellScript
+{
+    void OnCast(Spell* spell) const override
+    {
+        if (!spell->m_casterUnit)
+            return;
+
+        if (Aura* bonus = spell->m_casterUnit->GetAura(SPELL_MAGE_ENIGMA_BLIZZARD_BONUS, EFFECT_INDEX_0))
+            bonus->GetModifier()->m_amount = roll_chance_u(30) ? 1 : 0;
+    }
+};
+
+struct spell_mage_enigma_blizzard_bonus : public AuraScript
+{
+    void OnPushbackResistCalculate(Aura* aura, SpellEntry const* spellInfo, int32& resistChance) override
+    {
+        if (aura->GetModifier()->m_amount == 1 && spellInfo->IsFitToFamily<SPELLFAMILY_MAGE, CF_MAGE_BLIZZARD>())
+            resistChance = 100;
+    }
+};
+
 void AddSC_mage_spell_scripts()
 {
     RegisterSpellScript("spell_mage_arcane_missiles", &GetSpellScript<spell_mage_arcane_missiles>);
@@ -1106,4 +1131,6 @@ void AddSC_mage_spell_scripts()
     RegisterAuraScript("spell_mage_mirror_magic", &GetAuraScript<spell_mage_mirror_magic>);
     RegisterAuraScript("spell_mage_presence_of_mind", &GetAuraScript<spell_mage_presence_of_mind>);
     RegisterSpellScript("spell_mage_mana_gem", &GetSpellScript<spell_mage_mana_gem>);
+    RegisterSpellScript("spell_mage_blizzard", &GetSpellScript<spell_mage_blizzard>);
+    RegisterAuraScript("spell_mage_enigma_blizzard_bonus", &GetAuraScript<spell_mage_enigma_blizzard_bonus>);
 }
