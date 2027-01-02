@@ -500,7 +500,7 @@ struct spell_warlock_conflagrate : public SpellScript
         return SPELL_CAST_OK;
     }
 
-    void OnEffectDamageCalculate(Spell* spell, SpellEffectIndex /*effIdx*/, float& damage) const override
+    void OnEffectDamageCalculate(Spell* spell, SpellEffectIndex effIdx, float& damage) const override
     {
         Unit* target = spell->GetUnitTarget();
         if (!target)
@@ -510,7 +510,11 @@ struct spell_warlock_conflagrate : public SpellScript
         if (!immolate)
             return;
 
-        damage += immolate->GetModifier()->m_amount;
+        // The tick already holds the warlock's bonuses, and Conflagrate's own are still to come.
+        float const tick = immolate->GetModifier()->m_amount;
+        float const gain = spell->m_caster->SpellDamageBonusDone(target, spell->m_spellInfo, effIdx, tick, SPELL_DIRECT_DAMAGE) -
+                           spell->m_caster->SpellDamageBonusDone(target, spell->m_spellInfo, effIdx, 0.0f, SPELL_DIRECT_DAMAGE);
+        damage += gain > 0.0f ? tick * tick / gain : tick;
 
         if (spell->m_casterUnit && spell->m_casterUnit->HasAura(SPELL_WARLOCK_UNSPOKEN_CONFLAGRATE_TICK))
             return;
