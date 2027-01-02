@@ -74,11 +74,13 @@ enum PriestSpells
     SPELL_PRIEST_SHADOWGUARD_DAMAGE_R6             = 28382,
     SPELL_PRIEST_TOUCH_OF_WEAKNESS_TRIGGER         = 28598,
     SPELL_PRIEST_PAIN_SPIKE_HEAL                   = 45556,
+    SPELL_PRIEST_SHADOW_WORD_PAIN_R8               = 10894,
     SPELL_PRIEST_FLICKERING_LIGHT                  = 52886,
     SPELL_PRIEST_FLICKERING_LIGHT_BUFF             = 52887,
     SPELL_PRIEST_BLESSED_WILDFIRE                  = 52939,
     SPELL_PRIEST_LIGHT_INFUSION_PASSIVE            = 52977,
     SPELL_PRIEST_LIGHT_INFUSION                    = 52978,
+    SPELL_PRIEST_BURNING_ZEAL                      = 52980,
     SPELL_PRIEST_PAIN_SPIKE_SET_BONUS              = 52699,
     SPELL_PRIEST_PAIN_SPIKE_SET_HEAL               = 52700,
     SPELL_PRIEST_VAMPIRIC_TOUCH_R1                 = 45557,
@@ -1152,6 +1154,19 @@ struct spell_priest_lightwell_cast : public SpellScript
             spell->m_casterUnit->CastSpell(spell->m_casterUnit, SPELL_PRIEST_LIGHT_INFUSION, true);
     }
 };
+
+// "Casting Holy Fire on a target afflicted by your Shadow Word: Pain (Rank 8) converts it into Burning Zeal"
+struct spell_priest_burning_zeal : public AuraScript
+{
+    optional<SpellAuraProcResult> OnProc(Unit* owner, Unit* victim, uint32 /*amount*/, int32 /*originalAmount*/, Aura* aura, SpellEntry const* /*procSpell*/, uint32 /*procFlag*/, uint32 /*procEx*/, uint32 cooldown) override
+    {
+        if (!victim || !victim->GetSpellAuraHolder(SPELL_PRIEST_SHADOW_WORD_PAIN_R8, owner->GetObjectGuid()))
+            return SPELL_AURA_PROC_FAILED;
+
+        victim->RemoveAurasByCasterSpell(SPELL_PRIEST_SHADOW_WORD_PAIN_R8, owner->GetObjectGuid());
+        return owner->TriggerProccedSpell(victim, nullptr, SPELL_PRIEST_BURNING_ZEAL, nullptr, aura, cooldown);
+    }
+};
 void AddSC_priest_spell_scripts()
 {
     RegisterSpellAndAuraScript("spell_priest_power_word_shield", &GetSpellScript<spell_priest_power_word_shield>, &GetAuraScript<spell_priest_power_word_shield_aura>);
@@ -1181,4 +1196,5 @@ void AddSC_priest_spell_scripts()
     RegisterAuraScript("spell_priest_blessed_wildfire_chastise", &GetAuraScript<spell_priest_blessed_wildfire_chastise>);
     RegisterAuraScript("spell_priest_blessed_wildfire_shield", &GetAuraScript<spell_priest_blessed_wildfire_shield>);
     RegisterSpellScript("spell_priest_smite", &GetSpellScript<spell_priest_smite>);
+    RegisterAuraScript("spell_priest_burning_zeal", &GetAuraScript<spell_priest_burning_zeal>);
 }
