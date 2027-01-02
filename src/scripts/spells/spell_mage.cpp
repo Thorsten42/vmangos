@@ -1034,6 +1034,18 @@ struct spell_mage_coalesced_mana : public AuraScript
     }
 };
 
+// each of its three effects deals its share of the hit again, in its own school
+struct spell_mage_mirror_magic : public AuraScript
+{
+    optional<SpellAuraProcResult> OnProc(Unit* owner, Unit* victim, uint32 damage, int32 /*originalAmount*/, Aura* aura, SpellEntry const* /*procSpell*/, uint32 /*procFlag*/, uint32 /*procEx*/, uint32 cooldown) override
+    {
+        int32 basepoints[MAX_EFFECT_INDEX] = { int32(damage * aura->GetModifier()->m_amount / 100), 0, 0 };
+        if (basepoints[EFFECT_INDEX_0] <= 0)
+            return SPELL_AURA_PROC_FAILED;
+
+        return owner->TriggerProccedSpell(victim, basepoints, aura->GetSpellProto()->EffectTriggerSpell[aura->GetEffIndex()], nullptr, aura, cooldown);
+    }
+};
 void AddSC_mage_spell_scripts()
 {
     RegisterSpellScript("spell_mage_arcane_missiles", &GetSpellScript<spell_mage_arcane_missiles>);
@@ -1064,4 +1076,5 @@ void AddSC_mage_spell_scripts()
     RegisterAuraScript("spell_mage_combustion_buff", &GetScript_MageCombustionBuff);
 #endif
     RegisterAuraScript("spell_mage_coalesced_mana", &GetAuraScript<spell_mage_coalesced_mana>);
+    RegisterAuraScript("spell_mage_mirror_magic", &GetAuraScript<spell_mage_mirror_magic>);
 }
