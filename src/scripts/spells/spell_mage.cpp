@@ -59,6 +59,8 @@ enum MageSpells
     SPELL_MAGE_ICICLE_R4                     = 51998,
     SPELL_MAGE_FLASH_FREEZE                  = 52500,
     SPELL_MAGE_ARCANE_RUPTURE_BUFF           = 52502,
+    SPELL_MAGE_IMPROVED_ARCANE_RUPTURE       = 52587,
+    SPELL_MAGE_IMPROVED_ARCANE_RUPTURE_BUFF  = 52588,
     SPELL_MAGE_ICICLES_R1                    = 52516,
     SPELL_MAGE_ICICLE_R1                     = 52517,
     SPELL_MAGE_ERUPTING_SHIELD               = 52582,
@@ -667,7 +669,8 @@ struct spell_mage_arcane_rupture : public SpellScript
             }
 
             spell->m_casterUnit->RemoveAurasDueToSpell(SPELL_MAGE_TEMPORAL_CONVERGENCE);
-            spell->m_casterUnit->CastSpell(spell->m_casterUnit, SPELL_MAGE_ARCANE_RUPTURE_BUFF, true);
+            spell->m_casterUnit->CastSpell(spell->m_casterUnit, spell->m_casterUnit->HasAura(SPELL_MAGE_IMPROVED_ARCANE_RUPTURE) ?
+                SPELL_MAGE_IMPROVED_ARCANE_RUPTURE_BUFF : SPELL_MAGE_ARCANE_RUPTURE_BUFF, true);
         }
     }
 };
