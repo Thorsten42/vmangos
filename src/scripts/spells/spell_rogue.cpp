@@ -476,6 +476,15 @@ struct spell_rogue_improved_ambush : public AuraScript
     }
 };
 
+// 58175 - Toxic Surge: not more often than its recovery time, which a triggered spell isn't held to
+struct spell_rogue_toxic_surge : public SpellScript
+{
+    SpellCastResult OnCheckCast(Spell* spell, bool /*strict*/) const override
+    {
+        return spell->m_caster->IsSpellReady(spell->m_spellInfo) ? SPELL_CAST_OK : SPELL_FAILED_DONT_REPORT;
+    }
+};
+
 struct spell_rogue_setup : public AuraScript
 {
     optional<SpellProcEventTriggerCheck> OnCheckProc(Unit const* owner, Unit* victim, SpellAuraHolder* holder, SpellEntry const* /*procSpell*/, uint32 procFlag, uint32 procExtra, WeaponAttackType /*attType*/, bool isVictim) override
@@ -682,6 +691,7 @@ void AddSC_rogue_spell_scripts()
     RegisterAuraScript("spell_rogue_clean_escape", &GetAuraScript<spell_rogue_clean_escape>);
     RegisterAuraScript("spell_rogue_blade_flurry", &GetAuraScript<spell_rogue_blade_flurry>);
     RegisterAuraScript("spell_rogue_improved_ambush", &GetAuraScript<spell_rogue_improved_ambush>);
+    RegisterSpellScript("spell_rogue_toxic_surge", &GetSpellScript<spell_rogue_toxic_surge>);
     RegisterAuraScript("spell_rogue_setup", &GetAuraScript<spell_rogue_setup>);
     RegisterSpellAndAuraScript("spell_rogue_rupture", &GetSpellScript<spell_rogue_rupture_spell>, &GetAuraScript<spell_rogue_rupture_aura>);
     RegisterAuraScript("spell_rogue_cloaked_in_shadows", &GetAuraScript<spell_rogue_cloaked_in_shadows>);
