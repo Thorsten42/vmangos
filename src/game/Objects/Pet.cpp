@@ -433,6 +433,18 @@ bool Pet::LoadPetFromDB(Player* owner, uint32 petEntry, uint32 petNumber, bool c
     owner->SetPet(this);                                    // in DB stored only full controlled creature
     sLog.Out(LOG_BASIC, LOG_LVL_DEBUG, "New Pet has guid %u", GetGUIDLow());
 
+    // TortoiseWoW: the owner's talents would reach the pet with the owner's next update, after its health was cut to the smaller maximum
+    if (IsAlive() && (savedhealth > GetHealth() || savedmana > GetPower(POWER_MANA)))
+    {
+        for (auto const& itr : owner->GetSpellAuraHolderMap())
+            for (uint32 i = 0; i < MAX_EFFECT_INDEX; ++i)
+                if (Aura* aura = itr.second->GetAuraByEffectIndex(SpellEffectIndex(i)))
+                    if (aura->GetSpellProto()->Effect[i] == SPELL_EFFECT_APPLY_AREA_AURA_OWNER || aura->GetSpellProto()->Effect[i] == SPELL_EFFECT_APPLY_AURA_PET)
+                        aura->UpdateAura(0);
+        SetHealth(std::min(savedhealth, GetMaxHealth()));
+        SetPower(POWER_MANA, std::min(savedmana, GetMaxPower(POWER_MANA)));
+    }
+
     if (owner->GetTypeId() == TYPEID_PLAYER)
     {
 #if SUPPORTED_CLIENT_BUILD > CLIENT_BUILD_1_5_1
