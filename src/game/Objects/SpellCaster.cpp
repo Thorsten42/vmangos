@@ -1805,6 +1805,9 @@ float SpellCaster::SpellDamageBonusDone(Unit const* pVictim, SpellEntry const* s
     // done scripted mod (take it from owner)
     Unit* owner = pUnit ? pUnit->GetOwner() : nullptr;
     if (!owner) owner = pUnit;
+    // TortoiseWoW: the first blast of Explosive Trap comes from the trap itself
+    if (!owner && IsGameObject())
+        owner = ToGameObject()->GetOwner();
     if (owner)
     {
         Unit::AuraList const& mOverrideClassScript = owner->GetAurasByType(SPELL_AURA_OVERRIDE_CLASS_SCRIPTS);
@@ -1821,9 +1824,10 @@ float SpellCaster::SpellDamageBonusDone(Unit const* pVictim, SpellEntry const* s
                         DoneTotalMod += i->GetModifier()->m_amount / 100.0f;
                     break;
                 }
-                case 5067: // Trap Mastery
+                case 5067: // Trap Mastery, not for the blast of the trap itself
                 {
-                    DoneTotalMod += i->GetModifier()->m_amount / 100.0f;
+                    if (pUnit)
+                        DoneTotalMod += i->GetModifier()->m_amount / 100.0f;
                     break;
                 }
                 case 5068: // Untamed Trapper: the owner's attack power adds to trap damage
