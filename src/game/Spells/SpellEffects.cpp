@@ -3279,6 +3279,7 @@ void Spell::EffectTameCreature(SpellEffectIndex /*effIdx*/)
     pet->SetFactionTemplateId(plr->GetFactionTemplateId());
     pet->SetUInt32Value(UNIT_CREATED_BY_SPELL, m_spellInfo->Id);
 
+    pet->SetCanModifyStats(true);
     if (!pet->InitStatsForLevel(creatureTarget->GetLevel()))
     {
         sLog.Out(LOG_BASIC, LOG_LVL_ERROR, "Pet::InitStatsForLevel() failed for creature (Entry: %u)!", creatureTarget->GetEntry());
