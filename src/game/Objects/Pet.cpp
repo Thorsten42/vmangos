@@ -831,6 +831,9 @@ void Pet::RegenerateFocus()
 
     float addvalue = 25 * sWorld.getConfig(CONFIG_FLOAT_RATE_POWER_FOCUS);
 
+    // TortoiseWoW: set bonuses add a flat amount to each tick
+    addvalue += GetTotalAuraModifierByMiscValue(SPELL_AURA_MOD_POWER_REGEN, POWER_FOCUS);
+
     AuraList const& ModPowerRegenPCTAuras = GetAurasByType(SPELL_AURA_MOD_POWER_REGEN_PERCENT);
     for (const auto itr : ModPowerRegenPCTAuras)
         if (itr->GetModifier()->m_miscvalue == int32(POWER_FOCUS))
