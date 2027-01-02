@@ -1483,33 +1483,39 @@ struct spell_shaman_molten_blast : public SpellScript
     }
 };
 
-void CastEarthquakeAreaDamage(Unit* caster, Unit* center, uint32 spellId, int32 damage)
+// The splash and the aftershock are critical when the strike was, and never on their own: the second base point says so
+// to spell_shaman_earthquake, neither spell has a second effect.
+void CastEarthquakeAreaDamage(Unit* caster, SpellCastTargets&& targets, uint32 spellId, int32 damage, bool crit)
 {
-    if (!caster || !center || damage <= 0)
+    SpellEntry const* spellInfo = sSpellMgr.GetSpellEntry(spellId);
+    if (!spellInfo || damage <= 0)
         return;
 
-    caster->CastCustomSpell(center, spellId, &damage, nullptr, nullptr, true);
+    Spell* spell = new Spell(caster, spellInfo, true);
+    spell->m_currentBasePoints[EFFECT_INDEX_0] = damage;
+    spell->m_currentBasePoints[EFFECT_INDEX_1] = crit ? 1 : 0;
+    spell->prepare(std::move(targets));
 }
 
 class EarthquakeAftershockEvent : public BasicEvent
 {
 public:
-    EarthquakeAftershockEvent(Unit& caster, ObjectGuid targetGuid, int32 damage)
-        : m_caster(caster), m_targetGuid(targetGuid), m_damage(damage) {}
+    EarthquakeAftershockEvent(Unit& caster, Position const& place, int32 damage, bool crit)
+        : m_caster(caster), m_place(place), m_damage(damage), m_crit(crit) {}
 
     bool Execute(uint64 /*time*/, uint32 /*diff*/) override
     {
-        Unit* center = ObjectAccessor::GetUnit(m_caster, m_targetGuid);
-        if (center)
-            CastEarthquakeAreaDamage(&m_caster, center, SPELL_SHAMAN_EARTHQUAKE_AFTERSHOCK, m_damage);
-
+        SpellCastTargets targets;
+        targets.setDestination(m_place.x, m_place.y, m_place.z);
+        CastEarthquakeAreaDamage(&m_caster, std::move(targets), SPELL_SHAMAN_EARTHQUAKE_AFTERSHOCK, m_damage, m_crit);
         return true;
     }
 
 private:
     Unit& m_caster;
-    ObjectGuid m_targetGuid;
+    Position m_place;
     int32 m_damage;
+    bool m_crit;
 };
 
 struct spell_shaman_earthquake : public SpellScript
@@ -1528,6 +1534,13 @@ struct spell_shaman_earthquake : public SpellScript
         {
             return target && target->GetObjectGuid() == centerGuid;
         });
+    }
+
+    void OnSpellCritChanceCalculate(Spell* spell, Unit const* /*victim*/, float& critChance) const override
+    {
+        // far below zero, so that no talent lifts it again
+        if (!IsEarthquakeSpell(spell->m_spellInfo->Id))
+            critChance = spell->m_currentBasePoints[EFFECT_INDEX_1] ? 100.0f : -1000.0f;
     }
 
     void OnEffectExecuted(Spell* spell, SpellEffectIndex effIdx) const override
@@ -1551,12 +1564,23 @@ struct spell_shaman_earthquake : public SpellScript
         m_handled = true;
 
         int32 const splashDamage = initialDamage * splash->CalculateSimpleValue(EFFECT_INDEX_0) / 100;
-        CastEarthquakeAreaDamage(spell->m_casterUnit, target, SPELL_SHAMAN_EARTHQUAKE_SPLASH, splashDamage);
+        bool crit = false;
+        for (Spell::TargetInfo const& hit : spell->m_UniqueTargetInfo)
+            if (hit.targetGUID == target->GetObjectGuid())
+                crit = hit.isCrit;
 
-        ObjectGuid const targetGuid = target->GetObjectGuid();
+        SpellCastTargets targets;
+        targets.setUnitTarget(target);
+        CastEarthquakeAreaDamage(spell->m_casterUnit, std::move(targets), SPELL_SHAMAN_EARTHQUAKE_SPLASH, splashDamage, crit);
+
+        // Totem of Distant Tremors lets it come later
+        int32 delay = 4000;
+        if (Player* modOwner = spell->m_casterUnit->GetSpellModOwner())
+            modOwner->ApplySpellMod(SPELL_SHAMAN_EARTHQUAKE_AFTERSHOCK, SPELLMOD_DURATION, delay);
+
         int32 const aftershockDamage = initialDamage * aftershock->CalculateSimpleValue(EFFECT_INDEX_0) / 100;
-        spell->m_casterUnit->m_Events.AddEvent(new EarthquakeAftershockEvent(*spell->m_casterUnit, targetGuid, aftershockDamage),
-            spell->m_casterUnit->m_Events.CalculateTime(4000));
+        spell->m_casterUnit->m_Events.AddEvent(new EarthquakeAftershockEvent(*spell->m_casterUnit, target->GetPosition(), aftershockDamage, crit),
+            spell->m_casterUnit->m_Events.CalculateTime(delay));
     }
 
 private:
